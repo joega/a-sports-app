@@ -1,6 +1,7 @@
 #pragma once
 #include <QObject>
 #include <QStringList>
+#include <QVariantMap>
 
 class TestDesktop : public QObject {
     Q_OBJECT
@@ -9,6 +10,17 @@ class TestDesktop : public QObject {
     bool available = true;
     QStringList alerts;
     QString station, state;
+    QString diagnosticPath, diagnosticReport;
+    Q_INVOKABLE QString previewDiagnostics(bool ready, const QString &, bool, const QVariantMap &) {
+        return ready ? "Test report\nAudio helper: Connected\n" : "Test report\nAudio helper: Disconnected\n";
+    }
+    Q_INVOKABLE bool saveDiagnostics(const QString &path, const QString &preview) {
+        diagnosticPath = path;
+        diagnosticReport = preview;
+        return true;
+    }
+    Q_INVOKABLE void choosePath(const QString &, const QString &) {}
+
     double volume = 0;
     Q_INVOKABLE void setPlayback(const QString &name, const QString &transport, double level) {
         station = name;
@@ -31,6 +43,8 @@ class TestDesktop : public QObject {
     QStringList gameIds, days, types;
     Q_INVOKABLE void clearAlerts() {}
   signals:
+    void pathChosen(const QString &purpose, const QString &path);
+    void pathError(const QString &reason);
     void openGame(const QString &gameId, const QString &day);
     void fallback(const QString &gameId, const QString &day, const QString &message);
     void availableChanged();

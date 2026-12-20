@@ -11,8 +11,33 @@ Item {
     readonly property bool playable: !!row.playable && !active
     readonly property bool canLocate: library.clips ? !playable && !!row.canLocate : row.status === "missing"
     readonly property var parts: row.showId ? library.rows.filter(r => r.showId === row.showId).slice().reverse() : []
-    readonly property string part: parts.length > 1 ? "Part " + (parts.indexOf(row) + 1) + " of " + parts.length : ""
+    readonly property int partIndex: parts.findIndex(r => r.id === row.id)
+    readonly property string part: parts.length > 1 ? "Part " + (partIndex + 1) + " of " + parts.length : ""
     readonly property var player: app.session.player
+
+    function interruption() {
+        if (parts.length < 2 || partIndex < 0) {
+            if (row.status !== "partial" || !row.startedAt || !row.endedAt)
+                return "";
+            const start = new Date(row.startedAt);
+            const end = new Date(row.endedAt);
+            if (!(end > start))
+                return "";
+            return "Captured " + Qt.formatDateTime(start, "MMM d, HH:mm:ss")
+                + " – " + Qt.formatDateTime(end, "MMM d, HH:mm:ss t");
+        }
+        const before = partIndex > 0;
+        const previous = before ? parts[partIndex - 1] : row;
+        const next = before ? row : parts[1];
+        const elapsed = Date.parse(next.startedAt) - Date.parse(previous.endedAt);
+        // Capture timestamps are wall-clock observations, not audio boundaries.
+        const gap = elapsed > 0 && isFinite(elapsed)
+            ? "about " + library.lengthText(Math.max(1, Math.round(elapsed / 1000))) + " between captures"
+            : "gap length unknown";
+        const neighbor = before ? previous : next;
+        return "Interrupted · " + gap + " · Part " + (before ? partIndex : 2)
+            + " " + library.stateText(neighbor).toLowerCase();
+    }
 
     function send(action, extra = {}) {
         dvr.send(action, Object.assign({id: row.id, kind: library.kind}, extra));
@@ -57,7 +82,8 @@ Item {
                     return "";
                 if (detail.active)
                     return "Recording until " + Qt.formatDateTime(new Date(r.captureEnd || r.plannedEnd), "MMM d, HH:mm t")
-                        + ". Keep the app running and the computer awake.";
+                        + (detail.dvr.managed ? ". Stay signed in and keep the computer awake."
+                                              : ". Keep the app running and the computer awake.");
                 const status = detail.library.stateText(r);
                 if (!detail.playable)
                     return status + "   ·   " + (r.reason || "Audio unavailable");
@@ -66,9 +92,19 @@ Item {
                 return [status, progress, r.reason].filter(Boolean).join("   ·   ");
             }
         }
+        LabelText {
+            objectName: "interruptionDetail"
+            width: parent.width
+            visible: !!text
+            text: detail.interruption()
+            px: 19
+            color: "#ffccaa"
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+        }
         Row {
             spacing: 10
-            visible: detail.active || detail.playable
+            visible: detail.active || detail.playable || (detail.library.clips && !!detail.row.sourceRecordingId)
             Button {
                 objectName: "stopRecord"
                 visible: detail.active
@@ -90,10 +126,18 @@ Item {
                 onClicked: detail.current ? detail.player.togglePlayback() : detail.send("playSaved")
             }
             Button {
-                visible: detail.current || !!detail.row.resumePosition
+                visible: detail.playable && (detail.current || !!detail.row.resumePosition)
                 text: "Restart"
                 objectName: "restartSaved"
                 onClicked: detail.send("playSaved", {positionMs: 0, speed: detail.current ? detail.dvr.speed : 1})
+            }
+            Button {
+                objectName: "playOriginal"
+                visible: detail.library.clips && !!detail.row.sourceRecordingId
+                enabled: visible && !detail.dvr.busy && detail.dvr.canPlayOriginal(detail.row)
+                text: "Play original"
+                hint: enabled ? "Play the recording from the clip start" : "Original recording unavailable"
+                onClicked: detail.dvr.playOriginal(detail.row)
             }
             Button {
                 visible: detail.playable && !detail.library.clips
