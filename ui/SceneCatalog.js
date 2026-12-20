@@ -19,8 +19,8 @@ photo("soccer", "default", 0.44, "neutral", 1467 / 1072)
 photo("manhattan", "boston")
 photo("yankee", "fenway", 0.12, "baseball")
 photo("chicago", "boston")
-photo("united-ice", "arena", 0.15, "arena")
-photo("united-court", "basketball", 0.15, "basketball")
+photo("united-ice", "arena", 1.0, "arena")
+photo("united-court", "basketball", 1.0, "basketball")
 
 function get(id) {
     return scenes[id] || scenes.neutral

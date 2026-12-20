@@ -2,6 +2,7 @@
 #include "audio.h"
 #include "backend.h"
 #include "profile.h"
+#include <QQmlIncubationController>
 #include <QQuickImageProvider>
 #include <QQuickStyle>
 #include <QQuickWindow>
@@ -126,6 +127,98 @@ class LiveScoreTests : public QObject {
         QCOMPARE(logo("college-football-2016"), logo("mens-college-basketball-2016"));
         QCOMPARE(logo("college-football-9999999").width(), 1);
         QCOMPARE(logo("../scenes/boston").width(), 1);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+    void marketScenes_data() {
+        QTest::addColumn<QString>("city");
+        QTest::addColumn<QStringList>("stations");
+        QTest::addColumn<QString>("league");
+        QTest::addColumn<QString>("venue");
+        QTest::addColumn<int>("away");
+        QTest::addColumn<int>("home");
+        QTest::addColumn<QString>("scene");
+        QTest::newRow("boston") << QString("boston")
+            << QStringList{"weei-fm", "wbz-fm", "wbz-am", "wbur"}
+            << QString("mlb") << QString("Fenway Park") << 10 << 2 << QString("fenway");
+        QTest::newRow("new-york") << QString("manhattan")
+            << QStringList{"wfan", "espn-new-york", "wins", "wnyc-fm"}
+            << QString("mlb") << QString("Yankee Stadium") << 2 << 10 << QString("yankee");
+        QTest::newRow("chicago-hockey") << QString("chicago") << QStringList{"wscr", "wbbm-am"}
+            << QString("nhl") << QString("United Center") << 6 << 16 << QString("united-ice");
+        QTest::newRow("chicago-basketball") << QString("chicago") << QStringList{"wscr"}
+            << QString("nba") << QString("United Center") << 2 << 4 << QString("united-court");
+    }
+
+    void marketScenes() {
+        QFETCH(QString, city);
+        QFETCH(QStringList, stations);
+        QFETCH(QString, league);
+        QFETCH(QString, venue);
+        QFETCH(int, away);
+        QFETCH(int, home);
+        QFETCH(QString, scene);
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"enabledLeagues", QStringList{league}}, {"followedLeagues", QStringList{league}},
+                              {"stationId", stations.first()}, {"favoriteStations", stations},
+                              {"favoriteTeams", QStringList{}}, {"motion", false}}));
+        const auto helper = qEnvironmentVariable("SPORTS_TEST_HELPER");
+        Audio audio(helper.isEmpty() ? tmp.filePath("missing") : helper, {"--live", "--null-output"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        if (!helper.isEmpty()) {
+            audio.retry();
+            QTRY_VERIFY(audio.ready());
+        }
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        evaluate(engine, "win.navigate(3)");
+        QTRY_COMPARE(window->property("displayedScene").toString(), city);
+        capture(city);
+        window->resize(760, 560);
+        capture(city + "-tiled");
+        for (const auto &station : stations) {
+            evaluate(engine, QString("win.session.tune('%1')").arg(station));
+            QCOMPARE(engine.evaluate("win.session.stationId").toString(), station);
+            QCOMPARE(window->property("scene").toString(), city);
+        }
+        evaluate(engine, QString("win.session.tune('%1')").arg(stations.first()));
+        // The photo can finish before the Radio ListView builds its buffered rows.
+        QTRY_VERIFY(!engine.incubationController() || !engine.incubationController()->incubatingObjectCount());
+        evaluate(engine, "win.navigate(4)");
+        QCOMPARE(window->property("scene").toString(), city);
+        capture(city + "-library");
+        window->resize(1120, 896);
+        // A different market on the radio must not override the featured game.
+        evaluate(engine, QString(R"JS(
+            const league = "%1", id = league + ":345";
+            const team = n => ({id: league + ":" + n});
+            const [awayScore, homeScore, periodLabel, clock] = ({
+                mlb: [4, 3, "Top 7th", ""], nhl: [2, 3, "3rd", "06:48"], nba: [89, 91, "4th", "08:12"]
+            })[league];
+            feed.applyFixture(league, [{id, league, providerGameId:"345", status:"live", venue:"%2",
+                startTime:new Date().toISOString(), awayTeam:team(%3), homeTeam:team(%4),
+                awayScore, homeScore, periodLabel, clock}], Date.now(), "");
+            win.session.catalog.feature(id);
+            win.navigate(0);
+        )JS").arg(league, venue).arg(away).arg(home));
+        QTRY_COMPARE(window->property("displayedScene").toString(), scene);
+        capture(scene);
+        window->resize(760, 560);
+        capture(scene + "-tiled");
+        window->resize(1400, 1120);
+        capture(scene + "-full");
+        evaluate(engine, "win.switchSize()");
+        QTRY_COMPARE(window->size(), QSize(480, 320));
+        QCOMPARE(window->property("displayedScene").toString(), scene);
+        capture(scene + "-compact");
+        window->resize(360, 240);
+        capture(scene + "-small");
+        evaluate(engine, "win.session.tune('weei-fm'); win.session.toggleContrast()");
+        QCOMPARE(window->property("scene").toString(), scene);
+        capture(scene + "-contrast");
+        evaluate(engine, "win.switchSize(); win.navigate(3)");
+        QTRY_COMPARE(window->property("displayedScene").toString(), "boston");
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
