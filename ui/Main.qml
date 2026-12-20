@@ -74,6 +74,29 @@ ApplicationWindow {
         source: "SportsTicker.qml"
     }
     property string previewId: liveMode ? "" : session.catalog.upcoming
+    property var agendaOrigin: null
+    property var agendaReturn: null
+    function openAgendaDate(day, context) {
+        navigate(1);
+        session.catalog.selectDate(day);
+        agendaOrigin = context;
+    }
+    function openAgendaGame(game, context) {
+        openLiveGame(game.id, context.date);
+        agendaOrigin = context;
+        if (pendingMatch)
+            pendingMatch.origin = context;
+    }
+    function backToAgenda() {
+        if (!agendaOrigin)
+            return;
+        if (!noticeGame)
+            notice = "";
+        agendaReturn = agendaOrigin;
+        agendaOrigin = null;
+        previewId = agendaReturn.team || "";
+        overlay = agendaReturn.overlay;
+    }
     property string browseLeague: ""
     readonly property string scene: Scenes.resolve(session.game, session.station, page, compact, browseLeague)
     readonly property string typeface: Qt.platform.os === "windows" ? "Segoe UI" : Qt.platform.os === "osx" ? Qt.application.font.family : "Adwaita Sans"
@@ -203,6 +226,7 @@ ApplicationWindow {
         const status = catalog.source.statusByLeague[target.league];
         if (catalog.games[target.id]?.gameDay === target.day) {
             chooseGame(target.id);
+            agendaOrigin = target.origin ?? null;
         } else if (!expired && status?.date === target.day && status.state === "loading") {
             if (!matchTimeout.running)
                 matchTimeout.start();
@@ -245,6 +269,7 @@ ApplicationWindow {
         });
     }
     function navigate(to) {
+        agendaOrigin = null;
         pendingMatch = null;
         page = to;
         overlay = "";
@@ -304,6 +329,12 @@ ApplicationWindow {
             app.noticeGame = "";
             app.notice = "";
         }
+    }
+    Shortcut {
+        sequence: "Ctrl+Z"
+        enabled: app.liveMode && !!app.session.catalog.undoAction && !app.activeFocusItem?.objectName.startsWith("search")
+            && ["", "Following", "Details"].includes(app.overlay)
+        onActivated: app.session.catalog.undoLast()
     }
     Shortcut {
         sequence: "Ctrl+E"
@@ -433,11 +464,25 @@ ApplicationWindow {
         Loader {
             anchors.fill: parent
             active: app.overlay !== ""
-            source: ({"Recorder": "RecorderDialog.qml", "Metadata": "MetadataDialog.qml",
+            source: ({"Providers": "ProviderStatus.qml", "Recorder": "RecorderDialog.qml", "Metadata": "MetadataDialog.qml",
                       "Import": "ImportDialog.qml", "Record": "RecordDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",
                       "LibraryEdit": "LibraryEdit.qml", "Clip": "ClipDialog.qml", "Following": "Preferences.qml", "Details": "GameDetails.qml",
                       "Schedule": "TeamSchedule.qml", "Calendar": "SportsCalendar.qml",
                       "Daily": "DailySettings.qml", "Station": "StationEditor.qml", "Playback": "PlaybackOptions.qml"})[app.overlay] || "Overlay.qml"
+        }
+        ActionKey {
+            objectName: "undoScoreEdit"
+            visible: app.liveMode && !app.compact && !!app.session.catalog.undoAction
+                && ["", "Following", "Details"].includes(app.overlay) && !app.notice
+            text: visible ? app.session.catalog.undoAction.message + "   ·   Undo" : ""
+            hint: text + "  Ctrl+Z"
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: app.overlay ? 6 : parent.height - height - 4
+            framed: true
+            fill: "#fb11283d"
+            ink: app.mint
+            px: 20
+            onClicked: app.session.catalog.undoLast()
         }
         Rectangle {
             visible: app.notice !== "" || app.session.radio.protectionUnsaved

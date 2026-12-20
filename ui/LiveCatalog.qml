@@ -4,6 +4,7 @@ import "../scores/model/FollowingGames.js" as Following
 import "../scores/model/WatchPolicy.js" as WatchPolicy
 import "../scores/providers/LeagueCatalog.js" as Leagues
 import "../scores/model/GameDetailModel.js" as Details
+import "../scores/model/GameOutcomePresentation.js" as Outcome
 import "Fixtures.js" as Data
 
 // One scoreboard belongs to the session. Pages only read its current snapshot.
@@ -82,37 +83,87 @@ QtObject {
         return items.includes(id) ? items.filter(item => item !== id) : items.concat([id]);
     }
     function setEnabled(id) {
-        enabledLeagues = toggle(enabledLeagues, id);
-        save({
-            enabledLeagues
-        });
+        const next = toggle(enabledLeagues, id);
+        if (save({enabledLeagues: next}))
+            enabledLeagues = next;
     }
     function followLeague(id) {
-        followedLeagues = toggle(followedLeagues, id);
-        save({
-            followedLeagues
-        });
+        const next = toggle(followedLeagues, id);
+        if (save({followedLeagues: next}))
+            followedLeagues = next;
     }
-    function favorite(id) {
-        const patch = {favoriteTeams: toggle(favoriteTeams, id)};
-        if (!patch.favoriteTeams.includes(id) && profile?.settings.teamAlerts?.[id]) {
+    // Keep only the last reversible edit. Restore just that item's position,
+    // deadline and alert overrides so intervening profile writes survive.
+    property var undoAction: null
+    readonly property Timer undoExpiry: Timer {
+        interval: 8000
+        onTriggered: catalog.undoAction = null
+    }
+    function remember(action) {
+        undoAction = Object.assign({expires: Date.now() + undoExpiry.interval}, action);
+        undoExpiry.restart();
+    }
+    function undoLast() {
+        const action = undoAction;
+        undoAction = null;
+        if (!action || Date.now() >= action.expires)
+            return;
+        const id = action.id;
+        if (action.watch) {
+            const next = Object.assign({}, watches);
+            if (action.deadline) {
+                if (action.deadline <= Date.now() || !enabledLeagues.includes(id.split(":")[0]))
+                    return;
+                next[id] = action.deadline;
+            } else {
+                delete next[id];
+            }
+            const restored = WatchPolicy.normalizeWatches(next, Date.now(), Object.assign({}, games, liveGames));
+            if (save({watchedGames: restored}))
+                watches = restored;
+            return;
+        }
+        const next = favoriteTeams.filter(item => item !== id);
+        const patch = {favoriteTeams: next};
+        if (action.index >= 0) {
+            next.splice(action.index, 0, id);
+            if (action.alerts)
+                patch.teamAlerts = Object.assign({}, profile.settings.teamAlerts, {[id]: action.alerts});
+        } else if (profile?.settings.teamAlerts?.[id]) {
             patch.teamAlerts = Object.assign({}, profile.settings.teamAlerts);
             delete patch.teamAlerts[id];
         }
         if (save(patch))
-            favoriteTeams = patch.favoriteTeams;
+            favoriteTeams = next;
     }
-    function reorder(id, step) {
-        const from = favoriteTeams.indexOf(id);
-        if (from < 0 || from + step < 0 || from + step >= favoriteTeams.length)
+    function favorite(id) {
+        const index = favoriteTeams.indexOf(id);
+        const alerts = profile?.settings.teamAlerts?.[id];
+        const patch = {favoriteTeams: toggle(favoriteTeams, id)};
+        if (index >= 0 && alerts) {
+            patch.teamAlerts = Object.assign({}, profile.settings.teamAlerts);
+            delete patch.teamAlerts[id];
+        }
+        if (save(patch)) {
+            favoriteTeams = patch.favoriteTeams;
+            remember({id, index, alerts, message: index >= 0 ? "Favorite removed" : "Favorite added"});
+        }
+    }
+    function reorder(id, step, league = false) {
+        const items = league ? followedLeagues : favoriteTeams;
+        const from = items.indexOf(id);
+        if (from < 0 || from + step < 0 || from + step >= items.length)
             return;
-        const copy = favoriteTeams.slice();
+        const copy = items.slice();
         copy.splice(from, 1);
         copy.splice(from + step, 0, id);
-        favoriteTeams = copy;
-        save({
-            favoriteTeams
-        });
+        if (league) {
+            if (save({followedLeagues: copy}))
+                followedLeagues = copy;
+        } else if (save({favoriteTeams: copy})) {
+            favoriteTeams = copy;
+            remember({id, index: from, message: "Favorite moved"});
+        }
     }
     function feature(id) {
         pinned = id;
@@ -139,19 +190,22 @@ QtObject {
         interval: 60000
         onTriggered: catalog.prune(Date.now())
     }
-    function canWatch(id) {
-        return WatchPolicy.canWatch(games[id], watches);
+    function canWatch(id, game = games[id]) {
+        return WatchPolicy.canWatch(game, watches);
     }
-    function watch(id) {
-        if (!canWatch(id))
+    function watch(id, game = games[id]) {
+        if (!canWatch(id, game))
             return;
         const copy = Object.assign({}, watches);
         if (copy[id])
             delete copy[id];
         else
             copy[id] = Date.now() + WatchPolicy.HARD_MAX_AGE_MS;
-        watches = copy;
-        save({watchedGames: copy});
+        const deadline = watches[id];
+        if (save({watchedGames: copy})) {
+            watches = copy;
+            remember({id, watch: true, deadline, message: deadline ? "Watch removed" : "Game watched"});
+        }
     }
 
     readonly property var teams: {
@@ -225,6 +279,9 @@ QtObject {
             league: g.league.toUpperCase(),
             live,
             finished,
+            result: finished && !stale ? Outcome.forTeam(g, a)?.shortLabel ?? "" : "",
+            scoreSample: {id: g.id, league: g.league, providerGameId: g.providerGameId,
+                status: g.status, isValid: g.isValid, awayScore: g.awayScore, homeScore: g.homeScore},
             stale,
             score,
             detail,

@@ -188,9 +188,10 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 
 **In progress** · `a5deb4f` added a bounded, atomically replaced schedule cache outside profile preferences. Linux profile tests cover lock contention, reopening and oversized data. The shared score service now accepts up to three independent window dates and de-duplicates requests against Today and the main window. The offline scores suite verifies pacing, a discarded closed window request, failure counts, shared pauses and the MLB fallback route.
 
-- [ ] Restore the calendar agenda, combined favorites schedule, 35-day paging, range coverage, persistent schedule cache and return to the same row. The current [team schedule](ui/TeamSchedule.qml) offers one team over a fixed range. Reuse Sportray’s CalendarService, calendar cache policies and team schedule policy.
-- [ ] Restore Live-only and team filters, followed-league ordering, undo for favorites and watches, final W/L badges, changed-score highlights and keyboard navigation. Add safe provider links, favorite and watch actions in Details, and cached NHL/NBA records and last-five form when available. Preserve spoiler masking and avoid extra detail requests.
-- [ ] Add provider status with last success, next check, failures, shared pauses and MLB fallback. Support independent score windows on one player and poller if reproducing the full desktop workflow.
+- [x] **Calendar and schedules.** `a4d8bde`, `a71b751` and `6f06695` adapt Sportray’s date, coverage and cache policies. The [calendar](ui/SportsCalendar.qml) and [team or favorites schedule](ui/TeamSchedule.qml) support 35-day paging, merged matchups and return to the selected row. Tests cover all eight leagues, adjacent months, local midnight, partial coverage, malformed caches, cancellations and shared throttling.
+- [x] **Details and preferences.** `f4d611c`, `b1d3cf4` and `d3175f4` add validated provider links, team favorites, watches and cached NHL/NBA pregame records and form. The Linux UI suite checks five verified results, protected games, undo and followed-league ordering. `55bb73b` adds provider status for the viewed day and the live slate. Tests simulate a shared host pause and MLB fallback.
+- [ ] Restore Live-only and team filters, final W/L badges, changed-score highlights and keyboard navigation. Preserve spoiler masking.
+- [ ] Support independent score windows on one player and poller.
 
 ### 7D · Restore radio and library shortcuts
 

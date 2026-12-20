@@ -46,6 +46,15 @@ GlassCard {
         y: 11
         spacing: 8
         ActionKey {
+            visible: !!app.agendaOrigin
+            objectName: "backToAgenda"
+            text: "Back to agenda"
+            glyph: "left"
+            ink: app.mint
+            px: 20
+            onClicked: app.backToAgenda()
+        }
+        ActionKey {
             text: "Calendar"
             objectName: "openCalendar"
             px: 20

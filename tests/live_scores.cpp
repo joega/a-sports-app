@@ -510,6 +510,80 @@ class LiveScoreTests : public QObject {
         }
     }
 
+    void detailsAndUndo() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        QVERIFY(!QTest::currentTestFailed());
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        evaluate(engine, R"JS(
+            hockey.isValid = true;
+            hockey.status = "scheduled";
+            hockey.seasonRecords = {away:"4-1-0", home:"5-0-0"};
+            hockey.link = "https:/" + "/www.nhl.com/gamecenter/123";
+            hockeyUpdate();
+            const S = feed.schedule;
+            const id = hockey.awayTeam.id;
+            const d = S.selection(id, 0);
+            const covered = Object.keys(S.table(id).coverage);
+            const games = covered.slice(9, 14).map((dateKey, i) => Object.assign({}, hockey, {
+                id:"nhl:" + i, dateKey, status:"final", timeKnown:true,
+                startTime:dateKey + "T12:00:00", awayScore:i%2 ? 1 : 3, homeScore:2
+            }));
+            S.cache = {[id + "/" + d.start]: {id, updated:feed.nowMs, games, covered,startDate:d.start,endDate:d.end}};
+        )JS");
+        click("heroDetails");
+        QTRY_VERIFY(item("detailLink-source"));
+        QVERIFY(label("detailSeasonRecords").contains("4-1-0"));
+        QVERIFY(label("detailRecentForm").contains("W  L  W  L  W"));
+        capture("pregame");
+        click("detailFavorite-nhl:10");
+        QCOMPARE(label("detailFavorite-nhl:10"), "Favorited");
+        click("undoScoreEdit");
+        QCOMPARE(label("detailFavorite-nhl:10"), "Favorite");
+        click("detailWatch");
+        QCOMPARE(label("detailWatch"), "Watching");
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        QTRY_COMPARE(label("detailWatch"), "Watch game");
+        click("detailProtection");
+        QVERIFY(!item("detailRecentForm") && !item("detailSeasonRecords") && !item("detailWatch") && !item("detailLink-source"));
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+    void providerHealth() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        evaluate(engine, R"JS(
+            feed.publish("mlb", {games:[baseball], errors:[]}, "", "espn");
+            feed.mlbHealth = {espn: {consecutiveFailures:3, lastFailureAtMs:fixtureTime}};
+            feed.publish("mlb", null, "timeout", "espn");
+            feed.cooldowns = {cooldowns:{"api-web.nhle.com":fixtureTime + 95000}};
+        )JS");
+        click("tab1");
+        click("openProviders");
+        QTRY_COMPARE(label("providerState-nhl"), "Shared pause");
+        QVERIFY(label("providerSource-mlb").contains("MLB StatsAPI"));
+        QVERIFY(label("providerFailures-mlb").contains("1"));
+        QVERIFY(label("providerSuccess-mlb").contains("Last"));
+        capture("providers");
+        click("closeSports");
+        click("nextDay");
+        click("openProviders");
+        QVERIFY(item("providerLive"));
+        click("providerLive");
+        QTRY_COMPARE(label("providerState-nhl"), "Shared pause");
+        click("providerViewed");
+        QVERIFY(!label("providerFailures-mlb").contains("1"));
+        QCOMPARE(engine.evaluate("feed.sequence").toInt(), 0);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void dailyTools() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());
@@ -548,6 +622,12 @@ class LiveScoreTests : public QObject {
         click("nextMonth");
         auto next = QDate::currentDate().addMonths(1);
         click("calendar-" + next.toString("yyyyMMdd"));
+        QVERIFY(item("calendarScores"));
+        click("calendarScores");
+        QVERIFY(item("backToAgenda"));
+        click("backToAgenda");
+        QVERIFY(item("calendar-" + next.toString("yyyyMMdd")));
+        click("calendarScores");
         QVERIFY(!item("game-nhl:123"));
         click("today");
         QTRY_VERIFY(item("game-nhl:123"));
@@ -558,6 +638,10 @@ class LiveScoreTests : public QObject {
         }
         click("teams-nba");
         click("favorite-nba:2");
+        click("leagueOrder");
+        click("leagueDown-nba");
+        QCOMPARE(profile.settings()["followedLeagues"].toStringList().first(), "nfl");
+        click("leagueOrder");
         capture("leagues");
         click("closeFollowing");
         QCOMPARE(profile.settings()["enabledLeagues"].toStringList().size(), 8);
@@ -587,6 +671,20 @@ class LiveScoreTests : public QObject {
         QCOMPARE(label("result-nhl:900"), "Final   4 – 3");
         capture("schedule");
         click("scheduleGame-nhl:900");
+        click("backToAgenda");
+        QTRY_COMPARE(label("result-nhl:900"), "Final   4 – 3");
+        click("nextSchedule");
+        QVERIFY(item("scheduleCoverage"));
+        click("scheduleToday");
+        click("scheduleFavorites");
+        QTRY_VERIFY(item("scheduleGame-nhl:123"));
+        capture("favorites-agenda");
+        click("scheduleGame-nhl:123");
+        QTRY_VERIFY(item("heroDetails"));
+        click("backToAgenda");
+        QTRY_VERIFY(item("scheduleGame-nhl:123"));
+        click("closeSports");
+        click("tab1");
         click("game-nhl:123");
         click("hideScore");
         click("tab2");

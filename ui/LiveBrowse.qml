@@ -6,6 +6,15 @@ Item {
         property: "browseLeague"
         value: browser.item?.league ?? ""
     }
+    ActionKey {
+        objectName: "openProviders"
+        x: 32
+        y: stage.height * 0.04
+        framed: true
+        text: "Provider status"
+        px: 20
+        onClicked: app.overlay = "Providers"
+    }
     LabelText {
         anchors.horizontalCenter: parent.horizontalCenter
         y: stage.height * 0.036

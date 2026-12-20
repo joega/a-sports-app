@@ -7,6 +7,7 @@ Rectangle {
     readonly property var dataSource: app.session.catalog
     property string league: "nhl"
     property bool favoritesOnly: false
+    property bool leagueOrder: false
     readonly property var teamIds: {
         const query = search.text.trim().toLowerCase();
         const source = favoritesOnly ? dataSource.favoriteTeams : Object.keys(dataSource.teams);
@@ -50,17 +51,20 @@ Rectangle {
             y: 79
             px: 20
             color: "#d1dfec"
-            text: "Enable scores for each league, then follow all games or pick teams."
+            text: picker.leagueOrder ? "Order followed leagues below favorites and watched games."
+                 : "Enable scores for each league, then follow all games or pick teams."
         }
         Column {
             x: 30
             y: 137
             spacing: 8
             Repeater {
-                model: picker.dataSource.leagues
+                model: !picker.leagueOrder ? picker.dataSource.leagues
+                    : picker.dataSource.followedLeagues.map(id => picker.dataSource.leagues.find(row => row.id === id))
                 Rectangle {
                     id: leagueRow
                     required property var modelData
+                    required property int index
                     readonly property string code: modelData.id
                     readonly property bool included: picker.dataSource.enabledLeagues.includes(code)
                     readonly property bool following: picker.dataSource.followedLeagues.includes(code)
@@ -70,6 +74,28 @@ Rectangle {
                     radius: 13
                     color: selected ? "#247df4d2" : "#13ffffff"
                     border.color: selected ? app.mint : "transparent"
+                    Row {
+                        visible: picker.leagueOrder
+                        anchors.right: parent.right
+                        anchors.rightMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 10
+                        Repeater {
+                            model: [-1, 1]
+                            ActionKey {
+                                required property int modelData
+                                objectName: (modelData < 0 ? "leagueUp-" : "leagueDown-") + leagueRow.code
+                                enabled: leagueRow.index + modelData >= 0
+                                    && leagueRow.index + modelData < picker.dataSource.followedLeagues.length
+                                opacity: enabled ? 1 : 0.35
+                                glyph: "down"
+                                rotation: modelData < 0 ? 180 : 0
+                                framed: true
+                                hint: modelData < 0 ? "Move league up" : "Move league down"
+                                onClicked: picker.dataSource.reorder(leagueRow.code, modelData, true)
+                            }
+                        }
+                    }
                     ActionKey {
                         objectName: "teams-" + leagueRow.code
                         width: 260
@@ -93,6 +119,7 @@ Rectangle {
                         }
                     }
                     ActionKey {
+                        visible: !picker.leagueOrder
                         x: 262
                         width: 124
                         anchors.verticalCenter: parent.verticalCenter
@@ -104,6 +131,7 @@ Rectangle {
                         onClicked: picker.dataSource.setEnabled(leagueRow.code)
                     }
                     ActionKey {
+                        visible: !picker.leagueOrder
                         x: 387
                         width: 164
                         anchors.verticalCenter: parent.verticalCenter
@@ -119,6 +147,16 @@ Rectangle {
                     }
                 }
             }
+        }
+        ActionKey {
+            objectName: "leagueOrder"
+            x: 320
+            y: 785
+            visible: picker.dataSource.followedLeagues.length > 1
+            framed: true
+            text: picker.leagueOrder ? "Done ordering" : "Order leagues"
+            ink: picker.leagueOrder ? app.mint : "white"
+            onClicked: picker.leagueOrder = !picker.leagueOrder
         }
         ActionKey {
             objectName: "teams-2"
