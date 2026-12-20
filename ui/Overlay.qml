@@ -144,6 +144,15 @@ Rectangle {
                 onClicked: app.overlay = "Import"
             }
             ActionKey {
+                visible: app.liveMode && app.overlay === "Settings"
+                objectName: "openShortcuts"
+                width: body.width
+                height: 60
+                framed: true
+                text: "Keyboard shortcuts   ·   F1"
+                onClicked: app.overlay = "Shortcuts"
+            }
+            ActionKey {
                 visible: app.liveMode && !!app.desktopService && app.overlay === "Settings"
                 objectName: "openDiagnostics"
                 width: body.width

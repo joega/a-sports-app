@@ -1,0 +1,69 @@
+import QtQuick
+import QtQuick.Controls.Basic
+
+SportsDialog {
+    id: help
+    objectName: "shortcutHelp"
+    title: "Keyboard shortcuts"
+    panelWidth: app.compact ? 452 : 920
+    panelHeight: app.compact ? 304 : 910
+    readonly property string modifier: Qt.platform.os === "osx" ? "⌘" : "Ctrl+"
+    ListView {
+        id: list
+        anchors.fill: parent
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        activeFocusOnTab: true
+        ScrollBar.vertical: ScrollBar { policy: app.compact ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded }
+        model: [
+            ["Navigation"],
+            ["Ctrl+E", "Switch player size"],
+            ["Ctrl+3 / Ctrl+4", "Radio / Library"],
+            ["Ctrl+K", "Find a station"],
+            ["Ctrl+F", "Search scores, stations or saved items"],
+            ["↓ then ↑ / ↓", "Browse results"],
+            ["Enter", "Choose station or play selection"],
+            ["F", "Favorite station"],
+            ["Radio, Library and compact"],
+            ["P / Space", "Play or pause"],
+            ["M   ·   ← / →", "Mute   ·   Volume ±5%"],
+            ["[ / ]", "Skip 30 seconds"],
+            ["G / R", "Go live / Start or retry radio"],
+            ["Ctrl+R", "Open recording form"],
+            ["Ctrl+B", "Bookmark recording (full view)"],
+            ["C / Ctrl+Shift+C", "Clip radio or playing recording"],
+            ["Clip editor"],
+            ["I / O", "Mark start / end at cursor"],
+            ["← / →", "Move cursor or edge by 50 ms"],
+            ["Shift+← / →", "Move by one second"],
+            ["P", "Preview selection or stop"],
+            ["Esc", "Dismiss panel"]
+        ]
+        delegate: Item {
+            required property var modelData
+            required property int index
+            readonly property bool heading: modelData.length === 1
+            width: list.width - 18
+            height: heading && index ? 44 : Math.max(33, description.implicitHeight + 6)
+            LabelText {
+                width: parent.heading ? parent.width : description.x
+                anchors.bottom: parent.bottom
+                height: 33
+                px: app.compact ? 15 : 20
+                bold: true
+                color: parent.heading ? app.mint : "white"
+                text: parent.modelData[0].replace(/Ctrl\+/g, help.modifier)
+            }
+            LabelText {
+                id: description
+                x: app.compact ? 138 : 300
+                width: parent.width - x
+                height: parent.height
+                wrapMode: Text.Wrap
+                px: app.compact ? 14 : 20
+                color: "#dce5f2"
+                text: parent.modelData[1] || ""
+            }
+        }
+    }
+}

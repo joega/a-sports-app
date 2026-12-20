@@ -178,17 +178,17 @@ TestCase {
         range.setValues(10500, 12500);
         range.first.handle.forceActiveFocus(Qt.TabFocusReason);
         keyClick(Qt.Key_Right);
-        compare(dialog.fromMs, 10600);
+        compare(dialog.fromMs, 10550);
         keyClick(Qt.Key_Right, Qt.ShiftModifier);
-        compare(dialog.fromMs, 11600);
+        compare(dialog.fromMs, 11550);
         keyClick(Qt.Key_Left, Qt.ShiftModifier);
         keyClick(Qt.Key_Tab);
         verify(range.second.handle.activeFocus);
         keyClick(Qt.Key_Left);
-        compare(dialog.toMs, 12400);
+        compare(dialog.toMs, 12450);
         findChild(dialog, "previewClip").clicked();
         compare(dvr.action, "preview");
-        compare(dvr.fields, {fromMs: 10600, toMs: 12400});
+        compare(dvr.fields, {fromMs: 10550, toMs: 12450});
         dvr.previewing = true;
         verify(!range.enabled);
         findChild(dialog, "previewClip").clicked();
@@ -202,12 +202,41 @@ TestCase {
         findChild(dialog, "clipTitle").text = "Goal";
         dialog.save();
         compare(dvr.action, "export");
-        compare(dvr.fields, {fromMs: 10600, toMs: 12400, title: "Goal", path: "/new.opus"});
+        compare(dvr.fields, {fromMs: 10550, toMs: 12450, title: "Goal", path: "/new.opus"});
         dvr.completed("export", false);
         verify(!dialog.exporting);
         dialog.save();
         dvr.completed("export", true);
         compare(dvr.tab, "Clips");
+    }
+    function test_clipPrecision() {
+        const dialog = createTemporaryObject(clipDialog, app);
+        verify(dialog);
+        const zoom = findChild(dialog, "clipZoom");
+        zoom.clicked();
+        compare(dialog.spanMs, 10000);
+        zoom.clicked();
+        compare(dialog.spanMs, 2000);
+        dialog.locate(52345, true);
+        keyClick(Qt.Key_I);
+        compare(dialog.fromMs, 52345);
+        keyClick(Qt.Key_Right, Qt.ShiftModifier);
+        keyClick(Qt.Key_O);
+        compare(dialog.toMs, 53345);
+        findChild(dialog, "previewStart").clicked();
+        compare(dvr.fields, {fromMs: 50345, toMs: 54345});
+        findChild(dialog, "previewEnd").clicked();
+        compare(dvr.fields, {fromMs: 51345, toMs: 55345});
+        findChild(dialog, "clipTitle").forceActiveFocus();
+        keyClick(Qt.Key_I);
+        keyClick(Qt.Key_O);
+        compare(dialog.fromMs, 52345);
+        compare(dialog.toMs, 53345);
+        zoom.clicked();
+        compare(dialog.spanMs, 120000);
+        findChild(dialog, "selectAllClip").clicked();
+        compare(dialog.fromMs, 0);
+        compare(dialog.toMs, 120000);
     }
     function test_edit_data() {
         return ["rename", "bookmark", "locate", "remove", "delete"].map(action => ({tag: action, action}));
@@ -250,6 +279,13 @@ TestCase {
         const page = createTemporaryObject(items, app);
         verify(page);
         compare(page.selectedId, "a");
+        const interruption = findChild(page, "interruptionDetail");
+        verify(interruption.text.includes("gap length unknown"));
+        active.startedAt = "2028-03-01T01:02:30.250Z";
+        saved.endedAt = "2028-03-01T01:00:00.250Z";
+        dvr.recordings = [Object.assign({}, active), Object.assign({}, saved)];
+        verify(interruption.text.includes("about 2:30"));
+        verify(interruption.text.includes("Part 1 partial"));
         findChild(page, "stopRecord").clicked();
         compare(dvr.action, "stopRecord");
         compare(dvr.fields.id, "a");
@@ -257,6 +293,7 @@ TestCase {
         tryVerify(() => !!list.itemAtIndex(1));
         list.itemAtIndex(1).clicked();
         compare(page.selectedId, "b");
+        verify(interruption.text.includes("Part 2 recording"));
         keyClick(Qt.Key_Up);
         compare(page.selectedId, "a");
         keyClick(Qt.Key_Down);

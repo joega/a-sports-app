@@ -360,6 +360,7 @@ ApplicationWindow {
             app.notice = "";
         }
     }
+    PlaybackShortcuts {}
     Shortcut {
         sequence: "Ctrl+N"
         enabled: app.liveMode && !app.overlay && app.scoreWindows.length < 3
@@ -513,7 +514,7 @@ ApplicationWindow {
                       "Import": "ImportDialog.qml", "Record": "RecordDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",
                       "LibraryEdit": "LibraryEdit.qml", "Clip": "ClipDialog.qml", "Following": "Preferences.qml", "Details": "GameDetails.qml",
                       "Schedule": "TeamSchedule.qml", "Calendar": "SportsCalendar.qml",
-                      "Stations": "CompactStations.qml", "Diagnostics": "Diagnostics.qml",
+                      "Shortcuts": "ShortcutHelp.qml", "Stations": "CompactStations.qml", "Diagnostics": "Diagnostics.qml",
                       "Daily": "DailySettings.qml", "Station": "StationEditor.qml", "Playback": "PlaybackOptions.qml"})[app.overlay] || "Overlay.qml"
         }
         ActionKey {

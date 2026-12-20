@@ -33,8 +33,7 @@ Item {
             search.forceActiveFocus();
     }
     Connections {
-        target: app
-        enabled: !directory.pairing
+        target: directory.pairing ? null : app
         function onFocusStationSearch() { directory.focusSearch(); }
     }
     onMatchesChanged: if (list) list.currentIndex = matches.length ? 0 : -1

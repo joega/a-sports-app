@@ -33,6 +33,22 @@ Item {
         list.currentIndex = ids.indexOf(selectedId);
     }
 
+    function playSelection() {
+        if (!selected?.playable || selected.status === "recording" || dvr.busy)
+            return;
+        if (selected.id === dvr.savedId)
+            app.session.player.togglePlayback();
+        else
+            dvr.send("playSaved", {id: selected.id, kind});
+    }
+    Shortcut {
+        sequence: "Ctrl+F"
+        enabled: page.visible && !app.overlay && !page.schedules
+        onActivated: {
+            search.forceActiveFocus();
+            search.selectAll();
+        }
+    }
     Connections {
         target: page.dvr
         ignoreUnknownSignals: true
@@ -96,6 +112,8 @@ Item {
         rightPadding: 48
         font.family: app.typeface
         font.pixelSize: 20
+        Keys.onDownPressed: if (list.count) list.forceActiveFocus()
+        onAccepted: page.playSelection()
         placeholderText: "Search " + page.dvr.tab.toLowerCase()
         placeholderTextColor: "#c4d5e2"
         color: "white"
@@ -161,11 +179,17 @@ Item {
         model: page.ids
         boundsBehavior: Flickable.StopAtBounds
         activeFocusOnTab: true
+        Keys.onReturnPressed: page.playSelection()
+        Keys.onEnterPressed: page.playSelection()
         Keys.onDownPressed: {
             incrementCurrentIndex();
             page.selectedId = page.ids[currentIndex];
         }
         Keys.onUpPressed: {
+            if (currentIndex <= 0) {
+                search.forceActiveFocus();
+                return;
+            }
             decrementCurrentIndex();
             page.selectedId = page.ids[currentIndex];
         }

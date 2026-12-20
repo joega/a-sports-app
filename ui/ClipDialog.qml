@@ -95,6 +95,12 @@ SportsDialog {
         event.accepted = true;
         return (event.key === Qt.Key_Right ? 1 : -1) * (event.modifiers & Qt.ShiftModifier ? 1000 : 50);
     }
+    Shortcut {
+        sequence: "Ctrl+P"
+        autoRepeat: false
+        enabled: editor.editable && !["clipTitle", "clipPath"].includes(app.activeFocusItem?.objectName)
+        onActivated: editor.togglePreview()
+    }
     Keys.onPressed: event => {
         if (!editable || event.modifiers !== Qt.NoModifier || event.isAutoRepeat
                 || ["clipTitle", "clipPath"].includes(app.activeFocusItem?.objectName))
