@@ -189,6 +189,14 @@ def run(app, executable, mp3, root):
     cli("activate", token, fail=True)
     profile.write_bytes(originals[profile])
     cli("activate", token)
+    # A second import now sees the same material in both the active copy and
+    # the old widget. Deduplicate by identity even though audio paths changed.
+    repeat = cli("preview")
+    assert repeat["active"] == token and repeat["token"] != token
+    for key in ("teams", "favorites", "stations", "watches", "recordings", "clips", "bookmarks", "schedules"):
+        assert repeat[key] == report[key], (key, repeat[key], report[key])
+    cli("stage", repeat["token"])
+    cli("verify", repeat["token"])
     assert cli("preview")["active"] == token
     with helper(executable, target / "dvr") as player:
         assert player.library["activeCount"] == 0

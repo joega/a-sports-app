@@ -9,6 +9,7 @@ SportsDialog {
     panelHeight: 900
     readonly property var migration: app.migration
     readonly property var report: migration.report
+    readonly property var details: (report.conflicts || []).concat(report.warnings || [])
     readonly property bool staged: report.staged === true
     readonly property bool working: app.dvr.working || app.session.player.canStop
     readonly property string sports: migration.sports || "desktop"
@@ -179,15 +180,17 @@ SportsDialog {
             Winner { kind: "sports" }
             Winner { kind: "radio" }
             Repeater {
-                model: (dialog.report.conflicts || []).concat(dialog.report.warnings || [])
                 // Limit delegate creation for large missing libraries.
-                // The command-line report retains the complete list.
-                .slice(0, 100)
+                model: dialog.details.slice(0, 100)
                 Note {
                     required property string modelData
                     color: "#ffccaa"
                     text: "•  " + modelData
                 }
+            }
+            Note {
+                visible: dialog.details.length > 100
+                text: "Showing 100 of " + dialog.details.length + " entries. Run the command-line preview for the full list."
             }
         }
     }
