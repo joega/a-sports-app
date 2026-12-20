@@ -1,6 +1,7 @@
 #include "audio.h"
 #include "backend.h"
 #include "profile.h"
+#include "stations.h"
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QTcpServer>
@@ -45,6 +46,136 @@ class LiveAudioTests : public QObject {
             QTest::qWait(500);
             QVERIFY(window->grabWindow().save(QDir(dir).filePath(name + ".png")));
         }
+    }
+
+    void radioControls(Audio &audio, Profile &profile, QObject *session, const QString &base,
+                       const int &original, const int &edited) {
+        auto *store = window->property("stationStore").value<Stations *>();
+        QVERIFY(store);
+        auto *list = item("stationsList");
+        QVERIFY(list);
+        auto count = [list] { return list->property("count").toInt(); };
+        auto enter = [this](const QString &field, const QString &text) {
+            auto *input = item(field);
+            QVERIFY2(input && input->setProperty("text", text), qPrintable(field));
+            QCoreApplication::processEvents();
+        };
+        auto favorites = [&] { return profile.settings()["favoriteStations"].toStringList(); };
+        QCOMPARE(count(), 37);
+        capture("directory");
+        click("filterSports");
+        QCOMPARE(count(), 24);
+        click("filterNews");
+        QCOMPARE(count(), 13);
+        enter("searchStations", "  wBuR  ");
+        QTRY_COMPARE(count(), 1);
+        click("heart-wbur");
+        QVERIFY(favorites().contains("wbur"));
+        click("filter");
+        QCOMPARE(count(), 1);
+        click("heart-wbur");
+        QCOMPARE(count(), 0);
+        QVERIFY(!favorites().contains("wbur"));
+        enter("searchStations", {});
+        click("filterCustom");
+        QCOMPARE(count(), 0);
+        click("addStation");
+        enter("customName", "Community Radio");
+        enter("customCity", "Portland");
+        enter("customUrl", "file:///not-a-stream");
+        click("saveStation");
+        QVERIFY(item("customUrl"));
+        QVERIFY(!store->error().isEmpty());
+        QCOMPARE(count(), 0);
+        enter("customUrl", base + "/weei");
+        click("saveStation");
+        QTRY_COMPARE(count(), 1);
+        const auto id = store->entries().last().toMap()["id"].toString();
+        QVERIFY(id.startsWith("custom-"));
+        QVERIFY(favorites().contains(id));
+        QVERIFY(!store->entries().last().toMap().contains("url"));
+        QCOMPARE(Stations(profile.directory()).url(id), base + "/weei");
+        QCOMPARE(original + edited, 0);
+
+        click("filter");
+        enter("searchStations", "portland");
+        QCOMPARE(count(), 1);
+        click("searchStations");
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY_WITH_TIMEOUT(audio.playing() && audio.durationMs() > 38000, 10000);
+        QCOMPARE(audio.stationId(), id);
+        QCOMPARE(original, 1);
+        QCOMPARE(profile.settings()["stationId"].toString(), id);
+        click("liveButton");
+        QTRY_COMPARE(label("programTitle"), "Community Sports");
+        click("play");
+        QTRY_COMPARE(audio.state(), "paused");
+        click("rewind");
+        QTRY_VERIFY(audio.durationMs() - audio.positionMs() >= 30000);
+        QVERIFY(label("programTitle") != "Community Sports");
+        const int cursor = audio.positionMs();
+        click("playbackOptions");
+        for (int minutes : {5, 15, 30}) {
+            click("rewindMinutes" + QString::number(minutes));
+            QTRY_COMPARE(audio.rewindMinutes(), minutes);
+            QCOMPARE(profile.settings()["rewindMinutes"].toInt(), minutes);
+            QCOMPARE(audio.positionMs(), cursor);
+            QCOMPARE(audio.state(), "paused");
+        }
+        click("closeSports");
+        click("liveButton");
+        QTRY_VERIFY(audio.playing());
+        click("playbackOptions");
+        click("rewindMinutes0");
+        QTRY_COMPARE(audio.rewindMinutes(), 0);
+        click("closeSports");
+        QTRY_VERIFY(audio.playing() && !item("waveform"));
+        click("play");
+        QTRY_VERIFY(audio.state() == "paused" && audio.durationMs() > 0 && item("waveform"));
+        click("liveButton");
+        QTRY_VERIFY(audio.playing() && audio.durationMs() == 0);
+        QCOMPARE(original, 1);
+
+        click("edit-" + id);
+        QCOMPARE(label("customName"), "Community Radio");
+        QCOMPARE(label("customUrl"), base + "/weei");
+        enter("customName", "Portland Radio");
+        enter("customUrl", base + "/wbz");
+        click("saveStation");
+        QCOMPARE(Stations(profile.directory()).url(id), base + "/wbz");
+        QCOMPARE(edited, 0); // Saving an edit leaves the existing stream alone.
+        click("station-" + id);
+        QTRY_VERIFY(audio.playing() && edited == 1);
+        QCOMPARE(audio.stationId(), id);
+
+        click("playbackOptions");
+        click("sleep15");
+        QCOMPARE(session->property("sleepDuration").toInt(), 15);
+        QVERIFY(session->property("sleepUntil").toDouble() > QDateTime::currentMSecsSinceEpoch());
+        click("sleep0");
+        QCOMPARE(session->property("sleepUntil").toDouble(), 0.);
+        click("sleep30");
+        capture("listening");
+        click("closeSports");
+        QVERIFY(label("playbackOptions").startsWith("Sleep at"));
+        // Advance only the deadline. The real timer must stop the same helper.
+        QVERIFY(session->setProperty("sleepUntil", double(QDateTime::currentMSecsSinceEpoch() - 1)));
+        QTRY_COMPARE(audio.state(), "idle");
+        QCOMPARE(session->property("sleepDuration").toInt(), 0);
+        QVERIFY(window->isVisible());
+        click("play");
+        QTRY_VERIFY(audio.playing() && edited == 2);
+        click("edit-" + id);
+        click("deleteStation");
+        QCOMPARE(label("deleteStation"), "Confirm removal");
+        QVERIFY(audio.playing());
+        click("deleteStation");
+        QTRY_COMPARE(audio.state(), "idle");
+        QCOMPARE(count(), 0);
+        QVERIFY(!favorites().contains(id));
+        QCOMPARE(profile.settings()["stationId"].toString(), "weei-fm");
+        QCOMPARE(Stations(profile.directory()).entries().size(), 37);
+        QCOMPARE(original, 1);
     }
 
     void gameNight(const QString &league, QQmlApplicationEngine &engine, Audio &audio,
@@ -230,12 +361,15 @@ class LiveAudioTests : public QObject {
     }
     void liveSession_data() {
         QTest::addColumn<QString>("league");
-        QTest::newRow("radio") << QString();
-        QTest::newRow("hockey") << QString("nhl");
-        QTest::newRow("baseball") << QString("mlb");
+        QTest::addColumn<bool>("controls");
+        QTest::newRow("radio") << QString() << false;
+        QTest::newRow("controls") << QString() << true;
+        QTest::newRow("hockey") << QString("nhl") << false;
+        QTest::newRow("baseball") << QString("mlb") << false;
     }
     void liveSession() {
         QFETCH(QString, league);
+        QFETCH(bool, controls);
         warnings.clear();
         const auto helper = qEnvironmentVariable("SPORTS_TEST_HELPER");
         QVERIFY2(QFile::exists(helper), qPrintable(helper));
@@ -274,9 +408,13 @@ class LiveAudioTests : public QObject {
                 first = socket;
                 // Seed 40 seconds of history quickly, then keep the live edge
                 // moving at roughly the fixture's 80 kbps encoding rate.
-                socket->write(
-                    "HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nConnection: close\r\n\r\n");
+                socket->write("HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nConnection: close\r\n");
+                if (controls)
+                    socket->write("icy-metaint: 400000\r\n");
+                socket->write("\r\n");
                 socket->write(track.constData(), 400000);
+                if (controls)
+                    socket->write(QByteArray("\x02StreamTitle='Community Sports';").leftJustified(33, '\0'));
                 auto *timer = new QTimer(socket);
                 connect(timer, &QTimer::timeout, socket, [&, socket, offset = 400000]() mutable {
                     if (socket->state() != QAbstractSocket::ConnectedState)
@@ -319,8 +457,11 @@ class LiveAudioTests : public QObject {
         QVERIFY(!item("record"));
         QVERIFY(!item("waveform"));
         QCOMPARE(weei + wbz, 0);
-        if (!league.isEmpty()) {
-            gameNight(league, engine, audio, profile, first, outage, league == "nhl" ? wbz : weei);
+        if (controls || !league.isEmpty()) {
+            if (controls)
+                radioControls(audio, profile, session, QString::fromLatin1(base), weei, wbz);
+            else
+                gameNight(league, engine, audio, profile, first, outage, league == "nhl" ? wbz : weei);
             window->close();
             QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
             return;
