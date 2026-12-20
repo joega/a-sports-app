@@ -38,6 +38,7 @@ type dvrFields struct {
 	SavedID    string           `json:"savedId,omitempty"`
 	SavedType  string           `json:"savedType,omitempty"`
 	Speed      float64          `json:"speed,omitempty"`
+	PreviewMs  int64            `json:"previewMs,omitempty"`
 	Previewing bool             `json:"previewing,omitempty"`
 }
 type dvrSession struct {
@@ -84,7 +85,8 @@ func (d *dvrSession) close() {
 
 func (d *dvrSession) snapshot(id uint64, err error) reply {
 	s := d.radio.snapshot(id, err)
-	s.dvrFields = &dvrFields{Result: d.result, Previewing: d.preview.Head().Length > 0}
+	preview := d.preview.Head()
+	s.dvrFields = &dvrFields{Result: d.result, Previewing: preview.Length > 0, PreviewMs: preview.Frame * 1000 / Rate}
 	d.result = nil
 	if d.changed {
 		d.changed = false

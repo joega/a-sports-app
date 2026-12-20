@@ -290,6 +290,14 @@ ApplicationWindow {
             app.notify(text, id, day);
         });
     }
+    signal focusStationSearch()
+    function openStationSearch() {
+        if (compact)
+            overlay = "Stations";
+        else
+            navigate(3);
+        Qt.callLater(function() { app.focusStationSearch(); });
+    }
     function navigate(to) {
         agendaOrigin = null;
         pendingMatch = null;
@@ -381,7 +389,17 @@ ApplicationWindow {
     Shortcut {
         sequence: "Ctrl+3"
         enabled: !app.overlay
-        onActivated: app.navigate(3)
+        onActivated: app.liveMode && app.compact ? app.openStationSearch() : app.navigate(3)
+    }
+    Shortcut {
+        sequence: "Ctrl+F"
+        enabled: app.liveMode && (app.compact || app.page === 3) && !app.overlay
+        onActivated: app.openStationSearch()
+    }
+    Shortcut {
+        sequence: "Ctrl+K"
+        enabled: app.liveMode && !app.overlay
+        onActivated: app.openStationSearch()
     }
     Shortcut {
         sequence: "Ctrl+Q"
@@ -495,6 +513,7 @@ ApplicationWindow {
                       "Import": "ImportDialog.qml", "Record": "RecordDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",
                       "LibraryEdit": "LibraryEdit.qml", "Clip": "ClipDialog.qml", "Following": "Preferences.qml", "Details": "GameDetails.qml",
                       "Schedule": "TeamSchedule.qml", "Calendar": "SportsCalendar.qml",
+                      "Stations": "CompactStations.qml", "Diagnostics": "Diagnostics.qml",
                       "Daily": "DailySettings.qml", "Station": "StationEditor.qml", "Playback": "PlaybackOptions.qml"})[app.overlay] || "Overlay.qml"
         }
         ActionKey {

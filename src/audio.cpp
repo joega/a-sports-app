@@ -89,6 +89,7 @@ void Audio::fail(const QString &message) {
     title.clear();
     saved.clear();
     kind.clear();
+    auditionMs = 0;
     audition = false;
     catalog.clear();
     emit libraryChanged();
@@ -274,6 +275,7 @@ void Audio::accept(const QJsonObject &frame) {
         saved = frame["savedId"].toString();
         kind = frame["savedType"].toString();
         playbackRate = frame["speed"].toDouble(1);
+        auditionMs = frame["previewMs"].toInt();
         audition = frame["previewing"].toBool();
         if (!saved.isEmpty() && (!recorder || !station.isEmpty() ||
             (kind != "recording" && kind != "clip") || playbackRate < 0.75 || playbackRate > 2))

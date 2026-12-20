@@ -3,7 +3,35 @@ import QtQuick
 SportsDialog {
     title: "Listening options"
     panelWidth: 770
-    panelHeight: 518
+    panelHeight: 755
+    component Minutes: Row {
+        id: control
+        required property string name
+        required property string caption
+        required property int limit
+        required property int initial
+        required property string action
+        signal apply(int minutes)
+        spacing: 16
+        RecordField {
+            id: field
+            width: 470
+            fieldName: control.name
+            caption: control.caption + " in minutes (1–" + control.limit + ")"
+            placeholder: "Whole minutes"
+            text: control.initial ? String(control.initial) : ""
+        }
+        ActionKey {
+            objectName: "apply" + control.name
+            anchors.bottom: parent.bottom
+            width: 184
+            framed: true
+            text: control.action
+            enabled: /^[0-9]{1,3}$/.test(field.text) && Number(field.text) >= 1 && Number(field.text) <= control.limit
+            opacity: enabled ? 1 : 0.48
+            onClicked: control.apply(Number(field.text))
+        }
+    }
     Column {
         width: parent.width
         spacing: 20
@@ -48,10 +76,30 @@ SportsDialog {
                 }
             }
         }
+        Minutes {
+            name: "CustomSleep"
+            caption: "Custom timer"
+            limit: 240
+            initial: app.session.sleepDuration
+            action: "Set timer"
+            onApply: minutes => app.session.setSleep(minutes)
+        }
         LabelText {
             color: "#c4d5e2"
             px: 20
             text: app.session.sleepUntil ? "Playback stops at " + Qt.formatTime(new Date(app.session.sleepUntil), "h:mm AP") : "The timer stops playback without closing the app."
+        }
+        Rectangle { width: parent.width; height: 1; color: "#4affffff" }
+        Minutes {
+            name: "DefaultRecording"
+            caption: "Default recording duration"
+            limit: 720
+            initial: app.dvr.recordMinutes
+            action: "Save default"
+            onApply: minutes => {
+                if (app.session.save({recordMinutes: minutes}))
+                    app.notify("Default recording duration saved.");
+            }
         }
     }
 }

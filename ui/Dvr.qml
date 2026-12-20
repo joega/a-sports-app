@@ -33,6 +33,9 @@ QtObject {
     property string tab: "Recordings"
     property var draft: ({})
     property var preview: ({})
+    property int frozenPlayheadMs: 0
+    property string originalId: ""
+    signal originalOpened(string id)
     property var cut: ({})
     property var editState: ({})
     signal libraryOpened()
@@ -53,11 +56,13 @@ QtObject {
         owner.navigate(4);
         libraryOpened();
     }
+    readonly property int recordMinutes: owner.profile?.settings.recordMinutes ?? 60
     function openRecord(mode, stationId, gameId) {
         const catalog = owner.session.catalog;
         const game = catalog.games[gameId];
         const start = new Date(game?.start > Date.now() ? game.start : Date.now() + (game ? 60000 : 300000));
-        const end = new Date(start.getTime() + (game ? 180 : 60) * 60000);
+        const duration = game ? 180 : recordMinutes;
+        const end = new Date(start.getTime() + duration * 60000);
         const zone = state.localTimezone || "UTC";
         const stamp = date => zone === "UTC" ? date.toISOString().slice(11, 16) : Qt.formatTime(date, "HH:mm");
         const station = stationId || owner.session.radio.recommendedStation(gameId) || owner.session.stationId;
@@ -66,7 +71,7 @@ QtObject {
         problem = "";
         draft = {mode, stationId: station, gameId, originalStartMs: game?.start || 0,
             label: game ? [game.a, game.b].map(id => catalog.teams[id]?.name || id).join(" at ") : "",
-            durationMinutes: game ? 180 : 60, timezone: zone,
+            durationMinutes: duration, timezone: zone,
             date: zone === "UTC" ? start.toISOString().slice(0, 10) : Qt.formatDate(start, "yyyy-MM-dd"),
             startTime: stamp(start), endTime: stamp(end),
             weekdays: [zone === "UTC" ? start.getUTCDay() : start.getDay()],
@@ -87,9 +92,22 @@ QtObject {
         editState = {action, kind, row};
         owner.overlay = "LibraryEdit";
     }
+    function canPlayOriginal(row) {
+        const source = recordings.find(r => r.id === row.sourceRecordingId);
+        return !!source?.playable && source.status !== "recording" && row.sourceStart >= 0
+            && row.sourceStart < source.durationSeconds;
+    }
+    function playOriginal(row) {
+        if (canPlayOriginal(row) && send("playSaved", {id: row.sourceRecordingId, kind: "recording",
+                positionMs: Math.round(row.sourceStart * 1000)}))
+            originalId = row.sourceRecordingId;
+    }
     function openClip(kind, id) {
+        if (busy)
+            return;
         const row = recordings.find(r => r.id === id);
         const playhead = savedId === id && saved ? owner.session.player.positionMs : (row?.resumePosition || 0) * 1000;
+        frozenPlayheadMs = Math.round(playhead);
         send("freeze", {kind, id, stationName: owner.session.station.name, positionMs: Math.max(0, Math.round(playhead) - 30000)});
     }
     function choosePath(purpose, initialPath) {
@@ -138,7 +156,9 @@ QtObject {
         } else if (result.preview) {
             preview = result.preview;
         } else if (result.cut) {
-            cut = result.cut;
+            const offset = frozenPlayheadMs - Math.round(result.cut.sourceStart * 1000);
+            cut = Object.assign({}, result.cut, {playheadMs: result.cut.kind === "live"
+                ? result.cut.durationMs : Math.max(0, Math.min(result.cut.durationMs, offset))});
             if (owner.compact)
                 owner.switchSize();
             owner.overlay = "Clip";
@@ -146,6 +166,11 @@ QtObject {
             owner.session.radio.linkedKey = "";
         } else if (action === "reveal" && !owner.desktopService?.reveal(result.path)) {
             problem = "Could not open the containing folder.";
+        }
+        if (action === "playSaved" && originalId) {
+            if (!result.error)
+                originalOpened(originalId);
+            originalId = "";
         }
         completed(action, !result.error);
     }

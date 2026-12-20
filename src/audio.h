@@ -19,6 +19,7 @@ class Audio final : public QObject {
     Q_PROPERTY(QString savedId READ savedId NOTIFY stateChanged)
     Q_PROPERTY(QString savedType READ savedType NOTIFY stateChanged)
     Q_PROPERTY(double speed READ speed NOTIFY stateChanged)
+    Q_PROPERTY(int previewMs READ previewMs NOTIFY stateChanged)
     Q_PROPERTY(bool previewing READ previewing NOTIFY stateChanged)
     Q_PROPERTY(bool playing READ playing NOTIFY stateChanged)
     Q_PROPERTY(int positionMs READ positionMs NOTIFY stateChanged)
@@ -40,6 +41,7 @@ class Audio final : public QObject {
     QString savedId() const { return saved; }
     QString savedType() const { return kind; }
     double speed() const { return playbackRate; }
+    int previewMs() const { return auditionMs; }
     bool previewing() const { return audition; }
     Q_INVOKABLE bool libraryCommand(const QString &action, const QVariantMap &fields);
     bool playing() const { return active; }
@@ -85,6 +87,7 @@ class Audio final : public QObject {
     QVariantMap catalog;
     QString saved, kind;
     double playbackRate = 1;
+    int auditionMs = 0;
     bool audition = false;
     bool recorder = false;
     int normalTimeout = 0;

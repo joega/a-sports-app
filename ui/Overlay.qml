@@ -143,6 +143,15 @@ Rectangle {
                 text: "Import from Sportray and Yakker  ›"
                 onClicked: app.overlay = "Import"
             }
+            ActionKey {
+                visible: app.liveMode && !!app.desktopService && app.overlay === "Settings"
+                objectName: "openDiagnostics"
+                width: body.width
+                height: 60
+                framed: true
+                text: "Diagnostics  ›"
+                onClicked: app.overlay = "Diagnostics"
+            }
             LabelText {
                 visible: !overlayLayer.pairing
                 text: app.liveMode ? "Live scores  ·  Radio" : app.sampleMode ? "Local audio  ·  Scores and stations are examples." : "Offline preview  ·  Scores and audio are simulated."

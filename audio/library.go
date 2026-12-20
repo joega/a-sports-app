@@ -111,10 +111,10 @@ func (d *dvrSession) cut(c libraryRequest) error {
 		return nil
 	}
 	a := d.frozen
-	from, to := c.FromMs*Rate/1000, c.ToMs*Rate/1000
-	if a == nil || c.FromMs < 0 || c.ToMs > 120000 || from >= to || to > a.Frames() {
+	if a == nil || c.FromMs < 0 || c.FromMs >= c.ToMs || c.ToMs > 120000 || c.ToMs*Rate/1000 > a.Frames() {
 		return errors.New("Choose a range within the frozen audio.")
 	}
+	from, to := c.FromMs*Rate/1000, c.ToMs*Rate/1000
 	if c.Action == "preview" {
 		if err := d.preview.Preview(a, from, to); err != nil {
 			return err
@@ -209,19 +209,11 @@ func (d *dvrSession) freeze(c libraryRequest) error {
 	if err != nil {
 		return err
 	}
-	peaks := make([]float64, peakCount)
-	var sample int64
-	err = a.Walk(context.Background(), 0, a.Frames(), func(pcm []int16) {
-		for _, v := range pcm {
-			i := min(peakCount-1, sample*peakCount/(a.Frames()*2))
-			peaks[i] = max(peaks[i], math.Abs(float64(v))/32768)
-			sample++
-		}
-	})
+	peaks, detail, err := a.ClipPeaks(context.Background())
 	if err != nil {
 		return err
 	}
 	d.frozen, d.clip = a, source
-	d.result.Cut = map[string]any{"durationMs": a.Frames() * 1000 / Rate, "peaks": peaks, "sourceStart": source.SourceStart, "sourceTitle": source.SourceTitle, "kind": c.Kind, "id": c.ID}
+	d.result.Cut = map[string]any{"durationMs": a.Frames() * 1000 / Rate, "peaks": peaks, "detail": detail, "sourceStart": source.SourceStart, "sourceTitle": source.SourceTitle, "kind": c.Kind, "id": c.ID}
 	return nil
 }

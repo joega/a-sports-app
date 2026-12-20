@@ -37,6 +37,14 @@ Item {
         target: page.dvr
         ignoreUnknownSignals: true
         function onTabChanged() { search.clear(); }
+        function onOriginalOpened(id) {
+            page.dvr.tab = "Recordings";
+            search.clear();
+            page.selectedId = id;
+            list.currentIndex = page.ids.indexOf(id);
+            list.positionViewAtIndex(list.currentIndex, ListView.Contain);
+            list.forceActiveFocus();
+        }
         function onLibraryOpened() {
             search.clear();
             page.selectedId = page.ids[0] || "";
