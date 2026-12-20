@@ -228,7 +228,8 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 
 **Phase 8** · Follow the [city and venue artwork sprint](docs/artwork/venue-sprint.md). Start with the largest markets in the station directory. Keep skyline releases independent of venue production.
 
-- [ ] **8A** · Compare New York and Yankee Stadium with Boston and Fenway inside the real windows. Establish the catalog, matching rules and crops.
+- [x] **8A · New York pilot** · Compared two Manhattan and two Yankee Stadium candidates in Qt with Boston and Fenway. Chose the Brooklyn Bridge view and the wider frieze for compact legibility. `ca53bd5` matches station cities, venue names and verified MLB IDs. The first two skylines cover 8 of 37 stations.
+- [ ] **8A · Chicago repeat** · Verify the river skyline and two United Center surfaces in the same layouts. `8076235` distinguishes the NHL and NBA configurations.
 - [ ] **8B** · Ship New York, Los Angeles, Chicago and London skylines. With Boston, 16 of 37 bundled stations will have city art.
 - [ ] **8C** · Review five venue views across all five sports, including separate United Center ice and hardwood. Test fallback behavior for all eight leagues.
 - [ ] **8D** · Check compact framing, performance, packaging and offline operation. Publish the review sheet and coverage counts before moving to [batches 2–5](docs/artwork/venue-sprint.md#city-batches).
