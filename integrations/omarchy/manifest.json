@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.joega.asportsapp",
+  "name": "A Sports App",
+  "version": "0.1.0",
+  "author": "Joe Gaetano",
+  "license": "MIT",
+  "description": "Show A Sports App and control live radio through MPRIS.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "A Sports App",
+    "category": "Media",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
