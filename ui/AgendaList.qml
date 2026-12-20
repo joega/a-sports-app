@@ -1,0 +1,152 @@
+import QtQuick
+import QtQuick.Controls.Basic
+import "../scores/model/DateModel.js" as Dates
+
+ListView {
+    id: list
+    required property var games
+    required property var context
+    property string team: ""
+    property bool singleDay: false
+    property var restore: null
+    readonly property var catalog: app.session.catalog
+    readonly property int stride: 86
+
+    // Keep the selected game at the same screen position even if a refresh
+    // has inserted another game before it or the window has been resized.
+    function restoreRow() {
+        if (!restore)
+            return;
+        const index = games.findIndex(g => g.id === restore.gameId);
+        if (index < 0)
+            return;
+        currentIndex = index;
+        positionViewAtIndex(index, ListView.Contain);
+        contentY = originY + Math.max(0, Math.min(contentHeight - height,
+            index * stride - restore.offset));
+        restore = null;
+        currentItem?.forceActiveFocus(Qt.TabFocusReason);
+    }
+    onGamesChanged: Qt.callLater(restoreRow)
+    onRestoreChanged: Qt.callLater(restoreRow)
+    function open(index) {
+        const game = games[index];
+        if (!game || app.session.radio.standingsHidden(game.id.split(":")[0]))
+            return;
+        app.openAgendaGame(game, Object.assign({}, context, {
+            gameId: game.id, offset: index * stride - (contentY - originY)
+        }));
+    }
+    function focusRow(index) {
+        currentIndex = Math.max(0, Math.min(count - 1, index));
+        positionViewAtIndex(currentIndex, ListView.Contain);
+        currentItem?.forceActiveFocus(Qt.TabFocusReason);
+    }
+
+    model: games
+    clip: true
+    spacing: 6
+    boundsBehavior: Flickable.StopAtBounds
+    ScrollBar.vertical: ScrollBar {}
+    delegate: ActionKey {
+        id: row
+        required property var modelData
+        required property int index
+        readonly property var game: modelData
+        readonly property bool away: game.awayTeam.id === list.team
+        readonly property var opponent: away ? game.homeTeam : game.awayTeam
+        readonly property bool live: ["live", "intermission"].includes(game.status)
+        readonly property string league: list.catalog.leagueName(game.id.split(":")[0])
+        readonly property string result: {
+            if ((live || game.status === "final") && Number.isFinite(game.awayScore) && Number.isFinite(game.homeScore)) {
+                const reverse = list.team && !away;
+                return (live ? qsTr("Live") : qsTr("Final")) + "   " +
+                    (reverse ? game.homeScore + " – " + game.awayScore : game.awayScore + " – " + game.homeScore);
+            }
+            if (game.status === "scheduled")
+                return game.timeKnown && game.startTime ? Qt.formatTime(new Date(game.startTime), "h:mm AP") : qsTr("Time TBD");
+            return game.statusDetail || game.status || qsTr("Pending");
+        }
+        function name(side) {
+            return list.catalog.teams[side.id]?.name || side.name || side.abbreviation || side.id;
+        }
+        objectName: "scheduleGame-" + game.id
+        width: list.width - 14
+        height: list.stride - list.spacing
+        fill: activeFocus ? "#287df4d2" : index % 2 ? "#0affffff" : "#14ffffff"
+        hint: [Dates.shortDateLabel(game.dateKey), league, name(game.awayTeam), qsTr("at"), name(game.homeTeam), result].join(" ")
+        onClicked: list.open(index)
+        Keys.onUpPressed: list.focusRow(index - 1)
+        Keys.onDownPressed: list.focusRow(index + 1)
+        Keys.onPressed: event => {
+            if (event.key === Qt.Key_Home || event.key === Qt.Key_End) {
+                list.focusRow(event.key === Qt.Key_Home ? 0 : list.count - 1);
+                event.accepted = true;
+            }
+        }
+        Keys.onReturnPressed: list.open(index)
+        Keys.onEnterPressed: list.open(index)
+        LabelText {
+            x: 18
+            height: parent.height
+            width: list.singleDay ? 83 : 140
+            text: list.singleDay ? row.league : Dates.shortDateLabel(row.game.dateKey)
+            color: "#ccdeef"
+            px: list.singleDay ? 17 : 20
+            bold: true
+        }
+        Item {
+            x: list.singleDay ? 106 : 169
+            width: resultLabel.x - x - 10
+            height: parent.height
+            Repeater {
+                model: list.team ? [row.opponent] : [row.game.awayTeam, row.game.homeTeam]
+                Item {
+                    id: side
+                    required property int index
+                    required property var modelData
+                    width: parent.width
+                    height: list.team ? parent.height : 36
+                    y: list.team ? 0 : 4 + index * height
+                    TeamMark {
+                        teamId: side.modelData.id
+                        abbreviation: side.modelData.abbreviation || ""
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: list.team ? 48 : 33
+                        height: width
+                    }
+                    LabelText {
+                        x: list.team ? 65 : 43
+                        width: parent.width - x
+                        height: parent.height
+                        text: (list.team ? row.away ? qsTr("at ") : qsTr("vs ") : "") + row.name(side.modelData)
+                        px: list.team ? 23 : 20
+                        bold: list.catalog.favoriteTeams.includes(side.modelData.id)
+                    }
+                }
+            }
+        }
+        LabelText {
+            id: resultLabel
+            objectName: "result-" + row.game.id
+            anchors.right: parent.right
+            anchors.rightMargin: 38
+            horizontalAlignment: Text.AlignRight
+            height: parent.height
+            width: list.singleDay ? 163 : 220
+            text: row.result
+            color: row.live ? app.mint : "white"
+            px: list.singleDay ? 19 : 22
+            bold: true
+        }
+        Glyph {
+            name: "right"
+            ink: "#a5bfd7"
+            width: 19
+            height: width
+            anchors.right: parent.right
+            anchors.rightMargin: 10
+            anchors.verticalCenter: parent.verticalCenter
+        }
+    }
+}
