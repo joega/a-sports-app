@@ -1,0 +1,100 @@
+import QtQuick
+import "Fixtures.js" as Data
+
+Item {
+    id: desktop
+    readonly property real pad: 29
+    Row {
+        x: 30
+        y: 18
+        spacing: 24
+        ActionKey {
+            glyph: "panel"
+            framed: true
+            width: 58
+            height: 50
+            hint: "Choose a scene"
+            objectName: "scenes"
+            onClicked: app.overlay = "Scenes"
+        }
+        LabelText {
+            text: "A Sports App"
+            px: 28
+            bold: true
+            height: 50
+            shadow: true
+        }
+    }
+    Row {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenterOffset: 28
+        spacing: 18
+        Repeater {
+            model: ["Following", "Scores", "Standings", "Radio", "Library"]
+            ActionKey {
+                required property string modelData
+                required property int index
+                objectName: "tab" + index
+                y: 10
+                height: 60
+                width: implicitWidth + 24
+                text: modelData
+                px: 25
+                onClicked: app.navigate(index)
+                Rectangle {
+                    visible: app.page === parent.index
+                    width: parent.width - 8
+                    height: 4
+                    radius: 2
+                    color: "white"
+                    anchors.bottom: parent.bottom
+                    anchors.horizontalCenter: parent.horizontalCenter
+                }
+            }
+        }
+    }
+    Row {
+        anchors.right: parent.right
+        anchors.rightMargin: 30
+        y: 18
+        spacing: 14
+        ActionKey {
+            glyph: "refresh"
+            width: 56
+            height: 50
+            framed: true
+            hint: "Switch sample matchup"
+            onClicked: app.chooseGame(app.hockey ? 0 : 3)
+        }
+        ActionKey {
+            glyph: "settings"
+            width: 56
+            height: 50
+            framed: true
+            hint: "Display settings"
+            onClicked: app.overlay = "Settings"
+        }
+        ActionKey {
+            glyph: "compact"
+            width: 56
+            height: 50
+            framed: true
+            hint: "Compact mode  ·  Ctrl+E"
+            objectName: "compactButton"
+            onClicked: app.switchSize()
+        }
+    }
+    Loader {
+        anchors.fill: parent
+        anchors.topMargin: 82
+        source: ["Following.qml", "Browse.qml", "Browse.qml", "Radio.qml", "Browse.qml"][app.page]
+    }
+    Player {
+        visible: app.page !== 3
+        mode: "strip"
+        x: 22
+        width: parent.width - 44
+        height: parent.height * 0.119
+        y: parent.height * 0.846
+    }
+}

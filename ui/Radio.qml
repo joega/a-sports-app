@@ -1,0 +1,217 @@
+import QtQuick
+import QtQuick.Controls.Basic
+import "Fixtures.js" as Data
+
+Item {
+    id: radio
+    readonly property real h: stage.height
+    property bool favoritesOnly: false
+    readonly property var matches: [0, 1, 2, 3].filter(i => {
+        const s = Data.stations[i];
+        return (!favoritesOnly || app.favorites.includes(i)) && (s.name + " " + s.call + " " + s.city).toLowerCase().includes(search.text.trim().toLowerCase());
+    })
+    Column {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Math.max(4, radio.h * 0.08 - 82)
+        spacing: 7
+        Artwork {
+            width: Math.min(150, radio.h * 0.135)
+            height: width
+            anchors.horizontalCenter: parent.horizontalCenter
+        }
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 7
+            LabelText {
+                text: app.station.name
+                px: 46
+                bold: true
+                shadow: true
+            }
+            ActionKey {
+                anchors.verticalCenter: parent.verticalCenter
+                glyph: app.favorites.includes(app.stationId) ? "heart" : "outline"
+                iconSize: 37
+                ink: app.mint
+                hint: "Toggle favorite"
+                onClicked: app.toggleFavorite(app.stationId)
+            }
+        }
+        LabelText {
+            text: app.station.call + "   ·   " + app.station.city
+            px: 24
+            anchors.horizontalCenter: parent.horizontalCenter
+            shadow: true
+        }
+    }
+    Player {
+        mode: "full"
+        x: 29
+        y: radio.h * 0.416 - 82
+        width: parent.width - 58
+        height: radio.h * 0.212
+    }
+    GlassCard {
+        x: 29
+        width: parent.width - 58
+        y: radio.h * 0.654 - 82
+        height: radio.h * 0.313
+        Row {
+            x: 26
+            y: 11
+            spacing: 26
+            LabelText {
+                text: "Stations"
+                px: 31
+                bold: true
+                height: 48
+            }
+            Rectangle {
+                width: 1
+                height: 32
+                color: "#50ffffff"
+                anchors.verticalCenter: parent.verticalCenter
+            }
+            ActionKey {
+                text: radio.favoritesOnly ? "Favorites" : "All stations"
+                glyph: radio.favoritesOnly ? "heart" : "outline"
+                ink: radio.favoritesOnly ? app.mint : "white"
+                hint: "Toggle favorites filter"
+                objectName: "filter"
+                onClicked: radio.favoritesOnly = !radio.favoritesOnly
+            }
+        }
+        Rectangle {
+            y: 14
+            anchors.right: parent.right
+            anchors.rightMargin: 28
+            width: 355
+            height: 46
+            color: "#24122131"
+            radius: 12
+            border.width: 1.4
+            border.color: search.activeFocus ? app.mint : "#70ffffff"
+            Glyph {
+                x: 15
+                width: 24
+                height: 24
+                anchors.verticalCenter: parent.verticalCenter
+                name: "search"
+            }
+            TextField {
+                id: search
+                objectName: "searchStations"
+                x: 48
+                height: parent.height
+                width: parent.width - 96
+                font.pixelSize: 21
+                font.family: app.typeface
+                color: "white"
+                selectionColor: "#287583"
+                placeholderTextColor: "#cfdfec"
+                placeholderText: "Search stations"
+                background: null
+                onAccepted: if (radio.matches.length)
+                    app.tune(radio.matches[0])
+                Keys.onEscapePressed: {
+                    clear();
+                    stage.forceActiveFocus();
+                }
+            }
+            ActionKey {
+                visible: search.text !== ""
+                anchors.right: parent.right
+                glyph: "close"
+                iconSize: 20
+                hint: "Clear search"
+                onClicked: search.clear()
+            }
+        }
+        Column {
+            x: 15
+            y: 76
+            height: parent.height - 88
+            width: parent.width - 30
+            Repeater {
+                model: radio.matches
+                Item {
+                    required property int modelData
+                    property var info: Data.stations[modelData]
+                    property bool selected: app.stationId === modelData
+                    width: parent.width
+                    height: parent.height / 4
+                    Rectangle {
+                        width: parent.width
+                        height: 1
+                        color: "#35ffffff"
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 1
+                        color: selected ? "#367ae6c7" : "transparent"
+                        radius: 11
+                    }
+                    ActionKey {
+                        objectName: "station" + modelData
+                        width: parent.width - 82
+                        height: parent.height
+                        hint: "Listen to " + info.name
+                        onClicked: app.tune(modelData)
+                        Artwork {
+                            stationId: modelData
+                            x: 37
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(54, parent.height - 7)
+                            height: width
+                        }
+                        LabelText {
+                            x: parent.width * 0.108
+                            height: parent.height
+                            text: info.name
+                            bold: true
+                            px: 23
+                        }
+                        Glyph {
+                            visible: selected && app.playing
+                            x: parent.width * 0.36
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: "bars"
+                            ink: app.mint
+                            width: 30
+                            height: 30
+                        }
+                        LabelText {
+                            x: parent.width * 0.454
+                            height: parent.height
+                            text: info.call
+                            px: 23
+                        }
+                        LabelText {
+                            x: parent.width * 0.69
+                            height: parent.height
+                            text: info.city
+                            px: 23
+                        }
+                    }
+                    ActionKey {
+                        anchors.right: parent.right
+                        anchors.rightMargin: 21
+                        anchors.verticalCenter: parent.verticalCenter
+                        glyph: app.favorites.includes(modelData) ? "heart" : "outline"
+                        iconSize: 32
+                        ink: app.mint
+                        hint: "Toggle favorite " + info.name
+                        onClicked: app.toggleFavorite(modelData)
+                    }
+                }
+            }
+            LabelText {
+                visible: !radio.matches.length
+                text: "No matching stations"
+                width: parent.width
+                height: parent.height
+                horizontalAlignment: Text.AlignHCenter
+            }
+        }
+    }
+}

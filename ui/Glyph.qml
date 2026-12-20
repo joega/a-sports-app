@@ -1,0 +1,171 @@
+import QtQuick
+
+Canvas {
+    id: icon
+    property string name
+    property color ink: "white"
+    property real pen: 1.8
+    onInkChanged: requestPaint()
+    onNameChanged: requestPaint()
+    onWidthChanged: requestPaint()
+    onHeightChanged: requestPaint()
+    onPaint: {
+        const c = getContext("2d");
+        c.reset();
+        c.scale(width / 24, height / 24);
+        c.strokeStyle = ink;
+        c.fillStyle = ink;
+        c.lineWidth = pen;
+        c.lineCap = "round";
+        c.lineJoin = "round";
+        function line(p, fill) {
+            c.beginPath();
+            c.moveTo(p[0], p[1]);
+            for (let i = 2; i < p.length; i += 2)
+                c.lineTo(p[i], p[i + 1]);
+            if (fill)
+                c.fill();
+            else
+                c.stroke();
+        }
+        function ring(x, y, r, start = 0, end = 2 * Math.PI, fill = false) {
+            c.beginPath();
+            c.arc(x, y, r, start, end);
+            if (fill)
+                c.fill();
+            else
+                c.stroke();
+        }
+        switch (name) {
+        case "panel":
+            c.strokeRect(2, 4, 20, 16);
+            line([9, 4, 9, 20]);
+            break;
+        case "refresh":
+            ring(12, 12, 8, -0.8, 4.25);
+            line([18, 3, 18, 9, 12, 9]);
+            break;
+        case "settings":
+            for (let i = 0; i < 3; i++) {
+                let y = 5 + i * 7, x = [15, 8, 14][i];
+                line([2, y, x - 2.3, y]);
+                line([x + 2.3, y, 22, y]);
+                ring(x, y, 2.3);
+            }
+            break;
+        case "compact":
+            c.strokeRect(2, 4, 20, 14);
+            line([9, 21, 15, 21]);
+            line([10, 8, 15, 11, 10, 14], true);
+            break;
+        case "expand":
+            line([4, 9, 4, 4, 9, 4]);
+            line([15, 4, 20, 4, 20, 9]);
+            line([4, 15, 4, 20, 9, 20]);
+            line([15, 20, 20, 20, 20, 15]);
+            break;
+        case "close":
+            line([5, 5, 19, 19]);
+            line([5, 19, 19, 5]);
+            break;
+        case "plus":
+            line([4, 12, 20, 12]);
+            line([12, 4, 12, 20]);
+            break;
+        case "left":
+            line([15, 5, 8, 12, 15, 19]);
+            break;
+        case "right":
+            line([9, 5, 16, 12, 9, 19]);
+            break;
+        case "down":
+            line([5, 9, 12, 16, 19, 9]);
+            break;
+        case "play":
+            line([6, 3, 21, 12, 6, 21], true);
+            break;
+        case "pause":
+            c.fillRect(5, 3, 5, 18);
+            c.fillRect(14, 3, 5, 18);
+            break;
+        case "prev":
+        case "next":
+            if (name === "prev") {
+                c.translate(24, 0);
+                c.scale(-1, 1);
+            }
+            line([3, 4, 17, 12, 3, 20], true);
+            c.fillRect(17, 4, 3, 16);
+            break;
+        case "back":
+        case "forward":
+            c.save();
+            if (name === "forward") {
+                c.translate(24, 0);
+                c.scale(-1, 1);
+            }
+            ring(12, 13, 9, -1.6, 3.8);
+            line([13, 0, 7, 4, 13, 8], true);
+            c.restore();
+            break;
+        case "volume":
+        case "mute":
+            line([2, 9, 6, 9, 12, 4, 12, 20, 6, 15, 2, 15], true);
+            if (name === "volume") {
+                ring(10, 12, 6, -0.65, 0.65);
+                ring(10, 12, 10, -0.72, 0.72);
+            } else {
+                line([16, 9, 22, 15]);
+                line([16, 15, 22, 9]);
+            }
+            break;
+        case "eye":
+        case "hide":
+            c.beginPath();
+            c.moveTo(1, 12);
+            c.bezierCurveTo(7, 2, 17, 2, 23, 12);
+            c.bezierCurveTo(17, 22, 7, 22, 1, 12);
+            c.stroke();
+            ring(12, 12, 3);
+            if (name === "hide")
+                line([3, 2, 21, 22]);
+            break;
+        case "heart":
+        case "outline":
+            c.beginPath();
+            c.moveTo(12, 21);
+            c.bezierCurveTo(-8, 8, 6, -2, 12, 7);
+            c.bezierCurveTo(18, -2, 32, 8, 12, 21);
+            if (name === "heart")
+                c.fill();
+            else
+                c.stroke();
+            break;
+        case "search":
+            ring(10, 10, 7);
+            line([15, 15, 22, 22]);
+            break;
+        case "clip":
+            ring(5, 6, 3);
+            ring(5, 18, 3);
+            line([7, 8, 21, 21]);
+            line([7, 16, 21, 3]);
+            break;
+        case "bars":
+            for (let i = 0; i < 5; i++) {
+                let h = [8, 16, 23, 14, 7][i];
+                c.fillRect(1 + i * 4.9, 12 - h / 2, 2.5, h);
+            }
+            break;
+        }
+    }
+    LabelText {
+        visible: icon.name === "back" || icon.name === "forward"
+        text: "30"
+        bold: true
+        px: Math.round(icon.height * 0.37)
+        color: icon.ink
+        anchors.centerIn: parent
+        anchors.verticalCenterOffset: height * 0.14
+    }
+}

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=A Sports App
+Comment=Explore sample sports scores and a simulated radio player
+Exec=a-sports-app
+Icon=a-sports-app
+Terminal=false
+Categories=AudioVideo;Sports;
+StartupWMClass=a-sports-app
