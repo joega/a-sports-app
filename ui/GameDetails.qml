@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import "../scores/model/GameDetailModel.js" as Details
 
 SportsDialog {
     id: detail
@@ -8,6 +9,8 @@ SportsDialog {
     Component.onCompleted: gameId = app.previewId
     readonly property var game: app.session.radio.rows[gameId] ?? catalog.empty
     readonly property bool protectedScore: !game.id || !!game.masked
+    readonly property var snapshot: protectedScore ? null : catalog.source.games.find(g => g.id === gameId)
+    readonly property var links: Details.providerLinks(snapshot)
     readonly property var teams: [game.a, game.b]
     readonly property bool showOdds: app.profile?.settings.showOdds ?? false
     function code(side) {
@@ -77,6 +80,41 @@ SportsDialog {
                     }
                 }
             }
+            Item {
+                visible: !!detail.game.id
+                width: parent.width
+                height: 48
+                Repeater {
+                    model: detail.teams
+                    ActionKey {
+                        required property int index
+                        required property string modelData
+                        readonly property bool favorite: detail.catalog.favoriteTeams.includes(modelData)
+                        objectName: "detailFavorite-" + modelData
+                        x: parent.width * (index ? 0.825 : 0.175) - width / 2
+                        text: favorite ? qsTr("Favorited") : qsTr("Favorite")
+                        hint: (favorite ? qsTr("Remove %1 from favorites") : qsTr("Add %1 to favorites"))
+                            .arg(detail.catalog.teams[modelData]?.name ?? modelData)
+                        glyph: favorite ? "heart" : "plus"
+                        ink: favorite ? app.mint : "white"
+                        framed: true
+                        px: 20
+                        onClicked: detail.catalog.favorite(modelData)
+                    }
+                }
+                ActionKey {
+                    readonly property bool watching: !!detail.catalog.watches[detail.gameId]
+                    objectName: "detailWatch"
+                    anchors.centerIn: parent
+                    visible: !detail.protectedScore && detail.catalog.canWatch(detail.gameId)
+                    text: watching ? qsTr("Watching") : qsTr("Watch game")
+                    hint: watching ? qsTr("Stop watching this game") : text
+                    ink: watching ? app.mint : "white"
+                    framed: true
+                    px: 20
+                    onClicked: detail.catalog.watch(detail.gameId)
+                }
+            }
             LabelText {
                 visible: !!detail.game.id
                 width: parent.width
@@ -127,6 +165,27 @@ SportsDialog {
                     readonly property var stats: detail.game.stats
                     readonly property var situation: detail.game.situation
                     readonly property var odds: detail.showOdds ? detail.game.odds : null
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        visible: detail.links.length > 0
+                        spacing: 20
+                        Repeater {
+                            model: detail.links
+                            ActionKey {
+                                required property var modelData
+                                objectName: "detailLink-" + modelData.key
+                                text: modelData.label + "  ↗"
+                                hint: qsTr("Open %1 in your browser").arg(modelData.url)
+                                ink: app.mint
+                                px: 20
+                                onClicked: {
+                                    if (!detail.protectedScore && Details.providerUrl(modelData.url)
+                                            && !Qt.openUrlExternally(modelData.url))
+                                        app.notify(qsTr("Could not open the browser."))
+                                }
+                            }
+                        }
+                    }
                     LabelText {
                         objectName: "oddsLine"
                         visible: detail.showOdds
