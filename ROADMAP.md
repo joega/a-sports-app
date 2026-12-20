@@ -2,7 +2,7 @@
 
 **Keep the window we have. Make one game and one station work together first.** The first build worth using should let you follow a real Bruins game, listen to your chosen Boston station, rewind 30 seconds, hide the result and switch to compact mode without losing audio. Use a Red Sox game at Fenway for the equivalent baseball check. Either game can be replayed from fixtures when out of season.
 
-The prototype at `45896d6` is the visual baseline. The milestones below are proposed work, ordered by what you can try after each one. A working live build comes before the full recording library, desktop extras and migration. Keep both existing apps usable until the replacement passes the checks at the end.
+The prototype at `45896d6` is the visual baseline. The milestones below are ordered by what you can try after each one. A working live build comes before the full recording library, desktop extras and migration. Keep both existing apps usable until the replacement passes the checks at the end.
 
 [Following at Fenway](docs/following.png) · [Hockey](docs/hockey.png) · [Boston Radio](docs/radio.png) · [Compact at 480 × 320](docs/compact.png)
 
@@ -11,7 +11,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are prop
 | Milestone | What you can do | Depends on |
 | --- | --- | --- |
 | 0 · Visual preview ✓ | Explore five tabs, three scenes and compact mode with sample data on Linux | [Current prototype](README.md) |
-| 1 · Portable foundation (in progress) | Run the same preview with interchangeable data sources and test the audio connection on each OS | 0 |
+| 1 · Portable foundation (Linux verified) | Run the same preview with interchangeable data sources and test the audio connection on each OS | 0 |
 | 2A · Real radio | Listen, retune, pause and rewind from any view | 1 |
 | 2B · Real scores | Follow a team, open a matchup and browse live results | 1, independent of 2A |
 | 3 · First daily build | Pair a station with a game and listen without spoilers | 2A + 2B |
@@ -23,16 +23,21 @@ The prototype at `45896d6` is the visual baseline. The milestones below are prop
 
 ## 1 · Keep the design, separate the data
 
-**Linux progress** · Both the installed Qt 6.12.1 and an isolated Qt 6.8.3 passed these checks. Keep developing on current Qt. The older SDK checks compatibility without pinning the build.
+**Try it on Linux** · Run `./build/a-sports-app --mode sample` after [building](README.md#try-it). Press Play, choose a matchup and switch to compact mode. The [sample player](docs/sample.png) gets its waveform and playhead from the [local MP3](audio/ballpark.mp3). Stations and scores are still previews. Use `--mode demo` for the original simulation.
 
-- `6b7c175` added the [single-writer profile](src/profile.cpp). [Profile tests](tests/profile.cpp) cover ownership, restart, malformed input and failed writes. Sample mode integration is next.
-- `3cdfdf0` extracted [session](ui/Session.qml), [catalog](ui/DemoCatalog.qml) and [playback](ui/DemoPlayer.qml) state. The interaction suite checks session identity and independent game/station selection. The four baseline views matched, apart from animation timing within the waveform.
+- [x] `3cdfdf0` moved fixtures, selections and playback out of [Main.qml](ui/Main.qml) into a shared [session](ui/Session.qml), [catalog](ui/DemoCatalog.qml) and [demo player](ui/DemoPlayer.qml). Stable IDs keep the game independent of the selected station. The [interaction tests](tests/ui.cpp) verify one session across views.
+- [x] `35e8add` kept demo mode offline and isolated from sample preferences. Navigation, shortcuts and captures still work with no helper. The final Linux captures matched all four baseline images pixel for pixel.
+- [x] `6e64e69` and `21f887b` added the [Go helper](audio/README.md) and its native build. A clean Git archive built without sibling projects. The Qt-only build passed all three applicable suites without the helper.
+- [x] `35e8add` connected Qt to Go over private versioned pipes. [Protocol tests](tests/audio.cpp) cover incompatible replies, interruptions, stalls and restart. The [sample UI test](tests/sample.cpp) exercises Retry, waveform data, playback, compact mode, seeking, mute, Stop and restored settings. Raw audio stays in Go.
+- [x] `6b7c175` and `35e8add` added an atomic, single-writer [profile](src/profile.cpp). Qt persists game and station selections, station favorites, volume, motion and contrast. The format preserves team favorites and game-to-station links for later editors. Go will own rewind files, recordings and schedules when those features arrive.
+- [x] `139d8b4` added [desktop CI](.github/workflows/desktop.yml) and an [installed-package check](bin/check-package) that runs away from the source tree. `3f9b346` included the plugin used for tooltips. Develop on current Qt. Qt 6.8.3 is a compatibility check, with no upper version pin.
+- [ ] Run native Windows and macOS jobs and verify local playback through real devices on those platforms. The workflow was linted locally. No remote is configured for a hosted run.
 
-- [x] Move the simulated clock, games, stations, player and library out of [Main.qml](ui/Main.qml) into replaceable services. Keep navigation, window size, focus and scene transitions in Qt. Store stable team, game and station IDs instead of array positions. The featured game and tuned station are independent selections.
-- [ ] Keep an explicit offline demo mode with the existing [fixtures](ui/Fixtures.js), shortcuts, screenshot command and [interaction tests](tests/ui.cpp). Give it separate state. A live connection failure must never silently switch to sample scores or fake playback.
-- [ ] Establish a clean checkout build for Qt Quick, C++20 and a bundled Go audio helper. Start CI on Linux, Windows and macOS. Test Qt 6.8 as the common baseline before changing the declared minimum. Verify native codec builds, Qt image plugins, font fallback and helper discovery from a packaged app on each OS.
-- [ ] Prove Qt can start the helper, exchange versioned messages, play a local audio fixture, receive playhead and waveform updates and recover after helper failure. Run this before porting the full station catalog. Keep raw audio and clip buffers inside Go.
-- [ ] Define one versioned local profile with atomic writes. Qt owns favorite teams, station preferences, game links and display settings. Go owns rewind files, recording metadata, schedules and saved audio. Establish a single running owner for each resource.
+| Target | Phase 1 evidence |
+| --- | --- |
+| Linux x86-64 | All six suites passed with Qt 6.12.1 and 6.8.3. Both installed SDK builds rendered Following, Radio and Compact, loaded SVG, WebP and fonts, and played, paused and stopped the MP3 on silent output and the muted native device under Wayland. The staged Qt 6.12.1 build logged a desktop portal app-ID warning outside the launcher install path. |
+| Windows x64 | CI configured for MSVC Qt and GCC for cgo. Awaiting native results. |
+| macOS Apple Silicon and Intel | CI configured for both architectures, including app signing for the local check. Awaiting native results. |
 
 **Pass when** the same UI can switch between deterministic fixtures and a local helper without changing a screen component. For each target, confirm a clean install can start, pause and stop a sample before marking it ready. The demo still works without a network, the helper or either original repository.
 
@@ -108,6 +113,6 @@ Run fixture and contract tests on every change. Test clean packages without deve
 | Qt ↔ Go | Start with a bundled helper launched by Qt using private process pipes and bounded, versioned JSON messages. Yakker's existing desktop bridge uses Go-specific encoding and Gio types. Send commands, request IDs, errors and compact state updates including waveform peaks. Keep stream URLs out of logs. Handle incompatible versions, timeouts, cancellation and unexpected exit. |
 | Visual quality | Compare the four baseline captures on every visual change, including 1400 × 1120, 480 × 320, a narrow tiled window and high DPI. Check real long names, missing logos, offline information, masked results, contrast and resizing. Measure startup, idle CPU, memory and playback stability before adding more art or animation. |
 
-## First implementation commit
+## Next implementation steps
 
-Extract the existing fixtures and simulated playback from the window behind one shared session interface. Keep `--view` and `--capture` working. Run `bin/test`, compare all four images and confirm that switching views creates no second session. Then connect a small Go helper to the same interface. This gives us a reversible first step while preserving the look already approved.
+Run the native builds above when a host is available. Linux development can continue with the small Boston station set in 2A and the NHL/MLB fixtures in 2B. Retain both offline modes for visual review and repeatable playback tests.
