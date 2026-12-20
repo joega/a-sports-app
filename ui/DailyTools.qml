@@ -7,7 +7,15 @@ QtObject {
     readonly property var desktop: owner.desktopService
     readonly property var prefs: owner.liveMode ? owner.profile?.settings ?? ({}) : ({})
     readonly property bool available: desktop?.available ?? false
-    readonly property bool background: prefs.background ?? false
+    readonly property bool background: prefs.background === true
+    readonly property bool keepIfBusy: prefs.background === "busy"
+    // Like Yakker, decide at close time. Finishing later never kills a hidden session.
+    readonly property bool keepOnClose: available && (background || (keepIfBusy && owner.liveMode
+        && (owner.dvr.needsWindow || owner.dvr.saved || owner.dvr.previewing
+            || !["idle", "error"].includes(owner.session.player.state))))
+    function cycleCloseMode() {
+        setOption("background", background ? "busy" : !keepIfBusy);
+    }
     readonly property bool ticker: prefs.ticker ?? false
     readonly property bool tickerPaused: prefs.tickerPaused ?? false
     readonly property bool alerts: prefs.alerts ?? false

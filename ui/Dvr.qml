@@ -19,7 +19,11 @@ QtObject {
     readonly property real speed: service?.speed ?? 1
     readonly property bool previewing: !!service?.previewing
     readonly property bool busy: !!pending
-    readonly property bool working: activeCount > 0 || ["record", "export"].includes(pending)
+    readonly property bool managed: state.loginEnabled ?? false
+    readonly property bool working: (!managed && activeCount > 0) || ["record", "export", "enableLogin",
+        "disableLogin", "retryLogin", "metadataRestore", "metadataExport"].includes(pending)
+    readonly property bool needsWindow: working || (!managed && (pending === "schedule"
+        || schedules.some(s => s.enabled)))
     readonly property bool masked: owner.liveMode && (owner.session.radio.spoilerMode || owner.session.radio.protectedGames.length > 0)
     property string pending: ""
     property string protection: ""

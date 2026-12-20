@@ -206,6 +206,12 @@ class LiveScoreTests : public QObject {
         fixtures(engine, QDateTime::currentMSecsSinceEpoch());
         click("settings");
         click("dailySettings");
+        click("toggle-background");
+        click("toggle-background");
+        QCOMPARE(profile.settings()["background"].toString(), "busy");
+        QVERIFY(!engine.evaluate("win.daily.keepOnClose").toBool());
+        click("toggle-background");
+        QCOMPARE(profile.settings()["background"], false);
         click("reminder60");
         click("toggle-reminders");
         click("toggle-startAlerts");

@@ -154,7 +154,7 @@ QVariantMap RadioImport::convert(const QByteArray &data, bool widget, QStringLis
         if (root["Background"] == "always" || root["Background"] == "")
             settings["background"] = root["Background"] == "always";
         if (root["Background"] == "busy")
-            warnings << "Yakker's keep-open-when-busy option has no equivalent.";
+            settings["background"] = "busy";
         custom = stations(root["Custom"].toArray(), root["Details"].toObject(), false, warnings);
         // Desktop stores a boolean map and displays favorites in catalog
         // order followed by custom stations in their original array order.

@@ -33,6 +33,10 @@ void RadioImportTests::desktop() {
     QCOMPARE(settings["volume"].toDouble(), .37);
     QCOMPARE(settings["rewindMinutes"].toInt(), 0);
     QCOMPARE(settings["background"], true);
+    const auto busy = RadioImport::convert(QByteArray(data).replace("always", "busy"), false, warnings, error);
+    QCOMPARE(busy["settings"].toMap()["background"].toString(), "busy");
+    QVERIFY(Profile::validSettings(busy["settings"].toMap()));
+    QVERIFY(!Profile::validSettings({{"background", "unknown"}}));
     QVERIFY(!settings.contains("alerts"));
     QVERIFY(!QJsonDocument::fromVariant(settings).toJson().contains("secret"));
     const auto rows = result["stations"].toList();

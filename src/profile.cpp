@@ -26,8 +26,12 @@ bool valid(const QJsonObject &data) {
         if (key == "volume") {
             if (!v.isDouble() || v.toDouble() < 0 || v.toDouble() > 1)
                 return false;
+        } else if (key == "background") {
+            // Preserve the original true (always) / false (exit) values.
+            if (!v.isBool() && v != "busy")
+                return false;
         } else if (key == "highContrast" || key == "motion" || key == "spoilerMode"
-                   || key == "showOdds" || key == "background" || key == "ticker"
+                   || key == "showOdds" || key == "ticker"
                    || key == "alerts" || key == "scoreAlerts" || key == "finalAlerts"
                    || key == "startAlerts" || key == "closeAlerts" || key == "desktopAlerts"
                    || key == "reminders" || key == "quietHours" || key == "tickerPaused") {

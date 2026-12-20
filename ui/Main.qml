@@ -129,7 +129,7 @@ ApplicationWindow {
     property bool quitting: false
     onClosing: event => {
         session.flushVolume();
-        if (!quitting && daily.background && daily.available) {
+        if (!quitting && daily.keepOnClose) {
             event.accepted = false;
             hide();
         } else if (liveMode && !quitting && (dvr.working || migration?.busy)) {

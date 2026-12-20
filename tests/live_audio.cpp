@@ -91,7 +91,7 @@ class LiveAudioTests : public QObject {
         QVERIFY(!window->close());
         QTRY_VERIFY(item("keepRunning"));
         click("keepRunning");
-        QVERIFY(profile.save({{"background", true}}));
+        QVERIFY(profile.save({{"background", "busy"}}));
         QVERIFY(!window->close());
         QVERIFY(!window->isVisible());
         QTest::qWait(250);
@@ -225,6 +225,12 @@ class LiveAudioTests : public QObject {
         click("submitRecording");
         QTRY_COMPARE(first("schedules")["postRollSeconds"].toInt(), 1200);
         QCOMPARE(first("schedules")["label"], schedule["label"]);
+        QVERIFY(profile.save({{"background", "busy"}}));
+        QVERIFY(!window->close());
+        QVERIFY(!window->isVisible());
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(profile.save({{"background", false}}));
         QVERIFY(audio.ready());
     }
 
@@ -766,7 +772,7 @@ class LiveAudioTests : public QObject {
         // Backgrounding must leave the same stream and buffer in place.
         click("liveButton");
         QTRY_VERIFY(audio.positionMs() > 30000);
-        QVERIFY(profile.save({{"background", true}}));
+        QVERIFY(profile.save({{"background", "busy"}}));
         QVERIFY(!window->close());
         QVERIFY(!window->isVisible());
         QCOMPARE(desktop.station, "WEEI 93.7");

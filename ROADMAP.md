@@ -170,7 +170,8 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 
 ### 7B · Make unattended recording dependable
 
-- [ ] Restore Yakker’s keep-if-busy mode and optional login recorder. The current tray mode keeps the process alive on close. Full Quit stops local checks. Reuse Yakker’s recorder ownership and idle handoff logic. Keep platform services optional and isolated from the portable core. Test closing, reopening, login, helper failure and a due job with exactly one capture owner.
+- [x] Restore Yakker’s **Keep if busy** close preference alongside Exit and Always use tray. The decision is made at close, including paused playback, local captures and enabled local schedules. Live audio, profile, desktop, live score and Yakker import checks passed on Linux.
+- [ ] Add the optional login recorder. Reuse Yakker’s recorder ownership and idle handoff logic. Keep platform services optional and isolated from the portable core. Test closing, reopening, login, helper failure and a due job with exactly one capture owner.
 - [ ] Add optional sleep inhibition during capture, recording start, outcome and missed-job notifications, readiness checks and actionable recovery. Distinguish preventing idle sleep from waking a sleeping computer. Use Yakker’s recording notices and inhibition code. Keep titles private under spoiler protection.
 - [ ] Add ongoing DVR metadata snapshots, export, restore preview and confirmed restore using Yakker’s metadata logic. The [migration backup](src/migration.cpp) is a separate point-in-time copy. Verify a restore after new recordings, bookmarks and clips have been added without overwriting newer work or deleting audio.
 

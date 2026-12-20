@@ -109,18 +109,22 @@ SportsDialog {
                 Choice {
                     required property var modelData
                     objectName: "toggle-" + modelData[0]
-                    selected: app.daily[modelData[0]]
+                    selected: app.daily[modelData[0]] || (modelData[0] === "background" && app.daily.keepIfBusy)
                     width: 244
-                    text: modelData[1] + (selected ? "  ·  On" : "  ·  Off")
+                    text: modelData[0] === "background"
+                        ? (app.daily.keepIfBusy ? "Keep if busy" : app.daily.background ? "Always use tray" : "Exit on close")
+                        : modelData[1] + (selected ? "  ·  On" : "  ·  Off")
+                    hint: modelData[0] === "background" ? text + " · Change what happens on close" : text
                     enabled: modelData[0] !== "background" || app.daily.available
                     opacity: enabled ? 1 : 0.55
-                    onClicked: app.daily.setOption(modelData[0], !selected)
+                    onClicked: modelData[0] === "background" ? app.daily.cycleCloseMode() : app.daily.setOption(modelData[0], !selected)
                 }
             }
         }
         Note {
-            text: app.daily.available ? "Run in tray keeps the app active after closing the window. Ctrl+Q quits."
-                                      : "No tray detected. Closing the window quits the app."
+            text: !app.daily.available ? "No tray detected. Closing the window quits the app."
+                : app.daily.keepIfBusy ? "Stay in the tray for playback, local recordings or enabled schedules."
+                : "Choose Exit, Always use tray or Keep if busy. Ctrl+Q quits the app."
         }
         Row {
             spacing: 12
