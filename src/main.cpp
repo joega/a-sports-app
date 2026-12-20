@@ -6,6 +6,7 @@
 #include "desktop.h"
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QDir>
 #include <QFontInfo>
 #include <QFontMetrics>
 #include <QIcon>
@@ -22,6 +23,35 @@ namespace {
 int report(const QString &message, int code = 1) {
     std::fprintf(stderr, "%s\n", qPrintable(message));
     return code;
+}
+
+bool canDecodeLogos() {
+    return !QImageReader(":/assets/stations/wscr.webp").read().isNull() &&
+           !QImageReader(":/assets/teams/bos.svg").read().isNull();
+}
+
+int exerciseArtwork() {
+    if (!canDecodeLogos())
+        return report("Check WebP and SVG decoder deployment.");
+
+    // A missing decoder returns a transparent pixel from the real provider.
+    // The backdrop then silently substitutes another scene or a gradient.
+    QStringList ids;
+    for (const auto &file : QDir(":/assets/scenes").entryInfoList(QDir::Files))
+        ids.append(file.completeBaseName());
+    ids.removeDuplicates();
+    if (ids.size() < 28)
+        return report(QString("Expected at least 28 bundled scenes, found %1.").arg(ids.size()));
+    ScenePhotos photos;
+    for (const auto &id : ids) {
+        const QSize expected = id == "soccer" ? QSize(1467, 1072) : QSize(1402, 1122);
+        const auto image = photos.requestImage(id, nullptr, {});
+        if (image.size() != expected || photos.sample(id).size() != QSize(380, 305))
+            return report("Scene or glass sample failed to decode: " + id);
+    }
+    std::fprintf(stdout, "Decoded %lld scenes and glass samples, WebP and SVG.\n",
+                 static_cast<long long>(ids.size()));
+    return 0;
 }
 
 // Exercise the actual packaged helper and its device callback. A successful
@@ -86,7 +116,11 @@ static int runWindow(QApplication &app, ImportService &migration) {
     options.addOption({"size", "Initial size, e.g. 1120x896", "WxH"});
     options.addOption({"null-output", "Use a silent test device for sample or live radio"});
     options.addOption({"audio-smoke-test", "Play briefly, pause and stop in sample mode, then exit"});
+    options.addOption({"artwork-smoke-test", "Decode bundled scenes and artwork, then exit"});
     options.process(app);
+
+    if (options.isSet("artwork-smoke-test"))
+        return exerciseArtwork();
 
     const bool sample = options.value("mode") == "sample";
     const bool live = options.value("mode") == "live";
@@ -175,9 +209,7 @@ static int runWindow(QApplication &app, ImportService &migration) {
         const QFont face(window->property("typeface").toString());
         const QFontMetrics metrics(face);
         if (!window->property("sampleMode").toBool() || QFontInfo(face).family().isEmpty() ||
-            !metrics.inFont('A') || !metrics.inFont(QChar(0x2013)) ||
-            !QImageReader(":/assets/stations/wscr.webp").canRead() ||
-            !QImageReader(":/assets/teams/bos.svg").canRead())
+            !metrics.inFont('A') || !metrics.inFont(QChar(0x2013)) || !canDecodeLogos())
             return report("Check sample mode, font fallback and WebP/SVG deployment.");
         exerciseAudio(*audio);
     }

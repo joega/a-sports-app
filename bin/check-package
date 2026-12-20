@@ -49,6 +49,7 @@ def check(root):
                     "qrc:/ui/", "QQmlApplicationEngine failed", "QQmlComponent: Component is not ready")):
                 raise SystemExit(f"Installed app check failed (exit {result.returncode})")
 
+        run("--artwork-smoke-test")
         for view in ("following", "radio", "compact"):
             size = "480x320" if view == "compact" else "1120x896"
             png = Path(work) / (view + ".png")
