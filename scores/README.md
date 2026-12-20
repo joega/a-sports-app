@@ -10,4 +10,6 @@ On Linux, the gate shares Sportray's host locks and monotonic cooldown records u
 
 Following uses Sportray’s `desktop/FollowingGames.js` selector for team priority, watches and league order. The adapted `WatchPolicy.js` stores the expiry by canonical game ID. A watch lasts at most 30 days. A final or canceled game shortens that to six hours to accommodate corrections.
 
+[GameIdentity.js](../ui/GameIdentity.js) matches saved MLB station choices and protections across restarts. In uncertain same-day doubleheaders it shields plausible matches and withholds the station override. Revealing one leaves its sibling protected. [SpoilerPresentation.js](model/SpoilerPresentation.js) adapts Sportray’s safe-field projection and limited session reveals. New result-bearing components should consume `session.radio.rows` and check `canAnnounce` at delivery time. Global reveals do not enable alerts.
+
 Run `ctest --test-dir build -R '^(scores|provider_gate)$' --output-on-failure` from the project root. The Qt Quick tests use raw fixtures, controlled time and a loopback HTTP server. The Linux gate test runs the vendored Sportray Python pacing helper in a temporary runtime directory. No test contacts a sports provider.

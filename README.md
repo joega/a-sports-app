@@ -22,7 +22,7 @@ favorites. Open **Teams** to reorder them, pick other teams, follow a whole
 league or turn a league off. Browse dates with the arrows and click the
 date to return to today. **Watch** adds an individual game to Following.
 Click a matchup to feature it, then **Auto-select** to resume automatic
-selection. **Hide score** masks the score across views for this session.
+selection.
 
 Press **Play** for the selected station, initially WEEI, or click a station
 to tune in. Switch tabs or press **Ctrl+E** for compact mode. Pause, skip
@@ -30,14 +30,42 @@ to tune in. Switch tabs or press **Ctrl+E** for compact mode. Pause, skip
 Pause holds your place until it ages out of the rolling 30-minute history.
 Stop and retuning clear that history. Changing games leaves the radio alone.
 Online programming depends on the broadcaster and can differ from the
-local game broadcast. Automatic game pairing, spoiler protection, live
-standings and recording are still on the roadmap.
+local game broadcast. Live standings and recording are still on the roadmap.
 
 The Linux desktop entry starts live mode. A direct launch without arguments
 opens the offline preview. Live mode stores preferences in `live/profile.json`
 under Qt’s application configuration directory. Sample mode uses a separate
 `profile.json`. Each profile supports one writer. Captures, diagnostics and
 demo sessions leave both profiles alone. No legacy preferences are imported.
+
+## Listen alongside a game
+
+1. Feature a matchup in Following or Scores. Click **Choose station** or
+   the suggested **Listen to** button. Choose WEEI or 98.5, then select
+   **This game only** or either team. Press **Listen** to confirm.
+2. The app prefers a game-specific choice, then your highest-ranked favorite
+   with a saved station, then the home team and finally the away team.
+   Reopen the pairing dialog to change or clear a choice. Choosing a team
+   replaces the override for that game. The station never starts on launch.
+3. **Protect this game from the start** is on by default. You can turn it
+   off for an unprotected game. Pausing, rewinding or dragging backward then
+   protects the linked game, even if you are browsing another matchup.
+4. Click the matchup under the station name in Radio to return to it while
+   it is on the selected slate. The **Paired** button reopens preferences.
+   Stop or select another station to unlink. Saved choices and protection
+   survive. Reopening a pairing on the same station keeps its rewind buffer.
+
+**Hide score** also works without audio. Protected games keep their team
+names, venue and TV listings. Scores, clocks and game status stay hidden
+across views and restarts until **Reveal score**. Go live never reveals a
+result. The broadcast may still be behind the scoreboard.
+
+For every game, enable **Settings → Spoiler mode for all games**. Revealing
+one game under this setting shows it for this session. Other games remain
+hidden. If you want to avoid seeing scores before selecting a game, turn on
+global protection in advance.
+
+[Station chooser](docs/phase3/nhl-choose.png) · [Paired radio](docs/phase3/mlb-radio.png) · [Protected Fenway game](docs/phase3/mlb-protected.png) · [Compact hockey](docs/phase3/nhl-compact.png)
 
 ## Offline modes
 
@@ -121,6 +149,11 @@ SPORTS_CHECK_STATIONS=1 SPORTS_TEST_HELPER="$PWD/build/a-sports-audio" \
   QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QPA_PLATFORMTHEME= \
   ./build/live_audio_tests publicStations
 ```
+
+The game-night tests replay both sports in live mode with synthetic scores
+and local MP3 streams. Set `SPORTS_GAME_CAPTURES` to an existing absolute
+directory when running `bin/test -R '^live_audio$'` to save the pairing,
+protected matchup, radio and compact views for each sport.
 
 Use the capture options to render a specific scene. Demo captures freeze the
 animated waveform. Live captures request scores and wait five seconds.

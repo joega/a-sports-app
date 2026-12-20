@@ -14,7 +14,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 1 · Portable foundation (Linux verified) | Run the same preview with interchangeable data sources and test the audio connection on each OS | 0 |
 | 2A · Real radio (Linux playback verified) | Listen, retune, pause and rewind from any view | 1 |
 | 2B · Real scores (Linux verified) | Follow a team, open a matchup and browse live results | 1, independent of 2A |
-| 3 · First daily build | Pair a station with a game and listen without spoilers | 2A + 2B |
+| 3 · First daily build (Linux verified) | Pair a station with a game and listen without spoilers | 2A + 2B |
 | 4 · Complete sports and radio views | Use the wider catalogs, schedules, standings, ticker and alerts | 3 |
 | 5 · Recording and library | Record from a matchup, schedule a show, resume, bookmark and clip | 3, plus schedules from 4 |
 | 6 · Personal migration and release | Bring over existing data, validate packaged builds and switch over safely | 4 + 5 |
@@ -73,14 +73,25 @@ All ten suites passed on Linux with Qt 6.12.1 and 6.8.3. The separate Qt-only bu
 
 ## 3 · Combine the experiences
 
-**In progress on Linux** · `89d5c96` validates team preferences, game protections and global spoiler mode in the atomic profile. `e63a76b` added [game identity](ui/GameIdentity.js) across provider changes and a [shared scene policy](ui/Scenes.js). Profile and score suites passed. An uncertain same-day MLB rematch is shielded conservatively. A station override only follows an exact ID or a unique time and team match. If both IDs and the slate date change, the app cannot safely infer a reschedule.
+**Try it on Linux** · Open [live mode](README.md#try-it) and choose a matchup. Use **Choose station** to listen to WEEI or 98.5, for this game or as a team preference. Protection starts immediately by default. Turn on **Settings → Spoiler mode for all games** before browsing if you want every score hidden.
 
-- [ ] Let a team have preferred stations and a matchup have a one-time override. A game action says **Listen to WEEI** or **Choose station**. A preferred station may carry different programming online. Only promise access to the station. Ordinary sports talk works without selecting a game.
-- [ ] Preserve manual **Hide score** and global spoiler mode. Offer **Protect this game while listening** when pairing audio. On pause or rewind, shield the linked game across the header, rows, details, compact mode, ticker, library titles and alerts. Suppress queued notifications and indirect result clues. Keep unrelated games readable unless global protection is on.
-- [ ] Never infer the score at the audio playhead. A stream can lag the scoreboard even at its live edge. Offer **Reveal score** explicitly, keep protection through reconnects and restarts, and let listeners finish a recording before revealing a result.
-- [x] Apply a single scene policy. Following and compact use the featured matchup. Radio uses the station city. Prefer a matching venue, then a suitable sport or city scene, then neutral artwork. Keep the scene steady through score changes. Ship the three existing scenes and neutral fallback first. Add curated art in small batches after reviewing full and compact crops. Never label Fenway as another ballpark or show Boston as every station's home.
+- [x] `89d5c96` and `8d24392` added validated profile settings and [game-to-station pairing](ui/GameRadio.qml). A game override takes precedence over team choices. The app suggests a station and waits for confirmation. It makes no claim that the online stream carries the game. Station-only listening still works.
+- [x] `8d24392` adapted Sportray’s [spoiler presentation](scores/model/SpoilerPresentation.js). Following, Scores and Compact use the same safe matchup fields. Protected games omit the score, clock, period, live indicator, terminal status and status-dependent Watch controls. Unrelated games stay readable. Global mode allows session-only reveals.
+- [x] Pausing, rewinding or scrubbing backward protects the linked game, even if initial protection was off. A change to the featured game never retunes audio. Go live, Stop, retuning, reconnecting and reopening the app never reveal a protected result. Only **Reveal score** does. The app never estimates the score at the audio playhead.
+- [x] `1c16e51` keeps the featured matchup stable when masking, clears visible and pending game notices, and retries failed protection writes. An unsaved setting stays visible with a warning. `d2ea013` added the return link from Radio and the paired station label.
+- [x] `e63a76b` centralized [scene selection](ui/Scenes.js) and [game identity](ui/GameIdentity.js). Radio uses the station city. Following and compact prioritize the featured venue or sport. A missing venue on a refresh preserves the current scene. Unmatched venues and cities use neutral scenery. The original three scenes remain the art set.
+- [ ] Recheck native Windows and macOS builds on those hosts. Exercise real desktop notifications and ticker redaction with Phase 4, then library titles and delayed recording playback with Phase 5. Those features have no live producers yet.
 
-**Game-night check.** Select Bruins–Leafs, choose 98.5, protect the game, pause, let a replayed goal arrive, rewind and switch to compact. Verify silence from alerts and no score leak. Return to live, reveal once, browse Scores and retune to WEEI. Repeat with baseball and a simulated outage of each service. Record a new set of screenshots using the original fixture data for direct comparison.
+**Game-night check passed on Linux** · [Player tests](tests/live_audio.cpp) replayed Bruins–Leafs with 98.5 and Red Sox–Yankees with WEEI. Both used controlled score changes and local streams through the real helper. They paused, rewound 30 seconds, visited Radio and compact, interrupted both feeds, returned to live, revealed a final, switched stations and verified the same-station rewind history. [Score tests](tests/live_scores.cpp) covered three launches, MLB provider changes, global exceptions, failed writes and cancellation of queued in-app results. The separate public station check passed at zero volume on a native device. All ten suites passed on Linux Qt 6.12.1 and 6.8.3, including a separate staged package check on 6.8.3.
+
+| Original matchup fixtures in live mode | Choose station | Protected Following | Paired Radio | Compact |
+| --- | --- | --- | --- | --- |
+| Bruins and Maple Leafs | [Choose 98.5](docs/phase3/nhl-choose.png) | [Arena](docs/phase3/nhl-protected.png) | [98.5](docs/phase3/nhl-radio.png) | [Hockey](docs/phase3/nhl-compact.png) |
+| Red Sox and Yankees | [Choose WEEI](docs/phase3/mlb-choose.png) | [Fenway](docs/phase3/mlb-protected.png) | [WEEI](docs/phase3/mlb-radio.png) | [Baseball](docs/phase3/mlb-compact.png) |
+
+The four original demo captures still match the references pixel for pixel on Qt 6.12.1. The images above use fixture teams and scores, real playback controls and a local MP3 waveform. See [capture instructions](README.md#test-playback-and-rendering).
+
+**Identity and storage limits** · An uncertain same-day MLB rematch is protected conservatively. A station override follows an exact ID or a unique time and team match. If both IDs and the slate date change, the app cannot safely infer a reschedule. Game overrides and individual protections each have a 512-entry limit within the shared 64 KiB profile. Revisit retention and management of older entries before migration. Never silently drop protection to free space.
 
 ## 4 · Restore the rest of the daily tools
 
@@ -128,4 +139,4 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-Start Phase 3 with an explicit team station preference, a per-game override and the game-night check above. Keep manual score masking available while adding persistent spoiler protection. Verify physical output changes on Linux and run the native desktop jobs as hosts become available. Keep both offline modes and the original apps available throughout.
+Start Phase 4 with Yakker’s full station catalog and Sportray’s additional league adapters. Extend the shared protection rules to standings, ticker content and desktop notifications before enabling those surfaces. Verify physical output changes on Linux and run native Windows and macOS jobs as hosts become available. Keep both offline modes and the original apps available throughout.
