@@ -24,8 +24,9 @@ date to return to today. **Watch** adds an individual game to Following.
 Click a matchup to feature it, then **Auto-select** to resume automatic
 selection.
 
-Press **Play** for the selected station, initially WEEI, or click a station
-to tune in. Switch tabs or press **Ctrl+E** for compact mode. Pause, skip
+Press **Play** for the selected station, initially WEEI. While stopped, choosing
+a station queues it for Play. During playback, choosing one retunes immediately.
+Switch tabs or press **Ctrl+E** for compact mode. Pause, skip
 30 seconds, drag the waveform or click the delay to return to live.
 Pause holds your place until it ages out of the selected history window.
 Stop and retuning clear that history. Changing games leaves the radio alone.
@@ -117,17 +118,24 @@ listening. Use **Stop recording** in Library to end a capture early.
 - **Keep the computer awake.** By default the app needs to stay running for
   schedules and captures. On Linux you can use the [login recorder](#unattended-recording)
   to quit the app while recording. If interrupted, the recorder can continue
-  in a linked part during a recoverable window. A gap in live audio is lost.
+  in a linked part during a recoverable window. Library shows the capture
+  interval for partial recordings and estimates the gap between linked parts
+  when both timestamps are known. A gap in live audio is lost.
 - **[Recordings](docs/phase5/library.png)** lets you resume, change speed,
   bookmark or restart a show. Selecting saved audio replaces live playback
   and clears that rewind buffer. Go live tunes the selected station again.
   While any game is protected, the Library uses station names and generic
   bookmark labels to avoid revealing results in saved titles.
-- **[Clip](docs/phase5/clip.png)** freezes up to two minutes ending at the
-  live playhead. For saved audio, seek to the passage first. Adjust the range,
-  preview and export to a new `.opus` file. Existing files are never overwritten.
-  **Remove** keeps the file on disk. **Delete** asks before erasing the audio.
-  Use **Locate** to reconnect an original file after moving it.
+- **[Clip](docs/phase7/clip.png)** freezes up to two minutes of buffered radio
+  or a recording. The initial selection covers up to 30 seconds at the playhead.
+  Use the top handles for the range and the lower waveform for fine adjustments.
+  Zoom in, click a moment and press **I** or **O** to set the start or end.
+  Preview either edge, play the selection once or **Loop** until you press **P**.
+  Export to a new `.opus` file. Existing files are never overwritten.
+- **Play original** in Clips opens the source recording at the start of the clip,
+  including the correct part of a recovered show. Use **Locate file** on a
+  missing recording to reconnect it after a move. **Remove entry** keeps the
+  file on disk. **Delete audio** asks before erasing the audio.
 - **Storage** sets the folder for future recordings, the library limit, free
   space reserve and up to three simultaneous recordings. The initial limits
   are 5 GiB and 1 GiB respectively. Qt’s local application data directory
@@ -224,8 +232,11 @@ is a clear winner. Protected games hide those cues and disable Live only.
 
 ## Radio
 
-Search by station, city or country. Use the arrow keys and Enter to tune a
-search result. Filter by Favorites, Sports, News or Custom. **Add** saves
+Click the station name in [compact mode](docs/phase7/compact-stations.png)
+or press **Ctrl+K** to find stations. Combine words in any order, such as
+`Hub Boston`. Press **Down** to focus results, **F** to toggle a favorite and
+**Enter** to choose. **Escape** closes the compact picker without expanding.
+Filter by Favorites, Sports, News or Custom. **Add** saves
 a direct MP3, AAC or HLS address and favorites the new station. Custom
 addresses are stored in plain text in `live/stations.json`. Use public
 URLs without credentials or access tokens. Editing a station leaves the
@@ -233,12 +244,20 @@ current connection alone until you tune it again.
 
 **Listening options** sets 5, 15 or 30 minutes of history or **Live only**.
 Reducing history can discard earlier audio. Pausing in live-only mode opens
-a temporary buffer until you return to live. A 15, 30, 45 or 60 minute sleep
-timer stops playback even if you switch stations. A full quit clears the timer.
+a temporary buffer until you return to live. Set a sleep timer for 1–240
+minutes. It stops playback even if you switch stations. Captures keep running.
+A full quit clears the timer. Save a default duration of 1–720 minutes for
+new recordings and schedules. The initial value is 60 minutes. Games keep
+their three-hour window and padding.
 Where available, stream titles appear near the live edge. Pairing, delayed
 playback and score protection can hide them to avoid spoilers.
 
-[Station directory](docs/phase4/directory.png) · [Listening options](docs/phase4/listening.png)
+[Station directory](docs/phase4/directory.png) · [Listening options](docs/phase7/listening.png) · [Keyboard shortcuts](docs/phase7/shortcuts.png)
+
+**Settings → Diagnostics** previews playback, recorder, scheduler and storage
+status. Refresh the preview or save the displayed report to a new local
+`.txt` file. The report excludes station names, URLs, file paths, scores,
+recording titles, logs and audio. The app sends nothing automatically.
 
 ## Desktop and alerts
 
@@ -361,16 +380,26 @@ cmake --build build/demo --config Release --parallel 4
 | --- | --- |
 | Ctrl+1 | Feature an MLB game, preferring followed games (Red Sox in the preview) |
 | Ctrl+2 | Feature an NHL game, preferring followed games (Bruins in the preview) |
-| Ctrl+3 | Open Radio with the Boston skyline |
+| Ctrl+3 / Ctrl+4 | Open Radio (station picker in compact live mode) / Recordings |
+| F1 | Show keyboard shortcuts in live mode |
+| Ctrl+K | Search stations from any main view |
 | Ctrl+N / Ctrl+W | Open a scores window from the main window / close the extra window |
-| Ctrl+F | Focus the team filter on Scores |
+| Ctrl+F | Search Scores, Radio or the current Library list |
 | Down | Move from the filter to the score list |
 | Up / Down, Page Up / Down, Home / End | Move between score rows |
 | Left / Right | Change day from a focused score row |
 | Enter / W | Open Details / toggle Watch from a focused score row |
 | Ctrl+Z | Undo the last favorite or watch change outside text fields |
 | Ctrl+E | Toggle between the full window and compact player |
-| Space | Pause or resume playback |
+| Space | Play or pause |
+| P / M | Play or pause / mute in Radio, Library and compact mode |
+| Left / Right, [ / ] | Adjust volume by 5% or skip 30 seconds in the player views |
+| G / R | Go live / start or retry a stopped or failed station |
+| Ctrl+R / Ctrl+B | Review a new recording / add a bookmark while playing a recording in full view |
+| C or Ctrl+Shift+C | Clip buffered radio or the playing recording |
+| I / O | Set clip start / end at the cursor or preview playhead |
+| Left / Right in clip editor | Nudge a focused handle or cursor by 50 ms. Hold Shift for one second |
+| P / Ctrl+P in clip editor | Preview once / loop the selection. Press either again to stop |
 | Escape | Dismiss an overlay, expand the player or return to Following |
 
 In live mode, the upper-left button opens team preferences and the circular

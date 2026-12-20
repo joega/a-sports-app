@@ -84,9 +84,14 @@ class LiveAudioTests : public QObject {
         click("closeSports");
         click("play");
         QTRY_VERIFY_WITH_TIMEOUT(audio.playing() && audio.durationMs() > 38000, 10000);
-        QTRY_VERIFY(audio.positionMs() > 500);
+        click("liveButton");
+        QTRY_VERIFY(audio.positionMs() > 30000);
         QTest::keyClick(window, Qt::Key_C, Qt::ControlModifier | Qt::ShiftModifier);
         QTRY_VERIFY(item("clipRange"));
+        const auto *liveClip = item("clipEditor");
+        QVERIFY(liveClip);
+        QCOMPARE(liveClip->property("toMs").toInt(), liveClip->property("duration").toInt());
+        QCOMPARE(liveClip->property("toMs").toInt() - liveClip->property("fromMs").toInt(), 30000);
         click("previewClip");
         QTRY_VERIFY(audio.previewing());
         click("closeSports");
@@ -195,9 +200,12 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(audio.previewing());
         click("previewClip");
         QTRY_VERIFY(!audio.previewing());
-        capture("clip");
-        enter("clipPath", path);
         enter("clipTitle", "Fenway highlights");
+        if (!qEnvironmentVariableIsEmpty("SPORTS_GAME_CAPTURES")) {
+            enter("clipPath", "/shows/Fenway highlights.opus");
+            capture("clip");
+        }
+        enter("clipPath", path);
         click("exportClip");
         QTRY_VERIFY_WITH_TIMEOUT(first("clips")["playable"].toBool(), 10000);
         QVERIFY(QFile::exists(path));
@@ -440,6 +448,8 @@ class LiveAudioTests : public QObject {
         enter("CustomSleep", "37");
         click("applyCustomSleep");
         QCOMPARE(session->property("sleepDuration").toInt(), 37);
+        if (!qEnvironmentVariableIsEmpty("SPORTS_GAME_CAPTURES"))
+            QTRY_VERIFY(window->property("notice").toString().isEmpty());
         capture("listening");
         click("closeSports");
         QVERIFY(label("playbackOptions").startsWith("Sleep at"));
@@ -986,9 +996,11 @@ class LiveAudioTests : public QObject {
         QTest::keyClick(window, Qt::Key_Escape);
         click("compactStations");
         QTRY_VERIFY(item("searchStations") && item("searchStations")->hasActiveFocus());
+        QVERIFY(item("searchStations")->setProperty("text", "Boston"));
+        QTRY_VERIFY(item("stationsList")->property("count").toInt() >= 3);
+        capture("compact-stations");
         QVERIFY(item("searchStations")->setProperty("text", "Hub USA Boston"));
         QTRY_COMPARE(item("stationsList")->property("count").toInt(), 1);
-        capture("compact-stations");
         QTest::keyClick(window, Qt::Key_Down);
         QTest::keyClick(window, Qt::Key_Return);
         QTRY_COMPARE(profile.settings()["stationId"].toString(), "wbz-fm");

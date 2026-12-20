@@ -194,8 +194,18 @@ when the index is readable. A damaged index can only recover backed-up entries.
 `playSaved` switches the primary source. `stopRecord` ends one capture by ID,
 while transport `stop` only ends playback. A preview temporarily takes over
 the renderer without advancing the underlying source. Selection times are
-milliseconds relative to frozen audio. On export the helper decodes the new
-Opus file before publishing it without replacement.
+milliseconds relative to frozen audio. The freeze result includes `sourceStart`
+in seconds, normalized overview peaks and a numeric `detail` array of up to
+12,000 peaks (0–255 at roughly 10 ms per bin). A preview reports `previewMs`
+relative to the selected start. Send `loop: true` for continuous preview
+until `endPreview` or `release`. One-shot preview remains the default.
+The loop caches a single selection, bounded by the two-minute freeze limit.
+
+On export the helper decodes the new Opus file before publishing it without
+replacement. For recording clips, `sourceRecordingId` identifies the part
+and `sourceStart` includes the trim offset. Play original uses `playSaved`
+with that ID and the start converted to milliseconds, independent of speed
+or resume position. The store resolves the current verified path on open.
 
 ## Offline library import
 
