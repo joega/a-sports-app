@@ -41,6 +41,15 @@ type activeJob struct {
 }
 
 type Manager struct {
+	protection
+	handoff                bool
+	metadata               MetadataStatus
+	corruptIndex           bool
+	lastMetadataBackup     time.Time
+	restorePlan            *metadataRestorePlan
+	newestMetadataSnapshot string
+	newestMetadataOriginal string
+
 	order              snapshotOrder
 	mu                 sync.Mutex
 	config             Config
@@ -100,6 +109,7 @@ func Open(config Config) (*Manager, error) {
 	} else if !errors.Is(loadErr, os.ErrNotExist) {
 		m.readOnly = true
 		m.err = indexError(loadErr)
+		m.corruptIndex = true
 	} else {
 		err = persistState(m.path, m.state)
 		if err != nil {
@@ -107,15 +117,26 @@ func Open(config Config) (*Manager, error) {
 			m.err = indexError(err)
 		}
 	}
+	m.metadata = MetadataStatus{Backups: []MetadataBackup{}, Keep: metadataKeep}
+	if err := m.refreshMetadataLocked(); err != nil {
+		m.metadata.Error = err.Error()
+	}
 	if !m.readOnly {
 		m.recoverLocked()
+		if len(m.metadata.Backups) == 0 {
+			m.automaticMetadataLocked(true)
+		} else {
+			m.lastMetadataBackup = parseTime(m.metadata.Backups[0].CreatedAt)
+		}
 	}
+	m.initProtection()
 	go m.run()
 	return m, nil
 }
 
 func (m *Manager) Updates() <-chan struct{} { return m.updates }
 func (m *Manager) notify() {
+	m.syncProtectionLocked()
 	select {
 	case m.updates <- struct{}{}:
 	default:
@@ -176,7 +197,10 @@ func (m *Manager) commit(s diskState) error {
 	if err := m.persist(m.path, s); err != nil {
 		return m.persistenceFailed(s, err)
 	}
+	forceBackup := metadataChanged(m.state, s)
 	m.state = s
+	m.restorePlan, m.metadata.Preview = nil, nil
+	m.automaticMetadataLocked(forceBackup)
 	m.err = ""
 	m.readinessAt = time.Time{}
 	m.notify()
@@ -199,8 +223,16 @@ func (m *Manager) Snapshot() Snapshot {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	s := Snapshot{Revision: m.state.Revision, Settings: m.state.Settings, Schedules: []Schedule{}, Recordings: make([]Recording, 0, len(m.state.Recordings)), Available: !m.readOnly && !m.closed, Error: m.err, ActiveCount: len(m.jobs), LocalTimezone: machineTimezone()}
+	m.protectionSnapshotLocked(&s)
 	m.refreshReadinessLocked(m.config.Now())
 	s.SchedulerReadiness = m.schedulerReadiness
+	s.Metadata = m.metadata
+	s.Metadata.Writable = s.Available
+	s.Metadata.Backups = append([]MetadataBackup{}, m.metadata.Backups...)
+	if m.metadata.Preview != nil {
+		preview := *m.metadata.Preview
+		s.Metadata.Preview = &preview
+	}
 	for _, r := range m.state.Schedules {
 		r.Weekdays = append([]int{}, r.Weekdays...)
 		s.Schedules = append(s.Schedules, preview(r, m.config.Now()))
@@ -370,6 +402,7 @@ func (m *Manager) SetPlaybackProgress(id string, seconds float64, completed bool
 		if err := m.checkpointLocked(s); err != nil {
 			return err
 		}
+		m.automaticMetadataLocked(false)
 		m.notify()
 		return nil
 	}
@@ -488,6 +521,7 @@ func (m *Manager) run() {
 			return
 		case <-ticker.C:
 			m.mu.Lock()
+			m.reloadOptionsLocked()
 			if !m.closed && !m.readOnly {
 				m.tickLocked()
 			}
@@ -502,6 +536,7 @@ func (m *Manager) Close() error {
 		defer m.indexLock.Close()
 		m.mu.Lock()
 		m.closed = true
+		m.releaseSleepLocked()
 		close(m.stop)
 		m.mu.Unlock()
 		<-m.done
@@ -530,7 +565,7 @@ func (m *Manager) Close() error {
 				m.closeErr = err
 			}
 		}
-		if !m.readOnly {
+		if !m.readOnly && !m.handoff {
 			s := m.state.clone()
 			if now := m.config.Now(); now.After(parseTime(s.Cursor)) {
 				s.Cursor = timestamp(now)

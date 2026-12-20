@@ -176,6 +176,9 @@ func persistState(path string, s diskState) error {
 	if len(b) > maxIndexBytes {
 		return errIndexFull
 	}
+	if err = preserveMetadataVersion(path, s.Version); err != nil {
+		return err
+	}
 	return replaceIndexFile(path, b)
 }
 

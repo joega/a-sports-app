@@ -170,6 +170,8 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 
 ### 7B · Make unattended recording dependable
 
+**Recorder core** · Adapted Yakker’s exclusive idle handoff, authenticated local socket, metadata snapshots, capture-only sleep protection and private recording notices. The Go race suite passes on Linux, including job deadlines across handoff, a stalled owner, corrupt indexes, stale previews and preservation of newer clips and bookmarks. Go recorder tests cross-compile for Windows and macOS. Desktop controls and end-to-end service checks follow.
+
 - [x] Restore Yakker’s **Keep if busy** close preference alongside Exit and Always use tray. The decision is made at close, including paused playback, local captures and enabled local schedules. Live audio, profile, desktop, live score and Yakker import checks passed on Linux.
 - [ ] Add the optional login recorder. Reuse Yakker’s recorder ownership and idle handoff logic. Keep platform services optional and isolated from the portable core. Test closing, reopening, login, helper failure and a due job with exactly one capture owner.
 - [ ] Add optional sleep inhibition during capture, recording start, outcome and missed-job notifications, readiness checks and actionable recovery. Distinguish preventing idle sleep from waking a sleeping computer. Use Yakker’s recording notices and inhibition code. Keep titles private under spoiler protection.
