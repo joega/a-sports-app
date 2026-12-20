@@ -14,6 +14,7 @@ function sportFor(league) {
 }
 
 const us = ["us", "usa", "united states", "united states of america"]
+const canada = ["ca", "can", "canada"]
 const uk = ["gb", "gbr", "uk", "eng", "england", "united kingdom", "great britain"]
 const boston = {scene: "boston", countries: us, states: ["ma", "massachusetts"], cities: ["boston"]}
 const chicago = {scene: "chicago", countries: us, states: ["il", "illinois"], cities: ["chicago"]}
@@ -25,13 +26,19 @@ const london = {scene: "london", countries: uk, states: ["england", "greater lon
 const dallas = {scene: "dallas", countries: us, states: ["tx", "texas"],
     cities: ["dallas", "dallas fort worth", "dallas ft worth", "dallas/fort worth", "dfw"]}
 const fortWorth = {scene: "dallas", countries: us, states: dallas.states, cities: ["fort worth", "ft worth"]}
-const toronto = {scene: "toronto", countries: ["ca", "can", "canada"], states: ["on", "ontario"], cities: ["toronto"]}
+const toronto = {scene: "toronto", countries: canada, states: ["on", "ontario"], cities: ["toronto"]}
 const atlanta = {scene: "atlanta", countries: us, states: ["ga", "georgia"], cities: ["atlanta"]}
 const philadelphia = {scene: "philadelphia", countries: us, states: ["pa", "pennsylvania"], cities: ["philadelphia", "philly"]}
-const markets = [boston, chicago, ny, la, london, dallas, fortWorth, toronto, atlanta, philadelphia]
+const montreal = {scene: "montreal", countries: canada, states: ["qc", "quebec"], cities: ["montreal"]}
+const detroit = {scene: "detroit", countries: us, states: ["mi", "michigan"], cities: ["detroit"]}
+const seattle = {scene: "seattle", countries: us, states: ["wa", "washington"], cities: ["seattle"]}
+const minneapolis = {scene: "minneapolis", countries: us, states: ["mn", "minnesota"],
+    cities: ["minneapolis", "twin cities", "minneapolis st paul", "minneapolis saint paul"]}
+const markets = [boston, chicago, ny, la, london, dallas, fortWorth, toronto, atlanta, philadelphia,
+    montreal, detroit, seattle, minneapolis]
 
-// Suburbs only identify a market in the context of a game. Keep the actual
-// state for each site, including New York teams playing in New Jersey.
+// Keep the actual city and state for each site, including New York teams
+// playing in New Jersey. Most suburbs only identify a market for games.
 function suburb(market, cities, states = market.states) {
     return {scene: market.scene, countries: market.countries, states, cities}
 }
@@ -54,12 +61,13 @@ const arlington = suburb(dallas, ["arlington"])
 const frisco = suburb(dallas, ["frisco"])
 const chester = suburb(philadelphia, ["chester"])
 const villanova = suburb(philadelphia, ["villanova"])
+const saintPaul = suburb(minneapolis, ["st paul", "saint paul"])
 const sites = markets.concat([bronx, queens, meadowlands, foxborough, inglewood, pasadena, carson,
-    anaheim, brentford, tottenham, wembley, arlington, frisco, chester, villanova])
+    anaheim, brentford, tottenham, wembley, arlington, frisco, chester, villanova, saintPaul])
 
 // Exact names are also usable when the provider omits its address. A named
 // venue constrains all supplied location fields and any known provider ID.
-// MLB StatsAPI /api/v1/venues?venueIds=17,3289,22,3,3313,4,5325,14,4705,2681&hydrate=location
+// MLB StatsAPI /api/v1/venues?venueIds=17,3289,22,3,3313,4,5325,14,4705,2681,24,5209,2394,680,3312&hydrate=location
 const venues = [
     {site: boston, names: ["fenway park"], mlbId: "3", scenes: {MLB: "fenway"}},
     {site: bronx, names: ["yankee stadium"], mlbId: "3313", scenes: {MLB: "yankee"}},
@@ -98,14 +106,30 @@ const venues = [
     {site: philadelphia, names: ["lincoln financial field", "xfinity mobile arena", "wells fargo center",
         "liacouras center"]},
     {site: chester, names: ["subaru park", "talen energy stadium", "ppl park"]},
-    {site: villanova, names: ["finneran pavilion"]}
+    {site: villanova, names: ["finneran pavilion"]},
+    {site: montreal, names: ["centre bell", "bell centre", "bell center", "centre molson", "molson centre",
+        "stade saputo", "saputo stadium"]},
+    // MLB lists several Olympic Stadiums. Only accept the short name with an ID or address.
+    {site: montreal, names: ["montreal olympic stadium", "stade olympique de montreal"],
+        idNames: ["olympic stadium", "stade olympique"], mlbId: "24"},
+    {site: detroit, names: [], idNames: ["olympic stadium"], mlbId: "5209"},
+    {site: detroit, names: ["comerica park"], mlbId: "2394"},
+    {site: detroit, names: ["ford field", "little caesars arena", "joe louis arena"]},
+    {site: seattle, names: ["t mobile park", "safeco field"], mlbId: "680"},
+    {site: seattle, names: ["climate pledge arena", "keyarena", "key arena", "lumen field", "centurylink field",
+        "qwest field", "alaska airlines field at husky stadium", "alaska airlines arena",
+        "alaska airlines arena at hec edmundson pavilion", "hec edmundson pavilion"]},
+    {site: minneapolis, names: ["target field"], mlbId: "3312"},
+    {site: minneapolis, names: ["target center", "us bank stadium", "huntington bank stadium",
+        "tcf bank stadium", "williams arena", "the barn by blue cross and blue shield of minnesota"]},
+    {site: saintPaul, names: ["grand casino arena", "xcel energy center", "allianz field"]}
 ]
 
 function key(value) {
     if (typeof value !== "string")
         return ""
     return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f.]/g, "")
-        .replace(/[\s,–—-]+/g, " ").trim()
+        .replace(/[\s,\u2010-\u2014-]+/g, " ").trim()
 }
 
 function matchesCity(site, city, qualified) {
@@ -124,6 +148,9 @@ function matchesCity(site, city, qualified) {
 function stationScene(station) {
     const country = key(station?.country)
     const city = key(station?.city)
+    // Several US states have a St. Paul. Require Minnesota in a custom station label.
+    if ((!country || us.includes(country)) && matchesCity(saintPaul, city, false))
+        return saintPaul.scene
     return markets.find(m => (!country || m.countries.includes(country))
         && matchesCity(m, city, !!country || (city !== "london" && city !== "la")))?.scene || "neutral"
 }
@@ -142,7 +169,7 @@ function venueScene(game, league) {
     const location = key(parts.join(" "))
     const mlbId = league === "MLB" && game.venueProvider === "mlb-stats" ? id : ""
     const byId = mlbId ? venues.find(v => v.mlbId === mlbId) : null
-    const venue = name ? venues.find(v => v.names.includes(name)) : byId
+    const venue = name ? venues.find(v => v.names.includes(name) || (v === byId && v.idNames?.includes(name))) : byId
     if ((byId && byId !== venue) || (mlbId && venue?.mlbId && venue.mlbId !== mlbId))
         return ""
 

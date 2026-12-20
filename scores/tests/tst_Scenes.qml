@@ -121,6 +121,26 @@ TestCase {
         }
     }
 
+    function test_batchThreeStations() {
+        const game = {id: "1", league: "NHL", venue: "TD Garden"}
+        for (const [city, country, scene] of [
+            ["Montréal", "CA", "montreal"], ["Montreal, QC", "", "montreal"],
+            ["Montréal, Québec", "CAN", "montreal"], ["Detroit, MI", "US", "detroit"],
+            ["Seattle", "USA", "seattle"], ["Minneapolis", "US", "minneapolis"],
+            ["Minneapolis–St. Paul", "US", "minneapolis"], ["Twin Cities", "US", "minneapolis"],
+            ["St. Paul, MN", "", "minneapolis"], ["Saint Paul, Minnesota", "USA", "minneapolis"],
+            ["St. Paul", "US", "neutral"], ["St. Paul, OR", "US", "neutral"],
+            ["Montreal", "US", "neutral"], ["Montréal, ON", "CA", "neutral"],
+            ["Detroit, OR", "US", "neutral"], ["Seattle, WA", "CA", "neutral"],
+            ["Minneapolis, KS", "US", "neutral"]
+        ]) {
+            for (const page of [3, 4]) {
+                compare(Scenes.resolve(game, {city, country}, page, false), scene, city)
+                compare(Scenes.resolve(game, {city, country}, page, true), "boston")
+            }
+        }
+    }
+
     function test_gameMarkets_data() {
         return [
             ["NFL", "SoFi Stadium · Inglewood, CA", "los-angeles"],
@@ -181,7 +201,45 @@ TestCase {
             ["USA.1", "Subaru Park, Philadelphia, PA", "soccer"],
             ["USA.1", "BMO Stadium, Toronto, ON", "soccer"],
             ["USA.1", "BMO Field, Los Angeles, CA", "soccer"],
-            ["MLB", "Truist Park, Atlanta, TX", "baseball"]
+            ["MLB", "Truist Park, Atlanta, TX", "baseball"],
+            ["NHL", "Centre Bell · Montréal, QC", "montreal"],
+            ["NHL", "Bell Centre", "montreal"],
+            ["NHL", "Molson Centre", "montreal"],
+            ["USA.1", "Stade Saputo", "montreal"],
+            ["USA.1", "Saputo Stadium · Montreal, Quebec, Canada", "montreal"],
+            ["USA.1", "Stade Olympique, Montréal, QC", "montreal"],
+            ["MLB", "Olympic Stadium", "baseball"],
+            ["NHL", "Centre Bell, Montréal, ON", "arena"],
+            ["NBA", "Little Caesars Arena", "detroit"],
+            ["NHL", "Little Caesars Arena, Detroit, Michigan", "detroit"],
+            ["NHL", "Joe Louis Arena", "detroit"],
+            ["NFL", "Ford Field", "detroit"],
+            ["MLB", "T-Mobile Park", "seattle"],
+            ["MLB", "T\u2011Mobile Park · Seattle, WA", "seattle"],
+            ["MLB", "Safeco Field", "seattle"],
+            ["NHL", "Climate Pledge Arena", "seattle"],
+            ["NBA", "KeyArena", "seattle"],
+            ["USA.1", "Lumen Field · Seattle, WA", "seattle"],
+            ["NFL", "CenturyLink Field", "seattle"],
+            ["NFL", "Qwest Field", "seattle"],
+            ["COLLEGE-FOOTBALL", "Alaska Airlines Field at Husky Stadium", "seattle"],
+            ["COLLEGE-FOOTBALL", "Husky Stadium, Seattle, WA", "seattle"],
+            ["COLLEGE-FOOTBALL", "Husky Stadium", "football"],
+            ["MENS-COLLEGE-BASKETBALL", "Alaska Airlines Arena at Hec Edmundson Pavilion", "seattle"],
+            ["MLB", "Target Field, Minneapolis, MN", "minneapolis"],
+            ["NBA", "Target Center", "minneapolis"],
+            ["NFL", "U.S. Bank Stadium", "minneapolis"],
+            ["NHL", "Grand Casino Arena, Saint Paul, MN", "minneapolis"],
+            ["NHL", "Xcel Energy Center · St. Paul", "minneapolis"],
+            ["USA.1", "Allianz Field", "minneapolis"],
+            ["COLLEGE-FOOTBALL", "Huntington Bank Stadium", "minneapolis"],
+            ["COLLEGE-FOOTBALL", "TCF Bank Stadium", "minneapolis"],
+            ["MENS-COLLEGE-BASKETBALL", "Williams Arena", "minneapolis"],
+            ["MENS-COLLEGE-BASKETBALL", "The Barn by Blue Cross and Blue Shield of Minnesota", "minneapolis"],
+            ["MENS-COLLEGE-BASKETBALL", "The Barn", "basketball"],
+            ["USA.1", "Allianz Field, Minneapolis, MN", "soccer"],
+            ["NBA", "Target Center, St. Paul, MN", "basketball"],
+            ["NFL", "Lumen Field, Detroit, MI", "football"]
         ].map(row => ({tag: row[1], league: row[0], venue: row[1], expected: row[2]}))
     }
 
@@ -251,6 +309,36 @@ TestCase {
         }
     }
 
+    function test_batchThreeProviders() {
+        const stats = JSON.parse(localServer.fixture("stats/scheduled")).dates[0].games[0]
+        compare(Scenes.resolve(Spoilers.matchup(Stats.parseGame(stats)), chicago, 0, true), "detroit")
+        const nfl = JSON.parse(localServer.fixture("espn/nfl-final")).events[0]
+        compare(Scenes.resolve(Spoilers.matchup(Espn.parseGame(nfl, "nfl")), chicago, 0, false), "seattle")
+
+        const event = JSON.parse(localServer.fixture("nhl/live")).games[0]
+        for (const [name, city, scene] of [
+            ["Centre Bell", "Montréal", "montreal"], ["Grand Casino Arena", "St. Paul", "minneapolis"],
+            ["Xcel Energy Center", "Saint Paul", "minneapolis"], ["Grand Casino Arena", "Minneapolis", "arena"],
+            ["Little Caesars Arena", "Seattle", "arena"]
+        ]) {
+            event.venue.default = name
+            event.venueLocation = {default: city}
+            compare(Scenes.resolve(Spoilers.matchup(Nhl.parseGame(event)), chicago, 0, true), scene)
+        }
+    }
+
+    function test_batchThreeAddresses() {
+        for (const [venueCity, venueState, venueCountry, scene] of [
+            ["Montréal", "Québec", "CA", "montreal"], ["Montreal", "QC", "USA", "arena"],
+            ["Detroit", "MI", "US", "detroit"], ["Seattle", "Washington", "US", "seattle"],
+            ["St. Paul", "", "US", "arena"], ["Saint Paul", "MN", "USA", "minneapolis"],
+            ["Minneapolis", "Kansas", "USA", "arena"]
+        ]) {
+            const game = {id: "1", league: "NHL", venueCity, venueState, venueCountry}
+            compare(Scenes.resolve(game, boston, 0, false), scene, venueCity)
+        }
+    }
+
     function test_aliasesAndConflicts() {
         const game = {id: "mlb:27", league: "mlb", b: "mlb:10"}
         for (const venue of ["Yankee Stadium · Bronx, NY", "YÁNKEE-STADIUM", "Yankee Stadium, New York, NY"])
@@ -307,7 +395,8 @@ TestCase {
         const game = {id: "mlb:72", league: "MLB", venueProvider: "mlb-stats"}
         for (const [venueId, scene] of [["4", "chicago"], ["17", "chicago"], ["22", "los-angeles"],
                                         ["5325", "dallas"], ["14", "toronto"], ["4705", "atlanta"],
-                                        ["2681", "philadelphia"], ["3289", "manhattan"]]) {
+                                        ["24", "montreal"], ["2394", "detroit"], ["680", "seattle"],
+                                        ["3312", "minneapolis"], ["2681", "philadelphia"], ["3289", "manhattan"]]) {
             game.venueId = venueId
             compare(Scenes.resolve(game, boston, 0, false), scene)
         }
@@ -315,6 +404,25 @@ TestCase {
         compare(Scenes.resolve(game, boston, 0, false), "baseball")
         game.venueCity = "Flushing"
         game.venue = "Yankee Stadium"
+        compare(Scenes.resolve(game, boston, 0, false), "baseball")
+    }
+
+    function test_batchThreeStatsIds() {
+        const game = {id: "1", league: "MLB", venueProvider: "mlb-stats", venueId: 24, venue: "Olympic Stadium"}
+        compare(Scenes.resolve(game, boston, 0, false), "montreal")
+        game.venueId = 5209
+        compare(Scenes.resolve(game, boston, 0, false), "detroit")
+        game.venueCity = "Montréal, QC"
+        compare(Scenes.resolve(game, boston, 0, false), "baseball")
+        game.venueCity = ""
+        game.venueId = 4879
+        compare(Scenes.resolve(game, boston, 0, false), "baseball")
+        game.venue = "Target Field"
+        game.venueId = 2394
+        compare(Scenes.resolve(game, boston, 0, false), "baseball")
+        game.venueId = 3312
+        compare(Scenes.resolve(game, boston, 0, false), "minneapolis")
+        game.venueCity = "St. Paul"
         compare(Scenes.resolve(game, boston, 0, false), "baseball")
     }
 
