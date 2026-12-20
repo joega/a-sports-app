@@ -2,45 +2,67 @@
 
 ![The native Following screen showing the Red Sox at Fenway](docs/following.png)
 
-A Qt Quick and C++20 sports dashboard with an offline preview and a working
-local audio player. The same player follows you from Radio to Following and
-the compact window. All games and stations are still fixtures. The app
-makes no network requests and needs neither Yakker nor Sportray installed.
+A Qt Quick and C++20 sports dashboard for NHL and MLB scores, WEEI 93.7
+and 98.5 The Sports Hub. Following, Scores and the compact window share
+one [score service](scores/README.md) adapted from Sportray. One
+[audio helper](audio/README.md) keeps Yakker’s 30-minute rewind history
+across all views. Neither original app needs to be installed.
 
-[Integration roadmap](ROADMAP.md) · [Hockey](docs/hockey.png) · [Boston radio](docs/radio.png) · [Compact player](docs/compact.png) · [Local audio](docs/sample.png)
+[Roadmap](ROADMAP.md) · [Live Scores](docs/live-scores.png) · [Hockey](docs/hockey.png) · [Boston radio](docs/radio.png) · [Compact player](docs/compact.png) · [Local audio](docs/sample.png)
 
 ## Try it
 
 ```sh
 bin/build
-./build/a-sports-app --mode sample
+./build/a-sports-app --mode live
 ```
 
-Press **Play** to hear *Ballpark*, an original 64-second instrumental loop.
-Drag the waveform or skip 30 seconds. Try **Ctrl+1** to follow the Red Sox
-and **Ctrl+E** to shrink the window while listening. Pause keeps your place.
-Stop returns to the beginning. The [Go helper](audio/README.md) decodes
-the MP3 and reports the waveform and playhead. If the helper or device fails,
-the player shows an error and offers Retry.
+Live mode checks scores on startup. The Bruins and Red Sox are the initial
+favorites. Open **Teams** to reorder them, pick other teams, follow a whole
+league or turn a league off. Browse dates with the arrows and click the
+date to return to today. **Watch** adds an individual game to Following.
+Click a matchup to feature it, then **Auto-select** to resume automatic
+selection. **Hide score** masks the score across views for this session.
 
-Selecting WEEI or another station saves a preference while the local loop
-continues. Sample mode also remembers the featured game, station favorites,
-volume, contrast and motion in `profile.json` under Qt's app configuration
-directory. Only one sample window can own the profile. Captures, diagnostics
-and demo sessions leave it alone.
+Press **Play** for the selected station, initially WEEI, or click a station
+to tune in. Switch tabs or press **Ctrl+E** for compact mode. Pause, skip
+30 seconds, drag the waveform or click the delay to return to live.
+Pause holds your place until it ages out of the rolling 30-minute history.
+Stop and retuning clear that history. Changing games leaves the radio alone.
+Online programming depends on the broadcaster and can differ from the
+local game broadcast. Automatic game pairing, spoiler protection, live
+standings and recording are still on the roadmap.
 
-Run `./build/a-sports-app` or pass `--mode demo` for the original visual
-preview. Playback, Go live, Record and Clip are simulated in memory in this
-mode. Close it to reset the demo.
+The Linux desktop entry starts live mode. A direct launch without arguments
+opens the offline preview. Live mode stores preferences in `live/profile.json`
+under Qt’s application configuration directory. Sample mode uses a separate
+`profile.json`. Each profile supports one writer. Captures, diagnostics and
+demo sessions leave both profiles alone. No legacy preferences are imported.
+
+## Offline modes
+
+- `--mode demo` shows the original scenes and simulated controls, including
+  Record and Clip. Close the window to reset it. The Fenway image above
+  comes from this mode.
+- `--mode sample` plays *Ballpark*, an original 64-second instrumental loop,
+  with the demo scores. Selecting a station saves a preference while the
+  sample keeps playing. Stop returns to the beginning.
 
 ## Build
 
-Use a C++20 compiler, CMake 3.21 or newer, Qt 6 with Quick, Quick Controls,
-SVG, WebP image support and Qt Test, plus Go 1.23 or newer with a C compiler
-for cgo. The first build may download Go modules. On Windows use the MSVC
-Qt kit and MinGW-w64 GCC for cgo. Develop on current Qt. Linux checks cover
-Qt 6.12.1 and 6.8.3. CMake still accepts 6.5, which hasn't been verified.
-Native Windows and macOS checks are pending.
+Use a C++20 compiler, CMake 3.21 or newer and Qt 6 with Quick, Quick
+Controls, Network, SVG, WebP and a working TLS backend. Tests use Qt Test,
+Qt Quick Test and, on Linux, Python 3 for the shared provider gate check.
+The helper uses Go 1.24 or newer and a C compiler for cgo. Use Make on
+Linux and macOS. On Windows use the MSVC Qt kit, MinGW-w64 GCC for cgo
+and Ninja for Opus.
+
+The first audio build downloads Go modules and a checksum-pinned Opus
+1.5.2 archive. For an offline build with cached Go modules, pass
+`-DSPORTS_OPUS_ARCHIVE=/path/to/opus-1.5.2.tar.gz` to CMake. The helper
+links Opus statically. Develop on current Qt. Linux checks cover Qt 6.12.1
+and 6.8.3. CMake still accepts 6.5, which hasn't been verified. Native
+Windows and macOS checks are pending.
 
 For a direct build with Qt on the CMake prefix path, run
 
@@ -62,16 +84,16 @@ cmake --build build/demo --config Release --parallel 4
 
 | Shortcut | Action |
 | --- | --- |
-| Ctrl+1 | Feature the Red Sox at Fenway Park |
-| Ctrl+2 | Feature the Bruins in the hockey arena |
+| Ctrl+1 | Feature an MLB game, preferring followed games (Red Sox in the preview) |
+| Ctrl+2 | Feature an NHL game, preferring followed games (Bruins in the preview) |
 | Ctrl+3 | Open Radio with the Boston skyline |
 | Ctrl+E | Toggle between the full window and compact player |
 | Space | Pause or resume playback |
 | Escape | Dismiss an overlay, expand the player or return to Following |
 
-The upper-left button opens the scene chooser. The circular arrow switches
-sample slates. Select a live score to feature it, or a scheduled matchup to
-preview the venue and time. Hide a score to mask it across views.
+In live mode, the upper-left button opens team preferences and the circular
+arrow requests a refresh subject to provider limits. In the offline modes
+these buttons open the scene chooser and switch sample slates.
 
 In Radio, switch between Favorites and All stations, search, or click a
 heart. The sliders button opens high-contrast and motion settings.
@@ -82,16 +104,26 @@ requested window size. Use a floating window to see the intended dimensions.
 
 ## Test playback and rendering
 
-Run `bin/test` to build and run the offscreen suites. They cover both player
-modes, navigation and controls, the Go engine, profile integrity, protocol
-errors and helper recovery. Automated playback uses a silent output device.
-To check the native audio device with volume set to zero, run
+Run `bin/test` to build and run the offscreen suites. Local HTTP servers
+need loopback access. The default suite uses score fixtures and silent
+playback, with no requests to public feeds. To test the native device
+at zero volume with the local MP3, run
 
 ```sh
 ./build/a-sports-app --mode sample --audio-smoke-test
 ```
 
-Use the capture options to render a specific scene.
+For an optional Linux check of both public stations through a muted
+native device, use a temporary test profile with the following command.
+
+```sh
+SPORTS_CHECK_STATIONS=1 SPORTS_TEST_HELPER="$PWD/build/a-sports-audio" \
+  QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QPA_PLATFORMTHEME= \
+  ./build/live_audio_tests publicStations
+```
+
+Use the capture options to render a specific scene. Demo captures freeze the
+animated waveform. Live captures request scores and wait five seconds.
 
 ```sh
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software ./build/a-sports-app --view radio --size 1400x1120 --capture /tmp/radio.png
@@ -101,7 +133,7 @@ Available views are `following`, `hockey`, `radio`, `compact`, `scores`,
 `standings` and `library`. The screenshots above were captured from Qt.
 Each scene uses a single still image with a horizon-aware crop, a softened
 copy sampled under each glass panel and a separate layer of native controls.
-All four stations share the Boston radio background in this study.
+Both live stations share the Boston radio background.
 See [artwork notes](assets/README.md) for sources and scope.
 
 ## Check an installed build

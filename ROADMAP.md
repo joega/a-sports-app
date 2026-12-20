@@ -12,8 +12,8 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | --- | --- | --- |
 | 0 · Visual preview ✓ | Explore five tabs, three scenes and compact mode with sample data on Linux | [Current prototype](README.md) |
 | 1 · Portable foundation (Linux verified) | Run the same preview with interchangeable data sources and test the audio connection on each OS | 0 |
-| 2A · Real radio | Listen, retune, pause and rewind from any view | 1 |
-| 2B · Real scores | Follow a team, open a matchup and browse live results | 1, independent of 2A |
+| 2A · Real radio (Linux playback verified) | Listen, retune, pause and rewind from any view | 1 |
+| 2B · Real scores (Linux verified) | Follow a team, open a matchup and browse live results | 1, independent of 2A |
 | 3 · First daily build | Pair a station with a game and listen without spoilers | 2A + 2B |
 | 4 · Complete sports and radio views | Use the wider catalogs, schedules, standings, ticker and alerts | 3 |
 | 5 · Recording and library | Record from a matchup, schedule a show, resume, bookmark and clip | 3, plus schedules from 4 |
@@ -43,24 +43,33 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 
 ## 2A · Give the player real sound
 
-**Linux progress** · `255be15` adapted Yakker's [audio engine](audio/README.md). WEEI and 98.5 both delivered decoded audio on silent output. Loopback tests cover MP3, AAC, HLS, reconnect, a stopped output device and the private five-minute rewind buffer. Go tests passed three times, including a separate race detector run. `4ab2c53` added Qt command acknowledgments and rejected stale replies after retuning.
+**Try it on Linux** · [Build and launch live mode](README.md#try-it). Press Play for WEEI. Pause, switch tabs and press Ctrl+E. Resume, rewind, return to live and tune 98.5 The Sports Hub. Changing the featured game leaves playback alone. Online programming varies by broadcaster.
 
-- [x] Start with WEEI and 98.5 The Sports Hub, plus local streams for repeatable tests. Reuse Yakker's streaming, decoding, device output, reconnect handling and disk-backed rewind. Exercise MP3, AAC and HLS separately. A failed station should leave browsing available.
-- [ ] Drive the [player](ui/Player.qml) and [waveform](ui/Waveform.qml) from actual engine state. Wire volume, mute, pause, resume, 30-second skips, scrubbing, buffered time, delay and Go live. Share one session across the radio page, footer and compact window. Switching pages must never tune a station.
-- [ ] Show connecting, buffering, interrupted and retry states. Discard late events after retuning. Make controls reflect acknowledged state. Hide unfinished recording actions in live mode until they work.
+- [x] `255be15` and `07b197b` brought over Yakker’s [transport and decoder paths](audio/README.md), including MP3, AAC, HLS and recovery when joining between AAC frames.
+- [x] `ffbe551` restored Yakker’s **30-minute rewind**. The last two seconds stay in PCM. Older audio uses 128 kbit/s Opus in a private temporary file. Background reads and checksums keep disk access outside the output callback. CMake builds the pinned codec from source.
+- [x] `4ab2c53` and `8d41171` connected [controls](ui/Player.qml) and [waveform](ui/Waveform.qml) to one acknowledged session. Volume, mute, pause, resume, 30-second skips, scrubbing, buffered time, delay and Go live work across views. Superseded replies are ignored. Live mode hides Record and Clip.
+- [x] `54d22aa` adapted Yakker’s output supervisor. A stopped or stalled device reopens independently of the stream. An established connection retries through an outage and preserves a paused cursor within the history limit. An initial failure offers Retry after four attempts.
+- [x] `b1419a6` added the [opt-in public station check](tests/live_audio.cpp). Both stations played through a muted native Linux device. WEEI held its cursor through all five tabs and compact mode, resumed and returned to live. The local suite also retuned during reconnect, forced a terminal error and retried. Scores stayed accessible without a working helper.
+- [ ] Physically unplug and reconnect an output device during playback and pause. Stop, stalled callback and reopen failures have automated coverage. Audible listening and a physical device change still need a listener.
+- [ ] Repeat the native playback and device checks on Windows and macOS.
 
-**Pass when** you can pause a real stream, switch between all five tabs, shrink the window, resume at the same point and return to live. Test retuning during reconnect and unplugging an output device. An audio failure must leave scores usable.
+**Performance evidence** · The [accelerated soak](audio/README.md#offline-tests) ran 12 full wraps, about six hours of synthetic stereo. The file stayed bounded at 28,917,760 bytes. Retained packets, the PCM tail, waveform and sampled playback matched the in-memory reference. On the Linux test machine a 192-bin full-history waveform took about 42 μs and a 20 ms live render about 1.9 μs, both with zero allocations in the measured operation. These are helper benchmarks. A real-time endurance run with recording remains in Phase 5.
 
 ## 2B · Make Following trustworthy
 
-**Linux progress** · `06a27c8` added storage and validation for ordered team favorites, enabled and followed leagues, and expiring game watches. [Profile tests](tests/profile.cpp) cover reopening, invalid values and watch limits.
+**Try it on Linux** · Open [Scores](docs/live-scores.png), choose **Teams** and pick favorites. Click a row to feature that game or **Watch** to put it in Following. Use the arrows to browse dates and click the date to return to today. **Auto-select** clears a manual selection. The initial live profile follows the Bruins and Red Sox and keeps both leagues enabled.
 
-- [ ] Start with NHL and MLB to cover both featured scenes and both provider paths. Bring over Sportray's desktop score service, normalized game models, league catalog, transport, request pacing, freshness rules, MLB fallback and their tests. Keep one poller for all views. Preserve the Linux shared request limits during coexistence.
-- [ ] Make team selection, favorite order, league enablement, league following and temporary watches persistent. Feed Following, Scores and compact mode from the same snapshot. Replace the sample slate arrows with actual date navigation. Support scheduled, live, final, postponed, empty and stale states.
-- [ ] Make the featured game a deliberate choice. Otherwise prefer a live favorite, then the next scheduled favorite. On an off day show the next matchup or a station shortcut. Never interrupt a manually selected game or retune the radio when another game starts.
-- [ ] Keep provider-supplied TV listings separate from station choices. Show local team artwork when available and a clean abbreviation fallback otherwise.
+- [x] `f541813` and `51e2e29` adapted [Sportray’s score service](scores/README.md), models, provider fixtures and shared Linux request limits. One service handles official NHL scores and ESPN MLB, with MLB StatsAPI fallback. Each league keeps its last good data, refresh schedule, cooldown and timestamp. Overnight games survive day changes and date browsing.
+- [x] `06a27c8`, `8d41171` and `9344dca` added persistent ordered favorites, enabled and followed leagues, manual game selection and expiring watches. Sportray’s selector deduplicates games. The featured game favors a live favorite, then an upcoming favorite. An empty day offers Radio and Scores.
+- [x] Following, Scores and compact mode share the same game state. The [UI tests](tests/live_scores.cpp) and [provider tests](scores/tests) exercise scheduled, live, final, postponed, empty and stale slates, corrections, recovery, rollover, pacing and fallback. `d4296fd` clarified the dated stale label and checked that corrections keep the same list model.
+- [x] Provider TV listings stay separate from radio. Use local NHL logos, available MLB logos and abbreviation fallbacks. Use Fenway only when the venue matches. Other baseball parks get neutral scenery.
+- [ ] Run the native score and network checks on Windows and macOS.
 
-**Pass when** two views agree after a correction, reconnect, midnight rollover or provider outage. Reopening a window adds no polling. A paused provider leaves the last good result visibly dated and other leagues responsive. Replay each transition without a live game.
+**Provider check** · Linux received current responses from the NHL and MLB feeds, including an empty offseason baseball slate. Fixtures exercised active baseball games and fallback. Across MLB providers the service can preserve a game ID when the same cached date contains a unique match on teams and start time. A restart, reschedule or ambiguous doubleheader can break that match. Revisit this before relying on automatic game links.
+
+### Phase 2 build checks
+
+All ten suites passed on Linux with Qt 6.12.1 and 6.8.3. The separate Qt-only build passed six suites. Go vet and the race detector passed. A clean Qt 6.8.3 build downloaded and verified Opus, installed to a path containing spaces, passed the package check and fetched scores over TLS. `1277f0a` made demo captures repeatable. Following, Hockey, Radio and Compact matched the original references pixel for pixel on Qt 6.12.1. Native Windows and macOS results are pending.
 
 ## 3 · Combine the experiences
 
@@ -119,4 +128,4 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-Run the native builds above when a host is available. Linux development can continue with the small Boston station set in 2A and the NHL/MLB fixtures in 2B. Retain both offline modes for visual review and repeatable playback tests.
+Start Phase 3 with an explicit team station preference, a per-game override and the game-night check above. Keep manual score masking available while adding persistent spoiler protection. Verify physical output changes on Linux and run the native desktop jobs as hosts become available. Keep both offline modes and the original apps available throughout.
