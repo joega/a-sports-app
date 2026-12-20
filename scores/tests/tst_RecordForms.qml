@@ -1,0 +1,314 @@
+import QtQuick
+import QtTest
+import "../../ui" as Ui
+import "../../ui/RecordForms.js" as Forms
+
+TestCase {
+    id: app
+    name: "RecordForms"
+    when: windowShown
+    width: 1310
+    height: 990
+    visible: true
+    property string typeface: "sans"
+    property color mint: "#7df4d2"
+    property string overlay: ""
+    property var session: ({
+        stationId: "a", favorites: [], player: {positionMs: 1000, playing: true},
+        catalog: {stationIds: ["a", "b"], stations: {a: {name: "Radio A"}, b: {name: "Radio B"}}}
+    })
+    Item { id: stage; property real unit: 1 }
+    property QtObject dvr: QtObject {
+        property var draft
+        property var state: ({activeCount: 1, usedBytes: 500000})
+        property var settings: ({folder: "/shows", concurrency: 2, storageCapBytes: 5242880, freeSpaceReserveBytes: 1048576})
+        property var recordings: []
+        property var clips: []
+        property bool masked: false
+        property bool previewing: false
+        property var editState
+        property var cut: ({kind: "recording", id: "b", sourceTitle: "Show", durationMs: 120000,
+            sourceStart: 47.25, peaks: Array.from({length: 192}, (v, i) => Math.abs(Math.sin(i * 1.3)))})
+        property string savedId: ""
+        property real speed: 1
+        function title(row) { return row.title || row.label || row.stationName || ""; }
+        function edit(a, kind, row) { action = a; fields = {kind, id: row.id}; }
+        function openClip(kind, id) { action = "clip"; fields = {kind, id}; }
+        property var schedules: []
+        property string error: ""
+        property bool busy: false
+        property string action: ""
+        property var fields
+        property var preview
+        property double moved: 0
+        property string tab: ""
+        signal completed(string action, bool success)
+        signal pathChosen(string purpose, string path)
+        function send(a, f) { action = a; fields = f; return true; }
+        function showLibrary(t) { tab = t; }
+        function changedStart(d) { return moved; }
+        function editSchedule(row) { draft = row; }
+    }
+    Component { id: recording; Ui.RecordDialog { anchors.fill: parent } }
+    Component { id: editDialog; Ui.LibraryEdit { anchors.fill: parent } }
+    Component { id: clipDialog; Ui.ClipDialog { anchors.fill: parent } }
+    Component { id: items; Ui.LibraryItems { width: 1206; height: 575 } }
+    Component { id: storage; Ui.StorageDialog { anchors.fill: parent } }
+    Component { id: schedules; Ui.Schedules { width: 1200; height: 560 } }
+
+    function init() {
+        dvr.action = "";
+        dvr.tab = "Recordings";
+        dvr.savedId = "";
+        dvr.recordings = [];
+        dvr.moved = 0;
+        dvr.draft = {mode: "once", stationId: "b", date: "2028-02-29", label: "The game", startTime: "23:00",
+            endTime: "01:00", timezone: "UTC", preRollSeconds: 30, postRollSeconds: 3600, gameId: "g"};
+        dvr.preview = {revision: 27, schedule: {nextCaptureStart: "2028-02-29T22:59:30Z", nextCaptureEnd: "2028-03-01T02:00:00Z"},
+            preflight: {estimatedBytes: 12345, libraryBytes: 400, conflict: {at: "2028-02-29T23:10Z"}}};
+    }
+    function test_manual() {
+        dvr.draft = {mode: "now", stationId: "a", label: "Radio A"};
+        const form = createTemporaryObject(recording, app);
+        verify(form);
+        findChild(form, "recordStationList").chosen("b");
+        const minutes = findChild(form, "recordMinutes");
+        for (const value of ["0", "1.2", "721", "1e2", ""]) {
+            minutes.text = value;
+            verify(form.problem);
+        }
+        minutes.text = "720";
+        form.submit();
+        compare(dvr.action, "record");
+        compare(dvr.fields.schedule, {stationId: "b", label: "Radio B"});
+        compare(dvr.fields.durationMinutes, 720);
+        compare(session.stationId, "a");
+        dvr.completed("record", false);
+        compare(dvr.tab, "Recordings");
+        form.submit();
+        dvr.completed("record", true);
+        compare(dvr.tab, "Recordings");
+    }
+    function test_scheduleReview() {
+        const form = createTemporaryObject(recording, app);
+        verify(form);
+        compare(form.row.stationId, "b");
+        compare(form.row.label, "The game");
+        compare(form.problem, "");
+        form.submit();
+        compare(dvr.action, "preflight");
+        compare(dvr.fields.schedule.postRollSeconds, 3600);
+        dvr.completed("preflight", true);
+        verify(form.reviewed);
+        verify(form.warning.includes("Overlap") && form.warning.includes("Insufficient"));
+        findChild(form, "scheduleEnd").text = "02:00";
+        verify(!form.reviewed);
+        form.submit();
+        dvr.moved = Date.now();
+        dvr.completed("preflight", true);
+        verify(!form.reviewed);
+        verify(findChild(form, "gameTimeChange").visible);
+        form.submit();
+        dvr.completed("preflight", true);
+        form.submit();
+        compare(dvr.action, "schedule");
+        compare(dvr.fields.revision, 27);
+        compare(dvr.fields.protectGame, true);
+        dvr.completed("schedule", true);
+        compare(dvr.tab, "Schedules");
+    }
+    function test_pausedSchedule() {
+        dvr.draft = Object.assign({}, dvr.draft, {id: "existing", enabled: false});
+        dvr.preview = {revision: 50, schedule: {}, preflight: null};
+        const form = createTemporaryObject(recording, app);
+        verify(form);
+        form.submit();
+        dvr.completed("preflight", true);
+        verify(form.reviewed);
+        compare(form.warning, "");
+        form.submit();
+        compare(dvr.fields.schedule.id, "existing");
+        compare(dvr.fields.schedule.enabled, false);
+        compare(dvr.fields.revision, 50);
+    }
+    function test_validation() {
+        const form = createTemporaryObject(recording, app);
+        verify(form);
+        for (const [field, bad] of [["Date", "2027-02-29"], ["Date", "2028-2-1"], ["Start", "24:00"],
+                                  ["End", "23:00"], ["End", "12:00"], ["Zone", "Local"], ["Early", "-1"],
+                                  ["Late", "7201"], ["Late", "1.5"]]) {
+            const box = findChild(form, "schedule" + field);
+            const valid = box.text;
+            box.text = bad;
+            verify(form.problem, field);
+            box.text = valid;
+        }
+        form.weekly = true;
+        verify(form.problem.includes("weekday"));
+        findChild(form, "scheduleDay0").clicked();
+        compare(form.problem, "");
+        compare(form.row.weekdays, [0]);
+        compare(form.row.date, "");
+        findChild(form, "scheduleDay0").clicked();
+        verify(form.problem);
+    }
+    function test_storage() {
+        const form = createTemporaryObject(storage, app);
+        verify(form);
+        dvr.pathChosen("folder", "/new");
+        const slots = findChild(form, "storageSlots");
+        slots.text = "4";
+        verify(form.problem);
+        slots.text = "3";
+        findChild(form, "storageReserve").text = "0";
+        compare(form.problem, "");
+        findChild(form, "saveStorage").clicked();
+        compare(dvr.action, "settings");
+        compare(dvr.fields.settings, {folder: "/new", concurrency: 3, storageCapBytes: 5242880, freeSpaceReserveBytes: 0});
+    }
+    function test_clip() {
+        const dialog = createTemporaryObject(clipDialog, app);
+        verify(dialog);
+        const range = findChild(dialog, "clipRange");
+        compare(dialog.fromMs, 0);
+        compare(dialog.toMs, 120000);
+        compare(dialog.offset, 47250);
+        range.setValues(10000, 10000);
+        verify(!findChild(dialog, "exportClip").enabled);
+        range.setValues(10500, 12500);
+        range.first.handle.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Right);
+        compare(dialog.fromMs, 10600);
+        keyClick(Qt.Key_Right, Qt.ShiftModifier);
+        compare(dialog.fromMs, 11600);
+        keyClick(Qt.Key_Left, Qt.ShiftModifier);
+        keyClick(Qt.Key_Tab);
+        verify(range.second.handle.activeFocus);
+        keyClick(Qt.Key_Left);
+        compare(dialog.toMs, 12400);
+        findChild(dialog, "previewClip").clicked();
+        compare(dvr.action, "preview");
+        compare(dvr.fields, {fromMs: 10600, toMs: 12400});
+        dvr.previewing = true;
+        verify(!range.enabled);
+        findChild(dialog, "previewClip").clicked();
+        compare(dvr.action, "endPreview");
+        dvr.previewing = false;
+        const path = findChild(dialog, "clipPath");
+        verify(path.text.startsWith("/shows/Clip-") && path.text.endsWith(".opus"));
+        path.text = "/bad.mp3";
+        verify(dialog.problem);
+        dvr.pathChosen("export", "/new.opus");
+        findChild(dialog, "clipTitle").text = "Goal";
+        dialog.save();
+        compare(dvr.action, "export");
+        compare(dvr.fields, {fromMs: 10600, toMs: 12400, title: "Goal", path: "/new.opus"});
+        dvr.completed("export", false);
+        verify(!dialog.exporting);
+        dialog.save();
+        dvr.completed("export", true);
+        compare(dvr.tab, "Clips");
+    }
+    function test_edit_data() {
+        return ["rename", "bookmark", "locate", "remove", "delete"].map(action => ({tag: action, action}));
+    }
+    function test_edit(data) {
+        dvr.editState = {action: data.action, kind: "recording", row: {id: "a", label: "Game"}};
+        overlay = "LibraryEdit";
+        const dialog = createTemporaryObject(editDialog, app);
+        verify(dialog);
+        const expected = {kind: "recording", id: "a"};
+        if (dialog.naming) {
+            const title = findChild(dialog, "libraryEditTitle");
+            title.text = " ";
+            verify(!dialog.valid);
+            expected.title = "New name";
+            title.text = expected.title;
+        }
+        if (dialog.locating) {
+            verify(!dialog.valid);
+            expected.path = "/restored/recording.opus";
+            dvr.pathChosen("locate", expected.path);
+        }
+        findChild(dialog, "confirmLibraryEdit").clicked();
+        compare(dvr.action, data.action);
+        compare(dvr.fields, expected);
+        dvr.completed(data.action, false);
+        compare(overlay, "LibraryEdit");
+        dialog.submit();
+        dvr.completed(data.action, true);
+        compare(overlay, "");
+    }
+    function test_library() {
+        const saved = {id: "b", label: "Some show", stationName: "Radio B", status: "partial", playable: true,
+            durationSeconds: 5000, showId: "show", reason: "Interrupted", resumePosition: 30,
+            bookmarks: [{id: "mark", position: 31.5, name: "Goal"}]};
+        const active = {id: "a", label: "New show", stationName: "Radio A", status: "recording",
+            captureEnd: "2028-03-01T02:00:00Z", showId: "show"};
+        dvr.recordings = [active, saved];
+        dvr.clips = [{id: "c", title: "Goal", canLocate: true, playable: false}];
+        const page = createTemporaryObject(items, app);
+        verify(page);
+        compare(page.selectedId, "a");
+        findChild(page, "stopRecord").clicked();
+        compare(dvr.action, "stopRecord");
+        compare(dvr.fields.id, "a");
+        const list = findChild(page, "libraryList");
+        tryVerify(() => !!list.itemAtIndex(1));
+        list.itemAtIndex(1).clicked();
+        compare(page.selectedId, "b");
+        keyClick(Qt.Key_Up);
+        compare(page.selectedId, "a");
+        keyClick(Qt.Key_Down);
+        compare(page.selectedId, "b");
+        const original = list.itemAtIndex(1);
+        dvr.recordings = [active, Object.assign({}, saved, {resumePosition: 32})];
+        compare(page.selected.resumePosition, 32);
+        compare(list.itemAtIndex(1), original);
+        compare(findChild(page, "playSaved").text, "Resume");
+        findChild(page, "playSaved").clicked();
+        compare(dvr.fields, {kind: "recording", id: "b"});
+        dvr.savedId = "b";
+        verify(!findChild(page, "removeSaved").visible);
+        verify(!findChild(page, "deleteSaved").visible);
+        findChild(page, "savedSpeed-1.25").clicked();
+        compare(dvr.fields.speed, 1.25);
+        const marks = findChild(page, "savedBookmarks");
+        tryVerify(() => !!marks.itemAtIndex(0));
+        findChild(marks.itemAtIndex(0), "jumpBookmark-mark").clicked();
+        compare(dvr.fields.positionMs, 31500);
+        findChild(marks.itemAtIndex(0), "removeBookmark-mark").clicked();
+        compare(dvr.action, "removeBookmark");
+        compare(dvr.fields.bookmarkId, "mark");
+        dvr.recordings = [saved];
+        compare(page.selectedId, "b");
+        findChild(page, "libraryClips").clicked();
+        compare(page.selectedId, "c");
+        verify(findChild(page, "locateSaved").visible);
+        findChild(page, "locateSaved").clicked();
+        compare(dvr.fields, {kind: "clip", id: "c"});
+        verify(!findChild(page, "deleteSaved").visible);
+        findChild(page, "searchLibrary").text = "unknown";
+        compare(page.selectedId, "");
+    }
+    function test_scheduleList() {
+        dvr.schedules = [Object.assign({}, dvr.draft, {kind: "once", id: "r", stationName: "Radio B"})];
+        dvr.recordings = [{id: "miss", status: "missed", plannedStart: "2028-01-02T00:00:00Z",
+            label: "Missed", stationName: "Radio B", reason: "Out of space"}];
+        const page = createTemporaryObject(schedules, app);
+        verify(page);
+        const list = findChild(page, "scheduleList");
+        compare(list.count, 2);
+        tryVerify(() => !!list.itemAtIndex(0));
+        tryVerify(() => !!list.itemAtIndex(1));
+        compare(findChild(list.itemAtIndex(1), "scheduleStatus-miss").text, "Out of space");
+        findChild(list.itemAtIndex(0), "editSchedule-r").clicked();
+        compare(dvr.draft.id, "r");
+        const remove = findChild(list.itemAtIndex(0), "removeSchedule-r");
+        remove.clicked();
+        compare(dvr.action, "");
+        remove.clicked();
+        compare(dvr.action, "deleteSchedule");
+        compare(dvr.fields.id, "r");
+    }
+}

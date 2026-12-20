@@ -1,0 +1,214 @@
+import QtQuick
+import QtQuick.Controls.Basic
+
+Item {
+    id: detail
+    required property var library
+    readonly property var dvr: library.dvr
+    readonly property var row: library.selected || ({})
+    readonly property bool current: !!row.id && dvr.savedId === row.id
+    readonly property bool active: row.status === "recording"
+    readonly property bool playable: !!row.playable && !active
+    readonly property bool canLocate: library.clips ? !playable && !!row.canLocate : row.status === "missing"
+    readonly property var parts: row.showId ? library.rows.filter(r => r.showId === row.showId).slice().reverse() : []
+    readonly property string part: parts.length > 1 ? "Part " + (parts.indexOf(row) + 1) + " of " + parts.length : ""
+    readonly property var player: app.session.player
+
+    function send(action, extra = {}) {
+        dvr.send(action, Object.assign({id: row.id, kind: library.kind}, extra));
+    }
+    function edit(action) {
+        dvr.edit(action, library.kind, row);
+    }
+
+    component Button: ActionKey {
+        height: 44
+        px: 19
+        enabled: !detail.dvr.busy
+        opacity: enabled ? 1 : 0.5
+    }
+    Column {
+        id: content
+        width: parent.width
+        spacing: 10
+        LabelText {
+            width: parent.width
+            text: detail.dvr.title(detail.row)
+            px: 28
+            bold: true
+            maximumLineCount: 2
+            wrapMode: Text.Wrap
+        }
+        LabelText {
+            width: parent.width
+            color: "#dce5f2"
+            px: 19
+            text: [detail.part, detail.library.dateText(detail.row), detail.row.stationName].filter(Boolean).join("   ·   ")
+        }
+        LabelText {
+            width: parent.width
+            wrapMode: Text.Wrap
+            maximumLineCount: 3
+            px: 19
+            color: detail.active ? "#ff9898" : detail.row.reason || !detail.playable ? "#ffccaa" : app.mint
+            text: {
+                const r = detail.row;
+                if (!r.id)
+                    return "";
+                if (detail.active)
+                    return "Recording until " + Qt.formatDateTime(new Date(r.captureEnd || r.plannedEnd), "MMM d, HH:mm t")
+                        + ". Keep the app running and the computer awake.";
+                const status = detail.library.stateText(r);
+                if (!detail.playable)
+                    return status + "   ·   " + (r.reason || "Audio unavailable");
+                const seconds = detail.current ? detail.player.positionMs / 1000 : r.resumePosition;
+                const progress = (seconds ? detail.library.lengthText(seconds) + " / " : "") + detail.library.lengthText(r.durationSeconds);
+                return [status, progress, r.reason].filter(Boolean).join("   ·   ");
+            }
+        }
+        Row {
+            spacing: 10
+            visible: detail.active || detail.playable
+            Button {
+                objectName: "stopRecord"
+                visible: detail.active
+                text: "Stop recording"
+                dot: true
+                framed: true
+                onClicked: detail.send("stopRecord")
+            }
+            Button {
+                objectName: "playSaved"
+                visible: detail.playable
+                framed: true
+                ink: "#11243a"
+                fill: app.mint
+                glyph: detail.current && detail.player.playing ? "pause" : "play"
+                iconSize: 19
+                text: detail.current ? detail.player.playing ? "Pause" : "Play"
+                    : detail.row.resumePosition ? "Resume" : "Play"
+                onClicked: detail.current ? detail.player.togglePlayback() : detail.send("playSaved")
+            }
+            Button {
+                visible: detail.current || !!detail.row.resumePosition
+                text: "Restart"
+                objectName: "restartSaved"
+                onClicked: detail.send("playSaved", {positionMs: 0, speed: detail.current ? detail.dvr.speed : 1})
+            }
+            Button {
+                visible: detail.playable && !detail.library.clips
+                objectName: "makeClip"
+                text: "Clip"
+                glyph: "clip"
+                iconSize: 20
+                onClicked: detail.dvr.openClip("recording", detail.row.id)
+            }
+            Button {
+                visible: detail.current && !detail.library.clips
+                objectName: "addBookmark"
+                text: "Bookmark"
+                glyph: "plus"
+                iconSize: 18
+                onClicked: detail.edit("bookmark")
+            }
+            Button {
+                visible: detail.current
+                objectName: "stopSaved"
+                text: "Stop"
+                onClicked: detail.player.stop()
+            }
+        }
+        Row {
+            visible: detail.current
+            spacing: 6
+            LabelText { text: "Speed"; px: 19; height: 44; width: 75 }
+            Repeater {
+                model: [0.75, 1, 1.25, 1.5, 2]
+                Button {
+                    required property real modelData
+                    objectName: "savedSpeed-" + modelData
+                    width: 78
+                    text: modelData + "×"
+                    framed: true
+                    ink: detail.dvr.speed === modelData ? app.mint : "white"
+                    fill: detail.dvr.speed === modelData ? "#323fcfbd" : "transparent"
+                    onClicked: detail.dvr.send("speed", {speed: modelData})
+                }
+            }
+        }
+        Row {
+            visible: !detail.active
+            spacing: 12
+            Button { objectName: "renameSaved"; text: "Rename"; onClicked: detail.edit("rename") }
+            Button {
+                objectName: "revealSaved"
+                visible: detail.playable
+                text: "Reveal"
+                onClicked: detail.send("reveal")
+            }
+            Button {
+                objectName: "locateSaved"
+                visible: !detail.current && detail.canLocate
+                text: "Locate file"
+                onClicked: detail.edit("locate")
+            }
+            Button {
+                objectName: "removeSaved"
+                visible: !detail.current
+                text: "Remove entry"
+                onClicked: detail.edit("remove")
+            }
+            Button {
+                objectName: "deleteSaved"
+                visible: !detail.current && detail.playable
+                text: "Delete audio"
+                ink: "#ffccaa"
+                onClicked: detail.edit("delete")
+            }
+        }
+        LabelText {
+            visible: bookmarks.count > 0
+            text: "Bookmarks"
+            bold: true
+            px: 20
+        }
+    }
+    ListView {
+        id: bookmarks
+        objectName: "savedBookmarks"
+        y: content.height + 6
+        width: parent.width
+        height: Math.max(0, parent.height - y)
+        model: detail.playable ? detail.row.bookmarks || [] : []
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: ScrollBar {}
+        delegate: Row {
+            id: mark
+            required property var modelData
+            readonly property string label: detail.dvr.masked ? "Bookmark" : modelData.name
+            width: bookmarks.width - 18
+            Button {
+                objectName: "jumpBookmark-" + mark.modelData.id
+                width: parent.width - 50
+                hint: "Play from " + mark.label
+                onClicked: detail.send("playSaved", {positionMs: Math.round(mark.modelData.position * 1000),
+                    speed: detail.current ? detail.dvr.speed : 1})
+                LabelText {
+                    x: 10
+                    width: parent.width - 20
+                    height: parent.height
+                    px: 19
+                    text: detail.library.lengthText(mark.modelData.position) + "    " + mark.label
+                }
+            }
+            Button {
+                objectName: "removeBookmark-" + mark.modelData.id
+                glyph: "close"
+                iconSize: 17
+                hint: "Remove bookmark " + mark.label
+                onClicked: detail.send("removeBookmark", {bookmarkId: mark.modelData.id})
+            }
+        }
+    }
+}
