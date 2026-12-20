@@ -2,11 +2,14 @@ package recording
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 )
 
 func (p *MigrationPlan) checkDestination(dir string) error {
@@ -106,7 +109,99 @@ func (p *MigrationPlan) Backup(dir string) error {
 	if err != nil {
 		return err
 	}
+	if len(manifest) > maxMigrationManifest {
+		return errors.New("DVR backup manifest exceeds size limit")
+	}
 	return replaceIndexFile(filepath.Join(dir, "manifest.json"), manifest)
+}
+
+const maxMigrationManifest = 64 << 20
+
+var backupAudioPath = regexp.MustCompile(`^(0|[1-9][0-9]*)/(recordings/[A-Za-z0-9][A-Za-z0-9_-]{0,95}\.(opus|partial)|clips/[A-Za-z0-9][A-Za-z0-9_-]{0,95}\.opus)$`)
+
+// VerifyMigrationBackup needs only the private audio backup directory. The
+// original source and media paths are descriptive, never inputs to file I/O.
+func VerifyMigrationBackup(dir string) error {
+	if !filepath.IsAbs(dir) || filepath.Clean(dir) != dir || ownedDirectory(dir, 0077) != nil {
+		return errors.New("invalid private DVR backup directory")
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	f, err := openMigrationFile(root, "manifest.json", maxMigrationManifest)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	var media []migrationMedia
+	d := json.NewDecoder(io.LimitReader(f, maxMigrationManifest+1))
+	d.DisallowUnknownFields()
+	if d.Decode(&media) != nil || d.Decode(new(any)) != io.EOF {
+		return errors.New("invalid DVR backup manifest")
+	}
+	seen := make(map[string]bool, len(media))
+	for _, m := range media {
+		if m.Source == "" || m.Original == "" || m.Bytes < 0 {
+			return errors.New("invalid DVR backup entry")
+		}
+		if m.Backup == "" && m.SHA256 == "" {
+			continue
+		} // unavailable at review
+		if !backupAudioPath.MatchString(filepath.ToSlash(m.Backup)) || seen[m.Backup] || m.Bytes <= 0 || m.Bytes > maxRecordingBytes || len(m.SHA256) != sha256.Size*2 {
+			return errors.New("invalid DVR backup audio reference")
+		}
+		seen[m.Backup] = true
+		if err := m.verifyBackupFile(root); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Some os.Root implementations resolve in-tree links even when given
+// O_NOFOLLOW. Match the open handle to the actual directory entry.
+func openMigrationFile(root *os.Root, name string, limit int64) (*os.File, error) {
+	before, err := root.Lstat(name)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, os.ErrNotExist
+	}
+	if err != nil || !before.Mode().IsRegular() {
+		return nil, errors.New("missing or unsafe DVR migration file")
+	}
+	f, err := openMetadataAt(root, name, limit)
+	if err != nil {
+		return nil, err
+	}
+	opened, err := f.Stat()
+	if err != nil || !os.SameFile(before, opened) {
+		f.Close()
+		return nil, errors.New("DVR migration file changed while opening")
+	}
+	return f, nil
+}
+
+func (m migrationMedia) verifyBackupFile(root *os.Root) error {
+	// os.Root prevents escape during the open. Also reject aliases inside the
+	// root: every indexed path must identify its own independent private copy.
+	for dir := filepath.Dir(m.Backup); dir != "."; dir = filepath.Dir(dir) {
+		info, err := root.Lstat(dir)
+		if err != nil || !info.IsDir() {
+			return errors.New("invalid DVR backup subdirectory")
+		}
+	}
+	f, err := openMigrationFile(root, m.Backup, m.Bytes)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	h := sha256.New()
+	n, err := io.Copy(h, io.LimitReader(f, m.Bytes+1))
+	if err != nil || n != m.Bytes || hex.EncodeToString(h.Sum(nil)) != m.SHA256 {
+		return errors.New("DVR backup audio differs from its manifest")
+	}
+	return nil
 }
 
 // Stage writes final paths into a private unpublished directory. The caller
@@ -165,7 +260,7 @@ func (p *MigrationPlan) Stage(dir, final string) error {
 // VerifyStaged checks staged paths even before publication. No file is opened
 // via an absolute path taken from the new index.
 func (p *MigrationPlan) VerifyStaged(dir string) error {
-	raw, err := readMetadataFile(filepath.Join(dir, "recordings.json"), maxIndexBytes)
+	raw, err := readMigrationIndex(dir, "recordings.json")
 	if err != nil {
 		return err
 	}

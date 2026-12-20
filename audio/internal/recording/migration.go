@@ -62,6 +62,24 @@ func emptyMigrationState(dir string) diskState {
 	}
 }
 
+func readMigrationIndex(dir, name string) ([]byte, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	f, err := openMigrationFile(root, name, maxIndexBytes)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	raw, err := io.ReadAll(io.LimitReader(f, maxIndexBytes+1))
+	if err != nil || len(raw) > maxIndexBytes {
+		return nil, errors.New("cannot read bounded DVR migration index")
+	}
+	return raw, nil
+}
+
 func readMigrationState(dir string) (diskState, error) {
 	var empty diskState
 	if !filepath.IsAbs(dir) || filepath.Clean(dir) != dir {
@@ -73,12 +91,15 @@ func readMigrationState(dir string) (diskState, error) {
 	if _, err := os.Lstat(filepath.Join(dir, "library-restore.json")); !errors.Is(err, os.ErrNotExist) {
 		return empty, errors.New("finish Yakker library recovery before importing")
 	}
-	s, err := loadState(filepath.Join(dir, "recordings.json"))
+	raw, err := readMigrationIndex(dir, "recordings.json")
+	var s diskState
 	missingCore := errors.Is(err, os.ErrNotExist)
 	if missingCore {
 		s = emptyMigrationState(dir)
 		s.Version = 1
 	} else if err != nil {
+		return empty, err
+	} else if s, err = decodeState(raw); err != nil {
 		return empty, err
 	}
 	for _, r := range s.Recordings {
@@ -90,7 +111,7 @@ func readMigrationState(dir string) (diskState, error) {
 		return s, nil
 	}
 	s.Version = libraryIndexVersion
-	raw, err := readMetadataFile(filepath.Join(dir, "library.json"), maxIndexBytes)
+	raw, err = readMigrationIndex(dir, "library.json")
 	if !missingCore && errors.Is(err, os.ErrNotExist) {
 		return s, nil
 	}

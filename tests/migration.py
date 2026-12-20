@@ -174,6 +174,15 @@ def run(app, executable, mp3, root):
     cli("verify", token)
     cli("stage", token)
     parts = verify_files(target, station, original, originals)
+    for copy in (target / "backup/metadata.json", target / "backup/audio/manifest.json",
+                 target / "backup/metadata/yakker-widget/stations.json",
+                 next((target / "backup/audio").rglob("*.opus"))):
+        saved = copy.read_bytes()
+        copy.write_bytes(b"changed")
+        cli("verify", token, fail=True)
+        cli("activate", token, fail=True)
+        copy.write_bytes(saved)
+    cli("verify", token)
     # A live preference change between staging and switching invalidates consent.
     profile = root / "config/live/profile.json"
     write(profile, dict(version=1, settings=dict(volume=0.1)))

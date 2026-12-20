@@ -231,3 +231,116 @@ func TestMigrationEmpty(t *testing.T) {
 		}
 	}
 }
+
+func TestVerifyMigrationBackup(t *testing.T) {
+	source := migrationFixture(t, "Program")
+	if err := os.Remove(filepath.Join(source, "second.opus")); err != nil {
+		t.Fatal(err)
+	}
+	p, err := InspectMigration([]string{source})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(t.TempDir(), "backup")
+	if err = p.Backup(dir); err != nil {
+		t.Fatal(err)
+	}
+	// The originals disappear after migration. One file was already unavailable.
+	if err = os.Rename(source, source+"-moved"); err != nil {
+		t.Fatal(err)
+	}
+	if err = VerifyMigrationBackup(dir); err != nil {
+		t.Fatal(err)
+	}
+	manifest := filepath.Join(dir, "manifest.json")
+	original := p.media[0]
+	for _, path := range []string{"../first.opus", original.Original, "0/../0/recordings/first.opus", "0/recordings/first.opus/extra", ""} {
+		bad := original
+		bad.Backup = path
+		raw, err := json.Marshal([]migrationMedia{bad})
+		if err != nil {
+			t.Fatal(err)
+		}
+		migrationWrite(t, manifest, raw)
+		if VerifyMigrationBackup(dir) == nil {
+			t.Fatal("accepted invalid path", path)
+		}
+	}
+	for _, raw := range []string{"null {}", "[{}]", "[null]", "{}"} {
+		migrationWrite(t, manifest, []byte(raw))
+		if VerifyMigrationBackup(dir) == nil {
+			t.Fatal("accepted invalid manifest", raw)
+		}
+	}
+	raw, err := json.Marshal(p.media)
+	if err != nil {
+		t.Fatal(err)
+	}
+	migrationWrite(t, manifest, raw)
+	path := filepath.Join(dir, original.Backup)
+	migrationWrite(t, path, []byte("other"))
+	if VerifyMigrationBackup(dir) == nil {
+		t.Fatal("accepted same-size corruption")
+	}
+	if err = os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if VerifyMigrationBackup(dir) == nil {
+		t.Fatal("accepted missing backup")
+	}
+	migrationWrite(t, path+".real", []byte("first"))
+	if err = os.Symlink(filepath.Base(path)+".real", path); err != nil {
+		t.Fatal(err)
+	}
+	if VerifyMigrationBackup(dir) == nil {
+		t.Fatal("accepted symlink to an audio file inside backup")
+	}
+	if err = os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Rename(path+".real", path); err != nil {
+		t.Fatal(err)
+	}
+	if err = VerifyMigrationBackup(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Rename(filepath.Dir(path), filepath.Join(dir, "0", "real")); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Symlink("real", filepath.Dir(path)); err != nil {
+		t.Fatal(err)
+	}
+	if VerifyMigrationBackup(dir) == nil {
+		t.Fatal("accepted symlink to a directory inside backup")
+	}
+}
+
+func TestVerifyMigrationBackupEmpty(t *testing.T) {
+	p, err := InspectMigration(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(t.TempDir(), "backup")
+	if err = p.Backup(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err = VerifyMigrationBackup(dir); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMigrationRejectsLinkedIndexes(t *testing.T) {
+	for _, name := range []string{"library.json", "recordings.json"} {
+		dir := migrationFixture(t, "Program")
+		path := filepath.Join(dir, name)
+		if err := os.Rename(path, path+".real"); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(name+".real", path); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := InspectMigration([]string{dir}); err == nil {
+			t.Fatal("accepted linked", name)
+		}
+	}
+}

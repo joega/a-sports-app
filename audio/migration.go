@@ -68,6 +68,11 @@ func runMigration(r migrationRequest) (map[string]any, error) {
 	switch r.Action {
 	case "preview":
 	case "verify":
+		if r.Backup != "" {
+			if err = recording.VerifyMigrationBackup(r.Backup); err != nil {
+				return nil, err
+			}
+		}
 		if err = p.CheckAudio(sampleImportedAudio); err != nil {
 			return nil, err
 		}

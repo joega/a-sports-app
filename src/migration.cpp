@@ -18,6 +18,7 @@
 #include <QStandardPaths>
 #include <QStorageInfo>
 #include <QTemporaryDir>
+#include <algorithm>
 #include <cstdio>
 
 namespace Migration {
@@ -158,6 +159,37 @@ QStringList order(const QString &winner) {
     names.prepend(winner);
     return names;
 }
+QString settingDetail(const QString &key, const QVariant &value) {
+    static const QMap<QString, QString> names{{"enabledLeagues", "Leagues"},
+                                              {"scoreAlerts", "Score alerts"},
+                                              {"finalAlerts", "Final alerts"},
+                                              {"showOdds", "Show odds"},
+                                              {"ticker", "Ticker"},
+                                              {"tickerPaused", "Pause ticker"},
+                                              {"background", "Background mode"},
+                                              {"motion", "Motion"},
+                                              {"spoilerMode", "Spoiler protection"},
+                                              {"rewindMinutes", "Rewind minutes"},
+                                              {"reminderMinutes", "Reminder minutes"},
+                                              {"volume", "Volume"},
+                                              {"stationId", "Selected station"},
+                                              {"quietHours", "Quiet hours"},
+                                              {"quietStart", "Quiet hours start"},
+                                              {"quietEnd", "Quiet hours end"}};
+    QString description;
+    if (key == "enabledLeagues")
+        description = value.toStringList().join(", ").toUpper();
+    else if (key == "volume")
+        description = QString::number(qRound(value.toDouble() * 100)) + "%";
+    else if (key == "quietStart" || key == "quietEnd")
+        description = QTime(value.toInt() / 60, value.toInt() % 60).toString("HH:mm");
+    else if (value.metaType().id() == QMetaType::Bool)
+        description = value.toBool() ? "on" : "off";
+    else
+        description = value.toString();
+    return names.value(key, key) + " · " + (description.isEmpty() ? "none" : description);
+}
+
 struct Input {
     QString name;
     Map settings;
@@ -304,7 +336,7 @@ struct Plan {
                     settings[key] = watches;
                 } else if (seen.contains(key) || (key == "background" && settings.contains(key))) {
                     if (settings[key] != value)
-                        conflicts << "Setting " + key;
+                        conflicts << settingDetail(key, settings[key]);
                 } else
                     settings[key] = value;
                 seen.insert(key);
@@ -318,6 +350,20 @@ QString profileDigest(const QString &profile, const QString &dvrDigest) {
                       {"stations", hash(read(profile + "/stations.json", 256 * 1024))},
                       {"dvr", dvrDigest}}));
 }
+QString backupDigest(const QString &root) {
+    const auto raw = read(root + "/backup/metadata.json");
+    const auto metadata = object(raw);
+    static const QRegularExpression safeKey(
+        R"(^(current|yakker-desktop|yakker-widget|sportray-desktop|sportray-widget)/(profile|stations|desktop|shell|sportray|recordings|library)\.json$)");
+    for (auto i = metadata.cbegin(); i != metadata.cend(); ++i) {
+        require(safeKey.match(i.key()).hasMatch() &&
+                    hash(read(root + "/backup/metadata/" + i.key())) == i.value().toString(),
+                "An original metadata backup is missing or changed.");
+    }
+    const auto manifest = read(root + "/backup/audio/manifest.json", 64 * MiB);
+    require(!manifest.isEmpty(), "The audio backup manifest is missing.");
+    return hash(raw + manifest);
+}
 Map verify(const Paths &p, const QString &id) {
     require(validId(id), "Choose a staged copy.");
     const auto root = p.snapshot(id);
@@ -325,7 +371,11 @@ Map verify(const Paths &p, const QString &id) {
     auto marker = object(read(root + "/ready.json"));
     require(marker["token"] == id && marker["version"].toInt() == 1,
             "This copy has not finished verification.");
-    const auto report = helper({QDir::toNativeSeparators(p.dvr(id))}, "verify")["combined"].toMap();
+    const auto backup = backupDigest(root);
+    require(marker.value("backupDigest").toString() == backup, "The backup manifest has changed.");
+    const auto report = helper({QDir::toNativeSeparators(p.dvr(id))}, "verify",
+                               {{"backup", QDir::toNativeSeparators(root + "/backup/audio")}})["combined"]
+                            .toMap();
     const auto digest = profileDigest(p.profile(id), report["digest"].toString());
     require(digest == marker["digest"],
             "The staged profile has changed since verification. Create a new preview.");
@@ -400,6 +450,8 @@ Plan inspect(const Paths &p, const QString &sports, const QString &radio) {
         if (!i.key().endsWith("/recordings.json") && !i.key().endsWith("/library.json"))
             signatures[i.key()] = hash(i.value());
     }
+    if (!selected.isEmpty())
+        signatures["selection"] = hash(json(selected));
     const auto token = hash(json({{"v", 1},
                                   {"sources", signatures},
                                   {"sports", sports},
@@ -429,6 +481,7 @@ Plan inspect(const Paths &p, const QString &sports, const QString &radio) {
                    {"canRollback", !current.isEmpty() && selected.contains("previous")},
                    {"token", token},
                    {"staged", false},
+                   {"reusable", cached},
                    {"ready", legacy && fits && (cached || free >= required)},
                    {"sports", sports},
                    {"radio", radio},
@@ -450,6 +503,7 @@ Map stage(const Paths &p, Plan &plan, const QString &token) {
         require(tmp.isValid(), "Could not allocate space for the copy.");
         const auto dir = tmp.path();
         folder(dir + "/profile");
+        folder(dir + "/backup");
         folder(dir + "/backup/metadata");
         Map metadataHashes;
         for (auto i = plan.metadata.cbegin(); i != plan.metadata.cend(); ++i) {
@@ -491,6 +545,7 @@ Map stage(const Paths &p, Plan &plan, const QString &token) {
             write(root + "/ready.json", json({{"version", 1},
                                               {"token", token},
                                               {"digest", digest},
+                                              {"backupDigest", backupDigest(root)},
                                               {"baseDigest", plan.baseDigest},
                                               {"base", plan.report["active"]},
                                               {"report", plan.report}}));
