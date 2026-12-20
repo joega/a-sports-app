@@ -17,7 +17,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 3 · First daily build (Linux verified) | Pair a station with a game and listen without spoilers | 2A + 2B |
 | 4 · Complete sports and radio views (Linux field checks) | Use the wider catalogs, schedules, standings, ticker and alerts | 3 |
 | 5 · Recording and library (Linux endurance test in progress) | Record from a matchup, schedule a show, resume, bookmark and clip | 3, plus schedules from 4 |
-| 6 · Personal migration and release (Linux copy verified, switch pending) | Bring over existing data, validate packaged builds and switch over safely | 4 + 5 |
+| 6 · Personal migration and release (Linux profile active, weekly trial pending) | Bring over existing data, validate packaged builds and switch over safely | 4 + 5 |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -138,7 +138,7 @@ The four original demo captures still match the references pixel for pixel on Qt
 
 ## 6 · Move personal data safely
 
-**Try it on Linux** · Open **Settings → Import from Sportray and Yakker** in a fresh live launch. The [Qt preview](docs/phase6/import.png) uses a test profile. Follow the [import and rollback guide](README.md#import-from-sportray-and-yakker) to review, copy and verify before deciding whether to switch. A personal copy was staged and verified twice on Linux. The original profile remains selected and both legacy apps are untouched.
+**Try it on Linux** · Open **Settings → Import from Sportray and Yakker** in a fresh live launch. The [Qt preview](docs/phase6/import.png) uses a test profile. Follow the [import and rollback guide](README.md#import-from-sportray-and-yakker) to review, copy and verify before deciding whether to switch. The verified personal copy is active on Linux. The original profile remains available for rollback and both legacy apps are still installed.
 
 **Adapters** · `25af86b` reads both Sportray schemas and Yakker’s desktop preferences, widget settings and custom station list. Only Yakker’s entries are retained from the desktop shell. `af83a6b` reads split and combined DVR indexes without starting a scheduler. Fixture tests cover missing files, conflicting IDs, multipart shows, independent backups, active jobs and a changed source. Go race tests and vet passed on Linux. Manager tests also cross-compiled for Windows x64 and macOS arm64.
 
@@ -146,9 +146,44 @@ The four original demo captures still match the references pixel for pixel on Qt
 - [x] **Stage a copy.** `9649973` checks both backup manifests, metadata, media and the working copy. A changed source invalidates the review. The app preserves unexpired watches, custom stations, linked parts, clips, bookmarks, resume positions and schedules. Alerts start off and schedules stay paused. Missing audio can be reconnected with **Locate**. Unsupported ticker and alert settings appear as warnings.
 - [x] **Verify and repeat.** The [migration test](tests/migration.py) plays both parts of a recovered recording before and after copying, checks independent files, corrupts backups to prove the switch is refused and compares source bytes after rollback. `4543bc5` verifies stable counts on a second import with the first copy active.
 - [x] **Rehearse switching and rollback.** `d2e61b6` launches the real Linux app twice on a private desktop bus. The selected profile owns the corresponding DVR, a switch while open is refused, and the imported library survives rollback. Tests use disposable profiles, local audio and silent output.
-- [ ] **Switch the everyday profile.** Review the personal copy, stop matching legacy rules and alerts before enabling new ones, then check a full weekly cycle. Keep both apps installed. For rollback, disable new jobs and alerts, switch back and restore any legacy settings you changed. Retire the old apps only after the owner is satisfied.
+- [x] **Switch the everyday profile.** On December 19, 2026 the live window and recorder opened against the selected import. Alerts were off at handoff.
+- [ ] **Complete the weekly trial.** Stop matching legacy rules and alerts before enabling new ones, then check a full weekly cycle. Keep both apps installed. For rollback, disable new jobs and alerts, switch back and restore any legacy settings you changed. Retire the old apps only after the owner is satisfied.
 
 **Build checks** · All 17 groups passed on Linux with Qt 6.12.1 and 6.8.3. The Qt-only 6.8.3 build passed nine groups. After relocation and removal of the build SDK, the standalone 6.8.3 package located its own helper, staged and verified a test import, played a sample, recorded and reopened a local stream. Go vet and race tests passed. All four original captures matched pixel for pixel on Qt 6.12.1. `e1766cd` waits for the simulated station’s entire reconnect burst before checking Go Live. Native Windows and macOS checks remain open.
+
+## Functional parity review
+
+Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on December 19, 2026. This is a source and workflow review. The proposed order prioritizes missed events and lost recordings. The earlier milestones cover the shared player, scores, game pairing, spoiler protection, DVR and migration. Venue art remains a separate sprint.
+
+### 7A · Keep live games current while browsing
+
+- [ ] Separate the date on screen from today's live feed. [LiveScores](scores/LiveScores.qml) currently selects one date and [GameAlerts](ui/GameAlerts.qml) stops checking while another date is selected. Preserve today's alert baseline, ticker and paired game while browsing. Reuse Sportray’s live and calendar split with one rate-limited queue. Test a goal while viewing tomorrow, a return to Today, a midnight rollover and a protected game. Expect one eligible alert and no historical alerts.
+- [ ] Restore game starts, close games, per-team overrides, a 60-minute reminder option alongside current choices, one-hour snooze and early resume. Match Sportray’s favorite and watch targeting so following a league need not notify for every game. Reuse its close-game and notification policies. Test overlapping favorites, quiet hours, restart and spoiler protection.
+- [ ] Add delivery choices, a test notification and a bounded queue that prioritizes finals. Opening a desktop alert should go to the right matchup and date. Today the [tray click](src/desktop.cpp) shows the window. Restore ticker edge, speed, scrolling and tray pause controls. Offer an explicit review of previously unsupported [import settings](src/sportimport.cpp) without overwriting edits or enabling alerts automatically.
+
+### 7B · Make unattended recording dependable
+
+- [ ] Restore Yakker’s keep-if-busy mode and optional login recorder. The current tray mode keeps the process alive on close. Full Quit stops local checks. Reuse Yakker’s recorder ownership and idle handoff logic. Keep platform services optional and isolated from the portable core. Test closing, reopening, login, helper failure and a due job with exactly one capture owner.
+- [ ] Add optional sleep inhibition during capture, recording start, outcome and missed-job notifications, readiness checks and actionable recovery. Distinguish preventing idle sleep from waking a sleeping computer. Use Yakker’s recording notices and inhibition code. Keep titles private under spoiler protection.
+- [ ] Add ongoing DVR metadata snapshots, export, restore preview and confirmed restore using Yakker’s metadata logic. The [migration backup](src/migration.cpp) is a separate point-in-time copy. Verify a restore after new recordings, bookmarks and clips have been added without overwriting newer work or deleting audio.
+
+### 7C · Restore score browsing and game details
+
+- [ ] Restore the calendar agenda, combined favorites schedule, 35-day paging, range coverage, persistent schedule cache and return to the same row. The current [team schedule](ui/TeamSchedule.qml) offers one team over a fixed range. Reuse Sportray’s CalendarService, calendar cache policies and team schedule policy.
+- [ ] Restore Live-only and team filters, followed-league ordering, undo for favorites and watches, final W/L badges, changed-score highlights and keyboard navigation. Add safe provider links, favorite and watch actions in Details, and cached NHL/NBA records and last-five form when available. Preserve spoiler masking and avoid extra detail requests.
+- [ ] Add provider status with last success, next check, failures, shared pauses and MLB fallback. Support independent score windows on one player and poller if reproducing the full desktop workflow.
+
+### 7D · Restore radio and library shortcuts
+
+- [ ] Restore a compact station picker without expanding, multiword search, keyboard favorite and selection controls, queue-while-stopped behavior, custom 1–240 minute sleep timer, configurable default recording duration and shortcut help.
+- [ ] Restore clip zoom, I/O points, 50 ms nudges, edge previews and Play original at the source position. [ClipDialog](ui/ClipDialog.qml) already supports range selection, preview and export. Check timestamp accuracy across recovered parts and moved files.
+- [ ] Add private diagnostic export and richer interruption details. Check saved playback and recording controls against Yakker’s keyboard workflows.
+
+### Optional legacy surfaces and release checks
+
+- [ ] Decide separately on full Omarchy popup controls, score bar, station selection, scroll volume, rewind, library, schedules and capture count. The current [companion](integrations/omarchy/README.md) covers show, play/pause and station name. Keep desktop operation independent of the shell.
+- [ ] Track Yakker’s terminal player, widget updater, theme choices and Sportray’s interactive fixture replay separately from daily desktop use. Confirm which are needed before declaring literal parity across every legacy surface.
+- [ ] Complete the weekly trial and the existing Phase 4–6 hardware, endurance, packaging and native OS checks. Passing automated tests does not establish those results.
 
 ## Artwork coverage
 
@@ -178,4 +213,4 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-Review the eight-hour DVR log and repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Use the verified copy for the owner’s live handoff and weekly check when ready. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.
+Review the eight-hour DVR log and repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Continue the weekly trial on the active import. Start functional parity with the live feed and alert checks in 7A. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.
