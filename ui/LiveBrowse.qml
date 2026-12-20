@@ -15,6 +15,20 @@ Item {
         px: 20
         onClicked: app.overlay = "Providers"
     }
+    ActionKey {
+        anchors.right: parent.right
+        anchors.rightMargin: 32
+        y: stage.height * 0.04
+        objectName: "newScoreWindow"
+        text: "New scores window"
+        hint: enabled ? "New scores window  ·  Ctrl+N" : "Close a scores window to open another"
+        glyph: "plus"
+        framed: true
+        px: 20
+        enabled: app.scoreWindows.length < 3
+        opacity: enabled ? 1 : 0.55
+        onClicked: app.newScoreWindow(app.browseLeague)
+    }
     LabelText {
         anchors.horizontalCenter: parent.horizontalCenter
         y: stage.height * 0.036

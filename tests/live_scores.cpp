@@ -96,6 +96,7 @@ class LiveScoreTests : public QObject {
 
   private slots:
     void initTestCase() { QQuickStyle::setStyle("Basic"); }
+    void init() { warnings.clear(); }
 
     void bundledLogos() {
         QTemporaryDir tmp;
@@ -508,6 +509,101 @@ class LiveScoreTests : public QObject {
             }
             QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         }
+    }
+
+    void browseScores() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"motion", true}}));
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        evaluate(engine, "hockey.isValid=true; hockeyUpdate();");
+        click("tab1");
+        QVERIFY(item("game-nhl:456") && item("game-mlb:789"));
+        QVERIFY(!item("changed-nhl:123"));
+        click("liveOnly");
+        QVERIFY(item("game-nhl:123") && !item("game-nhl:456") && !item("game-mlb:789"));
+        click("liveOnly");
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(item("searchScores")->hasActiveFocus());
+        for (char key : QByteArray("bruins"))
+            QTest::keyClick(window, key);
+        QTRY_VERIFY(!item("game-nhl:456") && !item("game-mlb:789"));
+        QVERIFY(item("game-nhl:123"));
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_VERIFY(item("game-nhl:123")->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_W);
+        QTRY_VERIFY(profile.settings()["watchedGames"].toMap().contains("nhl:123"));
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(item("detailScore"));
+        click("closeSports");
+        click("clearScoreSearch");
+        evaluate(engine, "hockey.clock='04:33'; hockeyUpdate();");
+        QVERIFY(!item("changed-nhl:123"));
+        evaluate(engine, "hockey.homeScore=3; hockeyUpdate();");
+        QTRY_VERIFY(item("changed-nhl:123"));
+        evaluate(engine, "hockey.status='final'; hockeyUpdate();");
+        QTRY_COMPARE(label("outcome-nhl:123-0"), "L");
+        QCOMPARE(label("outcome-nhl:123-1"), "W");
+        capture("filtered-scores");
+        evaluate(engine, "win.session.radio.toggleSpoilerMode()");
+        QVERIFY(!item("outcome-nhl:123-0") && !item("changed-nhl:123"));
+        QVERIFY(!item("liveOnly")->isEnabled());
+        evaluate(engine, "win.session.radio.toggleSpoilerMode()");
+        QVERIFY(!item("changed-nhl:123"));
+        evaluate(engine, "hockey.awayScore=3; hockeyUpdate();");
+        QVERIFY(!item("outcome-nhl:123-0"));
+        evaluate(engine, "feed.applyFixture('nhl',[],fixtureTime,'timeout')");
+        QVERIFY(!item("changed-nhl:123"));
+        evaluate(engine, "hockey.homeScore=4; hockeyUpdate();");
+        QVERIFY(!item("changed-nhl:123"));
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+    void detachedScores() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        click("tab1");
+        click("filter-nhl");
+        click("newScoreWindow");
+        auto *view = window->findChild<QQuickWindow *>("scoreWindow");
+        QVERIFY(view);
+        QTRY_VERIFY(view->isVisible());
+        QVERIFY(item("game-nhl:123", view->contentItem()));
+        QVERIFY(!item("game-mlb:789", view->contentItem()));
+        auto *mainWindow = window;
+        window = view;
+        click("filter-mlb");
+        QVERIFY(!item("game-nhl:123") && item("game-mlb:789"));
+        click("nextDay");
+        QTRY_COMPARE(engine.evaluate("feed.extraDates.length").toInt(), 1);
+        QVERIFY(engine.evaluate("feed.dateKey").toString().isEmpty());
+        QVERIFY(!item("game-mlb:789"));
+        evaluate(engine, R"JS(
+            var tomorrow = feed.extraDates[0];
+            feed.publish("mlb", {games:[game("mlb:900",10,2,"Fenway","live",2,4)],errors:[]}, "", "fixture", tomorrow);
+        )JS");
+        QTRY_COMPARE(label("score-mlb:900"), "2 – 4");
+        capture("detached");
+        evaluate(engine, "win.session.radio.toggleSpoilerMode()");
+        QCOMPARE(label("score-mlb:900"), "• – •");
+        QVERIFY(!item("watch-mlb:900"));
+        click("details-mlb:900");
+        window = mainWindow;
+        QTRY_COMPARE(label("detailScore"), "• – •");
+        QCOMPARE(window->findChildren<QObject *>("scoreSource").size(), 1);
+        QVERIFY(view->close());
+        QTRY_COMPARE(engine.evaluate("win.scoreWindows.length").toInt(), 0);
+        QTRY_COMPARE(engine.evaluate("feed.extraDates.length").toInt(), 0);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
     void detailsAndUndo() {

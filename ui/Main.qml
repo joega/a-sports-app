@@ -74,6 +74,17 @@ ApplicationWindow {
         source: "SportsTicker.qml"
     }
     property string previewId: liveMode ? "" : session.catalog.upcoming
+    property var scoreWindows: []
+    Component { id: scoreWindow; ScoreWindow {} }
+    function newScoreWindow(league = "") {
+        if (!liveMode || scoreWindows.length >= 3)
+            return;
+        const view = scoreWindow.createObject(app, {dateKey: session.catalog.dateKey, leagueFilter: league});
+        if (view) {
+            scoreWindows = scoreWindows.concat([view]);
+            view.show();
+        }
+    }
     property var agendaOrigin: null
     property var agendaReturn: null
     function openAgendaDate(day, context) {
@@ -225,7 +236,12 @@ ApplicationWindow {
         const catalog = session.catalog;
         const status = catalog.source.statusByLeague[target.league];
         if (catalog.games[target.id]?.gameDay === target.day) {
-            chooseGame(target.id);
+            if (target.details) {
+                previewId = target.id;
+                overlay = "Details";
+            } else {
+                chooseGame(target.id);
+            }
             agendaOrigin = target.origin ?? null;
         } else if (!expired && status?.date === target.day && status.state === "loading") {
             if (!matchTimeout.running)
@@ -235,8 +251,9 @@ ApplicationWindow {
             notify("That matchup is unavailable. Showing scores for the day.");
         }
     }
-    function openLiveGame(id, day = "") {
-        restoreMain();
+    function openLiveGame(id, day = "", details = false) {
+        if (!active || !visible || visibility === Window.Minimized)
+            restoreMain();
         if (!liveMode || !id)
             return;
         const catalog = session.catalog;
@@ -244,10 +261,10 @@ ApplicationWindow {
         const live = catalog.source.liveDay(league);
         navigate(1);
         catalog.dateKey = day && day !== live ? day : "";
-        pendingMatch = {id, league, day: day || live};
-        resolveMatch();
         if (compact)
             switchSize();
+        pendingMatch = {id, league, details, day: day || live};
+        resolveMatch();
     }
     function queueGameNotice(id, text, deliver = false, type = "score-change", day = "") {
         if (!session.radio.canAnnounce(id))
@@ -329,6 +346,11 @@ ApplicationWindow {
             app.noticeGame = "";
             app.notice = "";
         }
+    }
+    Shortcut {
+        sequence: "Ctrl+N"
+        enabled: app.liveMode && !app.overlay && app.scoreWindows.length < 3
+        onActivated: app.newScoreWindow(app.browseLeague)
     }
     Shortcut {
         sequence: "Ctrl+Z"

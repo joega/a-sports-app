@@ -55,6 +55,7 @@ QtObject {
         enabled: catalog.polling
         keepLive: true
         scheduleStorage: catalog.profile
+        windowDates: app.scoreWindows.map(view => view.dateKey)
         leagues: catalog.enabledLeagues
         dateKey: catalog.dateKey
     }
@@ -212,7 +213,11 @@ QtObject {
         const result = {};
         for (const t of source.teamCatalog)
             result[t.id] = team(t);
-        for (const game of dateKey ? source.games.concat(source.liveGames) : source.games) {
+        const slates = dateKey ? source.games.concat(source.liveGames) : source.games.slice();
+        for (const date of source.extraDates)
+            for (const league of enabledLeagues)
+                slates.push(...(source.cache[league + ":" + date]?.games ?? []));
+        for (const game of slates) {
             for (const t of [game.awayTeam, game.homeTeam])
                 if (!result[t.id])
                     result[t.id] = team(t);

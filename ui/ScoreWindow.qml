@@ -1,0 +1,68 @@
+import QtQuick
+import "Scenes.js" as Scenes
+
+// A view of the session, with its own date, filters and keyboard selection.
+// There is no audio, alert or network service in this window.
+Window {
+    id: detached
+    objectName: "scoreWindow"
+    transientParent: null
+    title: "A Sports App  ·  " + (list.league ? catalog.leagueName(list.league) : "Scores") + "  ·  " + dayLabel
+    width: Math.min(960, Screen.width * 0.85)
+    height: Math.min(610, Screen.height * 0.82)
+    minimumWidth: 660
+    minimumHeight: 310
+    color: "#10263c"
+    readonly property var catalog: app.session.catalog
+    property string dateKey: ""
+    property alias leagueFilter: list.selectedLeague
+    readonly property string dayLabel: !dateKey ? "Today" : Qt.formatDate(catalog.dateFor(dateKey), "ddd, MMM d")
+    readonly property string statusKey: dateKey ? JSON.stringify(catalog.source.statuses(false, dateKey)) : ""
+    readonly property var statuses: statusKey ? JSON.parse(statusKey) : catalog.source.liveStatusByLeague
+    readonly property var slate: catalog.gamesOn(dateKey, statuses)
+    readonly property var rows: app.session.radio.project(slate)
+    readonly property var ids: Object.keys(slate).sort((a, b) => slate[a].start - slate[b].start)
+    readonly property var selected: list.league ? [list.league] : catalog.enabledLeagues
+    readonly property int fresh: selected.filter(id => statuses[id]?.state === "fresh").length
+    readonly property bool unavailable: selected.some(id => !["fresh", "loading"].includes(statuses[id]?.state))
+    readonly property string summary: !selected.length ? "No leagues enabled"
+        : fresh + " of " + selected.length + " current" + (unavailable ? "  ·  Check provider status" : "")
+    readonly property string emptyTitle: !selected.length ? "Enable leagues in the main window"
+        : unavailable ? "Scores unavailable" : fresh < selected.length ? "Checking scores…" : "No games scheduled"
+    function moveDay(step) {
+        const day = catalog.dateFor(dateKey || catalog.source.today.replace(/-/g, ""));
+        day.setDate(day.getDate() + step);
+        const key = Qt.formatDate(day, "yyyyMMdd");
+        dateKey = !step || key === catalog.source.today.replace(/-/g, "") ? "" : key;
+    }
+    onClosing: {
+        app.scoreWindows = app.scoreWindows.filter(view => view !== detached);
+        detached.destroy();
+    }
+    Shortcut { sequence: "Ctrl+W"; onActivated: detached.close() }
+    Shortcut { sequence: "Ctrl+Z"; enabled: !!detached.catalog.undoAction && !detached.activeFocusItem?.objectName.startsWith("search"); onActivated: detached.catalog.undoLast() }
+    Image {
+        anchors.fill: parent
+        fillMode: Image.PreserveAspectCrop
+        source: "../assets/scenes/" + list.scene + ".png"
+    }
+    Rectangle { anchors.fill: parent; color: "#58081527" }
+    Item {
+        id: canvas
+        transformOrigin: Item.TopLeft
+        scale: detached.width / 1400
+        width: 1400
+        height: detached.height / scale
+        LiveList {
+            id: list
+            board: detached
+            allGames: true
+            anchors.fill: parent
+            anchors.margins: 22
+            scene: league ? Scenes.resolve(null, null, 1, false, league) : "boston"
+            region: Qt.rect(0, 0, 1, 1)
+            radius: 21
+            tint: app.highContrast ? "#ef112438" : "#cf102942"
+        }
+    }
+}
