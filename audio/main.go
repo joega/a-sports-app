@@ -177,7 +177,12 @@ func main() {
 	silent := flag.Bool("null-output", false, "Use a silent audio output for testing")
 	live := flag.Bool("live", false, "Enable radio streaming")
 	library := flag.String("library", "", "Absolute directory for the live recorder and scheduler")
+	migrate := flag.Bool("migration", false, "Inspect or copy an offline recording library")
 	flag.Parse()
+	if *migrate {
+		migrationCommand()
+		return
+	}
 	var p controller
 	var err error
 	if *live {
