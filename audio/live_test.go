@@ -30,6 +30,11 @@ func TestLocalFormats(t *testing.T) {
 	mux.HandleFunc("/segment.ts", func(w http.ResponseWriter, _ *http.Request) { w.Write(ts) })
 	mux.HandleFunc("/mp3", func(w http.ResponseWriter, _ *http.Request) { w.Write(fixture[:30000]) })
 	mux.HandleFunc("/tone", func(w http.ResponseWriter, _ *http.Request) { w.Write(tone) })
+	mux.HandleFunc("/joined", func(w http.ResponseWriter, _ *http.Request) {
+		// Live relays can start in the middle of a frame without a useful MIME type.
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Write(tone[43:])
+	})
 	mux.HandleFunc("/master", func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprint(w, "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=48000\nlist.m3u8\n")
 	})
@@ -41,7 +46,7 @@ func TestLocalFormats(t *testing.T) {
 	for _, tc := range []struct {
 		format, path string
 		seconds      float64
-	}{{"MP3", "mp3", 2.95}, {"AAC", "tone", .62}, {"HLS", "master", 1.24}} {
+	}{{"MP3", "mp3", 2.95}, {"AAC", "tone", .62}, {"AAC mid-frame", "joined", .60}, {"HLS", "master", 1.24}} {
 		t.Run(tc.format, func(t *testing.T) {
 			p := newHistoryPlayer(5)
 			p.EnableWaveform()

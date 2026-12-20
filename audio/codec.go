@@ -51,12 +51,28 @@ func decode(r *bufio.Reader, sink sampleSink) error {
 	if err := skipID3(r); err != nil {
 		return err
 	}
-	b, err := r.Peek(2)
+	b, err := r.Peek(7)
 	if err != nil {
 		return err
 	}
-	if b[0] == 0xff && b[1]&0xf6 == 0xf0 {
+	if adtsLength(b) != 0 {
 		return decodeAAC(r, sink)
+	}
+	// A direct relay may join mid-frame. Search within the MP3 decoder's
+	// normal lookahead without consuming any MP3 bytes. Require a second
+	// header at the declared frame boundary to reject incidental sync words.
+	probe, _ := r.Peek(2048)
+	for i, limit := 1, len(probe); i+7 <= limit; i++ {
+		n := adtsLength(probe[i:])
+		if n == 0 {
+			continue
+		}
+		next := i + n
+		probe, _ = r.Peek(max(len(probe), next+7))
+		if next+7 <= len(probe) && adtsLength(probe[next:]) != 0 {
+			r.Discard(i)
+			return decodeAAC(r, sink)
+		}
 	}
 	return decodeMP3(r, sink)
 }
@@ -110,6 +126,17 @@ func decodeMP3(r *bufio.Reader, sink sampleSink) error {
 	}
 }
 
+func adtsLength(head []byte) int {
+	if head[0] != 255 || head[1]&0xf6 != 0xf0 || head[2]>>2&15 >= 13 {
+		return 0
+	}
+	n := int(head[3]&3)<<11 | int(head[4])<<3 | int(head[5]>>5)
+	if n <= 7 {
+		return 0
+	}
+	return n
+}
+
 func decodeAAC(r *bufio.Reader, sink sampleSink) error {
 	var dec *aac.Decoder
 	var skipped, failed int
@@ -123,8 +150,8 @@ func decodeAAC(r *bufio.Reader, sink sampleSink) error {
 		if err != nil {
 			return err
 		}
-		n := int(head[3]&3)<<11 | int(head[4])<<3 | int(head[5]>>5)
-		if head[0] != 255 || head[1]&0xf6 != 0xf0 || n <= 7 || head[2]>>2&15 >= 13 {
+		n := adtsLength(head)
+		if n == 0 {
 			if skipped >= 32768 {
 				return errors.New("lost ADTS synchronization")
 			}
