@@ -22,7 +22,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 7B · Unattended recording (Linux verified in isolation) | Keep schedules running after quit, check recorder health and recover library metadata | 5 + 6 |
 | 7C · Scores and schedules (Linux verified) | Browse a combined agenda, open separate score windows, check the feeds and inspect pregame form | 4 + 7A |
 | 7D · Radio and Library (Linux verified) | Pick stations in compact mode, trim clips precisely and diagnose playback privately | 5 + 7B |
-| 8 · City and venue artwork (batch 4 verified on Linux) | See local scenery for 34 stations and games across 16 markets | 7D |
+| 8 · City and venue artwork (station coverage complete on Linux) | See local scenery for all 37 stations and games across 19 markets | 7D |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -239,8 +239,9 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 - [x] **Batch 3 · Linux verification** · `5f6d34c` bundles the skylines shown in [Radio](docs/artwork/batch3-radio.jpg), [Following](docs/artwork/batch3-games.jpg) and [compact](docs/artwork/batch3-compact.jpg). `6bc1fcd` cycles 13 cities twice while playing and recording. All 18 test groups, 9 Qt-only groups and the 150% checks passed. The four demo captures matched pixel for pixel. The executable grew by 9.88 MiB. See [prompts, location sources and memory measurements](docs/artwork/batch3-prompts.md).
 - [x] **Skyline batch 4** · Added San Diego, Denver and Pittsburgh. `90595b8` checks five more stations and three games. `501576e` matches game sites, including La Jolla, Commerce City and Boulder. Chose a river-level view to keep Pittsburgh’s yellow bridge above the player. Sixteen markets cover 34 of 37 stations (92%).
 - [x] **Batch 4 · Linux verification** · `00cc17e` bundles the [Radio](docs/artwork/batch4-radio.jpg), [Following](docs/artwork/batch4-games.jpg) and [compact](docs/artwork/batch4-compact.jpg) artwork. `040f806` exercises 16 cities twice during playback and recording. All 18 Linux groups, 9 Qt-only groups and the 150% checks passed. Four demo images matched pixel for pixel. The executable grew by 7.28 MiB. See [prompts, location references and memory measurements](docs/artwork/batch4-prompts.md).
+- [x] **Skyline batch 5** · Columbus, Cleveland and Dublin complete all 37 bundled stations in 19 markets. `58bee7a` checks the Qt Radio and Library test cases against the station directory. `a43b25b` matches venues and distinguishes Dublin, Ireland from Dublin, Ohio. The second Columbus view keeps LeVeque Tower clear of the Blue Jackets logo.
 - [ ] **8C** · Decide which venues merit their own art. SoFi and Emirates remain candidates for football and soccer. Keep generic sport scenes for uncertain locations and test all eight leagues.
-- [ ] **8D** · Compare packaged formats and performance before scaling up the remaining [skyline batches](docs/artwork/venue-sprint.md#city-batches).
+- [ ] **8D** · Compare packaged formats, startup and long-session memory with the [complete set of skylines](docs/artwork/venue-sprint.md#city-batches).
 
 ## Platform checks throughout
 
@@ -264,4 +265,4 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-Review the [Phase 8C shortlist](docs/artwork/venue-sprint.md#first-sprint) against the new city views. Skyline batch 5 will add Columbus, Cleveland and Dublin to complete all 37 bundled stations. Repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Continue the weekly trial on the active import. Field-test 7B with a real Linux login, notification delivery and sleep protection. Try the compact picker, loop preview and Play original during the trial. Decide which optional legacy controls still matter after daily use. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.
+Review the [Phase 8C shortlist](docs/artwork/venue-sprint.md#first-sprint) against the new city views. Measure packaged artwork size and switching performance across all 19 markets. Repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Continue the weekly trial on the active import. Field-test 7B with a real Linux login, notification delivery and sleep protection. Try the compact picker, loop preview and Play original during the trial. Decide which optional legacy controls still matter after daily use. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.
