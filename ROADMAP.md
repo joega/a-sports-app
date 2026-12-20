@@ -17,7 +17,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 3 · First daily build (Linux verified) | Pair a station with a game and listen without spoilers | 2A + 2B |
 | 4 · Complete sports and radio views (Linux field checks) | Use the wider catalogs, schedules, standings, ticker and alerts | 3 |
 | 5 · Recording and library (Linux endurance test in progress) | Record from a matchup, schedule a show, resume, bookmark and clip | 3, plus schedules from 4 |
-| 6 · Personal migration and release (in progress) | Bring over existing data, validate packaged builds and switch over safely | 4 + 5 |
+| 6 · Personal migration and release (Linux copy verified, switch pending) | Bring over existing data, validate packaged builds and switch over safely | 4 + 5 |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -117,7 +117,7 @@ The four original demo captures still match the references pixel for pixel on Qt
 
 **Try it on Linux** · Run `./build/a-sports-app --mode live --view library`. In Radio, play WEEI, press **Record**, and choose 98.5. Check the [active recording](docs/phase5/recording.png), then stop it in Library and [play the saved audio](docs/phase5/library.png). Open a matchup’s **Details** to [schedule the broadcast](docs/phase5/matchup.png). See the [DVR guide](README.md#record-and-replay) for storage and shutdown behavior.
 
-**Engine** · `9b75512` adapts Yakker’s scheduler, storage checks, single-writer index and recovery logic. Manager tests passed with Go’s race detector on Linux. Windows and macOS manager test binaries cross-compiled. `f2c9470` brings over the native recorder, pitch-preserving saved playback and frozen cuts, with a pinned libopusenc build. Focused tests include a synthetic twelve-hour seek, interrupted files and reopening exports. The helper uses a dedicated app library and never opens a Yakker index.
+**Engine** · `9b75512` adapts Yakker’s scheduler, storage checks, single-writer index and recovery logic. Manager tests passed with Go’s race detector on Linux. Windows and macOS manager test binaries cross-compiled. `f2c9470` brings over the native recorder, pitch-preserving saved playback and frozen cuts, with a pinned libopusenc build. Focused tests include a synthetic twelve-hour seek, interrupted files and reopening exports. The live recorder uses a dedicated app library. Only the offline importer reads Yakker indexes.
 
 - [x] Port Yakker's recorder and library with its recovery and storage tests. Start with manual record, stop, saved playback, resume, speed, bookmarks and interrupted parts. Allow listening to station A while recording B without disturbing A's rewind history.
 - [x] Add one-time and weekly schedules, time zones, padding, conflicts, space limits, missed-run explanations and recovery. From a matchup, prefill the station, title and time. Confirm the end time, overtime padding and any changed start before saving. Explain when the computer must stay awake.
@@ -138,14 +138,17 @@ The four original demo captures still match the references pixel for pixel on Qt
 
 ## 6 · Move personal data safely
 
-**In progress** · Keep each desktop and widget source separate. Review the counts and choose precedence before creating a private, isolated copy. A preview may read the current indexes but must never open the original recording manager, acquire its lock or modify a legacy file. Switching profiles remains a separate decision.
+**Try it on Linux** · Open **Settings → Import from Sportray and Yakker** in a fresh live launch. The [Qt preview](docs/phase6/import.png) uses a test profile. Follow the [import and rollback guide](README.md#import-from-sportray-and-yakker) to review, copy and verify before deciding whether to switch. A personal copy was staged and verified twice on Linux. The original profile remains selected and both legacy apps are untouched.
 
 **Adapters** · `25af86b` reads both Sportray schemas and Yakker’s desktop preferences, widget settings and custom station list. Only Yakker’s entries are retained from the desktop shell. `af83a6b` reads split and combined DVR indexes without starting a scheduler. Fixture tests cover missing files, conflicting IDs, multipart shows, independent backups, active jobs and a changed source. Go race tests and vet passed on Linux. Manager tests also cross-compiled for Windows x64 and macOS arm64.
 
-1. **Preview the import.** Inventory Sportray desktop and widget profiles separately, then Yakker desktop and legacy widget data. Show counts, duplicates, conflicting IDs, unavailable files and required disk space. Let the user choose which source wins.
-2. **Stage a copy.** Back up metadata and audio independently. Import into an isolated new profile. Preserve favorite ordering, custom stations, watches that still apply, settings, recordings, clip links, bookmarks, resume positions and schedules. Keep imported schedules paused and avoid replaying old alerts.
-3. **Verify and repeat.** Re-importing the same source must not duplicate entries. Compare counts and sample original versus imported playback, including a multipart recording. Handle moved paths explicitly. Referenced originals stay read-only until copied and verified.
-4. **Switch over deliberately.** Stop matching legacy rules and alerts before enabling new ones. Run through a full weekly schedule cycle. To roll back, disable the new jobs and alerts, then restore the previous apps' settings. Preserve new captures separately. Retire the old apps only after the owner is satisfied.
+- [x] **Preview the import.** `1e8e934` and `f8e7502` show desktop, widget and current app counts, separate score and radio preferences, duplicate and conflicting IDs, missing media and space. The preferred source supplies the first favorites. Other sources add unique entries.
+- [x] **Stage a copy.** `9649973` checks both backup manifests, metadata, media and the working copy. A changed source invalidates the review. The app preserves unexpired watches, custom stations, linked parts, clips, bookmarks, resume positions and schedules. Alerts start off and schedules stay paused. Missing audio can be reconnected with **Locate**. Unsupported ticker and alert settings appear as warnings.
+- [x] **Verify and repeat.** The [migration test](tests/migration.py) plays both parts of a recovered recording before and after copying, checks independent files, corrupts backups to prove the switch is refused and compares source bytes after rollback. `4543bc5` verifies stable counts on a second import with the first copy active.
+- [x] **Rehearse switching and rollback.** `d2e61b6` launches the real Linux app twice on a private desktop bus. The selected profile owns the corresponding DVR, a switch while open is refused, and the imported library survives rollback. Tests use disposable profiles, local audio and silent output.
+- [ ] **Switch the everyday profile.** Review the personal copy, stop matching legacy rules and alerts before enabling new ones, then check a full weekly cycle. Keep both apps installed. For rollback, disable new jobs and alerts, switch back and restore any legacy settings you changed. Retire the old apps only after the owner is satisfied.
+
+**Build checks** · All 17 groups passed on Linux with Qt 6.12.1 and 6.8.3. The Qt-only 6.8.3 build passed nine groups. After relocation and removal of the build SDK, the standalone 6.8.3 package located its own helper, staged and verified a test import, played a sample, recorded and reopened a local stream. Go vet and race tests passed. All four original captures matched pixel for pixel on Qt 6.12.1. `e1766cd` waits for the simulated station’s entire reconnect burst before checking Go Live. Native Windows and macOS checks remain open.
 
 ## Platform checks throughout
 
@@ -169,4 +172,4 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-Review the eight-hour DVR log and repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Run native Windows and macOS jobs as hosts become available. Start Phase 6 with read-only discovery and an import preview. Keep Yakker and Sportray installed and their data untouched until migration has been verified.
+Review the eight-hour DVR log and repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Use the verified copy for the owner’s live handoff and weekly check when ready. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.

@@ -33,10 +33,70 @@ Online programming depends on the broadcaster and can differ from the
 local game broadcast.
 
 The Linux desktop entry starts live mode. A direct launch without arguments
-opens the offline preview. Live mode stores preferences in `live/profile.json`
+opens the offline preview. The original live profile stores preferences in `live/profile.json`
 under Qt’s application configuration directory. Sample mode uses a separate
 `profile.json`. Each profile supports one writer. Captures, diagnostics and
-demo sessions leave both profiles alone. No legacy preferences are imported.
+demo sessions leave both profiles alone. Legacy data is imported only on request.
+
+## Import from Sportray and Yakker
+
+1. In live mode open **Settings → Import from Sportray and Yakker**.
+   The [preview](docs/phase6/import.png) lists each desktop and widget source
+   separately, alongside the active A Sports App profile. Check the counts,
+   conflicts, missing audio and free space. Preview leaves the sources alone.
+2. Choose **Desktop**, **Widget** or **This app** separately for scores and
+   radio. The preferred source wins conflicts and supplies the first favorites.
+   Unique favorites from the other sources follow in order. Review warnings
+   about expired watches, unsupported ticker settings or alert options.
+3. Finish any recordings. Choose **Copy to new profile** or **Verify existing
+   copy**. Keep the source files available throughout the check. If a source
+   changes, refresh the preview and review it again. Missing audio is flagged
+   for **Locate** in Library. Keep the originals until you have played the copies.
+4. Stop playback and choose **Switch profile… → Switch and restart** when
+   ready. Check your teams, station, volume, schedules and saved audio.
+   Alerts start off and schedules start paused. Disable matching rules and
+   alerts in the old apps before enabling them here. Check a full week of
+   recurring shows before retiring either app.
+5. To undo the switch, disable new jobs and alerts, finish recording and open
+   the same dialog. Choose **Roll back… → Roll back and restart**. The previous
+   profile and DVR reopen together. New recordings stay in the imported copy.
+   Restore any old rules you disabled only after the rollback.
+
+Each reviewed copy lives under `imports/<id>/` in Qt's local application data
+directory. It contains working `profile/` and `dvr/` directories plus separate
+`backup/metadata/` and `backup/audio/` copies. Only Yakker's settings are
+copied from the shared desktop shell. Keep these directories private. Station
+and recording data can include stream addresses. Keep another backup on a separate disk
+for protection against disk failure.
+
+### Command-line review
+
+Put `--migration` first. Each command returns JSON. Replace `REVIEW_ID` with
+the preview's `token` and use the same priority options for staging. Both
+options accept `desktop` (default), `widget` or `current`.
+
+```sh
+./build/a-sports-app --migration preview --sports widget --radio desktop
+./build/a-sports-app --migration stage --sports widget --radio desktop --token REVIEW_ID
+./build/a-sports-app --migration verify --token REVIEW_ID
+```
+
+To switch from the command line, fully quit A Sports App first, including
+any background session. Use `--migration activate --token REVIEW_ID` and
+reopen live mode. To restore the previous profile, quit again and use
+`--migration rollback --token ACTIVE_ID` with the preview's `active` value.
+Verification compares a staged copy to its original snapshot. Once you use
+a profile, its settings and DVR can change.
+
+For a rehearsal, add `--workspace /absolute/path` to every command. The
+workspace substitutes `config/live` and `data/dvr` for the original profile
+and library. Under `legacy/`, the importer looks for
+`sportray-desktop/profile.json`, `sportray-widget/sportray.json`,
+`yakker-desktop/desktop.json`, and `yakker-widget/{shell,stations}.json`.
+Each Yakker directory can also contain `recordings.json` and `library.json`.
+Use copies with valid local audio paths. Importing doesn't search for files
+elsewhere or move the originals. Workspace selections apply only to that
+workspace.
 
 ## Record and replay
 

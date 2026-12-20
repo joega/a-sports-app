@@ -147,7 +147,7 @@ The live app supplies `--library <absolute directory>` when it owns a profile.
 Opening the library acquires a single-writer lock and starts the scheduler.
 The manager owns a versioned, atomically replaced index and uses embedded
 time zone data. A busy or damaged library reports its own error so listening
-can continue. Never point the helper at an existing Yakker library.
+can continue. Never open an existing Yakker library with `--library`.
 
 A hello or library change includes `library` with settings, revision, schedules,
 recordings, clips, space use and active count. During recording, the helper also
@@ -170,6 +170,19 @@ while transport `stop` only ends playback. A preview temporarily takes over
 the renderer without advancing the underlying source. Selection times are
 milliseconds relative to frozen audio. On export the helper decodes the new
 Opus file before publishing it without replacement.
+
+## Offline library import
+
+The app's [import workflow](../README.md#import-from-sportray-and-yakker)
+starts the bundled helper with `--migration` for one JSON request on stdin.
+This path reads Yakker's split or combined indexes without opening an audio
+device, acquiring the legacy recorder lock or running the scheduler.
+`preview` reports counts, conflicting IDs, unavailable media, space and a
+source digest. `stage` checks the digest, makes independent backup and working
+copies, rewrites paths and pauses schedules. `verify` reopens the copied
+index and checks media and backup contents. Recorder cursor checkpoints
+alone don't invalidate a review. Use the app's command line for migration
+so profile validation, selection, backup checks and rollback stay together.
 
 ## Offline tests
 
