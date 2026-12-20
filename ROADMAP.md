@@ -186,6 +186,8 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 
 ### 7C · Restore score browsing and game details
 
+**In progress** · `a5deb4f` added a bounded, atomically replaced schedule cache outside profile preferences. Linux profile tests cover lock contention, reopening and oversized data. The shared score service now accepts up to three independent window dates and de-duplicates requests against Today and the main window. The offline scores suite verifies pacing, a discarded closed window request, failure counts, shared pauses and the MLB fallback route.
+
 - [ ] Restore the calendar agenda, combined favorites schedule, 35-day paging, range coverage, persistent schedule cache and return to the same row. The current [team schedule](ui/TeamSchedule.qml) offers one team over a fixed range. Reuse Sportray’s CalendarService, calendar cache policies and team schedule policy.
 - [ ] Restore Live-only and team filters, followed-league ordering, undo for favorites and watches, final W/L badges, changed-score highlights and keyboard navigation. Add safe provider links, favorite and watch actions in Details, and cached NHL/NBA records and last-five form when available. Preserve spoiler masking and avoid extra detail requests.
 - [ ] Add provider status with last success, next check, failures, shared pauses and MLB fallback. Support independent score windows on one player and poller if reproducing the full desktop workflow.

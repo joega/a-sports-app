@@ -39,6 +39,30 @@ TestCase {
         return scores
     }
 
+    function test_detachedSlatesShareOneQueue() {
+        const scores = make(["nhl"])
+        scores.keepLive = true
+        scores.windowDates = ["20260929", "20260927", "20260927", "invalid"]
+        scores.reply(0, localServer.fixture("nhl/live"))
+        scores.poll(start + 2999)
+        compare(scores.calls.length, 1)
+        scores.poll(start + 3000)
+        compare(scores.calls.length, 2)
+        compare(scores.calls[1].route.date, "20260927")
+        scores.dateKey = "20260927"
+        scores.reply(1, localServer.fixture("nhl/final"))
+        compare(scores.games[0].status, "final")
+        compare(scores.liveGames[0].status, "live")
+        scores.dateKey = ""
+        scores.windowDates = ["20260926"]
+        scores.poll(start + 6000)
+        compare(scores.calls[2].route.date, "20260926")
+        scores.windowDates = []
+        scores.reply(2, localServer.fixture("nhl/final"))
+        verify(!scores.cache["nhl:20260926"])
+        compare(scores.games[0].status, "live")
+    }
+
     function test_providerFixtures() {
         const scores = createTemporaryObject(service, this)
         compare(scores.teamCatalog.length, 269)
@@ -268,6 +292,8 @@ TestCase {
         compare(scores.statusByLeague.nhl.state, "paused")
         compare(scores.statusByLeague.nhl.updatedAt, start)
         compare(scores.statusByLeague.nhl.retryAt, start + 115000)
+        verify(scores.statusByLeague.nhl.sharedPause)
+        compare(scores.statusByLeague.nhl.failures, 1)
         scores.poll(start + 114999, true)
         compare(scores.calls.length, 5)
         compare(scores.calls[4].route.league, "mlb")
@@ -289,6 +315,9 @@ TestCase {
             scores.reply(index + 1, "bad")
             compare(scores.games[0].id, "mlb:401810002")
         }
+        compare(scores.statusByLeague.mlb.nextProvider, "mlb-stats")
+        compare(scores.statusByLeague.mlb.lastProvider, "espn")
+        compare(scores.statusByLeague.mlb.failures, 3)
         scores.poll(start + 440000)
         compare(scores.calls[4].route.provider, "mlb-stats")
         scores.reply(4, localServer.fixture("stats/live"))

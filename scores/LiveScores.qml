@@ -22,12 +22,18 @@ QtObject {
     // session always reserves the live slate alongside the one being browsed.
     property bool keepLive: false
     property var leagues: ["nhl", "mlb"]
+    // Detached windows share this scheduler and its per-host limits. Only
+    // distinct explicit dates need extra work. An empty date uses liveGames.
+    property var windowDates: []
+    readonly property var extraDates: Array.from(new Set(windowDates))
+        .filter(date => typeof date === "string" && /^\d{8}$/.test(date) && Dates.isDateKey(iso(date))).slice(0, 3)
     property var transport: ScoreTransport
     property var standingsFixtures: ({})
+    property var scheduleStorage: null
     property var scheduleFixtures: ({})
     readonly property BrowseQueue browse: BrowseQueue { scores: root }
     readonly property StandingsService standings: StandingsService { scores: root }
-    readonly property ScheduleService schedule: ScheduleService { scores: root }
+    readonly property ScheduleService schedule: ScheduleService { scores: root; storage: root.scheduleStorage }
     readonly property var teamCatalog: Hockey.listTeams().concat(Teams.listTeamsForLeagues(
         Catalog.listLeagues().filter(item => item.provider === "espn").map(item => item.id)))
     readonly property string activeDate: dateKey || Dates.providerDateKey(today)
@@ -70,13 +76,14 @@ QtObject {
     onEnabledChanged: reconcile()
     onSelectedChanged: reconcile()
     onDateKeyChanged: reconcile()
+    onExtraDatesChanged: if (ready) reconcile()
 
     function liveDay(id) {
         return overnight[id] || Dates.providerDateKey(today)
     }
 
     function wanted(id, date) {
-        return selected.includes(id) && (date === day(id) || (keepLive && date === liveDay(id)))
+        return selected.includes(id) && (date === day(id) || extraDates.includes(date) || (keepLive && date === liveDay(id)))
     }
 
     function day(id) {
@@ -145,10 +152,10 @@ QtObject {
         return {league: id, date, dateKey, url, provider, host: Outcome.origin(url)}
     }
 
-    function statuses(live = false) {
+    function statuses(live = false, explicitDate = "") {
         const rows = {}
         for (const id of selected) {
-            const date = live ? liveDay(id) : day(id)
+            const date = explicitDate || (live ? liveDay(id) : day(id))
             const current = cache[id + ":" + date] ?? {}
             const route = routeFor(id, date)
             const pause = route ? Outcome.remaining(cooldowns, route.url, nowMs) : 0
@@ -163,6 +170,8 @@ QtObject {
             rows[id] = {state, date, updatedAt: Date.parse(current.lastSuccessAt) || 0,
                 refreshing: !!pending[id] && !pending[id].discard && pending[id].date === date,
                 retryAt: Math.max(current.dueAt ?? 0, resume, hostReady[route?.host] ?? 0),
+                failures: current.failures ?? 0, sharedPause: pause > 0, nextProvider: route?.provider ?? "",
+                lastProvider: current.provider ?? "",
                 provider: current.provider ?? route?.provider ?? "", errorCode: current.errorCode ?? ""}
         }
         return rows
@@ -195,6 +204,10 @@ QtObject {
         for (const id of selected)
             if (!keepLive || day(id) !== liveDay(id))
                 add(id, day(id))
+        for (const date of extraDates)
+            for (const id of selected)
+                if (date !== day(id) && (!keepLive || date !== liveDay(id)))
+                    add(id, date)
         order.sort((a, b) => a.due - b.due)
         for (const {id, date, slot} of order) {
             const route = routeFor(id, date)
@@ -312,9 +325,14 @@ QtObject {
         const recent = Object.assign({}, cache)
         delete recent[slot]
         recent[slot] = next
-        if (Object.keys(recent).length > 16)
-            delete recent[Object.keys(recent).find(k => !selected.some(league => key(league) === k
-                || (keepLive && league + ":" + liveDay(league) === k)))]
+        const limit = 16 + extraDates.length * selected.length
+        for (const k of Object.keys(recent)) {
+            if (Object.keys(recent).length <= limit)
+                break
+            const [league, date] = k.split(":")
+            if (!wanted(league, date))
+                delete recent[k]
+        }
         cache = recent
     }
 }

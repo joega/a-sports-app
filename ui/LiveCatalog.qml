@@ -53,6 +53,7 @@ QtObject {
         objectName: "scoreSource"
         enabled: catalog.polling
         keepLive: true
+        scheduleStorage: catalog.profile
         leagues: catalog.enabledLeagues
         dateKey: catalog.dateKey
     }
@@ -201,7 +202,7 @@ QtObject {
     readonly property bool unavailable: enabledLeagues.some(id => !["loading", "fresh"].includes(health(id).state))
     readonly property string emptyTitle: !enabledLeagues.length ? "Choose a league" : waiting ? "Checking scores…" : unavailable && !allGames.length ? "Scores unavailable" : allGames.length ? "No followed games " + (dateKey ? "on this date" : "today") : "No games scheduled"
 
-    function row(g, today = false) {
+    function row(g, today = false, explicitStatus = null) {
         const start = Date.parse(g.startTime) || 0;
         const live = ["live", "intermission"].includes(g.status);
         const finished = g.status === "final";
@@ -211,13 +212,13 @@ QtObject {
                 "final": "Final"
             })[g.status] || g.statusDetail || "Pending";
         const score = (live || finished) && Number.isFinite(g.awayScore) && Number.isFinite(g.homeScore) ? g.awayScore + " – " + g.homeScore : "";
-        const status = today ? source.liveStatusByLeague[g.league] : health(g.league);
+        const status = explicitStatus ?? (today ? source.liveStatusByLeague[g.league] : health(g.league));
         const stale = status?.state !== "fresh";
         const a = g.awayTeam.id, b = g.homeTeam.id;
         return {
             id: g.id,
             providerId: g.league + ":" + g.providerGameId,
-            gameDay: today ? source.liveDay(g.league) : source.day(g.league),
+            gameDay: status?.date ?? (today ? source.liveDay(g.league) : source.day(g.league)),
             a,
             b,
             start,
@@ -254,6 +255,15 @@ QtObject {
         for (const g of source.liveGames)
             if (enabledLeagues.includes(g.league))
                 result[g.id] = row(g, true);
+        return result;
+    }
+    function gamesOn(date, statuses) {
+        if (!date)
+            return liveGames;
+        const result = {};
+        for (const league of enabledLeagues)
+            for (const g of source.cache[league + ":" + date]?.games ?? [])
+                result[g.id] = row(g, false, statuses[league]);
         return result;
     }
     readonly property var allGames: Object.keys(games).sort((a, b) => games[a].start - games[b].start)
