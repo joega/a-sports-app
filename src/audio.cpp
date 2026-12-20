@@ -21,6 +21,7 @@ QString Audio::bundledPath() {
 }
 
 Audio::Audio(QString program, QStringList arguments, int timeoutMs) {
+    live = arguments.contains("--live");
     child.setProgram(program);
     child.setArguments(arguments);
     child.setStandardErrorFile(QProcess::nullDevice());
@@ -65,6 +66,7 @@ void Audio::retry() {
     buffer.clear();
     queue.clear();
     pending = 0;
+    generation = issuedGeneration = 0;
     failure.clear();
     emit errorChanged();
     watchdog.start();
@@ -79,12 +81,34 @@ void Audio::fail(const QString &message) {
     if (child.state() != QProcess::NotRunning)
         child.kill();
     connected = active = false;
+    station.clear();
+    streamError.clear();
+    transport = "idle";
     position = duration = 0;
     waveform.clear();
     emit readyChanged();
     emit errorChanged();
     emit stateChanged();
     emit peaksChanged();
+}
+
+void Audio::tune(const QString &id) {
+    if (!live || !connected)
+        return;
+    // A selection invalidates the old history immediately. Only the helper
+    // may report which station is playing, even when reselecting the same ID.
+    requestedStation = id;
+    ++generation;
+    transport = "connecting";
+    active = false;
+    station.clear();
+    position = duration = 0;
+    waveform.clear();
+    streamError.clear();
+    enqueue({{"op", "tune"}, {"stationId", id}, {"generation", generation}});
+    emit stateChanged();
+    emit peaksChanged();
+    emit errorChanged();
 }
 
 void Audio::seek(int absoluteMs) {
@@ -115,6 +139,8 @@ void Audio::dispatch() {
     if (pending || queue.isEmpty() || !failure.isEmpty())
         return;
     auto request = queue.dequeue();
+    if (request["op"] == "tune")
+        issuedGeneration = request["generation"].toInt();
     pending = ++nextId;
     request.insert("v", 1);
     request.insert("id", pending);
@@ -145,16 +171,45 @@ void Audio::accept(const QJsonObject &frame) {
     if (frame["v"].toInt() != 1 || !frame["ok"].isBool() || id < 0 ||
         (id == 0 ? !connected : id != pending))
         return fail(tr("Invalid or incompatible audio reply."));
+    if (live) {
+        const int received = frame["generation"].toInt(-1);
+        if (received < 0 || received > issuedGeneration || (id && received != issuedGeneration))
+            return fail(tr("Invalid audio generation."));
+        if (received < generation) {
+            // A superseded command still owns its reply slot. Progress events
+            // can never release that slot or refresh its deadline.
+            if (id) {
+                pending = 0;
+                dispatch();
+            }
+            return;
+        }
+    }
     if (!frame["ok"].toBool())
         return fail(tr("Audio unavailable. Check your output device."));
     const auto samples = frame["peaks"].toArray();
     const int end = frame["durationMs"].toInt(-1);
     const int cursor = frame["positionMs"].toInt(-1);
-    if (!frame["playing"].isBool() || !normalized(frame["volume"]) || end <= 0 || cursor < 0 ||
-        cursor > end || samples.isEmpty() || samples.size() > 256 ||
+    if (!frame["playing"].isBool() || !normalized(frame["volume"]) || end < (live ? 0 : 1) || cursor < 0 ||
+        cursor > end || (samples.isEmpty() && (!live || end > 0)) || samples.size() > 256 ||
         !std::all_of(samples.constBegin(), samples.constEnd(), normalized))
         return fail(tr("Invalid audio state."));
 
+    const auto oldError = streamError;
+    if (live) {
+        static const QStringList states{"idle", "connecting", "buffering", "playing",
+                                        "paused", "interrupted", "error"};
+        transport = frame["state"].toString();
+        station = frame["stationId"].toString();
+        const bool sound = frame["playing"].toBool();
+        if (!states.contains(transport) ||
+            (transport != "idle" && (station.isEmpty() || station != requestedStation)) ||
+            (transport == "playing" && !sound) ||
+            (sound && (transport == "paused" || transport == "idle" || transport == "error")))
+            return fail(tr("Invalid radio state."));
+        streamError = transport == "error"
+            ? frame["error"].toString(tr("Station unavailable.")) : QString();
+    }
     if (id > 0)
         pending = 0;
     active = frame["playing"].toBool();
@@ -172,12 +227,14 @@ void Audio::accept(const QJsonObject &frame) {
         waveform = newPeaks;
         emit peaksChanged();
     }
+    if (oldError != streamError)
+        emit errorChanged();
     if (first)
         emit readyChanged();
     emit stateChanged();
     // Unsolicited progress must never extend a pending command deadline.
     if (!pending) {
-        if (active)
+        if (active || (live && transport != "idle" && transport != "error"))
             watchdog.start();
         else
             watchdog.stop();

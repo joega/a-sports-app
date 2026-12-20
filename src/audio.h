@@ -11,6 +11,8 @@ class Audio final : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool nullOutput READ nullOutput CONSTANT)
     Q_PROPERTY(bool ready READ ready NOTIFY readyChanged)
+    Q_PROPERTY(QString state READ state NOTIFY stateChanged)
+    Q_PROPERTY(QString stationId READ stationId NOTIFY stateChanged)
     Q_PROPERTY(bool playing READ playing NOTIFY stateChanged)
     Q_PROPERTY(int positionMs READ positionMs NOTIFY stateChanged)
     Q_PROPERTY(int durationMs READ durationMs NOTIFY stateChanged)
@@ -23,13 +25,17 @@ class Audio final : public QObject {
     static QString bundledPath();
     bool nullOutput() const { return child.arguments().contains("--null-output"); }
     bool ready() const { return connected; }
+    QString state() const { return transport; }
+    QString stationId() const { return station; }
     bool playing() const { return active; }
     int positionMs() const { return position; }
     int durationMs() const { return duration; }
     double volume() const { return level; }
     QVariantList peaks() const { return waveform; }
-    QString error() const { return failure; }
+    QString error() const { return failure.isEmpty() ? streamError : failure; }
     Q_INVOKABLE void retry();
+    Q_INVOKABLE void tune(const QString &id);
+    Q_INVOKABLE void goLive() { enqueue({{"op", "live"}}); }
     Q_INVOKABLE void play() { enqueue({{"op", "play"}}); }
     Q_INVOKABLE void pause() { enqueue({{"op", "pause"}}); }
     Q_INVOKABLE void stop() { enqueue({{"op", "stop"}}); }
@@ -56,6 +62,13 @@ class Audio final : public QObject {
     QByteArray buffer;
     int nextId = 0;
     int pending = 0;
+    bool live = false;
+    int generation = 0;
+    int issuedGeneration = 0;
+    QString requestedStation;
+    QString transport = "idle";
+    QString station;
+    QString streamError;
     bool connected = false;
     bool active = false;
     int position = 0;

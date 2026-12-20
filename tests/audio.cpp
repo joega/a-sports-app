@@ -7,6 +7,8 @@
 // Launch this test executable as a child to exercise actual pipe boundaries
 // and failures without depending on a shell, interpreter or audio drivers.
 static int fakeHelper(QString mode) {
+    int generation = 0;
+    QString station;
     std::string input;
     while (std::getline(std::cin, input)) {
         const auto request = QJsonDocument::fromJson(QByteArray::fromStdString(input)).object();
@@ -30,12 +32,50 @@ static int fakeHelper(QString mode) {
                           {"playing", op == "play"},
                           {"peaks", QJsonArray{0.1, 0.5, 0.7}},
                           {"volume", 0.68}};
+        if (mode.startsWith("live")) {
+            if (op == "tune") {
+                station = request["stationId"].toString();
+                generation = request["generation"].toInt();
+            }
+            if (op == "stop")
+                station.clear();
+            reply["generation"] = generation;
+            reply["stationId"] = station;
+            reply["state"] = station.isEmpty() ? "idle" : "playing";
+            reply["playing"] = !station.isEmpty();
+            reply["positionMs"] = op == "seek" ? request["positionMs"].toInt() : 65000;
+            if (station.isEmpty()) {
+                reply["positionMs"] = reply["durationMs"] = 0;
+                reply["peaks"] = QJsonArray{};
+            } else if (mode == "live-wrong") {
+                reply["stationId"] = "other";
+            } else if (mode == "live-failure" && generation == 1) {
+                reply["state"] = "error";
+                reply["error"] = "Stream unavailable";
+                reply["playing"] = false;
+            } else if (mode == "live-stall") {
+                reply["state"] = "interrupted";
+                reply["playing"] = false;
+            } else if (op == "pause") {
+                reply["state"] = "paused";
+                reply["playing"] = false;
+            }
+        }
         if (mode == "peaks")
             reply["peaks"] = QJsonArray{1.1};
         const auto bytes = QJsonDocument(reply).toJson(QJsonDocument::Compact).toStdString();
         std::cout << bytes.substr(0, 10) << std::flush;
         QThread::msleep(5);
         std::cout << bytes.substr(10) << '\n' << std::flush;
+        if (mode == "live" && generation == 2 && op == "tune") {
+            reply["id"] = 0;
+            reply["generation"] = 1;
+            reply["stationId"] = "weei-fm";
+            reply["state"] = "interrupted";
+            reply["playing"] = false;
+            std::cout << QJsonDocument(reply).toJson(QJsonDocument::Compact).toStdString()
+                      << '\n' << std::flush;
+        }
     }
     return 0;
 }
@@ -77,6 +117,62 @@ class AudioTests : public QObject {
         QTRY_VERIFY(audio.ready());
         QVERIFY(audio.error().isEmpty());
         QVERIFY(!audio.playing());
+    }
+    void retune() {
+        Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "live", "--live"});
+        audio.retry();
+        QTRY_VERIFY(audio.ready());
+        QCOMPARE(audio.state(), "idle");
+        QVERIFY(!audio.playing());
+        QCOMPARE(audio.durationMs(), 0);
+        audio.tune("weei-fm");
+        audio.tune("wbz-fm");
+        QVERIFY(!audio.playing());
+        QVERIFY(audio.peaks().isEmpty());
+        QTRY_COMPARE(audio.stationId(), "wbz-fm");
+        QCOMPARE(audio.state(), "playing");
+        QCOMPARE(audio.positionMs(), 65000);
+        // The fake also emits an obsolete interruption after acknowledging WBZ.
+        audio.seek(35000);
+        QTRY_COMPARE(audio.positionMs(), 35000);
+        QCOMPARE(audio.stationId(), "wbz-fm");
+        audio.pause();
+        QTRY_COMPARE(audio.state(), "paused");
+        QVERIFY(!audio.playing());
+        audio.goLive();
+        QTRY_VERIFY(audio.playing());
+        QCOMPARE(audio.positionMs(), audio.durationMs());
+        audio.stop();
+        QTRY_COMPARE(audio.state(), "idle");
+        QVERIFY(audio.peaks().isEmpty());
+    }
+    void recoverStation() {
+        Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "live-failure", "--live"});
+        audio.retry();
+        QTRY_VERIFY(audio.ready());
+        audio.tune("weei-fm");
+        QTRY_COMPARE(audio.error(), "Stream unavailable");
+        QVERIFY(audio.ready());
+        QVERIFY(!audio.playing());
+        audio.tune("weei-fm");
+        QTRY_VERIFY(audio.playing());
+        QVERIFY(audio.error().isEmpty());
+    }
+    void badLiveState_data() {
+        QTest::addColumn<QString>("mode");
+        QTest::newRow("wrong station") << QString("live-wrong");
+        QTest::newRow("stalled reconnect") << QString("live-stall");
+    }
+    void badLiveState() {
+        QFETCH(QString, mode);
+        Audio audio(QCoreApplication::applicationFilePath(), {"--fake", mode, "--live"}, 900);
+        audio.retry();
+        QTRY_VERIFY(audio.ready());
+        audio.tune("weei-fm");
+        if (mode == "live-stall")
+            QTRY_COMPARE(audio.state(), "interrupted");
+        QTRY_VERIFY(!audio.ready());
+        QVERIFY(!audio.error().isEmpty());
     }
     void stalledPlayback() {
         Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "stall"}, 1000);
