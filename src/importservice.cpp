@@ -21,6 +21,10 @@ ImportService::~ImportService() {
         worker.waitForFinished(-1);
 }
 
+QVariantMap ImportService::reviewSports() const {
+    return Migration::reviewSports(Migration::Paths::discover(root));
+}
+
 void ImportService::run(const QString &action, const QString &sports, const QString &radio,
                         const QString &token) {
     if (running || (action != "preview" && action != "stage"))

@@ -4,24 +4,68 @@ SportsDialog {
     id: settings
     title: "Desktop and alerts"
     panelWidth: 820
-    panelHeight: 780
+    panelHeight: 806
+    property int page: 0
+    readonly property var catalog: app.session.catalog
+    readonly property var favorites: catalog.favoriteTeams
+    property int index: 0
+    readonly property string team: favorites[index] ?? ""
+    readonly property var custom: app.daily.prefs.teamAlerts?.[team] ?? null
+    readonly property var events: [
+        ["startAlerts", "Game starts"], ["scoreAlerts", "Score changes"],
+        ["closeAlerts", "Close games"], ["finalAlerts", "Final scores"],
+        ["reminders", "Pregame reminders"]
+    ]
+
+    function changeTeam(options) {
+        const teams = Object.assign({}, app.daily.prefs.teamAlerts ?? {});
+        if (options)
+            teams[team] = options;
+        else
+            delete teams[team];
+        app.daily.setOption("teamAlerts", teams);
+    }
+
+    component Note: LabelText {
+        width: parent.width
+        px: 20
+        wrapMode: Text.Wrap
+        color: "#c4d5e2"
+    }
+
+    component Choice: ActionKey {
+        required property bool selected
+        framed: true
+        px: 21
+        ink: selected ? app.mint : "white"
+        fill: selected ? "#323fcfbd" : "transparent"
+    }
 
     component Toggle: ActionKey {
         required property string option
         required property string caption
-        readonly property bool selected: app.daily[option]
+        property bool forTeam: false
+        readonly property bool selected: forTeam ? settings.custom?.[option] ?? app.daily[option] : app.daily[option]
         objectName: "toggle-" + option
         width: parent.width
-        height: 56
+        height: 47
         opacity: enabled ? 1 : 0.6
         hint: caption + (selected ? " · On" : " · Off")
-        onClicked: app.daily.setOption(option, !selected)
-        LabelText { x: 2; height: parent.height; text: parent.caption }
+        onClicked: {
+            if (forTeam)
+                settings.changeTeam(Object.assign({}, settings.custom, {[option]: !selected}));
+            else if (option === "reminders")
+                app.session.save({reminders: !selected, reminderMinutes: app.daily.reminderMinutes});
+            else
+                app.daily.setOption(option, !selected);
+        }
+        LabelText { px: 22; x: 2; height: parent.height; text: parent.caption }
         LabelText {
             anchors.right: parent.right
             height: parent.height
             text: parent.selected ? "On" : "Off"
             color: parent.selected ? app.mint : "#c4d5e2"
+            px: 21
             bold: true
         }
     }
@@ -57,62 +101,241 @@ SportsDialog {
 
     Column {
         width: parent.width
-        spacing: 8
-        Toggle { option: "ticker"; caption: "Floating ticker for Following" }
-        Toggle { option: "background"; caption: "Keep running when I close the window"; enabled: app.daily.available }
-        LabelText {
-            width: parent.width
-            height: 55
-            wrapMode: Text.Wrap
-            px: 20
-            color: "#c4d5e2"
-            text: app.daily.available ? "Reopen from the tray or launcher. Ctrl+Q always quits."
-                : "No system tray detected. Closing the window quits the app. Alerts appear in the app."
-        }
-        Rectangle { width: parent.width; height: 1; color: "#50ffffff" }
-        Toggle { option: "alerts"; caption: "Alerts for games in Following" }
-        LabelText {
-            width: parent.width
-            height: 52
-            wrapMode: Text.Wrap
-            px: 20
-            color: app.gameAlerts.saveFailed ? "#ffbb88" : "#c4d5e2"
-            text: app.gameAlerts.saveFailed ? "Couldn’t save alert history. Delivery is paused until the next successful save."
-                : "Only today’s fresh scores can trigger alerts. Protected games stay silent. Turn off duplicate alerts in Sportray if both apps are open."
-        }
-        Row {
-            spacing: 36
-            Toggle { option: "scoreAlerts"; caption: "Score changes"; width: 360 }
-            Toggle { option: "finalAlerts"; caption: "Final scores"; width: 360 }
-        }
-        LabelText { text: "Pregame reminder"; height: 38; px: 22 }
+        spacing: 12
         Row {
             spacing: 12
             Repeater {
-                model: [0, 5, 15, 30]
-                ActionKey {
-                    required property int modelData
-                    objectName: "reminder" + modelData
-                    text: modelData ? modelData + " min" : "Off"
-                    width: 180
-                    framed: true
-                    ink: app.daily.reminderMinutes === modelData ? app.mint : "white"
-                    fill: app.daily.reminderMinutes === modelData ? "#323fcfbd" : "transparent"
-                    onClicked: app.daily.setOption("reminderMinutes", modelData)
+                model: [["ticker", "Ticker"], ["background", "Run in tray"], ["alerts", "Alerts"]]
+                Choice {
+                    required property var modelData
+                    objectName: "toggle-" + modelData[0]
+                    selected: app.daily[modelData[0]]
+                    width: 244
+                    text: modelData[1] + (selected ? "  ·  On" : "  ·  Off")
+                    enabled: modelData[0] !== "background" || app.daily.available
+                    opacity: enabled ? 1 : 0.55
+                    onClicked: app.daily.setOption(modelData[0], !selected)
                 }
             }
         }
-        Toggle { option: "quietHours"; caption: "Quiet hours  ·  Local time" }
-        Row {
-            spacing: 62
-            TimeControl { option: "quietStart"; caption: "From" }
-            TimeControl { option: "quietEnd"; caption: "Until" }
+        Note {
+            text: app.daily.available ? "Run in tray keeps the app active after closing the window. Ctrl+Q quits."
+                                      : "No tray detected. Closing the window quits the app."
         }
-        LabelText {
-            visible: app.daily.quietStart === app.daily.quietEnd
-            text: "Matching times silence alerts all day when quiet hours are on."
-            color: "#ffbb88"
-            px: 20
+        Row {
+            spacing: 12
+            Repeater {
+                model: ["Alerts", "Teams", "Ticker", "Sportray"]
+                ActionKey {
+                    required property int index
+                    required property string modelData
+                    objectName: "daily" + modelData
+                    width: 180
+                    text: modelData
+                    ink: settings.page === index ? app.mint : "#c4d5e2"
+                    onClicked: settings.page = index
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+                        height: settings.page === parent.index ? 3 : 1
+                        color: settings.page === parent.index ? app.mint : "#50ffffff"
+                    }
+                }
+            }
+        }
+        Column {
+            visible: settings.page === 0
+            width: parent.width
+            spacing: 8
+            Note {
+                height: 54
+                color: app.gameAlerts.saveFailed ? "#ffbb88" : "#c4d5e2"
+                text: app.gameAlerts.saveFailed ? "Couldn’t save alert history. Delivery is paused until the next successful save."
+                    : "Only favorites and watched games send alerts, even while you browse another date. Protected games stay silent."
+            }
+            Grid {
+                columns: 2
+                columnSpacing: 36
+                Repeater {
+                    model: settings.events.slice(0, 4)
+                    Toggle {
+                        required property var modelData
+                        option: modelData[0]
+                        caption: modelData[1]
+                        width: 360
+                    }
+                }
+            }
+            Row {
+                spacing: 16
+                Toggle { width: 300; option: "reminders"; caption: "Pregame reminders" }
+                Repeater {
+                    model: [5, 15, 30, 60]
+                    Choice {
+                        required property int modelData
+                        objectName: "reminder" + modelData
+                        text: modelData + " min"
+                        width: 98
+                        selected: app.daily.reminderMinutes === modelData
+                        onClicked: app.session.save({reminders: app.daily.reminders, reminderMinutes: modelData})
+                    }
+                }
+            }
+            Toggle { option: "quietHours"; caption: "Quiet hours  ·  Local time" }
+            Row {
+                spacing: 62
+                TimeControl { option: "quietStart"; caption: "From" }
+                TimeControl { option: "quietEnd"; caption: "Until" }
+            }
+            Row {
+                spacing: 12
+                Choice {
+                    objectName: "inAppDelivery"
+                    text: "In app"
+                    width: 156
+                    selected: !app.daily.desktopAlerts
+                    onClicked: app.daily.setOption("desktopAlerts", false)
+                }
+                Choice {
+                    objectName: "desktopDelivery"
+                    text: "Desktop"
+                    width: 156
+                    selected: app.daily.desktopAlerts
+                    onClicked: app.daily.setOption("desktopAlerts", true)
+                }
+                ActionKey {
+                    objectName: "testDelivery"
+                    text: "Send test"
+                    width: 176
+                    framed: true
+                    onClicked: app.daily.testDelivery()
+                }
+                ActionKey {
+                    objectName: "snoozeAlerts"
+                    text: app.daily.snoozed ? "Resume alerts" : "Snooze 1 hour"
+                    width: 232
+                    framed: true
+                    onClicked: app.daily.setOption("snoozedUntilMs", app.daily.snoozed ? 0 : Date.now() + 3600000)
+                }
+            }
+            Note {
+                text: app.daily.snoozed ? "Snoozed until " + Qt.formatTime(new Date(app.daily.prefs.snoozedUntilMs), "h:mm AP")
+                    : app.daily.quietHours && app.daily.quietStart === app.daily.quietEnd ? "Matching times silence alerts all day."
+                    : app.daily.quietNow ? "Quiet hours are active. Test notifications still work."
+                    : app.daily.desktopAlerts ? "If desktop delivery is unavailable, alerts appear here in the app."
+                    : "In-app alerts appear inside the window. Select one to open the game."
+            }
+        }
+        Column {
+            width: parent.width
+            visible: settings.page === 1
+            spacing: 12
+            Note {
+                text: !settings.team ? "Add a favorite in Following to set team alerts."
+                    : "A favorite can have its own alerts. Either team can trigger a single alert. Watched games also use your defaults."
+            }
+            Row {
+                visible: !!settings.team
+                spacing: 12
+                ActionKey {
+                    objectName: "previousFavorite"
+                    text: "‹"
+                    hint: "Previous favorite"
+                    framed: true
+                    width: 56
+                    onClicked: settings.index = (settings.index + settings.favorites.length - 1) % settings.favorites.length
+                }
+                LabelText {
+                    width: 620
+                    height: 48
+                    horizontalAlignment: Text.AlignHCenter
+                    bold: true
+                    text: (settings.catalog.teams[settings.team]?.name ?? settings.team)
+                        + "  ·  " + (settings.index + 1) + " of " + settings.favorites.length
+                }
+                ActionKey {
+                    objectName: "nextFavorite"
+                    text: "›"
+                    hint: "Next favorite"
+                    framed: true
+                    width: 56
+                    onClicked: settings.index = (settings.index + 1) % settings.favorites.length
+                }
+            }
+            Choice {
+                visible: !!settings.team
+                objectName: "customTeam"
+                width: parent.width
+                text: selected ? "Use default alerts again" : "Customize alerts for this team"
+                selected: !!settings.custom
+                onClicked: {
+                    const defaults = {};
+                    for (const [key] of settings.events)
+                        defaults[key] = app.daily[key];
+                    settings.changeTeam(selected ? null : defaults);
+                }
+            }
+            Repeater {
+                model: settings.team ? settings.events : []
+                Toggle {
+                    required property var modelData
+                    option: modelData[0]
+                    caption: modelData[1]
+                    objectName: "team-" + option
+                    forTeam: true
+                    enabled: !!settings.custom
+                }
+            }
+            Note { visible: !!settings.team; text: "All teams share the reminder time, quiet hours and snooze." }
+        }
+        Column {
+            visible: settings.page === 2
+            width: parent.width
+            spacing: 18
+            Note { text: "The ticker shows today’s games in Following. Select a matchup to open it, even while browsing another day." }
+            LabelText { text: "Screen edge"; bold: true }
+            Row {
+                spacing: 12
+                Repeater {
+                    model: ["Top", "Bottom"]
+                    Choice {
+                        required property string modelData
+                        objectName: "ticker" + modelData
+                        text: modelData
+                        width: 372
+                        selected: (app.daily.prefs.tickerPosition ?? "bottom") === modelData.toLowerCase()
+                        onClicked: app.daily.setOption("tickerPosition", modelData.toLowerCase())
+                    }
+                }
+            }
+            LabelText { text: "Scroll speed"; bold: true }
+            Row {
+                spacing: 12
+                Repeater {
+                    model: ["Slow", "Normal", "Fast"]
+                    Choice {
+                        required property string modelData
+                        objectName: "ticker" + modelData
+                        text: modelData
+                        width: 244
+                        selected: (app.daily.prefs.tickerSpeed ?? "normal") === modelData.toLowerCase()
+                        onClicked: app.daily.setOption("tickerSpeed", modelData.toLowerCase())
+                    }
+                }
+            }
+            Toggle { option: "tickerPaused"; caption: "Pause scrolling" }
+            Note { text: app.motion ? "Extra games scroll automatically. Hover or press P to pause. Use the arrow keys to step through games."
+                                    : "Motion is off. Use the arrow keys to step through games." }
+            Note {
+                visible: Qt.platform.pluginName.startsWith("wayland") && !app.tickerAnchored
+                text: "If your desktop manages placement, drag the ticker by its grip."
+            }
+        }
+        Loader {
+            width: parent.width
+            active: settings.page === 3
+            visible: active
+            source: "SportrayReview.qml"
         }
     }
 }

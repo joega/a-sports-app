@@ -14,6 +14,7 @@ struct Paths {
     static Paths discover(const QString &workspace = {});
 };
 QString active(const Paths &paths, QString &error);
+QVariantMap reviewSports(const Paths &paths);
 QVariantMap run(const Paths &paths, const QString &action, const QString &sports, const QString &radio,
                 const QString &token);
 int command(const QStringList &arguments);

@@ -161,6 +161,11 @@ QStringList order(const QString &winner) {
 }
 QString settingDetail(const QString &key, const QVariant &value) {
     static const QMap<QString, QString> names{{"enabledLeagues", "Leagues"},
+                                              {"startAlerts", "Game-start alerts"},
+                                              {"closeAlerts", "Close-game alerts"},
+                                              {"reminders", "Pregame reminders"},
+                                              {"tickerPosition", "Ticker position"},
+                                              {"tickerSpeed", "Ticker speed"},
                                               {"scoreAlerts", "Score alerts"},
                                               {"finalAlerts", "Final alerts"},
                                               {"showOdds", "Show odds"},
@@ -232,6 +237,10 @@ struct Plan {
                         profile["settings"].typeId() == QMetaType::QVariantMap &&
                         Profile::validSettings(app.settings),
                     "Invalid current preferences.");
+            // Older profiles used zero as the off switch. Preserve that choice
+            // when current preferences outrank an incoming reminder setting.
+            if (app.settings.contains("reminderMinutes") && !app.settings.contains("reminders"))
+                app.settings["reminders"] = app.settings.value("reminderMinutes").toInt() != 0;
         }
         bytes = load("current", "stations.json", base + "/stations.json", 256 * 1024);
         if (!bytes.isEmpty()) {
@@ -319,6 +328,18 @@ struct Plan {
                             next << item;
                     }
                     settings[key] = next;
+                } else if (key == "teamAlerts") {
+                    auto teams = settings[key].toMap();
+                    const auto incoming = value.toMap();
+                    for (auto team = incoming.cbegin(); team != incoming.cend(); ++team) {
+                        if (!teams.contains(team.key()))
+                            teams.insert(team.key(), team.value());
+                        else if (teams.value(team.key()) != team.value())
+                            conflicts << "Team alerts " + team.key();
+                        else
+                            ++duplicates;
+                    }
+                    settings[key] = teams;
                 } else if (key == "watchedGames") {
                     auto watches = settings[key].toMap();
                     const auto incoming = value.toMap();
@@ -350,6 +371,11 @@ QString profileDigest(const QString &profile, const QString &dvrDigest) {
                       {"stations", hash(read(profile + "/stations.json", 256 * 1024))},
                       {"dvr", dvrDigest}}));
 }
+QString manifestDigest(const QString &root, const QByteArray &raw) {
+    const auto manifest = read(root + "/backup/audio/manifest.json", 64 * MiB);
+    require(!manifest.isEmpty(), "The audio backup manifest is missing.");
+    return hash(raw + manifest);
+}
 QString backupDigest(const QString &root) {
     const auto raw = read(root + "/backup/metadata.json");
     const auto metadata = object(raw);
@@ -360,17 +386,20 @@ QString backupDigest(const QString &root) {
                     hash(read(root + "/backup/metadata/" + i.key())) == i.value().toString(),
                 "An original metadata backup is missing or changed.");
     }
-    const auto manifest = read(root + "/backup/audio/manifest.json", 64 * MiB);
-    require(!manifest.isEmpty(), "The audio backup manifest is missing.");
-    return hash(raw + manifest);
+    return manifestDigest(root, raw);
 }
-Map verify(const Paths &p, const QString &id) {
+Map readyMarker(const Paths &p, const QString &id) {
     require(validId(id), "Choose a staged copy.");
     const auto root = p.snapshot(id);
     require(!QFileInfo(root).isSymLink(), "Invalid staged directory.");
     auto marker = object(read(root + "/ready.json"));
     require(marker["token"] == id && marker["version"].toInt() == 1,
             "This copy has not finished verification.");
+    return marker;
+}
+Map verify(const Paths &p, const QString &id) {
+    const auto marker = readyMarker(p, id);
+    const auto root = p.snapshot(id);
     const auto backup = backupDigest(root);
     require(marker.value("backupDigest").toString() == backup, "The backup manifest has changed.");
     const auto report = helper({QDir::toNativeSeparators(p.dvr(id))}, "verify",
@@ -597,6 +626,57 @@ QString active(const Paths &paths, QString &error) {
         error = message;
         return {};
     }
+}
+
+QVariantMap reviewSports(const Paths &p) {
+    Map result{{"source", QString()}, {"settings", Map{}}, {"error", QString()}};
+    try {
+        const auto id = selection(p).value("current").toString();
+        if (id.isEmpty())
+            return result;
+        const auto marker = readyMarker(p, id);
+        const auto report = marker.value("report").toMap();
+        require(report.value("token") == id, "Invalid import report.");
+        const auto root = p.snapshot(id);
+        const auto backup = root + "/backup";
+        require(!QFileInfo(backup).isSymLink() && !QFileInfo(backup + "/metadata").isSymLink() &&
+                    !QFileInfo(backup + "/audio").isSymLink(), "Invalid backup directory.");
+        // The active profile and recordings can legitimately change after activation.
+        // Check the original manifests and the exact bytes we convert, without decoding audio.
+        const auto raw = read(backup + "/metadata.json");
+        require(manifestDigest(root, raw) == marker.value("backupDigest").toString(),
+                "The backup manifest has changed.");
+        const auto metadata = object(raw);
+        for (const auto &choice : order(report.value("sports").toString())) {
+            const bool widget = choice == "widget";
+            const auto dir = choice == "current" ? choice : "sportray-" + choice;
+            const auto key = dir + (widget ? "/sportray.json" : "/profile.json");
+            if (!metadata.contains(key))
+                continue;
+            if (choice == "current")
+                break;
+            require(!QFileInfo(backup + "/metadata/" + dir).isSymLink(), "Invalid backup directory.");
+            const auto bytes = read(backup + "/metadata/" + key);
+            require(!bytes.isEmpty() && hash(bytes) == metadata.value(key).toString(),
+                    "The original Sportray backup is missing or changed.");
+            QStringList warnings;
+            QString error;
+            const auto settings = SportImport::convert(bytes, widget, warnings, error);
+            require(error.isEmpty(), error);
+            Map advanced;
+            for (auto field : {"tickerPosition", "tickerSpeed", "startAlerts", "closeAlerts", "teamAlerts"})
+                if (settings.contains(field))
+                    advanced[field] = settings.value(field);
+            if (settings.value("reminderMinutes").toInt() == 60)
+                advanced["reminderMinutes"] = 60;
+            result["source"] = widget ? "Sportray widget" : "Sportray desktop";
+            result["settings"] = advanced;
+            break;
+        }
+    } catch (const QString &error) {
+        result["error"] = error;
+    }
+    return result;
 }
 
 QVariantMap run(const Paths &p, const QString &action, const QString &sports, const QString &radio,

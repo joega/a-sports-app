@@ -18,6 +18,7 @@ class ImportService final : public QObject {
     QString sports() const { return sportsChoice; }
     QString radio() const { return radioChoice; }
     QVariantMap report() const { return latest; }
+    Q_INVOKABLE QVariantMap reviewSports() const;
     Q_INVOKABLE void run(const QString &action, const QString &sports, const QString &radio,
                          const QString &token);
     Q_INVOKABLE bool requestSwitch(const QString &action, const QString &token);

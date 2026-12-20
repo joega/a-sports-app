@@ -415,7 +415,14 @@ class LiveAudioTests : public QObject {
         click("tab3");
         QVERIFY(label("pairedMatchup").contains("Score protected"));
         capture(league + "-radio");
+        engine.globalObject().setProperty("night", engine.newQObject(window));
+        evaluate("night.session.catalog.moveDay(1); feed.applyFixture(league, [], Date.now())");
+        QVERIFY(engine.evaluate("!!feed.dateKey").toBool());
+        QVERIFY(label("pairedMatchup").contains("Score protected"));
+        evaluate("match.clock='00:00'; feed.applyFixture(league,[match],Date.now(),'',true)");
+        QVERIFY(label("pairedMatchup").contains("Score protected"));
         click("pairedMatchup");
+        QVERIFY(engine.evaluate("!feed.dateKey").toBool());
         QCOMPARE(label("heroScore"), "• – •");
         QCOMPARE(audio.state(), "paused");
         click("compactButton");
@@ -495,10 +502,10 @@ class LiveAudioTests : public QObject {
         };
         write(
             "legacy/sportray-desktop/profile.json",
-            R"({"schemaVersion":1,"favoriteTeamIds":["nhl:6","nba:2"],"alertsEnabled":true,"enabledLeagues":["nhl","nba"]})");
+            R"({"schemaVersion":1,"favoriteTeamIds":["nhl:6","nba:2"],"alertsEnabled":true,"tickerSpeed":"slow","closeGame":true,"enabledLeagues":["nhl","nba"]})");
         write(
             "legacy/sportray-widget/sportray.json",
-            R"({"schemaVersion":3,"favoriteTeamIds":["nhl:6","nba:2","mlb:2","nfl:17","usa.1:189","eng.1:382"],"enabledLeagues":["nhl","nba","mlb","nfl","usa.1","eng.1"],"notifications":{"gameFinal":true},"hideBettingOdds":true})");
+            R"({"schemaVersion":3,"favoriteTeamIds":["nhl:6","nba:2","mlb:2","nfl:17","usa.1:189","eng.1:382"],"enabledLeagues":["nhl","nba","mlb","nfl","usa.1","eng.1"],"notifications":{"gameFinal":true,"gameStart":true,"pregameReminder":true,"pregameReminderLeadMinutes":60},"ticker":{"speed":"fast","position":"top"},"hideBettingOdds":true})");
         write("legacy/yakker-desktop/desktop.json",
               R"({"Listening":{"Station":"wbz-fm","Volume":65},"Buffer":15})");
         write("legacy/yakker-widget/stations.json", "[]");
@@ -548,6 +555,7 @@ class LiveAudioTests : public QObject {
             QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         }
         profile.reset();
+        QVERIFY(migration.reviewSports()["settings"].toMap().isEmpty());
         const auto id = migration.pendingToken();
         QCOMPARE(Migration::run(paths, migration.pendingAction(), {}, {}, id)["active"].toString(), id);
         QString error;
@@ -557,6 +565,23 @@ class LiveAudioTests : public QObject {
         QCOMPARE(copy.settings()["favoriteTeams"].toStringList().size(), 6);
         QCOMPARE(copy.settings()["stationId"].toString(), "wbz-fm");
         QVERIFY(!copy.settings()["alerts"].toBool());
+        // Simulate post-import edits and a changed legacy installation. Review
+        // must use only the original winning source and leave those edits alone.
+        QVERIFY(copy.save({{"tickerSpeed", "normal"}}));
+        write("legacy/sportray-widget/sportray.json", "{}");
+        const auto before = copy.settings();
+        const auto review = migration.reviewSports();
+        QVERIFY2(review["error"].toString().isEmpty(), qPrintable(review["error"].toString()));
+        QCOMPARE(review["source"].toString(), "Sportray widget");
+        const QVariantMap expected{{"startAlerts", true}, {"tickerPosition", "top"},
+                                   {"tickerSpeed", "fast"}, {"reminderMinutes", 60}};
+        QCOMPARE(review["settings"].toMap(), expected);
+        QCOMPARE(copy.settings(), before);
+        write("data/imports/" + id + "/backup/metadata/sportray-widget/sportray.json", "{}");
+        const auto changed = migration.reviewSports();
+        QVERIFY(!changed["error"].toString().isEmpty());
+        QVERIFY(changed["settings"].toMap().isEmpty());
+        QCOMPARE(copy.settings(), before);
     }
 
     // Explicit manual check only. CI exercises the same controls on loopback.

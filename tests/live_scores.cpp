@@ -186,6 +186,162 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void settingsTab(const QString &name) {
+        click(name);
+        // Column positions visible pages during the next polish pass.
+        QSignalSpy frame(window, &QQuickWindow::frameSwapped);
+        window->update();
+        QVERIFY(frame.wait());
+    }
+
+    void dailyPreferences() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        TestDesktop desktop;
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile, &desktop);
+        QVERIFY(!QTest::currentTestFailed());
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        click("settings");
+        click("dailySettings");
+        click("reminder60");
+        click("toggle-reminders");
+        click("toggle-startAlerts");
+        click("toggle-closeAlerts");
+        click("testDelivery");
+        QCOMPARE(desktop.types, QStringList{"preview"});
+        click("inAppDelivery");
+        click("testDelivery");
+        QVERIFY(window->property("notice").toString().startsWith("Test notification"));
+        QCOMPARE(desktop.alerts.size(), 1);
+        click("snoozeAlerts");
+        QVERIFY(engine.evaluate("win.daily.snoozed").toBool());
+        click("snoozeAlerts");
+        QVERIFY(!engine.evaluate("win.daily.snoozed").toBool());
+        settingsTab("dailyTeams");
+        click("customTeam");
+        QTRY_VERIFY2(profile.settings().contains("teamAlerts"), qPrintable(profile.error()));
+        click("team-scoreAlerts");
+        click("team-reminders");
+        capture("teams");
+        const auto team = profile.settings()["teamAlerts"].toMap()["nhl:6"].toMap();
+        QCOMPARE(team.size(), 5);
+        QVERIFY(!team["scoreAlerts"].toBool());
+        QVERIFY(team["reminders"].toBool());
+        QVERIFY(engine.evaluate("win.daily.scoreAlerts && !win.daily.reminders && win.daily.reminderMinutes === 60").toBool());
+        click("nextFavorite");
+        QVERIFY(!item("team-scoreAlerts")->isEnabled());
+        settingsTab("dailyTicker");
+        click("tickerTop");
+        click("tickerFast");
+        click("toggle-tickerPaused");
+        QCOMPARE(profile.settings()["tickerPosition"].toString(), "top");
+        QCOMPARE(profile.settings()["tickerSpeed"].toString(), "fast");
+        QVERIFY(profile.settings()["tickerPaused"].toBool());
+        emit desktop.command("pauseTicker");
+        QVERIFY(!profile.settings()["tickerPaused"].toBool());
+        capture("ticker-options");
+        click("closeSports");
+        evaluate(engine, "win.session.catalog.favorite('nhl:6')");
+        QVERIFY(profile.settings()["teamAlerts"].toMap().isEmpty());
+        QVERIFY(!profile.settings()["alerts"].toBool());
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+    void reviewLegacyOptions() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"alerts", true}, {"reminderMinutes", 0}, {"tickerSpeed", "slow"}, {"startAlerts", false}}));
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        QVERIFY(!QTest::currentTestFailed());
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        evaluate(engine, R"JS(
+            var flags = {startAlerts:false, scoreAlerts:true, closeAlerts:true, finalAlerts:true, reminders:true};
+            win.migration = {reviewSports: () => ({source:"Sportray widget", settings:{
+                alerts:true, ticker:true, startAlerts:true, closeAlerts:true, tickerSpeed:"fast",
+                tickerPosition:"top", reminderMinutes:60, teamAlerts:{"nhl:6":flags, "nhl:10":flags}
+            }})};
+        )JS");
+        const auto before = profile.settings();
+        click("settings");
+        click("dailySettings");
+        settingsTab("dailySportray");
+        QTRY_VERIFY(item("applySportsReview"));
+        QVERIFY(!item("applySportsReview")->isEnabled());
+        QCOMPARE(profile.settings(), before);
+        click("toggle-alerts");
+        QTRY_VERIFY(item("applySportsReview")->isEnabled());
+        capture("review");
+        click("applySportsReview");
+        QTRY_VERIFY(!item("applySportsReview"));
+        const auto saved = profile.settings();
+        QCOMPARE(saved["teamAlerts"].toMap().keys(), QStringList{"nhl:6"});
+        QCOMPARE(saved["tickerSpeed"].toString(), "slow");
+        QCOMPARE(saved["tickerPosition"].toString(), "top");
+        QCOMPARE(saved["reminderMinutes"].toInt(), 60);
+        QVERIFY(!saved["reminders"].toBool());
+        QVERIFY(!saved["startAlerts"].toBool());
+        QVERIFY(saved["closeAlerts"].toBool());
+        QVERIFY(!saved["alerts"].toBool());
+        QVERIFY(!saved.contains("ticker"));
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+    void alertsWhileBrowsing() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"alerts", true}, {"ticker", true}}));
+        TestDesktop desktop;
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile, &desktop);
+        QVERIFY(!QTest::currentTestFailed());
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        evaluate(engine, R"JS(
+            var catalog = win.session.catalog;
+            var liveDay = feed.liveDay("nhl");
+            hockey = Object.assign({}, hockey, {isValid:true, awayTeam:{id:"nhl:10",abbreviation:"TOR"},
+                homeTeam:{id:"nhl:6",abbreviation:"BOS"}});
+            hockeyUpdate();
+        )JS");
+        evaluate(engine, R"JS(
+            catalog.moveDay(1);
+            var tomorrow = Object.assign({}, hockey, {id:"nhl:999", providerGameId:"999", homeScore:7});
+            feed.applyFixture("nhl", [tomorrow], fixtureTime);
+        )JS");
+        evaluate(engine, "tomorrow.homeScore = 8; feed.applyFixture('nhl', [tomorrow], fixtureTime)");
+        QVERIFY(desktop.alerts.isEmpty());
+        evaluate(engine, "hockey = Object.assign({}, hockey, {homeScore:3}); feed.applyFixture('nhl',[hockey],fixtureTime,'',true)");
+        QTRY_COMPARE(desktop.gameIds, QStringList{"nhl:123"});
+        QCOMPARE(desktop.days.first(), engine.evaluate("liveDay").toString());
+        QVERIFY(engine.evaluate("!!feed.dateKey && !!catalog.games['nhl:999'] && !catalog.games['nhl:123']").toBool());
+        auto *ticker = window->findChild<QObject *>("sportsTicker");
+        QVERIFY(ticker);
+        engine.globalObject().setProperty("strip", engine.newQObject(ticker));
+        QVERIFY(engine.evaluate("strip.rows.some(row => row.id === 'nhl:123' && row.score === '1 – 3')").toBool());
+        emit desktop.openGame(desktop.gameIds.first(), desktop.days.first());
+        QTRY_VERIFY(engine.evaluate("!feed.dateKey && win.session.gameId === 'nhl:123'").toBool());
+        QCOMPARE(label("heroScore"), "1 – 3");
+        evaluate(engine, "catalog.moveDay(-1); win.daily.setOption('desktopAlerts',false)");
+        evaluate(engine, "hockey = Object.assign({}, hockey, {homeScore:4}); feed.applyFixture('nhl',[hockey],fixtureTime,'',true)");
+        QTRY_COMPARE(window->property("noticeGame").toString(), "nhl:123");
+        click("openNotice");
+        QTRY_VERIFY(engine.evaluate("!feed.dateKey").toBool());
+        QCOMPARE(label("heroScore"), "1 – 4");
+        QCOMPARE(desktop.alerts.size(), 1);
+        evaluate(engine, "catalog.moveDay(1); win.session.radio.toggleSpoilerMode()");
+        evaluate(engine, "hockey = Object.assign({}, hockey, {homeScore:5}); feed.applyFixture('nhl',[hockey],fixtureTime,'',true)");
+        QVERIFY(engine.evaluate("strip.rows.some(row => row.id === 'nhl:123' && row.masked)").toBool());
+        QVERIFY(window->property("noticeGame").toString().isEmpty());
+        QCOMPARE(desktop.alerts.size(), 1);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void desktopSession() {
         QTemporaryDir tmp;
         TestDesktop desktop;

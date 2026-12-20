@@ -47,7 +47,7 @@ demo sessions leave both profiles alone. Legacy data is imported only on request
 2. Choose **Desktop**, **Widget** or **This app** separately for scores and
    radio. The preferred source wins conflicts and supplies the first favorites.
    Unique favorites from the other sources follow in order. Review warnings
-   about expired watches, unsupported ticker settings or alert options.
+   about expired watches, invalid settings or unmatched team overrides.
 3. Finish any recordings. Choose **Copy to new profile** or **Verify existing
    copy**. Keep the source files available throughout the check. If a source
    changes, refresh the preview and review it again. Missing audio is flagged
@@ -182,29 +182,44 @@ playback and score protection can hide them to avoid spoilers.
 
 ## Desktop and alerts
 
-Open **Settings → Desktop and alerts** in live mode. All three features
-start off.
+Open **Settings → Desktop and alerts** in live mode. The ticker, tray mode
+and alerts start off for a new profile.
 
-- **Floating ticker** shows Following. Select a matchup to reopen it.
-  Use the arrows or pause rotation. Turning off Motion stops rotation.
-- **Keep running** hides the main window on close, preserving the player,
-  watches and ticker. Reopen from the tray or launch live mode again.
-  Without a tray, closing quits. **Ctrl+Q** always quits. A fresh launch
-  restores selections and waits for Play.
-- **Alerts** covers games in Following. Choose score changes, finals and
-  a 5, 15 or 30 minute pregame reminder. Quiet hours use local time and
-  can span midnight. Protected games, old snapshots and historical slates
-  stay silent. The app remembers delivered and suppressed events across
-  restarts. Use one alert source while Sportray is running. The two apps
-  have separate histories.
+- **Ticker** shows live games from Following even while you browse another day.
+  Choose the top or bottom edge and scroll speed. Extra games scroll unless
+  Motion is off. Hover, press **P** or use the tray to pause. Arrow keys step
+  through games. Select a matchup to open it. On Wayland, automatic placement
+  needs a compatible compositor and LayerShellQt. Otherwise use the drag handle.
+- **Run in tray** hides the main window on close and preserves playback, watches
+  and the ticker. Reopen from the tray or launcher. Without a tray, closing
+  quits. **Ctrl+Q** always quits.
+- **Alerts** covers favorite teams and watched games. Following an entire
+  league adds games to the ticker without sending alerts for all of them.
+  Choose starts, score changes, close games, finals and pregame reminders
+  (5, 15, 30 or 60 minutes). A close game is a live game entering a tie or a
+  one-point margin. Quiet hours use local time and can cross midnight.
+  Snooze lasts an hour unless you resume early. Protected games, stale data
+  and historical slates stay silent. Suppressed events stay suppressed after
+  restart. Enable alerts in only one app while testing alongside Sportray.
+- **Teams** lets each favorite override the five alert switches. Either team
+  can trigger an alert. A watched game also uses the global switches.
+  All teams share the reminder time. Removing a favorite clears its overrides.
+- Choose **Desktop** or **In app** and use **Send test** to check delivery,
+  even with alerts off. Desktop delivery falls back to an in-app banner when
+  unavailable. Select the alert to open the game. Linux D-Bus identifies each
+  alert separately. Qt tray clicks identify only the most recent message.
+- **Sportray** reviews options missed by an earlier import from its original
+  backup. It preserves saved choices and existing team customizations. Turn
+  alerts off to apply the listed settings. A previously disabled reminder
+  stays off even if you recover a 60-minute lead. No reimport is needed.
 
-Notifications appear in the app and go to the system tray when supported.
 Media keys control the focused app. Linux builds with Qt D-Bus also publish
 an MPRIS player named `ASportsApp` with the station name. The optional
 [Omarchy widget](integrations/omarchy/README.md) uses that same player.
 The standalone app works without Quickshell.
 
-[Desktop settings](docs/phase4/desktop.png) · [Example ticker](docs/phase4/ticker.png)
+[Alerts](docs/phase7/desktop.png) · [Team overrides](docs/phase7/teams.png) ·
+[Ticker options](docs/phase7/ticker-options.png) · [Import review](docs/phase7/review.png)
 The screenshots use test games and example settings.
 
 ## Listen alongside a game

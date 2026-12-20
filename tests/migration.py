@@ -42,13 +42,18 @@ def profiles(root):
                     startTime=now.isoformat(), createdAt=(now - dt.timedelta(days=2)).isoformat(),
                     expiresAt=(now + dt.timedelta(days=days)).isoformat())
 
+    flags = dict(gameStart=True, scoreChange=False, gameFinal=True, closeGame=False, pregameReminder=True)
     write(legacy / "sportray-desktop/profile.json", dict(
         schemaVersion=1, favoriteTeamIds=["nba:19", "mlb:3"], alertsEnabled=True,
         tickerEnabled=True, liveMode=True, watchedGames=[watch("123", 1), watch("456", -1)],
+        gameStart=False, closeGame=True, pregameReminder=True, pregameReminderLeadMinutes=60,
+        tickerPosition="top", tickerSpeed="fast", teamNotifications={"mlb:3": flags},
         dedupe={"fingerprint": "old-alert"}))
     write(legacy / "sportray-widget/sportray.json", dict(
         schemaVersion=3, favoriteTeamIds=["mlb:3", "nhl:4"], notifications={"enabled": True},
-        ticker={"enabled": False}, transitionDedupe={"fingerprint": "old-alert"}))
+        ticker={"enabled": False, "position": "bottom", "speed": "slow"},
+        teamNotifications={"mlb:3": dict(flags, gameStart=False), "nhl:4": flags},
+        transitionDedupe={"fingerprint": "old-alert"}))
     station = "user-" + "a" * 32
     write(legacy / "yakker-desktop/desktop.json", dict(
         Listening=dict(Volume=33, Station="wbz-fm"), Buffer=5,
@@ -90,6 +95,11 @@ def verify_files(target, station, original, originals):
     settings = read(target / "profile/profile.json")["settings"]
     assert settings["highContrast"] and settings["ticker"]
     assert settings["alerts"] is False and "old-alert" not in json.dumps(settings)
+    assert settings["tickerPosition"] == "top" and settings["tickerSpeed"] == "fast"
+    assert settings["reminders"] and settings["reminderMinutes"] == 60
+    assert settings["closeAlerts"] and not settings["startAlerts"]
+    flags = dict(startAlerts=True, scoreAlerts=False, finalAlerts=True, closeAlerts=False, reminders=True)
+    assert settings["teamAlerts"] == {"mlb:3": flags, "nhl:4": flags}
     assert set(settings["watchedGames"]) == {"nhl:123"}
     assert settings["volume"] == 0.81 and settings["rewindMinutes"] == 15
     assert settings["stationId"] == station and "private.invalid" not in json.dumps(settings)
@@ -155,7 +165,7 @@ def run(app, executable, mp3, root):
     token = report["token"]
     assert re.fullmatch("[0-9a-f]{64}", token)
     assert sum(bool(s["present"]) for s in report["sources"]) >= 5
-    assert report["duplicates"] and report["conflicts"]
+    assert report["duplicates"] and "Team alerts mlb:3" in report["conflicts"]
     assert report["requiredBytes"] >= 2 * sum(r["bytes"] for r in original["recordings"])
     assert not report["active"] and report["ready"] and not report["staged"]
     assert snapshot(root / "legacy") == {

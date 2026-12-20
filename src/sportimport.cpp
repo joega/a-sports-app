@@ -40,6 +40,31 @@ QStringList orderedIds(const QJsonArray &items, bool teams, bool legacy, QString
     return result;
 }
 
+QVariantMap teamAlerts(const QJsonObject &source, const QStringList &favorites, bool widget,
+                       QStringList &warnings) {
+    // Sportray SettingsModel accepts only complete overrides for canonical favorites.
+    const auto overrides = source["teamNotifications"].toObject();
+    QVariantMap teams;
+    if (!widget || source["schemaVersion"].toInt() == 3) {
+        for (const auto &id : favorites) {
+            const auto flags = overrides[id].toObject();
+            if (flags["gameStart"].isBool() && flags["scoreChange"].isBool() &&
+                flags["gameFinal"].isBool() && flags["closeGame"].isBool() &&
+                flags["pregameReminder"].isBool()) {
+                teams[id] = QVariantMap{{"startAlerts", flags["gameStart"].toBool()},
+                                        {"scoreAlerts", flags["scoreChange"].toBool()},
+                                        {"finalAlerts", flags["gameFinal"].toBool()},
+                                        {"closeAlerts", flags["closeGame"].toBool()},
+                                        {"reminders", flags["pregameReminder"].toBool()}};
+            }
+        }
+    }
+    if (teams.size() != overrides.size() ||
+        (source.contains("teamNotifications") && !source["teamNotifications"].isObject()))
+        warnings << "Skipped invalid or unmatched team notification overrides.";
+    return teams;
+}
+
 QVariantMap liveWatches(const QJsonArray &items, QStringList &warnings) {
     static const QRegularExpression game(R"(^[a-z0-9][a-z0-9._:-]{0,127}$)");
     constexpr qint64 maxAge = 30LL * 24 * 60 * 60 * 1000;
@@ -119,8 +144,14 @@ QVariantMap SportImport::convert(const QByteArray &data, bool widget, QStringLis
     const auto ticker = source["ticker"].toObject();
     const auto position = widget ? ticker["position"] : source["tickerPosition"];
     const auto speed = widget ? ticker["speed"] : source["tickerSpeed"];
-    if (position.toString("bottom") != "bottom" || speed.toString("normal") != "normal")
-        warnings << "Custom ticker speed and position are unsupported.";
+    if (position == "top" || position == "bottom")
+        result["tickerPosition"] = position.toString();
+    else if (!position.isUndefined())
+        warnings << "Skipped invalid ticker position.";
+    if (speed == "slow" || speed == "normal" || speed == "fast")
+        result["tickerSpeed"] = speed.toString();
+    else if (!speed.isUndefined())
+        warnings << "Skipped invalid ticker speed.";
     if (!widget) {
         result["background"] = source["background"].toBool();
         result["tickerPaused"] = source["tickerPaused"].toBool();
@@ -132,15 +163,29 @@ QVariantMap SportImport::convert(const QByteArray &data, bool widget, QStringLis
     result["alerts"] = false;
     result["scoreAlerts"] = alerts["scoreChange"].toBool(!widget);
     result["finalAlerts"] = alerts["gameFinal"].toBool();
-    int lead = alerts["pregameReminder"].toBool() ? alerts["pregameReminderLeadMinutes"].toInt(30) : 0;
-    if (lead != 0 && lead != 5 && lead != 15 && lead != 30) {
+    if (alerts["gameStart"].isBool())
+        result["startAlerts"] = alerts["gameStart"].toBool();
+    if (alerts["closeGame"].isBool())
+        result["closeAlerts"] = alerts["closeGame"].toBool();
+    auto teams = teamAlerts(source, result["favoriteTeams"].toStringList(), widget, warnings);
+    // Team reminders use the same lead even when global reminders are disabled.
+    const auto minutes = alerts["pregameReminderLeadMinutes"];
+    int lead = minutes.isUndefined() ? 30 : minutes.toInt(-1);
+    bool reminders = alerts["pregameReminder"].toBool();
+    if (lead != 5 && lead != 15 && lead != 30 && lead != 60) {
         warnings << "Unsupported reminder lead time. Reminders were left off.";
-        lead = 0;
+        reminders = false;
+        lead = 30;
+        for (auto &team : teams) {
+            auto flags = team.toMap();
+            flags["reminders"] = false;
+            team = flags;
+        }
     }
+    result["reminders"] = reminders;
     result["reminderMinutes"] = lead;
-    if (!source["teamNotifications"].toObject().isEmpty() || alerts["gameStart"].toBool() ||
-        alerts["closeGame"].toBool())
-        warnings << "Team overrides, game-start and close-game alerts are unsupported.";
+    if (!teams.isEmpty())
+        result["teamAlerts"] = teams;
     const auto quiet = alerts["quietHours"].toObject();
     const auto start = quiet["startMinutes"].toInt(-1), end = quiet["endMinutes"].toInt(-1);
     if (start >= 0 && start < 1440 && end >= 0 && end < 1440 && start != end) {
