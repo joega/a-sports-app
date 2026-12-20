@@ -13,7 +13,8 @@ SportsDialog {
     readonly property var selection: team ? [team] : favorites
     readonly property var allowed: selection.filter(id =>
         !app.session.radio.standingsHidden(id.split(":")[0]))
-    readonly property var scope: team || allowed
+    readonly property var eligible: allowed.filter(id => catalog.source.teamCatalog.some(t => t.id === id))
+    readonly property var scope: team || eligible.slice(0, service.favoriteLimit)
     readonly property var table: allowed.length ? service.table(scope, rangePage) : null
     readonly property var games: {
         const all = table?.games ?? [];
@@ -199,7 +200,10 @@ SportsDialog {
         height: 69
         text: !page.selection.length ? qsTr("Favorite a team in an enabled league to see its schedule.")
             : !page.allowed.length ? qsTr("Schedule hidden to protect scores in this league.")
+            : !page.eligible.length ? qsTr("No team schedule available for this selection.")
             : [page.allowed.length < page.selection.length ? qsTr("Protected leagues hidden") : "",
+                page.eligible.length > page.service.favoriteLimit ? qsTr("First %1 eligible favorites").arg(page.service.favoriteLimit)
+                    : page.eligible.length < page.allowed.length ? qsTr("Some team schedules unavailable") : "",
                 page.table?.message, page.table?.lastSuccessAt ? qsTr("Updated %1").arg(
                     Qt.formatDateTime(new Date(page.table.lastSuccessAt), "MMM d h:mm AP")) : ""].filter(Boolean).join("   ·   ")
         color: page.table?.stale || page.table?.partial ? "#ffcf9a" : "#d5e6f7"

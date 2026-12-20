@@ -319,6 +319,21 @@ QtObject {
                 result[g.id] = row(g, true);
         return result;
     }
+    function matchupId(target) {
+        if (games[target.id]?.gameDay === target.day)
+            return target.id;
+        if (target.league !== "mlb")
+            return "";
+        const slate = Object.values(games).filter(g => g.gameDay === target.day && g.league === "MLB");
+        const sameId = slate.find(g => g.providerId === target.id);
+        if (sameId)
+            return sameId.id;
+        const origin = target.origin;
+        if (!origin?.start)
+            return "";
+        const matches = slate.filter(g => g.a === origin.away && g.b === origin.home && g.start === origin.start);
+        return matches.length === 1 ? matches[0].id : "";
+    }
     function gamesOn(date, statuses) {
         if (!date)
             return liveGames;

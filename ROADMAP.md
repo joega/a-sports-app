@@ -194,6 +194,8 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 - [x] **Score browsing.** Search teams, narrow the league, filter to fresh live games and use the keyboard to move, watch or open a matchup. Sportray’s final result and score change policies exclude uncertain outcomes and stale baselines. Protected rows suppress both cues and disable Live only.
 - [x] **Extra score windows.** Open up to three with independent dates, league and team filters. They share one player, polling queue and spoiler policy. The Qt test browses tomorrow independently, checks protection in both windows, opens the right matchup in the main window and closes the extra date subscription. All 18 Linux groups and nine Qt-only groups passed on Qt 6.12.1.
 
+**Baseball navigation** · When a schedule uses an MLB StatsAPI ID and the scoreboard uses ESPN, the app checks both teams and the exact start time. An ambiguous doubleheader leaves the day open. The Qt suite verifies both cases. The combined schedule follows Sportray’s 32-team limit and names the limit when it applies.
+
 ### 7D · Restore radio and library shortcuts
 
 - [ ] Restore a compact station picker without expanding, multiword search, keyboard favorite and selection controls, queue-while-stopped behavior, custom 1–240 minute sleep timer, configurable default recording duration and shortcut help.

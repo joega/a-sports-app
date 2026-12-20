@@ -22,6 +22,7 @@ QtObject {
     readonly property bool live: scores.enabled
     readonly property var leagues: scores.selected
     readonly property string today: scores.today
+    readonly property int favoriteLimit: Cache.MAX_FAVORITES
     readonly property int freshMs: 15 * 60000
     readonly property int retryMs: 60000
     property double clock: 0

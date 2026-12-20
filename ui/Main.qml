@@ -93,10 +93,14 @@ ApplicationWindow {
         agendaOrigin = context;
     }
     function openAgendaGame(game, context) {
-        openLiveGame(game.id, context.date);
-        agendaOrigin = context;
-        if (pendingMatch)
-            pendingMatch.origin = context;
+        // MLB schedules use StatsAPI gamePk, while the main slate often
+        // uses ESPN event IDs. Carry the reviewed matchup across a fetch.
+        const origin = Object.assign({}, context, {
+            away: game.awayTeam.id, home: game.homeTeam.id,
+            start: game.timeKnown ? Date.parse(game.startTime) : 0
+        });
+        openLiveGame(game.id, context.date, false, origin);
+        agendaOrigin = origin;
     }
     function backToAgenda() {
         if (!agendaOrigin)
@@ -235,12 +239,13 @@ ApplicationWindow {
             return;
         const catalog = session.catalog;
         const status = catalog.source.statusByLeague[target.league];
-        if (catalog.games[target.id]?.gameDay === target.day) {
+        const id = catalog.matchupId(target);
+        if (id) {
             if (target.details) {
-                previewId = target.id;
+                previewId = id;
                 overlay = "Details";
             } else {
-                chooseGame(target.id);
+                chooseGame(id);
             }
             agendaOrigin = target.origin ?? null;
         } else if (!expired && status?.date === target.day && status.state === "loading") {
@@ -251,7 +256,7 @@ ApplicationWindow {
             notify("That matchup is unavailable. Showing scores for the day.");
         }
     }
-    function openLiveGame(id, day = "", details = false) {
+    function openLiveGame(id, day = "", details = false, origin = null) {
         if (!active || !visible || visibility === Window.Minimized)
             restoreMain();
         if (!liveMode || !id)
@@ -263,7 +268,7 @@ ApplicationWindow {
         catalog.dateKey = day && day !== live ? day : "";
         if (compact)
             switchSize();
-        pendingMatch = {id, league, details, day: day || live};
+        pendingMatch = {id, league, details, origin, day: day || live};
         resolveMatch();
     }
     function queueGameNotice(id, text, deliver = false, type = "score-change", day = "") {

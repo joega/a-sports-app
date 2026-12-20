@@ -606,6 +606,30 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void scheduleAcrossProviders() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        fixtures(engine, QDate::currentDate().startOfDay().addSecs(12 * 3600).toMSecsSinceEpoch());
+        evaluate(engine, R"JS(
+            var scheduleGame = Object.assign({}, baseball, {id:"mlb:555", providerGameId:"555", timeKnown:true});
+            var context = {overlay:"Schedule", team:"mlb:2", date:feed.activeDate};
+            win.openAgendaGame(scheduleGame, context);
+        )JS");
+        QTRY_COMPARE(profile.settings()["gameId"].toString(), "mlb:789");
+        // Never guess when a doubleheader has two identical listed times.
+        evaluate(engine, R"JS(
+            feed.applyFixture("mlb", [baseball, Object.assign({}, baseball, {id:"mlb:777",providerGameId:"777"})], fixtureTime);
+            win.openAgendaGame(scheduleGame, context);
+        )JS");
+        QCOMPARE(window->property("page").toInt(), 1);
+        QVERIFY(window->property("notice").toString().contains("unavailable"));
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void detailsAndUndo() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());
@@ -687,7 +711,7 @@ class LiveScoreTests : public QObject {
         QQmlApplicationEngine engine;
         openUi(engine, audio, profile);
         QVERIFY(!QTest::currentTestFailed());
-        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        fixtures(engine, QDate::currentDate().startOfDay().addSecs(12 * 3600).toMSecsSinceEpoch());
         evaluate(engine, R"JS(
             hockey.lines = {away:[{period:1, value:1}], home:[{period:1, value:2}]};
             hockey.stats = {away:[{key:"shots",label:"Shots",value:12}],
