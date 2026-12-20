@@ -122,12 +122,50 @@ class LiveAudioTests : public QObject {
                 venue:"Yankee Stadium", startTime:new Date().toISOString(),
                 awayTeam:{id:"mlb:2"}, homeTeam:{id:"mlb:10"},
                 awayScore:4, homeScore:3, periodLabel:"Top 7th"};
+            function changeVenue(venue) {
+                scoreFeed.applyFixture("mlb", [Object.assign({}, game, {venue})], Date.now(), "");
+            }
             scoreFeed.applyFixture("mlb", [game], Date.now(), "");
             rootWindow.session.catalog.feature(game.id);
             rootWindow.navigate(0);
         )JS");
         QVERIFY2(!switchView.isError(), qPrintable(switchView.toString()));
         QTRY_COMPARE(window->property("displayedScene").toString(), "yankee");
+        // Nine cities exceed the eight-entry glass cache. Revisit every city
+        // while both streams are active and verify the visible layer's sample.
+        auto *deck = item("sceneBackdrop");
+        QVERIFY(deck);
+        auto *photos = static_cast<ScenePhotos *>(engine.imageProvider("scenes"));
+        QVERIFY(photos);
+        const QList<QPair<QString, QString>> sites{
+            {"Exhibition Park, Boston, MA", "boston"}, {"Citi Field", "manhattan"},
+            {"Wrigley Field", "chicago"}, {"Dodger Stadium", "los-angeles"},
+            {"London Stadium", "london"}, {"Globe Life Field", "dallas"},
+            {"Rogers Centre", "toronto"}, {"Truist Park", "atlanta"},
+            {"Citizens Bank Park", "philadelphia"}};
+        QHash<QString, QImage> samples;
+        for (int pass = 0; pass < 2; ++pass) {
+            for (const auto &[venue, city] : sites) {
+                const auto change = engine.evaluate(QString("changeVenue('%1')").arg(venue));
+                QVERIFY2(!change.isError(), qPrintable(change.toString()));
+                QTRY_COMPARE(window->property("displayedScene").toString(), city);
+                if (pass == 0) {
+                    QTRY_COMPARE(deck->property("blend").toDouble(), 0.);
+                    samples.insert(city, photos->sample(city));
+                }
+                const auto *layer = deck->property("displayedLayer").value<QObject *>();
+                QVERIFY(layer);
+                const auto sample = layer->property("sample").value<QImage>();
+                QVERIFY(!sample.isNull());
+                // A rapid reversal may reuse a visible layer even after its
+                // provider cache entry was evicted.
+                QCOMPARE(sample, samples.value(city));
+            }
+            if (pass == 0)
+                QVERIFY(photos->sample("boston").isNull());
+            QVERIFY(audio.playing());
+            QCOMPARE(audio.library()["activeCount"].toInt(), 1);
+        }
         click("tab3");
         click("tab0");
         click("tab4");
