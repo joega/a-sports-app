@@ -153,6 +153,11 @@ func serve(p controller, in io.Reader, out io.Writer) error {
 				err = p.apply(cmd)
 			}
 		case <-ticker.C:
+			// A first render can delay Qt's hello. Keep the initial library
+			// snapshot for that reply, never emit unsolicited frames before it.
+			if !ready {
+				continue
+			}
 			var active bool
 			active, err = p.tick()
 			if !active {

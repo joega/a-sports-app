@@ -98,7 +98,10 @@ class Helper:
 def helper(executable, library):
     owner = Helper(executable, library)
     try:
-        owner.send("hello")
+        # Desktop startup can block the first QProcess write for several ticks.
+        time.sleep(0.35)
+        hello = owner.send("hello")
+        assert "library" in hello, "initial library must arrive with the handshake"
         yield owner
         if owner.child.poll() is None:
             owner.send("quit")
