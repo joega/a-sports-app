@@ -125,9 +125,18 @@ Rectangle {
                     }
                 }
             }
+            ActionKey {
+                visible: app.liveMode && app.overlay === "Settings"
+                objectName: "dailySettings"
+                width: body.width
+                height: 60
+                framed: true
+                text: "Desktop and alerts  ›"
+                onClicked: app.overlay = "Daily"
+            }
             LabelText {
                 visible: !overlayLayer.pairing
-                text: app.liveMode ? "Live scores  ·  Boston sports radio" : app.sampleMode ? "Local audio  ·  Scores and stations are examples." : "Offline preview  ·  Scores and audio are simulated."
+                text: app.liveMode ? "Live scores  ·  Radio" : app.sampleMode ? "Local audio  ·  Scores and stations are examples." : "Offline preview  ·  Scores and audio are simulated."
                 px: 20
                 color: "#c4d5e2"
             }

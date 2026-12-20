@@ -63,6 +63,12 @@ ApplicationWindow {
         player: (app.liveMode ? liveFactory : app.sampleMode ? sampleFactory : demoFactory).createObject(this)
         onMessage: text => app.notify(text)
     }
+    readonly property DailyTools daily: DailyTools { owner: app }
+    readonly property GameAlerts gameAlerts: GameAlerts { owner: app }
+    Loader {
+        active: app.liveMode && app.daily.ticker
+        source: "SportsTicker.qml"
+    }
     property string previewId: liveMode ? "" : session.catalog.upcoming
     readonly property string scene: Scenes.resolve(session.game, session.station, page, compact)
     readonly property string typeface: Qt.platform.os === "windows" ? "Segoe UI" : Qt.platform.os === "osx" ? Qt.application.font.family : "Adwaita Sans"
@@ -94,7 +100,25 @@ ApplicationWindow {
     minimumHeight: compact ? 240 : 560
     color: "#132639"
     title: liveMode ? "A Sports App" : sampleMode ? "A Sports App  ·  Local audio and demo scores" : "A Sports App  ·  Visual preview"
-    onClosing: session.flushVolume()
+    onClosing: event => {
+        session.flushVolume();
+        if (daily.background && daily.available) {
+            event.accepted = false;
+            hide();
+        }
+    }
+    function restoreMain() {
+        if (visibility === Window.Minimized)
+            showNormal();
+        else if (!visible)
+            show();
+        raise();
+        requestActivate();
+    }
+    function quitApp() {
+        session.flushVolume();
+        Qt.quit();
+    }
     visible: true
     flags: compact ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
     function notify(message, gameId = "") {
@@ -102,13 +126,20 @@ ApplicationWindow {
         notice = message;
         dismiss.restart();
     }
-    function queueGameNotice(id, text) {
+    function queueGameNotice(id, text, deliver = false) {
         if (!session.radio.canAnnounce(id))
             return;
         const generation = alertGeneration;
+        const policy = daily.generation;
         Qt.callLater(function() {
-            if (generation === app.alertGeneration && app.session.radio.canAnnounce(id))
-                app.notify(text, id);
+            if (generation !== app.alertGeneration || !app.session.radio.canAnnounce(id))
+                return;
+            if (deliver) {
+                if (policy !== app.daily.generation || !app.daily.canDeliver(id))
+                    return;
+                app.desktopService?.sendAlert("A Sports App", text);
+            }
+            app.notify(text, id);
         });
     }
     function navigate(to) {
@@ -190,7 +221,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Ctrl+Q"
-        onActivated: app.close()
+        onActivated: app.quitApp()
     }
     Shortcut {
         sequence: "Escape"
@@ -293,12 +324,12 @@ ApplicationWindow {
             active: app.overlay !== ""
             source: ({"Following": "Preferences.qml", "Details": "GameDetails.qml",
                       "Schedule": "TeamSchedule.qml", "Calendar": "SportsCalendar.qml",
-                      "Station": "StationEditor.qml", "Playback": "PlaybackOptions.qml"})[app.overlay] || "Overlay.qml"
+                      "Daily": "DailySettings.qml", "Station": "StationEditor.qml", "Playback": "PlaybackOptions.qml"})[app.overlay] || "Overlay.qml"
         }
         Rectangle {
             visible: app.notice !== "" || app.session.radio.protectionUnsaved
             anchors.horizontalCenter: parent.horizontalCenter
-            y: app.compact ? parent.height * 0.4 : parent.height * 0.32
+            y: app.overlay ? parent.height - height - 24 : app.compact ? parent.height * 0.4 : parent.height * 0.32
             width: Math.min(parent.width - 24, message.implicitWidth + 44)
             height: message.height + 22
             radius: height / 2

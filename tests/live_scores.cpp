@@ -5,6 +5,22 @@
 #include <QQuickWindow>
 #include <QtTest>
 
+class TestDesktop : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool available MEMBER available NOTIFY availableChanged)
+  public:
+    bool available = true;
+    QStringList alerts;
+    Q_INVOKABLE void setPlayback(const QString &, const QString &, double) {}
+    Q_INVOKABLE void setTimeline(int, int) {}
+    Q_INVOKABLE void sendAlert(const QString &, const QString &body) { alerts << body; }
+  signals:
+    void availableChanged();
+    void command(const QString &action);
+    void volumeRequested(double volume);
+    void seekRequested(double seconds);
+};
+
 // Feed normalized provider snapshots to the real session. The separate score
 // suite tests the HTTP boundary, raw provider fixtures and backoff clocks.
 class LiveScoreTests : public QObject {
@@ -44,7 +60,7 @@ class LiveScoreTests : public QObject {
         }
     }
 
-    void openUi(QQmlApplicationEngine &engine, Audio &audio, Profile &profile) {
+    void openUi(QQmlApplicationEngine &engine, Audio &audio, Profile &profile, TestDesktop *desktop = nullptr) {
         QVERIFY(profile.isOpen());
         connect(&engine, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
             for (const auto &e : errors)
@@ -53,6 +69,7 @@ class LiveScoreTests : public QObject {
         loadPrototype(engine, "following",
                       {{"liveMode", true},
                        {"scorePolling", false},
+                       {"desktopService", QVariant::fromValue(desktop)},
                        {"audioService", QVariant::fromValue(&audio)},
                        {"profile", QVariant::fromValue(&profile)}});
         QVERIFY(!engine.rootObjects().isEmpty());
@@ -93,6 +110,94 @@ class LiveScoreTests : public QObject {
 
   private slots:
     void initTestCase() { QQuickStyle::setStyle("Basic"); }
+
+    void desktopSession() {
+        QTemporaryDir tmp;
+        TestDesktop desktop;
+        const auto start = QDateTime::currentMSecsSinceEpoch();
+        for (int launch = 0; launch < 2; ++launch) {
+            Profile profile(tmp.path());
+            Audio audio(tmp.filePath("missing"), {"--live"});
+            QQmlApplicationEngine engine;
+            openUi(engine, audio, profile, &desktop);
+            QVERIFY(!QTest::currentTestFailed());
+            engine.globalObject().setProperty("win", engine.newQObject(window));
+            fixtures(engine, start);
+            evaluate(engine, R"JS(
+                hockey = Object.assign({}, hockey, {isValid:true, awayTeam:{id:"nhl:10",abbreviation:"TOR"},
+                    homeTeam:{id:"nhl:6",abbreviation:"BOS"}});
+                hockeyUpdate();
+            )JS");
+            const auto ticker = []() -> QWindow * {
+                for (auto *w : QGuiApplication::allWindows())
+                    if (w->objectName() == "sportsTicker" && w->isVisible())
+                        return w;
+                return nullptr;
+            };
+            if (!launch) {
+                QVERIFY(!ticker());
+                QVERIFY(!engine.evaluate("win.daily.alerts || win.daily.background").toBool());
+                click("settings");
+                click("dailySettings");
+                click("toggle-background");
+                click("toggle-alerts");
+                click("toggle-ticker");
+                QTRY_VERIFY(ticker());
+                click("reminder5");
+                click("toggle-quietHours");
+                click("quietStartEarlier");
+                QCOMPARE(profile.settings()["quietStart"].toInt(), 1290);
+                QVERIFY(engine.evaluate("win.daily.quietAt(new Date(2026, 2, 10, 21, 30).getTime())").toBool());
+                QVERIFY(engine.evaluate("win.daily.quietAt(new Date(2026, 2, 11, 6, 59).getTime())").toBool());
+                QVERIFY(!engine.evaluate("win.daily.quietAt(new Date(2026, 2, 11, 7, 0).getTime())").toBool());
+                capture("desktop");
+                click("toggle-quietHours");
+                click("closeSports");
+                QVERIFY(!window->close());
+                QVERIFY(!window->isVisible());
+                QVERIFY(ticker());
+                emit desktop.command("show");
+                QTRY_VERIFY(window->isVisible());
+                emit desktop.command("hide");
+                QVERIFY(!window->isVisible());
+                desktop.available = false;
+                emit desktop.availableChanged();
+                QTRY_VERIFY(window->isVisible());
+                desktop.available = true;
+                emit desktop.availableChanged();
+            } else {
+                QTRY_VERIFY(ticker());
+                QCOMPARE(profile.settings()["reminderMinutes"].toInt(), 5);
+                emit desktop.command("ticker");
+                QTRY_VERIFY(!ticker());
+            }
+            evaluate(engine, "hockey = Object.assign({}, hockey, {homeScore:3}); hockeyUpdate()");
+            QTest::qWait(50);
+            QCOMPARE(desktop.alerts.size(), 1);
+            QVERIFY(desktop.alerts.first().contains("TOR 1 – 3 BOS"));
+            QVERIFY(profile.settings()["alertHistory"].toMap().contains("fingerprints"));
+            evaluate(engine, R"JS(
+                win.queueGameNotice("nhl:123", "stale", true);
+                win.daily.setOption("alerts", false);
+                win.daily.setOption("alerts", true);
+            )JS");
+            QTest::qWait(20);
+            QCOMPARE(desktop.alerts.size(), 1);
+            if (launch) {
+                evaluate(engine, R"JS(
+                    win.session.radio.toggleSpoilerMode();
+                    hockey = Object.assign({}, hockey, {homeScore:4, status:"final"});
+                    hockeyUpdate();
+                )JS");
+                QTest::qWait(50);
+                QCOMPARE(desktop.alerts.size(), 1);
+                desktop.available = false;
+                emit desktop.availableChanged();
+                QVERIFY(window->close());
+            }
+            QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        }
+    }
 
     void dailyTools() {
         QTemporaryDir tmp;
