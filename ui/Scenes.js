@@ -34,8 +34,11 @@ const detroit = {scene: "detroit", countries: us, states: ["mi", "michigan"], ci
 const seattle = {scene: "seattle", countries: us, states: ["wa", "washington"], cities: ["seattle"]}
 const minneapolis = {scene: "minneapolis", countries: us, states: ["mn", "minnesota"],
     cities: ["minneapolis", "twin cities", "minneapolis st paul", "minneapolis saint paul"]}
+const sanDiego = {scene: "san-diego", countries: us, states: ["ca", "california"], cities: ["san diego"]}
+const denver = {scene: "denver", countries: us, states: ["co", "colorado"], cities: ["denver"]}
+const pittsburgh = {scene: "pittsburgh", countries: us, states: ["pa", "pennsylvania"], cities: ["pittsburgh"]}
 const markets = [boston, chicago, ny, la, london, dallas, fortWorth, toronto, atlanta, philadelphia,
-    montreal, detroit, seattle, minneapolis]
+    montreal, detroit, seattle, minneapolis, sanDiego, denver, pittsburgh]
 
 // Keep the actual city and state for each site, including New York teams
 // playing in New Jersey. Most suburbs only identify a market for games.
@@ -62,12 +65,16 @@ const frisco = suburb(dallas, ["frisco"])
 const chester = suburb(philadelphia, ["chester"])
 const villanova = suburb(philadelphia, ["villanova"])
 const saintPaul = suburb(minneapolis, ["st paul", "saint paul"])
+const laJolla = district(sanDiego, ["la jolla"])
+const commerceCity = suburb(denver, ["commerce city"])
+const boulder = suburb(denver, ["boulder"])
 const sites = markets.concat([bronx, queens, meadowlands, foxborough, inglewood, pasadena, carson,
-    anaheim, brentford, tottenham, wembley, arlington, frisco, chester, villanova, saintPaul])
+    anaheim, brentford, tottenham, wembley, arlington, frisco, chester, villanova, saintPaul,
+    laJolla, commerceCity, boulder])
 
 // Exact names are also usable when the provider omits its address. A named
 // venue constrains all supplied location fields and any known provider ID.
-// MLB StatsAPI /api/v1/venues?venueIds=17,3289,22,3,3313,4,5325,14,4705,2681,24,5209,2394,680,3312&hydrate=location
+// MLB StatsAPI /api/v1/venues?venueIds=17,3289,22,3,3313,4,5325,14,4705,2681,24,5209,2394,680,3312,2680,19,31&hydrate=location
 const venues = [
     {site: boston, names: ["fenway park"], mlbId: "3", scenes: {MLB: "fenway"}},
     {site: bronx, names: ["yankee stadium"], mlbId: "3313", scenes: {MLB: "yankee"}},
@@ -122,13 +129,27 @@ const venues = [
     {site: minneapolis, names: ["target field"], mlbId: "3312"},
     {site: minneapolis, names: ["target center", "us bank stadium", "huntington bank stadium",
         "tcf bank stadium", "williams arena", "the barn by blue cross and blue shield of minnesota"]},
-    {site: saintPaul, names: ["grand casino arena", "xcel energy center", "allianz field"]}
+    {site: saintPaul, names: ["grand casino arena", "xcel energy center", "allianz field"]},
+    {site: sanDiego, names: ["petco park"], mlbId: "2680"},
+    {site: sanDiego, names: ["snapdragon stadium", "qualcomm stadium", "sdccu stadium", "jack murphy stadium",
+        "viejas arena", "viejas arena at aztec bowl", "jenny craig pavilion"]},
+    {site: laJolla, names: ["liontree arena", "rimac arena"]},
+    {site: denver, names: ["coors field"], mlbId: "19"},
+    {site: denver, names: ["ball arena", "pepsi center", "empower field at mile high", "mile high stadium",
+        "sports authority field at mile high", "invesco field at mile high", "broncos stadium at mile high",
+        "magness arena"]},
+    {site: commerceCity, names: ["dick's sporting goods park", "dicks sporting goods park"]},
+    {site: boulder, names: ["folsom field", "cu events center", "coors events center"]},
+    {site: pittsburgh, names: ["pnc park"], mlbId: "31"},
+    {site: pittsburgh, names: ["acrisure stadium", "heinz field", "ppg paints arena", "consol energy center",
+        "petersen events center", "upmc cooper fieldhouse"]}
 ]
 
 function key(value) {
     if (typeof value !== "string")
         return ""
     return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f.]/g, "")
+        .replace(/[‘’]/g, "'")
         .replace(/[\s,\u2010-\u2014-]+/g, " ").trim()
 }
 

@@ -82,7 +82,7 @@ TestCase {
         compare(Scenes.resolve(null, {city: "New York"}, 3, false), "manhattan")
         compare(Scenes.resolve(null, {city: "Boston", country: "United States"}, 3, false), "boston")
         for (const station of [{city: "Boston", country: "GB"}, {city: "New York", country: "CA"},
-                              {city: "New York, TX"}, {city: "York"}, {city: "Denver"}, {name: "Boston Radio"}])
+                              {city: "New York, TX"}, {city: "York"}, {city: "Cleveland"}, {name: "Boston Radio"}])
             compare(Scenes.resolve(null, station, 4, false), "neutral")
     }
 
@@ -133,6 +133,23 @@ TestCase {
             ["Montreal", "US", "neutral"], ["Montréal, ON", "CA", "neutral"],
             ["Detroit, OR", "US", "neutral"], ["Seattle, WA", "CA", "neutral"],
             ["Minneapolis, KS", "US", "neutral"]
+        ]) {
+            for (const page of [3, 4]) {
+                compare(Scenes.resolve(game, {city, country}, page, false), scene, city)
+                compare(Scenes.resolve(game, {city, country}, page, true), "boston")
+            }
+        }
+    }
+
+    function test_batchFourStations() {
+        const game = {id: "1", league: "NHL", venue: "TD Garden"}
+        for (const [city, country, scene] of [
+            ["San Diego", "US", "san-diego"], ["San Diego, California", "", "san-diego"],
+            ["Denver", "", "denver"], ["Denver, CO", "USA", "denver"],
+            ["Pittsburgh", "US", "pittsburgh"], ["Pittsburgh, PA", "", "pittsburgh"],
+            ["San Diego, TX", "US", "neutral"], ["Denver, PA", "US", "neutral"],
+            ["Pittsburgh", "CA", "neutral"], ["Pittsburg, CA", "US", "neutral"],
+            ["Commerce City, CO", "US", "neutral"], ["SD", "US", "neutral"]
         ]) {
             for (const page of [3, 4]) {
                 compare(Scenes.resolve(game, {city, country}, page, false), scene, city)
@@ -239,7 +256,33 @@ TestCase {
             ["MENS-COLLEGE-BASKETBALL", "The Barn", "basketball"],
             ["USA.1", "Allianz Field, Minneapolis, MN", "soccer"],
             ["NBA", "Target Center, St. Paul, MN", "basketball"],
-            ["NFL", "Lumen Field, Detroit, MI", "football"]
+            ["NFL", "Lumen Field, Detroit, MI", "football"],
+            ["MLB", "Petco Park", "san-diego"],
+            ["USA.1", "Snapdragon Stadium", "san-diego"],
+            ["COLLEGE-FOOTBALL", "Snapdragon Stadium · San Diego, CA", "san-diego"],
+            ["NFL", "Qualcomm Stadium", "san-diego"],
+            ["MENS-COLLEGE-BASKETBALL", "Viejas Arena at Aztec Bowl", "san-diego"],
+            ["MENS-COLLEGE-BASKETBALL", "LionTree Arena, La Jolla, CA", "san-diego"],
+            ["MENS-COLLEGE-BASKETBALL", "RIMAC Arena, San Diego, CA", "san-diego"],
+            ["MLB", "Coors Field", "denver"],
+            ["NBA", "Ball Arena", "denver"],
+            ["NHL", "Pepsi Center", "denver"],
+            ["NFL", "Empower Field at Mile High", "denver"],
+            ["USA.1", "DICK'S Sporting Goods Park", "denver"],
+            ["USA.1", "Dick’s Sporting Goods Park · Commerce City, CO", "denver"],
+            ["COLLEGE-FOOTBALL", "Folsom Field, Boulder, Colorado", "denver"],
+            ["MENS-COLLEGE-BASKETBALL", "CU Events Center", "denver"],
+            ["MLB", "PNC Park", "pittsburgh"],
+            ["NFL", "Acrisure Stadium", "pittsburgh"],
+            ["COLLEGE-FOOTBALL", "Heinz Field", "pittsburgh"],
+            ["NHL", "PPG Paints Arena", "pittsburgh"],
+            ["NHL", "CONSOL Energy Center", "pittsburgh"],
+            ["MENS-COLLEGE-BASKETBALL", "Petersen Events Center", "pittsburgh"],
+            ["MLB", "Petco Park, San Diego, TX", "baseball"],
+            ["USA.1", "Dick’s Sporting Goods Park, Denver, CO", "soccer"],
+            ["NHL", "Ball Arena, Boulder, CO", "arena"],
+            ["MLB", "PNC Park, Philadelphia, PA", "baseball"],
+            ["NHL", "PNC Arena", "arena"]
         ].map(row => ({tag: row[1], league: row[0], venue: row[1], expected: row[2]}))
     }
 
@@ -335,6 +378,38 @@ TestCase {
             ["Minneapolis", "Kansas", "USA", "arena"]
         ]) {
             const game = {id: "1", league: "NHL", venueCity, venueState, venueCountry}
+            compare(Scenes.resolve(game, boston, 0, false), scene, venueCity)
+        }
+    }
+
+    function test_batchFourProviders() {
+        const event = JSON.parse(localServer.fixture("espn/nba-live")).events[0]
+        compare(Scenes.resolve(Spoilers.matchup(Espn.parseGame(event, "nba")), chicago, 0, true), "denver")
+        const stats = JSON.parse(localServer.fixture("stats/scheduled")).dates[0].games[0]
+        for (const [id, name, scene] of [[2680, "Petco Park", "san-diego"], [19, "Coors Field", "denver"],
+                                         [31, "PNC Park", "pittsburgh"]]) {
+            stats.venue = {id, name}
+            const game = Spoilers.matchup(Stats.parseGame(stats))
+            compare(Scenes.resolve(game, chicago, 0, false), scene)
+            game.venue = ""
+            compare(Scenes.resolve(game, chicago, 0, true), scene)
+            game.venue = "Fenway Park"
+            compare(Scenes.resolve(game, chicago, 0, false), "baseball")
+            game.venue = name
+            game.venueCity = "Boston"
+            compare(Scenes.resolve(game, chicago, 0, false), "baseball")
+        }
+    }
+
+    function test_batchFourAddresses() {
+        for (const [venueCity, venueState, venueCountry, scene] of [
+            ["San Diego", "CA", "US", "san-diego"], ["San Diego", "TX", "US", "soccer"],
+            ["Denver", "Colorado", "USA", "denver"], ["Denver", "PA", "USA", "soccer"],
+            ["Commerce City", "CO", "US", "denver"], ["Commerce City", "", "US", "soccer"],
+            ["Boulder", "MT", "US", "soccer"], ["Pittsburgh", "Pennsylvania", "", "pittsburgh"],
+            ["Pittsburgh", "PA", "Canada", "soccer"]
+        ]) {
+            const game = {id: "1", league: "USA.1", venueCity, venueState, venueCountry}
             compare(Scenes.resolve(game, boston, 0, false), scene, venueCity)
         }
     }
