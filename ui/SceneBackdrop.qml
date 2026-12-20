@@ -7,6 +7,8 @@ Item {
     required property bool motion
     property bool compact: false
     property bool synchronous: false
+    property string cityFallback: "neutral"
+    property bool missingCity: false
 
     property Layer current: first
     readonly property Layer incoming: current === first ? second : first
@@ -16,7 +18,7 @@ Item {
     readonly property rect frame: displayedLayer.frame
     readonly property rect currentFrame: current.frame
     readonly property string tintPreset: displayedLayer.spec.tint
-    readonly property color overlayTint: tintPreset === "boston" ? "#11031725" : tintPreset === "basketball" ? "#69001523" : "#29001523"
+    readonly property color overlayTint: tintPreset === "city" ? "#11031725" : tintPreset === "basketball" ? "#69001523" : "#29001523"
     readonly property color cardTint: tintPreset === "arena" ? "#a5265279" : tintPreset === "fenway" ? "#b41e3541" : "#b51d324b"
     readonly property color playerTint: tintPreset === "arena" ? "#be103859" : "#bf132d40"
     property bool initialized: false
@@ -61,7 +63,12 @@ Item {
         select(Catalog.get(requested).id);
         initialized = true;
     }
-    onRequestedChanged: if (initialized) select(Catalog.get(requested).id)
+    onRequestedChanged: if (initialized) {
+        missingCity = false;
+        select(Catalog.get(requested).id);
+    }
+    // Radio and a game can request the same missing city back-to-back.
+    onCityFallbackChanged: if (missingCity) select(Catalog.get(cityFallback).id)
     onMotionChanged: if (!motion && fade.running) {
         fade.stop();
         finish();
@@ -78,15 +85,15 @@ Item {
     }
 
     component Layer: Item {
-        id: layer
+        id: slot
         property string key: "neutral"
         readonly property var spec: Catalog.get(key)
         readonly property rect frame: deck.crop(spec)
         property alias photo: image
         property var sample: scenePhotos.sample("")
         anchors.fill: parent
-        z: deck.current === layer ? 0 : 1
-        opacity: deck.current === layer ? 1 : deck.blend
+        z: deck.current === slot ? 0 : 1
+        opacity: deck.current === slot ? 1 : deck.blend
 
         function clear() {
             image.source = "";
@@ -96,7 +103,7 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            visible: layer.key === "neutral"
+            visible: slot.key === "neutral"
             gradient: Gradient {
                 GradientStop { position: 0; color: "#123654" }
                 GradientStop { position: 0.34; color: "#975970" }
@@ -106,20 +113,25 @@ Item {
         }
         Image {
             id: image
-            x: layer.frame.x
-            y: layer.frame.y
-            width: layer.frame.width
-            height: layer.frame.height
+            x: slot.frame.x
+            y: slot.frame.y
+            width: slot.frame.width
+            height: slot.frame.height
             cache: false
             asynchronous: !deck.synchronous
             onStatusChanged: {
-                if (layer !== deck.incoming || (status !== Image.Ready && status !== Image.Error))
+                if (slot !== deck.incoming || (status !== Image.Ready && status !== Image.Error))
                     return;
                 if (status === Image.Error || sourceSize.width <= 1 || sourceSize.height <= 1) {
-                    deck.select(Catalog.get(layer.spec.fallback).id);
+                    if (slot.spec.fallback === "sport") {
+                        deck.missingCity = true;
+                        deck.select(Catalog.get(deck.cityFallback).id);
+                    } else {
+                        deck.select(Catalog.get(slot.spec.fallback).id);
+                    }
                     return;
                 }
-                layer.sample = scenePhotos.sample(layer.key);
+                slot.sample = scenePhotos.sample(slot.key);
                 deck.ready();
             }
         }

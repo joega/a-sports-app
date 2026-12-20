@@ -113,7 +113,9 @@ ApplicationWindow {
         overlay = agendaReturn.overlay;
     }
     property string browseLeague: ""
-    readonly property string scene: Scenes.resolve(session.game, session.station, page, compact, browseLeague)
+    readonly property string scene: liveMode
+        ? Scenes.resolve(session.game, session.station, page, compact, browseLeague)
+        : Scenes.resolveDemo(session.game, session.station, page, compact, browseLeague)
     readonly property string typeface: Qt.platform.os === "windows" ? "Segoe UI" : Qt.platform.os === "osx" ? Qt.application.font.family : "Adwaita Sans"
     readonly property color mint: "#7df4d2"
     readonly property bool highContrast: session.highContrast
@@ -432,6 +434,7 @@ ApplicationWindow {
             width: stage.width
             height: stage.height
             requested: app.scene
+            cityFallback: app.compact || app.page < 3 ? Scenes.sportFor(app.session.game?.league) : "neutral"
             motion: app.motion
             compact: app.compact
             synchronous: app.demoCapture

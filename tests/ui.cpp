@@ -87,6 +87,12 @@ class PrototypeTests : public QObject {
         QCOMPARE(photos->sample("baseball").size(), QSize(380, 305));
         deck->setProperty("requested", "manhattan");
         QCOMPARE(displayed(), "neutral");
+        deck->setProperty("cityFallback", "football");
+        QCOMPARE(displayed(), "football");
+        deck->setProperty("cityFallback", "soccer");
+        QCOMPARE(displayed(), "soccer");
+        deck->setProperty("cityFallback", "neutral");
+        QCOMPARE(displayed(), "neutral");
         deck->setProperty("requested", "arena");
         QCOMPARE(displayed(), "arena");
         deck->setProperty("synchronous", false);

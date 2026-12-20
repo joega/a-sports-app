@@ -9,16 +9,20 @@ function photo(id, tint = "default", compactY = 0, fallback = "neutral", aspect 
 }
 
 photo("neutral")
-photo("boston", "boston")
+// The same skyline serves Radio and several different sports. Its fallback
+// depends on the page and the current game, unlike a dedicated venue.
+photo("boston", "city", 0, "sport")
+photo("manhattan", "city", 0, "sport")
+photo("chicago", "city", 0, "sport")
+photo("los-angeles", "city", 0, "sport")
+photo("london", "city", 0, "sport")
 photo("fenway", "fenway", 0, "baseball")
 photo("arena", "arena")
 photo("baseball", "default", 0.44)
 photo("football", "default", 0.44)
 photo("basketball", "basketball", 0.44)
 photo("soccer", "default", 0.44, "neutral", 1467 / 1072)
-photo("manhattan", "boston")
 photo("yankee", "fenway", 0.12, "baseball")
-photo("chicago", "boston")
 photo("united-ice", "arena", 1.0, "arena")
 photo("united-court", "basketball", 1.0, "basketball")
 
