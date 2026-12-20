@@ -427,6 +427,7 @@ class LiveAudioTests : public QObject {
         // Interrupt both services while paused. Returning to the live edge
         // does not imply that the broadcast has caught up with a result.
         QVERIFY(stream);
+        const int beforeOutage = audio.durationMs();
         outage = true;
         stream->abort();
         evaluate("feed.applyFixture(league,[],Date.now(),'unavailable')");
@@ -434,7 +435,9 @@ class LiveAudioTests : public QObject {
         QCOMPARE(label("compactScore"), "• – •");
         QVERIFY(qAbs(audio.positionMs() - (cursor - 30000)) < 2);
         outage = false;
-        QTRY_VERIFY_WITH_TIMEOUT(requests >= 3 && audio.durationMs() > 70000, 10000);
+        // The reconnect sends 400 kB of 80 kbps audio as fast as the decoder
+        // allows. Wait for the whole burst before testing a moving live edge.
+        QTRY_VERIFY_WITH_TIMEOUT(requests >= 3 && audio.durationMs() >= beforeOutage + 40000, 10000);
         evaluate("match.status='final'; publish()");
         QCOMPARE(label("compactStatus"), "Today   ·   Score protected");
         click("liveButton");
