@@ -1,10 +1,11 @@
 # Phase 8 · City and venue artwork
 
-**Skyline batch 2 is complete on Linux.** Nine markets cover 22 of 37 bundled stations (59%). Game views reuse the same local art across sports. Three buildings keep four signature sport configurations. Boston and Fenway remain the visual references.
+**Skyline batch 3 is complete on Linux.** Thirteen markets cover 29 of 37 bundled stations (78%). Game views reuse the same local art across sports. Three buildings keep four signature sport configurations. Boston and Fenway remain the visual references.
 
 - **New York and Chicago** · [Skylines](phase8-cities.jpg) · [Following](phase8-venues.jpg) · [Compact](phase8-compact.jpg) · [Production prompts](phase8-prompts.md)
 - **Los Angeles and London** · [Skylines](phase8b-radio.jpg) · [Following](phase8b-games.jpg) · [Compact](phase8b-compact.jpg) · [Production prompts and locations](phase8b-prompts.md)
 - **Dallas–Fort Worth, Toronto, Atlanta and Philadelphia** · [Skylines](batch2-radio.jpg) · [Following](batch2-games.jpg) · [Compact](batch2-compact.jpg) · [Production prompts and locations](batch2-prompts.md)
+- **Montréal, Detroit, Seattle and Minneapolis** · [Skylines](batch3-radio.jpg) · [Following](batch3-games.jpg) · [Compact](batch3-compact.jpg) · [Production prompts and locations](batch3-prompts.md)
 
 ## City-first selection
 
@@ -25,7 +26,7 @@ One skyline serves every station in a market. The [bundled directory](../../audi
 | Existing | Boston (4) | 4 | 4/37 · 11% |
 | 1 ✓ | New York (4), Los Angeles (3), Chicago (2), London (3) | 12 | 16/37 · 43% |
 | 2 ✓ | Dallas–Fort Worth (1), Toronto (2), Atlanta (1), Philadelphia (2) | 6 | 22/37 · 59% |
-| 3 | Montréal (1), Detroit (2), Seattle (2), Minneapolis (2) | 7 | 29/37 · 78% |
+| 3 ✓ | Montréal (1), Detroit (2), Seattle (2), Minneapolis (2) | 7 | 29/37 · 78% |
 | 4 | San Diego (2), Denver (2), Pittsburgh (1) | 5 | 34/37 · 92% |
 | 5 | Columbus (1), Cleveland (1), Dublin (1) | 3 | 37/37 · 100% |
 
@@ -37,7 +38,12 @@ Population references use different regional boundaries, so avoid precision rank
 
 - [x] Added six stations across four new markets, including both Toronto sports stations. Matched the game site independently of the selected station and checked ambiguous addresses with the [scene tests](../../scores/tests/tst_Scenes.qml).
 - [x] Reviewed the four skylines in Qt. Reframed Toronto to keep the CN Tower visible next to the away crest. Cycled all nine cities twice while listening and recording. See [measurements and review notes](batch2-prompts.md#linux-review).
-- [ ] Next up are Montréal, Detroit, Seattle and Minneapolis. The seven additional stations would raise coverage to 29 of 37.
+
+## Skyline batch 3
+
+- [x] Added seven stations. Both Montréal and Montreal match. St. Paul, Minnesota shares the Minneapolis skyline. The game resolver requires a location or a matching MLB ID to distinguish venues named Olympic Stadium.
+- [x] Reviewed 40 Qt captures and selected a higher framing of the Stone Arch Bridge for Minneapolis. Cycled all 13 markets twice during playback and recording. See [measurements and review notes](batch3-prompts.md#linux-review).
+- [ ] Next up are San Diego, Denver and Pittsburgh. Those five stations would raise coverage to 34 of 37 (92%).
 
 ## First sprint
 
