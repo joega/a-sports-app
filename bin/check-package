@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Smoke-test a staged SPORTS_DEPLOY_QT installation without SDK search paths."""
+
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+def check(root):
+    mac = sys.platform == "darwin"
+    suffix = ".exe" if os.name == "nt" else ""
+    binaries = root / ("a-sports-app.app/Contents/MacOS" if mac else "bin")
+    app = binaries / ("a-sports-app" + suffix)
+    audio = binaries / ("a-sports-audio" + suffix)
+    for file in (app, audio):
+        if not file.is_file():
+            raise SystemExit(f"Missing {file}")
+    for pattern in ("imageformats/*qwebp.*", "imageformats/*qsvg.*",
+                    "QtQuick/Controls/Basic/qmldir"):
+        if not any(root.rglob(pattern)):
+            raise SystemExit(f"Missing package dependency matching {pattern}")
+
+    # Restrict lookup to the installed layout. The working directory holds
+    # no executables, assets, QML or user preferences.
+    env = os.environ.copy()
+    for name in ("QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH", "QML_IMPORT_PATH",
+                 "QML2_IMPORT_PATH", "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH",
+                 "DYLD_FRAMEWORK_PATH", "QT_QPA_PLATFORMTHEME", "QT_QPA_PLATFORM"):
+        env.pop(name, None)
+    if os.name == "nt":
+        env["PATH"] = os.path.join(env["SystemRoot"], "System32")
+    else:
+        env["PATH"] = "/usr/bin:/bin"
+    if sys.platform.startswith("linux"):
+        env["QT_QPA_PLATFORM"] = "offscreen"
+    env["QT_QUICK_BACKEND"] = "software"
+    env["QT_FORCE_STDERR_LOGGING"] = "1"
+
+    with tempfile.TemporaryDirectory() as work:
+        def run(*args):
+            result = subprocess.run([app, *args], cwd=work, env=env, timeout=30,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            output = result.stdout.decode("utf-8", errors="replace")
+            print(*args, output, flush=True)
+            if result.returncode or "qrc:/ui/" in output or "QQmlApplicationEngine failed" in output:
+                raise SystemExit(f"Installed app check failed (exit {result.returncode})")
+
+        for view in ("following", "radio", "compact"):
+            size = "480x320" if view == "compact" else "1120x896"
+            png = Path(work) / (view + ".png")
+            run("--mode", "demo", "--view", view, "--size", size, "--capture", png)
+            if png.stat().st_size < 20000 or not png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
+                raise SystemExit(f"Empty or invalid window capture for {view}")
+        run("--mode", "sample", "--null-output", "--audio-smoke-test")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        raise SystemExit("Usage: bin/check-package INSTALL_PREFIX")
+    check(Path(sys.argv[1]).resolve())

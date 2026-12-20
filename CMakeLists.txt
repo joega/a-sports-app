@@ -43,17 +43,26 @@ if(SPORTS_DEPLOY_QT)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         # The default Linux deployment selects XCB only. Keep the headless
         # check independent of a display, and allow Wayland where available.
-        qt_import_plugins(a-sports-app INCLUDE Qt6::QOffscreenIntegrationPlugin)
+        set(platform_targets Qt6::QOffscreenIntegrationPlugin)
+        set(platform_names qoffscreen)
         find_package(Qt6WaylandClient QUIET)
         if(TARGET Qt6::WaylandClient AND TARGET Qt6::QWaylandIntegrationPlugin)
             target_link_libraries(a-sports-app PRIVATE Qt6::WaylandClient)
-            qt_import_plugins(a-sports-app INCLUDE Qt6::QWaylandIntegrationPlugin)
+            list(APPEND platform_targets Qt6::QWaylandIntegrationPlugin)
+            list(APPEND platform_names qwayland qwayland-generic)
+        endif()
+        # Qt 6.10 switched shared-library deployment to plugin names.
+        if(Qt6_VERSION VERSION_GREATER_EQUAL 6.10)
+            set(deploy_plugins INCLUDE_PLUGINS ${platform_names})
+        else()
+            qt_import_plugins(a-sports-app INCLUDE ${platform_targets})
         endif()
     endif()
     qt_generate_deploy_qml_app_script(
         TARGET a-sports-app
         OUTPUT_SCRIPT deploy_qt
         NO_TRANSLATIONS
+        ${deploy_plugins}
     )
     install(SCRIPT "${deploy_qt}")
 endif()
