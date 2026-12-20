@@ -168,6 +168,12 @@ class LiveScoreTests : public QObject {
             << QString("nfl") << QString("Lumen Field") << 25 << 26 << QString("seattle");
         QTest::newRow("minneapolis") << QString("minneapolis") << QStringList{"kfan", "know"}
             << QString("nba") << QString("Target Center") << 7 << 16 << QString("minneapolis");
+        QTest::newRow("san-diego") << QString("san-diego") << QStringList{"kwfn-fm", "kpbs"}
+            << QString("mlb") << QString("Petco Park") << 19 << 25 << QString("san-diego");
+        QTest::newRow("denver") << QString("denver") << QStringList{"kkfn-fm", "kcfr"}
+            << QString("nba") << QString("Ball Arena") << 13 << 7 << QString("denver");
+        QTest::newRow("pittsburgh") << QString("pittsburgh") << QStringList{"kdka-fm"}
+            << QString("nfl") << QString("Acrisure Stadium") << 33 << 23 << QString("pittsburgh");
     }
 
     void marketScenes() {
