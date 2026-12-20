@@ -131,7 +131,7 @@ class LiveAudioTests : public QObject {
         )JS");
         QVERIFY2(!switchView.isError(), qPrintable(switchView.toString()));
         QTRY_COMPARE(window->property("displayedScene").toString(), "yankee");
-        // Nine cities exceed the eight-entry glass cache. Revisit every city
+        // The skylines exceed the eight-entry glass cache. Revisit every city
         // while both streams are active and verify the visible layer's sample.
         auto *deck = item("sceneBackdrop");
         QVERIFY(deck);
@@ -142,7 +142,8 @@ class LiveAudioTests : public QObject {
             {"Wrigley Field", "chicago"}, {"Dodger Stadium", "los-angeles"},
             {"London Stadium", "london"}, {"Globe Life Field", "dallas"},
             {"Rogers Centre", "toronto"}, {"Truist Park", "atlanta"},
-            {"Citizens Bank Park", "philadelphia"}};
+            {"Citizens Bank Park", "philadelphia"}, {"Exhibition Park, Montréal, QC", "montreal"},
+            {"Comerica Park", "detroit"}, {"T-Mobile Park", "seattle"}, {"Target Field", "minneapolis"}};
         QHash<QString, QImage> samples;
         for (int pass = 0; pass < 2; ++pass) {
             for (const auto &[venue, city] : sites) {
