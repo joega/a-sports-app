@@ -22,7 +22,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 7B · Unattended recording (Linux verified in isolation) | Keep schedules running after quit, check recorder health and recover library metadata | 5 + 6 |
 | 7C · Scores and schedules (Linux verified) | Browse a combined agenda, open separate score windows, check the feeds and inspect pregame form | 4 + 7A |
 | 7D · Radio and Library (Linux verified) | Pick stations in compact mode, trim clips precisely and diagnose playback privately | 5 + 7B |
-| 8 · City and venue artwork (planned) | Add radio skylines by market size and sport-specific views of verified venues | 7D |
+| 8 · City and venue artwork (8A verified on Linux) | See New York and Chicago radio skylines, Yankee Stadium and two United Center configurations | 7D |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -229,9 +229,10 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 **Phase 8** · Follow the [city and venue artwork sprint](docs/artwork/venue-sprint.md). Start with the largest markets in the station directory. Keep skyline releases independent of venue production.
 
 - [x] **8A · New York pilot** · Compared two Manhattan and two Yankee Stadium candidates in Qt with Boston and Fenway. Chose the Brooklyn Bridge view and the wider frieze for compact legibility. `ca53bd5` matches station cities, venue names and verified MLB IDs. The first two skylines cover 8 of 37 stations.
-- [ ] **8A · Chicago repeat** · Verify the river skyline and two United Center surfaces in the same layouts. `8076235` distinguishes the NHL and NBA configurations.
-- [ ] **8B** · Ship New York, Los Angeles, Chicago and London skylines. With Boston, 16 of 37 bundled stations will have city art.
-- [ ] **8C** · Review five venue views across all five sports, including separate United Center ice and hardwood. Test fallback behavior for all eight leagues.
+- [x] **8A · Chicago repeat** · `537adab` and `4b759a3` bundle five new images. [Radio](docs/artwork/phase8-cities.jpg) and Library cover Boston, New York and Chicago, or 10 of 37 stations. `8076235` distinguishes United Center ice and hardwood in [Following](docs/artwork/phase8-venues.jpg) and [compact](docs/artwork/phase8-compact.jpg). See the [prompts and crop notes](docs/artwork/phase8-prompts.md).
+- [x] **8A · Linux checks** · `69c3267` shares the active photo with glass panels, caps the sample cache and handles failed loads. `41cef2f` checks scene changes during playback and recording. All 18 Linux groups and all 9 Qt-only groups passed. The scene checks passed three times at 150% scaling. Four original demo captures matched pixel for pixel.
+- [ ] **8B** · Add Los Angeles and London to reach 16 of 37 stations. Evaluate reusing each skyline for games in the same market. Compare [full](docs/artwork/phase8-options-full.jpg) and [compact](docs/artwork/phase8-options-compact.jpg) before changing the default.
+- [ ] **8C** · Decide which venues merit their own art. SoFi and Emirates remain candidates for football and soccer. Keep generic sport scenes for uncertain locations and test all eight leagues.
 - [ ] **8D** · Check compact framing, performance, packaging and offline operation. Publish the review sheet and coverage counts before moving to [batches 2–5](docs/artwork/venue-sprint.md#city-batches).
 
 ## Platform checks throughout
@@ -256,4 +257,4 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-Start [Phase 8A](docs/artwork/venue-sprint.md#first-sprint) with the New York pair. Repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Continue the weekly trial on the active import. Field-test 7B with a real Linux login, notification delivery and sleep protection. Try the compact picker, loop preview and Play original during the trial. Decide which optional legacy controls still matter after daily use. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.
+Continue [Phase 8B](docs/artwork/venue-sprint.md#first-sprint) with Los Angeles and London. Repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Continue the weekly trial on the active import. Field-test 7B with a real Linux login, notification delivery and sleep protection. Try the compact picker, loop preview and Play original during the trial. Decide which optional legacy controls still matter after daily use. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.

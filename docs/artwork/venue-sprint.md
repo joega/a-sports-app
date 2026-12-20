@@ -1,8 +1,16 @@
 # Phase 8 · City and venue artwork
 
-**Start with New York, Los Angeles, Chicago and London.** Ship the four radio skylines first. Then use five game backgrounds from the same markets to test all five sports. Review the results in the app before scaling to the next cities.
+**Phase 8A is complete on Linux.** Boston, New York and Chicago now cover 10 of 37 bundled stations (27%). The app has venue art for three buildings across four sport configurations. Boston and Fenway remain the visual references. Los Angeles and London are next for Radio.
 
-The first sprint ends with nine approved new images, a repeatable way to add scenes and a tested fallback for every league. Boston and Fenway remain the visual references. The remaining batches form the backlog. This plan does not change the installed app.
+[Skylines](phase8-cities.jpg) · [Following](phase8-venues.jpg) · [Compact](phase8-compact.jpg) · [Production prompts and framing](phase8-prompts.md)
+
+## Should games use city art?
+
+Compare [Following](phase8-options-full.jpg) and [compact mode](phase8-options-compact.jpg). Each row shows the same Qt fixture twice. The left column uses the current venue rules. The right column uses a temporary backdrop override for the comparison. The app has no override setting.
+
+**Recommendation for 8B** · Reuse one skyline or local landmark for games with a verified market. Keep a venue override when it adds a distinctive feature that survives the small crop, such as the white rim at Yankee Stadium. Chicago illustrates the savings. Its river scene can serve two stations and both arena sports. The two arena PNGs alone add 5.5 MiB. Keep the pilot art while deciding which exceptions to retain.
+
+The proposed order for a game is a selected signature venue, then the verified game market, then the generic sport. Map the actual site, including suburban venues, independently from the selected station. Leave unknown, conflicting and neutral-site records on sport art. A city-only release would still need to identify game locations outside the 19 radio markets.
 
 ## City batches
 
@@ -23,9 +31,9 @@ Population references use different regional boundaries, so avoid precision rank
 
 ## First sprint
 
-- [ ] **8A · Prove the look in New York.** Make two skyline candidates and two Yankee Stadium candidates. Compare them with [Boston](../../assets/scenes/boston.png) and [Fenway](../../assets/scenes/fenway.png) inside the real Qt windows. Pick one of each, record the prompt and crops, and use them to test the scene catalog. If the landmark disappears behind the score or glass, change the framing before producing more.
-- [ ] **8B · Ship the four skylines.** Finish Los Angeles, Chicago and London with the approved settings. Check every one of the 12 stations, WEEI as a regression case and an unknown custom city. Release this batch independently of venue completion.
-- [ ] **8C · Finish five sport views.** Include the approved New York ballpark, one Los Angeles football view, two Chicago arena configurations and one London soccer ground. Review all five together. Keep a sport fallback wherever a scene fails review.
+- [x] **8A · New York and Chicago.** Compared two candidates each for Manhattan and Yankee Stadium against Boston and Fenway. Repeated the style in Chicago and matched the United Center bowl across ice and hardwood. The [scene catalog](../../ui/SceneCatalog.js) stores framing, fallback and tint. The [resolver](../../ui/Scenes.js) owns market aliases and venue matching.
+- [ ] **8B · Complete the four new skylines.** Los Angeles and London add six more stations. Check all 12 new stations, WEEI and an unknown custom city. Evaluate the game-market lookup separately.
+- [ ] **8C · Review the venue shortlist.** The original five-sport pilot has three new game views. Decide whether SoFi and Emirates warrant the remaining two images after testing skyline reuse.
 - [ ] **8D · Verify and record.** Commit the fixtures, contact sheet, asset sources, measured package size and performance results. Update the [roadmap](../../ROADMAP.md#artwork-coverage) with the exact shipped coverage and remaining exceptions. Repeat in small commits for subsequent batches.
 
 | Market | Radio art direction | Game scene and recognition test |
@@ -65,17 +73,25 @@ Use the [existing scene prompts](scene-prompts.md) as the style reference and [c
 - **Radio cities** use wider, unobstructed skyline views. Give each city one recognizable silhouette and check that the station artwork and waveform leave it visible. Keep the same time of day for this sprint.
 - **Approval** requires two identifiable local features in the master and at least one visible through each main crop. Hide the labels and compare against a same-sport peer. Reject invented landmarks, architecture from another era, impossible sightlines, distracting screen content and washed-out text. Keep source notes and reuse rights alongside the approved prompt. Official links are factual references, not permission to redistribute photos.
 
-## Make the images work in Qt
+## Phase 8A evidence
 
-1. **Catalog.** Replace the Fenway and Boston branches in [Scenes.js](../../ui/Scenes.js) with reviewed, stable keys for cities and venue configurations. Store country and city aliases, provider-specific venue IDs where available, explicit name aliases, sport, resource path, dimensions, full and compact focal points and an optional tint preset. Support accented names, punctuation, sponsor changes and suffixes such as “· Boston, MA”. Never construct paths from feed text.
-2. **Resolution.** The current score model primarily exposes venue names. Preserve provider IDs and neutral-site flags when available through normalization, [LiveCatalog](../../ui/LiveCatalog.qml) and spoiler masking. Prefer an exact provider ID plus sport, then an unambiguous normalized alias in context. Use a team only to disambiguate verified candidates. Never guess the building from the home team. Keep a known venue on a partial refresh of the same game, clear it on game change, and honor explicit venue changes or neutral status immediately.
+The [market tests](../../tests/live_scores.cpp) use isolated profiles, ten station IDs and four game fixtures. Set `SPORTS_TEST_CAPTURES` to an existing directory and run `live_score_tests marketScenes` with the offscreen Qt platform and software backend to refresh the individual PNGs. The review used the null-output helper via `SPORTS_TEST_HELPER`. Only the comparison sheets use a temporary city override.
+
+- [Scene selection](../../scores/tests/tst_Scenes.qml) covers all eight leagues, including MLB StatsAPI IDs 3 and 3313. United Center uses the venue name, location when supplied and league. A Chicago team playing elsewhere never selects the arena by team ID alone.
+- [Rendering tests](../../tests/ui.cpp) cover missing images, rapid changes and motion settings. [Audio tests](../../tests/live_audio.cpp) check that playback and a separate recording stay connected through scene changes. The four original demo captures were unchanged.
+- The five new PNGs total 14,010,897 bytes (13.36 MiB). The local Linux executable grew from 75,238,384 to 89,271,000 bytes. These are build outputs, before installer compression. Native Windows and macOS checks, packaged format comparisons and peak-memory measurements remain open.
+
+## Qt implementation and delivery
+
+1. **Catalog.** Use reviewed, stable keys for cities and venue configurations. Store country and city aliases, provider-specific venue IDs where available, explicit name aliases, sport, resource path, dimensions, full and compact focal points and an optional tint preset. Support accented names, punctuation, sponsor changes and suffixes such as “· Boston, MA”. Never construct paths from feed text.
+2. **Resolution.** Preserve provider IDs and neutral-site flags when available through normalization, [LiveCatalog](../../ui/LiveCatalog.qml) and spoiler masking. Prefer an exact provider ID plus sport, then an unambiguous normalized alias in context. Use a team only to disambiguate verified candidates. Never guess the building from the home team. Keep a known venue on a partial refresh of the same game, clear it on game change, and honor explicit venue changes or neutral status immediately.
 3. **Views.** Following and compact use the featured game’s verified venue or its sport background. Neutral sites and incomplete or conflicting data keep the sport fallback. League browsing and detached scoreboards remain sport-based. Radio and Library use the selected station’s city, with the existing gradient for unknown markets. Keep city and game identity independent when listening to one market during another city’s game. Preserve the original demo scenes.
-4. **Rendering.** Move hard-coded aspect ratios, anchors and tints out of [Main.qml](../../ui/Main.qml). Share one crop calculation with [glass cards](../../ui/GlassCard.qml) and their [C++ background samples](../../src/backend.cpp). Load only the current and incoming scenes. Wait for successful decode before fading, cancel stale requests, honor reduced motion and cap the per-thread blur cache. Missing or corrupt files must fall back without a blank frame.
-5. **Delivery.** Keep the seven existing scenes available offline. They total about 16.5 MiB. At their mean PNG size another 100 would add roughly 235 MiB. Compare optimized JPEG and WebP against PNG in a packaged build before choosing a format. Test the actual Qt image plugins, original color, sharpness, glass sampling, startup, switching and memory after cycling the catalog. Bundle the pilot locally. Decide on optional offline packs from measured growth before mass production.
+4. **Rendering.** Keep aspect ratios and anchors in the catalog and tints in [SceneBackdrop.qml](../../ui/SceneBackdrop.qml). Share one crop calculation with [glass cards](../../ui/GlassCard.qml) and their [C++ background samples](../../src/backend.cpp). Load only the current and incoming scenes. Wait for successful decode before fading, cancel stale requests, honor reduced motion and cap the per-thread blur cache. Missing or corrupt files must fall back without a blank frame.
+5. **Delivery.** Keep every pilot scene available offline. The original seven total about 16.5 MiB. At their mean PNG size another 100 would add roughly 235 MiB. Compare optimized JPEG and WebP against PNG in a packaged build before choosing a format. Test the actual Qt image plugins, original color, sharpness, glass sampling, startup, switching and memory after cycling the catalog. Bundle the pilot locally. Decide on optional offline packs from measured growth before mass production.
 
 ## Batch acceptance checklist
 
 - [ ] Render a comparison sheet with the same fixture, logos and UI state for each candidate. Check Following, Radio, Library and compact as applicable at 1400 × 1120, 1120 × 896, 760 × 560, 480 × 320 and 360 × 240, plus 150% scaling. Review long names, high contrast, hidden scores and reduced motion.
-- [ ] Extend [scene tests](../../scores/tests/tst_Scenes.qml) for all eight leagues, shared buildings, alternate names, neutral sites, moved games, missing fields, unknown cities and corrupt artwork. Ensure original demo captures remain unchanged.
+- [x] Extend [scene tests](../../scores/tests/tst_Scenes.qml) for all eight leagues, shared buildings, alternate names, neutral sites, moved games, missing fields, unknown cities and corrupt artwork. Ensure original demo captures remain unchanged.
 - [ ] Cycle the scenes repeatedly while playing and recording a local stream. Check for stalls, unbounded memory growth, flashes and mismatched glass. Compare package size and peak memory with the prior batch. Verify offline operation and list native OS checks still pending.
 - [ ] Publish only approved images. Commit the updated catalog, reference notes, captures and coverage counts. Leave rejected images out of the bundle and keep the fallback active.
