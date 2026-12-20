@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic
 Item {
     id: radio
     readonly property real h: stage.height
+    readonly property var linkedGame: app.session.radio.rows[app.session.radio.linkedId]
     property bool favoritesOnly: !app.liveMode
     readonly property var matches: app.session.catalog.stationIds.filter(i => {
         const s = app.session.catalog.stations[i];
@@ -38,7 +39,30 @@ Item {
                 onClicked: app.session.toggleFavorite(app.session.stationId)
             }
         }
+        ActionKey {
+            objectName: "pairedMatchup"
+            visible: !!radio.linkedGame
+            anchors.horizontalCenter: parent.horizontalCenter
+            height: 40
+            fill: "#ce10263c"
+            framed: true
+            px: 22
+            iconSize: 20
+            ink: app.mint
+            glyph: radio.linkedGame?.masked ? "hide" : "panel"
+            text: {
+                const game = radio.linkedGame;
+                if (!game)
+                    return "";
+                const teams = app.session.catalog.teams;
+                return app.session.station.city + "   ·   " + teams[game.a]?.code + " vs " + teams[game.b]?.code
+                    + (game.masked ? "   ·   Score protected" : "");
+            }
+            hint: "Open paired game"
+            onClicked: app.chooseGame(app.session.radio.linkedId)
+        }
         LabelText {
+            visible: !radio.linkedGame
             text: app.sampleMode ? (app.session.player.silent ? "Local sample   ·   Silent output" : "Local audio sample   ·   MP3 loop") : app.session.station.call + "   ·   " + app.session.station.city
             px: 24
             anchors.horizontalCenter: parent.horizontalCenter

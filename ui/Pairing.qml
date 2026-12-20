@@ -13,7 +13,7 @@ Column {
 
     LabelText {
         width: pairing.width
-        text: pairing.game ? pairing.catalog.teams[pairing.game.a]?.name + " at " + pairing.catalog.teams[pairing.game.b]?.name : "This game is no longer available."
+        text: pairing.game ? pairing.catalog.teams[pairing.game.a]?.name + " vs " + pairing.catalog.teams[pairing.game.b]?.name : "This game is no longer available."
         px: 24
         bold: true
     }

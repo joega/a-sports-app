@@ -2,8 +2,8 @@
 
 // Keys remain stable when the catalog is re-sorted or filtered.
 const stations = {
-    "weei-fm": {name: "WEEI 93.7", call: "WEEI-FM", city: "Boston, MA", art: "weei-fm.png", dark: true},
-    "wbz-fm": {name: "98.5 The Sports Hub", call: "WBZ-FM", city: "Boston, MA", art: "sports-hub.png", inset: true},
+    "weei-fm": {name: "WEEI 93.7", shortName: "WEEI", call: "WEEI-FM", city: "Boston, MA", art: "weei-fm.png", dark: true},
+    "wbz-fm": {name: "98.5 The Sports Hub", shortName: "98.5", call: "WBZ-FM", city: "Boston, MA", art: "sports-hub.png", inset: true},
     "wscr": {name: "104.3 The Score", call: "WSCR", city: "Chicago, IL", art: "wscr.webp"},
     "wzgc-fm": {name: "92.9 The Game", call: "WZGC-FM", city: "Atlanta, GA", art: "wzgc-fm.webp"}
 }

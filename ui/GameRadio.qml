@@ -11,6 +11,11 @@ QtObject {
     readonly property var games: owner.liveMode ? catalog.games : ({})
     property string pairingId: ""
     property string linkedKey: ""
+    readonly property string linkedId: {
+        if (!linkedKey || !owner.player.canSeek)
+            return "";
+        return Object.keys(games).find(id => Identity.matchingKeys(id, games, [linkedKey]).length) || "";
+    }
     property var teamStations: ({})
     property var overrides: ({})
     property var protectedGames: []
@@ -74,11 +79,11 @@ QtObject {
     function toggleScore(id) {
         if (!games[id])
             return;
+        // A mask or reveal can change automatic ranking. Keep the action
+        // on the exact game the user chose, even when another favorite plays.
+        if (catalog.pinned !== id)
+            catalog.feature(id);
         if (!protectedGame(id)) {
-            // Masking changes automatic ranking. Keep the reveal control on
-            // the exact game the user chose, even when another favorite plays.
-            if (catalog.pinned !== id)
-                catalog.feature(id);
             protect(Identity.key(id, games));
             return;
         }

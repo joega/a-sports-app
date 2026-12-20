@@ -9,8 +9,8 @@ Rectangle {
         onClicked: app.overlay = ""
     }
     Rectangle {
-        x: 30
-        y: 82
+        x: overlayLayer.pairing ? (parent.width - width) / 2 : 30
+        y: overlayLayer.pairing ? (parent.height - height) / 2 : 82
         width: overlayLayer.pairing ? 740 : 540
         height: body.height + 56
         radius: 24

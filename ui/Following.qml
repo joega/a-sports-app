@@ -125,11 +125,15 @@ Item {
                 visible: app.liveMode
                 objectName: "listenGame"
                 readonly property string recommended: app.liveMode ? app.session.radio.recommendedStation(app.session.gameId) : ""
-                glyph: "play"
+                readonly property bool paired: !!app.session.gameId && app.session.gameId === app.session.radio.linkedId
+                readonly property string station: paired ? app.session.stationId : recommended
+                readonly property string stationName: app.session.catalog.stations[station]?.shortName || ""
+                glyph: paired ? "bars" : "play"
                 fill: app.mint
                 ink: "#10263c"
                 framed: true
-                text: !recommended ? "Choose station" : "Listen to " + (recommended === "weei-fm" ? "WEEI" : "98.5")
+                text: paired ? "Paired  ·  " + stationName : stationName ? "Listen to " + stationName : "Choose station"
+                hint: paired ? "Change station preferences for this game" : text
                 onClicked: {
                     app.session.radio.pairingId = app.session.gameId;
                     app.overlay = "Pairing";
