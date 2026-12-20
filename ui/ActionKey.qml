@@ -1,5 +1,6 @@
 import QtQuick
-import QtQuick.Controls.Basic
+// Attached ToolTip loads through the Controls plugin, even with Basic selected.
+import QtQuick.Controls
 
 AbstractButton {
     id: key

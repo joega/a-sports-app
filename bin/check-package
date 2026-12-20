@@ -18,7 +18,7 @@ def check(root):
         if not file.is_file():
             raise SystemExit(f"Missing {file}")
     for pattern in ("imageformats/*qwebp.*", "imageformats/*qsvg.*",
-                    "QtQuick/Controls/Basic/qmldir"):
+                    "QtQuick/Controls/qmldir", "QtQuick/Controls/Basic/qmldir"):
         if not any(root.rglob(pattern)):
             raise SystemExit(f"Missing package dependency matching {pattern}")
 
@@ -44,7 +44,8 @@ def check(root):
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             output = result.stdout.decode("utf-8", errors="replace")
             print(*args, output, flush=True)
-            if result.returncode or "qrc:/ui/" in output or "QQmlApplicationEngine failed" in output:
+            if result.returncode or any(message in output for message in (
+                    "qrc:/ui/", "QQmlApplicationEngine failed", "QQmlComponent: Component is not ready")):
                 raise SystemExit(f"Installed app check failed (exit {result.returncode})")
 
         for view in ("following", "radio", "compact"):
