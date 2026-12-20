@@ -63,10 +63,13 @@ QtObject {
     // Save only the changed field so IDs absent from this small catalog
     // survive a round trip. Volume drags commit once after input settles.
     function save(changes) {
+        if (radio.protectionUnsaved)
+            changes = Object.assign({protectedGames: radio.protectedGames, spoilerMode: radio.spoilerMode}, changes);
         if (profile && !profile.save(changes)) {
             message(profile.error);
             return false;
         }
+        radio.protectionUnsaved = false;
         return true;
     }
     readonly property Timer volumeSave: Timer {
@@ -81,7 +84,8 @@ QtObject {
             save({
                 volume: preferredVolume
             });
-        }
+        } else if (radio.protectionUnsaved)
+            save({});
     }
     function setVolume(value) {
         if (!ready || value === preferredVolume)

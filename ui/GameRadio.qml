@@ -6,7 +6,7 @@ import "../scores/model/SpoilerPresentation.js" as Spoilers
 // Only an explicit pairing links future transport actions to a game.
 QtObject {
     id: radio
-    required property QtObject owner
+    required property var owner
     readonly property var catalog: owner.catalog
     readonly property var games: owner.liveMode ? catalog.games : ({})
     property string pairingId: ""
@@ -16,6 +16,16 @@ QtObject {
     property var protectedGames: []
     property bool spoilerMode: false
     property var revealed: []
+    property bool protectionUnsaved: false
+
+    // A manual reveal never opts into alerts. Invalidate pending deliveries
+    // even if protection was turned on and off in the same event loop turn.
+    property int alertGeneration: 0
+    onProtectedGamesChanged: ++alertGeneration
+    onSpoilerModeChanged: ++alertGeneration
+    function canAnnounce(id) {
+        return !spoilerMode && !!rows[id] && !protectedGame(id);
+    }
 
     function restore(prefs) {
         teamStations = prefs.teamStations ?? {};
@@ -29,7 +39,7 @@ QtObject {
     readonly property var rows: {
         const result = {};
         for (const id of Object.keys(games)) {
-            const hidden = Spoilers.isHidden(spoilerMode, revealed, id)
+            const hidden = Spoilers.isHidden(spoilerMode, revealed, revealKey(id))
                 || Identity.matchingKeys(id, games, protectedGames, true).length > 0;
             result[id] = hidden ? Spoilers.matchup(games[id]) : games[id];
         }
@@ -38,25 +48,37 @@ QtObject {
     function protectedGame(id) {
         return !!rows[id]?.masked;
     }
+    function revealKey(id) {
+        return id + "@" + games[id]?.gameDay;
+    }
+    function saveProtection() {
+        // Hide immediately even when storage is unavailable. Session retries
+        // the dirty fields on the next preference write and on close.
+        protectionUnsaved = true;
+        owner.save({});
+    }
     function toggleSpoilerMode() {
         revealed = [];
         spoilerMode = !spoilerMode;
-        owner.save({spoilerMode});
+        saveProtection();
     }
     function protect(key) {
-        if (!key)
+        if (!key || (protectedGames.includes(key) && !protectionUnsaved))
             return;
         // This can arrive while browsing a different day or during an outage.
-        revealed = revealed.filter(id => !Identity.matchingKeys(id, games, [key], true).length);
-        if (!protectedGames.includes(key)) {
+        revealed = revealed.filter(entry => !Identity.matchingKeys(entry.split("@")[0], games, [key], true).length);
+        if (!protectedGames.includes(key))
             protectedGames = protectedGames.concat(key);
-            owner.save({protectedGames});
-        }
+        saveProtection();
     }
     function toggleScore(id) {
         if (!games[id])
             return;
         if (!protectedGame(id)) {
+            // Masking changes automatic ranking. Keep the reveal control on
+            // the exact game the user chose, even when another favorite plays.
+            if (catalog.pinned !== id)
+                catalog.feature(id);
             protect(Identity.key(id, games));
             return;
         }
@@ -66,8 +88,8 @@ QtObject {
                 return;
             protectedGames = next;
         }
-        if (spoilerMode && !revealed.includes(id))
-            revealed = Spoilers.toggleReveal(revealed, id);
+        if (spoilerMode && !revealed.includes(revealKey(id)))
+            revealed = Spoilers.toggleReveal(revealed, revealKey(id));
     }
     readonly property var gameStations: {
         const result = {};
@@ -118,7 +140,8 @@ QtObject {
             nextGames[key] = station;
         else
             nextTeams[scope] = station;
-        const reuse = owner.player.stationId === station && owner.player.canSeek;
+        const reuse = owner.player.ready && owner.player.stationId === station
+            && !["idle", "error"].includes(owner.player.state);
         const hide = fromStart || (reuse && (owner.player.state === "paused" || owner.player.delay > 0));
         const nextProtected = hide && !protectedGames.includes(key) ? protectedGames.concat(key) : protectedGames;
         // Do not tune if the preference and protection cannot be saved together.

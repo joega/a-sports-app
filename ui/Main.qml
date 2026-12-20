@@ -64,6 +64,15 @@ ApplicationWindow {
     readonly property bool highContrast: session.highContrast
     readonly property bool motion: session.motion
     property string notice: ""
+    property string noticeGame: ""
+    readonly property int alertGeneration: session.radio.alertGeneration
+    onAlertGenerationChanged: {
+        // Retire the old banner immediately, before row bindings reevaluate.
+        if (noticeGame) {
+            notice = "";
+            noticeGame = "";
+        }
+    }
     property string overlay: ""
     // Anchor the horizon when cropping wide windows. Compact mode zooms into
     // the upper part of the photograph to leave the field above the controls.
@@ -82,9 +91,19 @@ ApplicationWindow {
     onClosing: session.flushVolume()
     visible: true
     flags: compact ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
-    function notify(message) {
+    function notify(message, gameId = "") {
+        noticeGame = gameId;
         notice = message;
         dismiss.restart();
+    }
+    function queueGameNotice(id, text) {
+        if (!session.radio.canAnnounce(id))
+            return;
+        const generation = alertGeneration;
+        Qt.callLater(function() {
+            if (generation === app.alertGeneration && app.session.radio.canAnnounce(id))
+                app.notify(text, id);
+        });
     }
     function navigate(to) {
         page = to;
@@ -142,7 +161,10 @@ ApplicationWindow {
     Timer {
         id: dismiss
         interval: 2400
-        onTriggered: app.notice = ""
+        onTriggered: {
+            app.noticeGame = "";
+            app.notice = "";
+        }
     }
     Shortcut {
         sequence: "Ctrl+E"
@@ -266,7 +288,7 @@ ApplicationWindow {
             source: app.overlay === "Following" ? "Preferences.qml" : "Overlay.qml"
         }
         Rectangle {
-            visible: app.notice !== ""
+            visible: app.notice !== "" || app.session.radio.protectionUnsaved
             anchors.horizontalCenter: parent.horizontalCenter
             y: app.compact ? parent.height * 0.4 : parent.height * 0.32
             width: Math.min(parent.width - 24, message.implicitWidth + 44)
@@ -279,7 +301,7 @@ ApplicationWindow {
                 wrapMode: Text.Wrap
                 horizontalAlignment: Text.AlignHCenter
                 anchors.centerIn: parent
-                text: app.notice
+                text: app.session.radio.protectionUnsaved ? "Spoiler settings haven’t been saved. They may be lost on close." : app.notice
                 px: app.compact ? 15 : 22
             }
         }

@@ -186,6 +186,61 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void hideKeepsSelectionAndCancelsPendingResults() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"favoriteTeams", QStringList{"mlb:2", "nhl:6"}}}));
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        QVERIFY(!QTest::currentTestFailed());
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        engine.globalObject().setProperty("appWindow", engine.newQObject(window));
+        QCOMPARE(label("heroScore"), "1 – 2");
+        evaluate(engine, "appWindow.queueGameNotice('nhl:123','First result')");
+        QTRY_COMPARE(window->property("notice").toString(), "First result");
+        evaluate(engine, R"JS(
+            appWindow.queueGameNotice("nhl:123","Queued goal");
+            appWindow.session.toggleScore();
+        )JS");
+        QCOMPARE(label("heroScore"), "• – •");
+        QCOMPARE(window->property("scene").toString(), "arena");
+        QVERIFY(window->property("notice").toString().isEmpty());
+        evaluate(engine, "appWindow.queueGameNotice('nhl:123','New goal')");
+        QVERIFY(window->property("notice").toString().isEmpty());
+        click("hideScore");
+        QCOMPARE(label("heroScore"), "1 – 2");
+        evaluate(engine, R"JS(
+            appWindow.queueGameNotice("nhl:123","Old result");
+            appWindow.session.radio.toggleSpoilerMode();
+            appWindow.session.radio.toggleSpoilerMode();
+        )JS");
+        QVERIFY(window->property("notice").toString().isEmpty());
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+    void failedProtectionWrite() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        QVERIFY(!QTest::currentTestFailed());
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        const auto blocked = tmp.filePath("profile.json");
+        QVERIFY(QDir().mkdir(blocked));
+        click("hideScore");
+        QCOMPARE(label("heroScore"), "• – •");
+        QVERIFY(!profile.error().isEmpty());
+        QVERIFY(profile.settings().isEmpty());
+        QVERIFY(QDir().rmdir(blocked));
+        click("settings");
+        click("option0");
+        QVERIFY(profile.error().isEmpty());
+        QCOMPARE(profile.settings()["protectedGames"].toStringList(), QStringList{"nhl:123"});
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void protectionAndPairing() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
