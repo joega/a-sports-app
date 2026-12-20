@@ -100,11 +100,15 @@ ApplicationWindow {
     minimumHeight: compact ? 240 : 560
     color: "#132639"
     title: liveMode ? "A Sports App" : sampleMode ? "A Sports App  ·  Local audio and demo scores" : "A Sports App  ·  Visual preview"
+    property bool quitting: false
     onClosing: event => {
         session.flushVolume();
-        if (daily.background && daily.available) {
+        if (!quitting && daily.background && daily.available) {
             event.accepted = false;
             hide();
+        } else if (liveMode && desktopService && !quitting) {
+            // Auxiliary windows must never keep a closed session alive.
+            quitApp();
         }
     }
     function restoreMain() {
@@ -116,6 +120,7 @@ ApplicationWindow {
         requestActivate();
     }
     function quitApp() {
+        quitting = true;
         session.flushVolume();
         Qt.quit();
     }
@@ -221,6 +226,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Ctrl+Q"
+        context: Qt.ApplicationShortcut
         onActivated: app.quitApp()
     }
     Shortcut {

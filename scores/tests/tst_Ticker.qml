@@ -6,6 +6,7 @@ TestCase {
     id: app
     name: "Ticker"
     when: windowShown
+    property bool quitting: false
     property bool motion: true
     property bool highContrast: false
     property string typeface: "sans"

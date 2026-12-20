@@ -1,25 +1,10 @@
+#include "TestDesktop.h"
 #include "audio.h"
 #include "backend.h"
 #include "profile.h"
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QtTest>
-
-class TestDesktop : public QObject {
-    Q_OBJECT
-    Q_PROPERTY(bool available MEMBER available NOTIFY availableChanged)
-  public:
-    bool available = true;
-    QStringList alerts;
-    Q_INVOKABLE void setPlayback(const QString &, const QString &, double) {}
-    Q_INVOKABLE void setTimeline(int, int) {}
-    Q_INVOKABLE void sendAlert(const QString &, const QString &body) { alerts << body; }
-  signals:
-    void availableChanged();
-    void command(const QString &action);
-    void volumeRequested(double volume);
-    void seekRequested(double seconds);
-};
 
 // Feed normalized provider snapshots to the real session. The separate score
 // suite tests the HTTP boundary, raw provider fixtures and backoff clocks.

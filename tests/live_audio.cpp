@@ -1,3 +1,4 @@
+#include "TestDesktop.h"
 #include "audio.h"
 #include "backend.h"
 #include "profile.h"
@@ -432,6 +433,7 @@ class LiveAudioTests : public QObject {
         QVERIFY(tmp.isValid());
         Profile profile(tmp.path());
         QVERIFY(profile.save({{"volume", 0.32}, {"stationId", "weei-fm"}}));
+        TestDesktop desktop;
         Audio audio(helper, {"--live", "--null-output"});
         QQmlApplicationEngine engine;
         connect(&engine, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
@@ -441,6 +443,7 @@ class LiveAudioTests : public QObject {
         loadPrototype(engine, "radio",
                       {{"liveMode", true},
                        {"scorePolling", false},
+                       {"desktopService", QVariant::fromValue(&desktop)},
                        {"audioService", QVariant::fromValue(&audio)},
                        {"profile", QVariant::fromValue(&profile)}});
         QVERIFY(!engine.rootObjects().isEmpty());
@@ -471,6 +474,33 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY_WITH_TIMEOUT(audio.playing() && audio.durationMs() > 38000, 10000);
         QCOMPARE(audio.stationId(), "weei-fm");
         QVERIFY(item("waveform"));
+        // Backgrounding must leave the same stream and buffer in place.
+        click("liveButton");
+        QTRY_VERIFY(audio.positionMs() > 30000);
+        QVERIFY(profile.save({{"background", true}}));
+        QVERIFY(!window->close());
+        QVERIFY(!window->isVisible());
+        QCOMPARE(desktop.station, "WEEI 93.7");
+        const auto edgeBeforeHide = audio.durationMs();
+        QTRY_VERIFY(audio.durationMs() > edgeBeforeHide);
+        emit desktop.command("pause");
+        QTRY_COMPARE(desktop.state, "paused");
+        const auto cursor = audio.positionMs();
+        emit desktop.seekRequested(-5);
+        QTRY_VERIFY(qAbs(audio.positionMs() - (cursor - 5000)) < 100);
+        emit desktop.volumeRequested(0.24);
+        QTRY_COMPARE(desktop.volume, 0.24);
+        emit desktop.volumeRequested(0.32);
+        QTRY_COMPARE(desktop.volume, 0.32);
+        emit desktop.command("play");
+        QTRY_VERIFY(audio.playing());
+        emit desktop.command("show");
+        QTRY_VERIFY(window->isVisible());
+        QCOMPARE(window->findChild<QObject *>("session"), session);
+        QCOMPARE(weei, 1);
+        QVERIFY(profile.save({{"background", false}}));
+        click("liveButton");
+        QTRY_VERIFY(audio.durationMs() - audio.positionMs() < 1000);
         const auto peaks = audio.peaks();
         QVERIFY(std::any_of(peaks.cbegin(), peaks.cend(),
                             [](const QVariant &n) { return n.toDouble() > 0; }));

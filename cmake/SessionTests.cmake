@@ -18,7 +18,7 @@ if(BUILD_TESTING)
         set_tests_properties(audio_smoke PROPERTIES TIMEOUT 30
             ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 
-        add_executable(live_audio_tests tests/live_audio.cpp)
+        add_executable(live_audio_tests tests/live_audio.cpp tests/TestDesktop.h)
         target_link_libraries(live_audio_tests PRIVATE sports_core Qt6::Test Qt6::Network)
         add_dependencies(live_audio_tests sports_audio)
         add_test(NAME live_audio COMMAND live_audio_tests)
@@ -26,7 +26,7 @@ if(BUILD_TESTING)
             ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;SPORTS_TEST_HELPER=${SPORTS_AUDIO_HELPER}")
     endif()
 
-    add_executable(live_score_tests tests/live_scores.cpp)
+    add_executable(live_score_tests tests/live_scores.cpp tests/TestDesktop.h)
     target_link_libraries(live_score_tests PRIVATE sports_core Qt6::Test)
     add_test(NAME live_scores COMMAND live_score_tests)
     set_tests_properties(live_scores PROPERTIES TIMEOUT 45

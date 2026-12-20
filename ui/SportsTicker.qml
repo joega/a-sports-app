@@ -36,6 +36,8 @@ Window {
     height: 74
     onRowsChanged: if (leading >= rows.length || !overflow) leading = 0
     onClosing: event => {
+        if (app.quitting)
+            return;
         event.accepted = false;
         dismiss();
     }
