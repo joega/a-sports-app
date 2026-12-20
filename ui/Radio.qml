@@ -1,15 +1,14 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import "StationSearch.js" as StationSearch
 
 Item {
     id: radio
     readonly property real h: stage.height
     readonly property var linkedGame: app.session.radio.liveRows[app.session.radio.linkedId] ?? app.session.radio.rows[app.session.radio.linkedId]
     property bool favoritesOnly: !app.liveMode
-    readonly property var matches: app.session.catalog.stationIds.filter(i => {
-        const s = app.session.catalog.stations[i];
-        return (!favoritesOnly || app.session.favorites.includes(i)) && (s.name + " " + s.call + " " + s.city).toLowerCase().includes(search.text.trim().toLowerCase());
-    })
+    readonly property var matches: app.liveMode ? [] : StationSearch.matches(app.session.catalog.stations,
+        app.session.catalog.stationIds.filter(id => !favoritesOnly || app.session.favorites.includes(id)), "All", search.text)
     ActionKey {
         visible: app.liveMode
         anchors.right: parent.right

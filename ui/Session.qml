@@ -32,6 +32,8 @@ QtObject {
     property double sleepUntil: 0
     property int sleepDuration: 0
     function setSleep(minutes) {
+        if (!Number.isInteger(minutes) || minutes < 0 || minutes > 240)
+            return;
         sleepDuration = minutes;
         sleepUntil = minutes ? Date.now() + minutes * 60000 : 0;
     }
@@ -209,9 +211,12 @@ QtObject {
                 stationId: id
             });
         }
-        if (liveMode)
-            player.tune(id);
-        else if (sampleMode)
+        if (liveMode) {
+            // An idle selection queues the next Play. Keep a requested tune
+            // current if the helper is still starting or reconnecting.
+            if (player.state !== "idle" || player.pendingStation)
+                player.tune(id);
+        } else if (sampleMode)
             message(station.name + " selected for preview. Audio stays on the local sample.");
         else
             player.goLive();

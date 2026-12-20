@@ -40,6 +40,15 @@ GlassCard {
                 width: player.small ? 250 : Math.min(222, player.width * 0.344 - 234)
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 17
+                Glyph {
+                    visible: player.small && player.radio
+                    x: Math.min(parent.paintedWidth + 6, parent.width + 2)
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "down"
+                    ink: app.mint
+                    width: 18
+                    height: width
+                }
             }
             LabelText {
                 visible: player.strip
@@ -51,14 +60,19 @@ GlassCard {
             }
         }
         MouseArea {
+            objectName: player.small && player.radio ? "compactStations" : ""
             parent: identity.parent
             x: identity.x
             y: identity.y
-            width: identity.width
+            width: identity.width + (player.small && player.radio ? 20 : 0)
             height: identity.height
             visible: identity.visible
             cursorShape: Qt.PointingHandCursor
             onClicked: {
+                if (player.small && player.radio) {
+                    app.overlay = "Stations";
+                    return;
+                }
                 app.navigate(3);
                 if (app.compact)
                     app.switchSize();

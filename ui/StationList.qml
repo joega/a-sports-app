@@ -1,33 +1,50 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import "StationSearch.js" as StationSearch
 
 Item {
     id: directory
     property bool pairing: false
+    property bool compact: false
     required property string selected
     signal chosen(string id)
     readonly property var catalog: app.session.catalog
     property string filter: "All"
-    readonly property var matches: {
-        const query = search.text.trim().toLowerCase();
-        const ids = filter === "Favorites" ? app.session.favorites : catalog.stationIds;
-        return ids.filter(id => {
-            const s = catalog.stations[id];
-            return s && (["All", "Favorites"].includes(filter) || s.category === filter.toLowerCase())
-                && [s.name, s.call, s.city, s.country, s.category].join(" ").toLowerCase().includes(query);
-        });
-    }
+    readonly property var matches: StationSearch.matches(catalog.stations,
+        filter === "Favorites" ? app.session.favorites : catalog.stationIds, filter, search.text)
     function choose(id) {
         if (id)
             chosen(id);
     }
-    onMatchesChanged: if (list) list.currentIndex = 0
+    function focusSearch() {
+        search.forceActiveFocus();
+        search.selectAll();
+    }
+    function favorite(id) {
+        const index = matches.indexOf(id);
+        if (index < 0)
+            return;
+        app.session.toggleFavorite(id);
+        // Removing a favorite advances to its neighbor, including at the end.
+        list.currentIndex = Math.min(index, matches.length - 1);
+        if (matches.length)
+            list.forceActiveFocus();
+        else
+            search.forceActiveFocus();
+    }
+    Connections {
+        target: app
+        enabled: !directory.pairing
+        function onFocusStationSearch() { directory.focusSearch(); }
+    }
+    onMatchesChanged: if (list) list.currentIndex = matches.length ? 0 : -1
+    Component.onCompleted: if (compact) focusSearch()
     Row {
         x: 4
-        y: 4
-        spacing: 8
+        y: directory.compact ? 47 : 4
+        spacing: directory.compact ? 4 : 8
         LabelText {
-            visible: !directory.pairing
+            visible: !directory.pairing && !directory.compact
             text: "Stations"
             bold: true
             px: 29
@@ -40,15 +57,16 @@ Item {
                 required property string modelData
                 objectName: modelData === "Favorites" ? "filter" : "filter" + modelData
                 text: modelData
-                px: 21
+                px: directory.compact ? 15 : 21
+                height: directory.compact ? 34 : 48
                 ink: directory.filter === text ? app.mint : "#ebf3ff"
                 fill: directory.filter === text ? "#343ab49e" : "transparent"
-                width: implicitWidth + 18
+                width: directory.compact ? (directory.width - 24) / 5 : implicitWidth + 18
                 onClicked: directory.filter = text
             }
         }
         ActionKey {
-            visible: !directory.pairing
+            visible: !directory.pairing && !directory.compact
             glyph: "plus"
             text: "Add"
             px: 21
@@ -62,10 +80,10 @@ Item {
     }
     Rectangle {
         anchors.right: parent.right
-        anchors.rightMargin: 8
-        y: 5
-        width: directory.pairing ? 356 : 342
-        height: 46
+        anchors.rightMargin: directory.compact ? 48 : 8
+        y: directory.compact ? 0 : 5
+        width: directory.compact ? parent.width - 52 : directory.pairing ? 356 : 342
+        height: directory.compact ? 40 : 46
         color: "#42122131"
         radius: 12
         border.color: search.activeFocus ? app.mint : "#70ffffff"
@@ -82,15 +100,15 @@ Item {
             x: 43
             width: parent.width - 88
             height: parent.height
-            font.pixelSize: 20
+            font.pixelSize: directory.compact ? 17 : 20
             font.family: app.typeface
             color: "white"
             placeholderTextColor: "#cfdfec"
             placeholderText: "Station, city or country"
             background: null
             onAccepted: directory.choose(directory.matches[list.currentIndex])
-            Keys.onDownPressed: list.incrementCurrentIndex()
-            Keys.onUpPressed: list.decrementCurrentIndex()
+            Keys.onDownPressed: if (list.count) list.forceActiveFocus()
+            Keys.onUpPressed: if (list.currentIndex > 0) list.decrementCurrentIndex()
             Keys.onEscapePressed: {
                 clear();
                 stage.forceActiveFocus();
@@ -101,6 +119,7 @@ Item {
             anchors.right: parent.right
             glyph: "close"
             iconSize: 18
+            height: parent.height
             hint: "Clear search"
             onClicked: search.clear()
         }
@@ -108,13 +127,25 @@ Item {
     ListView {
         id: list
         objectName: directory.pairing ? "pairingList" : "stationsList"
-        y: 64
+        y: directory.compact ? 86 : 64
         width: parent.width
         height: parent.height - y
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: directory.matches
         activeFocusOnTab: true
+        Keys.onUpPressed: {
+            if (currentIndex <= 0)
+                search.forceActiveFocus();
+            else
+                decrementCurrentIndex();
+        }
+        Keys.onPressed: event => {
+            if (!directory.pairing && event.key === Qt.Key_F && event.modifiers === Qt.NoModifier) {
+                directory.favorite(directory.matches[currentIndex]);
+                event.accepted = true;
+            }
+        }
         Keys.onReturnPressed: directory.choose(directory.matches[currentIndex])
         Keys.onEnterPressed: directory.choose(directory.matches[currentIndex])
         ScrollBar.vertical: ScrollBar { policy: list.contentHeight > list.height ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded }
@@ -125,7 +156,7 @@ Item {
             readonly property var info: directory.catalog.stations[modelData]
             readonly property bool selected: modelData === directory.selected
             width: list.width - 16
-            height: directory.pairing ? 62 : Math.max(60, Math.min(78, list.height / 3))
+            height: directory.compact ? 53 : directory.pairing ? 62 : Math.max(60, Math.min(78, list.height / 3))
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: 1
@@ -136,30 +167,30 @@ Item {
             }
             ActionKey {
                 objectName: directory.pairing ? "pairingStation" + row.index : "station-" + row.modelData
-                width: parent.width - (directory.pairing ? 0 : 156)
+                width: parent.width - (directory.compact ? 50 : directory.pairing ? 0 : 156)
                 height: parent.height
-                hint: (directory.pairing ? "Choose " : "Listen to ") + (row.info?.name ?? "")
+                hint: (directory.pairing || app.session.player.state === "idle" ? "Choose " : "Listen to ") + (row.info?.name ?? "")
                 onClicked: directory.choose(row.modelData)
                 Artwork {
-                    x: 14
+                    x: directory.compact ? 7 : 14
                     anchors.verticalCenter: parent.verticalCenter
                     stationId: row.modelData
                     height: Math.min(52, parent.height - 10)
                     width: height
                 }
                 LabelText {
-                    x: 85
-                    width: parent.width * (directory.pairing ? 0.63 : 0.42) - x - 10
-                    height: parent.height
+                    x: directory.compact ? 62 : 85
+                    width: parent.width * (directory.compact ? 1 : directory.pairing ? 0.63 : 0.42) - x - 10
+                    height: directory.compact ? 30 : parent.height
                     bold: true
                     text: row.info?.name || ""
                     color: row.selected ? app.mint : "white"
-                    px: 22
+                    px: directory.compact ? 17 : 22
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: 17
                 }
                 LabelText {
-                    visible: !directory.pairing
+                    visible: !directory.pairing && !directory.compact
                     x: parent.width * 0.42
                     width: parent.width * 0.25
                     height: parent.height
@@ -168,15 +199,16 @@ Item {
                     px: 20
                 }
                 LabelText {
-                    x: parent.width * (directory.pairing ? 0.63 : 0.685)
-                    height: parent.height
+                    x: directory.compact ? 62 : parent.width * (directory.pairing ? 0.63 : 0.685)
+                    y: directory.compact ? 27 : 0
+                    height: directory.compact ? 21 : parent.height
                     width: parent.width - x - 10
-                    text: [row.info?.city, row.info?.country].filter(Boolean).join("   ·   ")
-                    px: 20
+                    text: [directory.compact ? row.info?.call : "", row.info?.city, row.info?.country].filter(Boolean).join("   ·   ")
+                    px: directory.compact ? 14 : 20
                 }
             }
             ActionKey {
-                visible: !directory.pairing && !!row.info?.custom
+                visible: !directory.pairing && !directory.compact && !!row.info?.custom
                 objectName: "edit-" + row.modelData
                 x: parent.width - 150
                 anchors.verticalCenter: parent.verticalCenter
@@ -195,19 +227,19 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 glyph: app.session.favorites.includes(row.modelData) ? "heart" : "outline"
                 hint: "Toggle favorite " + (row.info?.name || "")
-                iconSize: 29
+                iconSize: directory.compact ? 23 : 29
                 ink: app.mint
-                onClicked: app.session.toggleFavorite(row.modelData)
+                onClicked: directory.favorite(row.modelData)
             }
         }
     }
     LabelText {
         visible: !list.count
         width: parent.width
-        y: 64
+        y: list.y
         height: list.height
         horizontalAlignment: Text.AlignHCenter
-        text: directory.filter === "Custom" && !search.text ? "Add a direct stream to see it here." : "No matching stations"
+        text: !directory.compact && directory.filter === "Custom" && !search.text ? "Add a direct stream to see it here." : "No matching stations"
         px: 22
     }
 }
