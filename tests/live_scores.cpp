@@ -201,7 +201,7 @@ class LiveScoreTests : public QObject {
                 QCOMPARE(layer("displayedLayer"), next);
                 const auto sample = next->property("sample").value<QImage>();
                 QVERIFY(!sample.isNull());
-                QCOMPARE(sample, photos->sample(id));
+                QCOMPARE(sample, photos->sample(id + "/soft-dusk"));
             }
             qInfo().noquote() << "cycle" << pass << "n" << route.size() << "ms p50/p95/max"
                               << "ready" << distribution(ready) << "displayed" << distribution(displayed)
@@ -869,6 +869,8 @@ class LiveScoreTests : public QObject {
     void detachedScores() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());
+        QVERIFY(profile.save({{"sceneTreatment", "warm-sepia"}}));
+        QVERIFY(!profile.save({{"sceneTreatment", "unknown"}}));
         Audio audio(tmp.filePath("missing"), {"--live"});
         QQmlApplicationEngine engine;
         openUi(engine, audio, profile);
@@ -880,6 +882,14 @@ class LiveScoreTests : public QObject {
         auto *view = window->findChild<QQuickWindow *>("scoreWindow");
         QVERIFY(view);
         QTRY_VERIFY(view->isVisible());
+        auto *board = view->findChild<QQuickItem *>("scoreBackdrop");
+        QVERIFY(board);
+        QCOMPARE(board->property("treatment").toString(), "warm-sepia");
+        click("settings");
+        click("backgroundSettings");
+        click("treatment-soft-dusk");
+        click("closeBackground");
+        QCOMPARE(board->property("treatment").toString(), "soft-dusk");
         QVERIFY(item("game-nhl:123", view->contentItem()));
         QVERIFY(!item("game-mlb:789", view->contentItem()));
         auto *mainWindow = window;

@@ -74,6 +74,12 @@ class SampleTests : public QObject {
             QCOMPARE(item("waveform")->property("peaks").toList().size(), audio.peaks().size());
             click("play");
             QTRY_VERIFY(audio.playing() && audio.positionMs() > 0);
+            click("settings");
+            click("backgroundSettings");
+            click("treatment-blue-hour");
+            click("closeBackground");
+            QCOMPARE(profile.settings()["sceneTreatment"].toString(), "blue-hour");
+            QVERIFY(audio.playing());
             click("station-wbz-fm");
             click("heart-wscr");
             QCOMPARE(profile.settings()["stationId"].toString(), "wbz-fm");
@@ -84,6 +90,7 @@ class SampleTests : public QObject {
             QCOMPARE(profile.settings()["gameId"].toString(), "nhl-bru-tor");
             click("compactButton");
             QTRY_VERIFY(window->property("compact").toBool());
+            QCOMPARE(item("sceneBackdrop")->property("treatment").toString(), "blue-hour");
             QCOMPARE(window->findChild<QObject *>("session"), session);
             QVERIFY(audio.playing());
             click("play");
@@ -111,6 +118,7 @@ class SampleTests : public QObject {
         }
         Profile restored(tmp.path());
         QVERIFY(restored.isOpen());
+        QCOMPARE(restored.settings()["sceneTreatment"].toString(), "blue-hour");
         QCOMPARE(restored.settings()["volume"].toDouble(), 0.27);
         QCOMPARE(restored.settings()["favoriteTeams"].toStringList(), QStringList{"bru"});
         QCOMPARE(restored.settings()["stationId"].toString(), "wbz-fm");

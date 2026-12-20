@@ -45,8 +45,9 @@ int exerciseArtwork() {
     ScenePhotos photos;
     for (const auto &id : ids) {
         const QSize expected = id == "soccer" ? QSize(1467, 1072) : QSize(1402, 1122);
-        const auto image = photos.requestImage(id, nullptr, {});
-        if (image.size() != expected || photos.sample(id).size() != QSize(380, 305))
+        const auto request = id + "/soft-dusk";
+        const auto image = photos.requestImage(request, nullptr, {});
+        if (image.size() != expected || photos.sample(request).size() != QSize(380, 305))
             return report("Scene or glass sample failed to decode: " + id);
     }
     std::fprintf(stdout, "Decoded %lld scenes and glass samples, WebP and SVG.\n",

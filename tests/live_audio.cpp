@@ -154,7 +154,7 @@ class LiveAudioTests : public QObject {
                 QTRY_COMPARE(window->property("displayedScene").toString(), city);
                 if (pass == 0) {
                     QTRY_COMPARE(deck->property("blend").toDouble(), 0.);
-                    samples.insert(city, photos->sample(city));
+                    samples.insert(city, photos->sample(city + "/soft-dusk"));
                 }
                 const auto *layer = deck->property("displayedLayer").value<QObject *>();
                 QVERIFY(layer);
@@ -165,7 +165,7 @@ class LiveAudioTests : public QObject {
                 QCOMPARE(sample, samples.value(city));
             }
             if (pass == 0)
-                QVERIFY(photos->sample("boston").isNull());
+                QVERIFY(photos->sample("boston/soft-dusk").isNull());
             QVERIFY(audio.playing());
             QCOMPARE(audio.library()["activeCount"].toInt(), 1);
         }

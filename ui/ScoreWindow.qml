@@ -43,11 +43,13 @@ Window {
     Shortcut { sequence: "Ctrl+Z"; enabled: !!detached.catalog.undoAction && !detached.activeFocusItem?.objectName.startsWith("search"); onActivated: detached.catalog.undoLast() }
     SceneBackdrop {
         id: boardPhotos
+        objectName: "scoreBackdrop"
         anchors.fill: parent
         motion: app.motion
+        treatment: app.session.sceneTreatment
         requested: list.league ? Scenes.resolve(null, null, 1, false, list.league) : "boston"
     }
-    Rectangle { anchors.fill: parent; color: "#58081527" }
+    Rectangle { anchors.fill: parent; color: boardPhotos.shade("#58081527") }
     Item {
         id: canvas
         transformOrigin: Item.TopLeft

@@ -5,6 +5,7 @@ Item {
     id: deck
     required property string requested
     required property bool motion
+    property string treatment: scenePhotos.treatments[0].id
     property bool compact: false
     property bool synchronous: false
     property string cityFallback: "neutral"
@@ -26,6 +27,11 @@ Item {
     readonly property color playerTint: tintPreset === "arena" ? "#be103859" : "#bf132d40"
     property bool initialized: false
 
+    // Treat the overlay stops too, so a monochrome sky stays neutral.
+    function shade(color) {
+        return scenePhotos.treatedColor(color, displayedLayer.treatment);
+    }
+
     function crop(spec) {
         const w = Math.max(width, height * Math.max(compact ? 1.58 : 1.25, spec.aspect));
         const h = w / spec.aspect;
@@ -40,13 +46,14 @@ Item {
             current = incoming;
         blend = 0;
         incoming.clear();
-        if (key === current.key)
+        if (key === current.key && treatment === current.treatment)
             return;
+        incoming.treatment = treatment;
         incoming.key = key;
         if (key === "neutral")
             ready();
         else
-            incoming.photo.source = "image://scenes/" + key;
+            incoming.photo.source = "image://scenes/" + incoming.resource;
     }
 
     function ready() {
@@ -70,6 +77,7 @@ Item {
         missingCity = false;
         select(Catalog.get(requested).id);
     }
+    onTreatmentChanged: if (initialized) select(Catalog.get(missingCity ? cityFallback : requested).id)
     // Radio and a game can request the same missing city back-to-back.
     onCityFallbackChanged: if (missingCity) select(Catalog.get(cityFallback).id)
     onMotionChanged: if (!motion && fade.running) {
@@ -90,6 +98,8 @@ Item {
     component Layer: Item {
         id: slot
         property string key: "neutral"
+        property string treatment: scenePhotos.treatments[0].id
+        readonly property string resource: key + "/" + treatment
         readonly property var spec: Catalog.get(key)
         readonly property rect frame: deck.crop(spec)
         property alias photo: image
@@ -108,10 +118,10 @@ Item {
             anchors.fill: parent
             visible: slot.key === "neutral"
             gradient: Gradient {
-                GradientStop { position: 0; color: "#123654" }
-                GradientStop { position: 0.34; color: "#975970" }
-                GradientStop { position: 0.62; color: "#344661" }
-                GradientStop { position: 1; color: "#101e36" }
+                GradientStop { position: 0; color: scenePhotos.treatedColor("#123654", slot.treatment) }
+                GradientStop { position: 0.34; color: scenePhotos.treatedColor("#975970", slot.treatment) }
+                GradientStop { position: 0.62; color: scenePhotos.treatedColor("#344661", slot.treatment) }
+                GradientStop { position: 1; color: scenePhotos.treatedColor("#101e36", slot.treatment) }
             }
         }
         Image {
@@ -134,7 +144,7 @@ Item {
                     }
                     return;
                 }
-                slot.sample = scenePhotos.sample(slot.key);
+                slot.sample = scenePhotos.sample(slot.resource);
                 deck.ready();
             }
         }

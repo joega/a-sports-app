@@ -59,12 +59,27 @@ class PrototypeTests : public QObject {
         QCOMPARE(session, window->findChild<QObject *>("session"));
         QVERIFY2(warnings.empty(), qPrintable(warnings.join('\n')));
     }
+    void treatmentColors() {
+        ScenePhotos photos;
+        const QColor sunset(230, 120, 60, 128);
+        QCOMPARE(photos.treatedColor(sunset, "original"), sunset);
+        QCOMPARE(photos.treatedColor(sunset, "soft-dusk"), QColor(133, 102, 89, 128));
+        const auto mono = photos.requestImage("boston/monochrome", nullptr, {});
+        QVERIFY(mono.width() > 1);
+        QVERIFY(mono.allGray());
+        QVERIFY(photos.sample("boston/monochrome").allGray());
+        const auto original = photos.requestImage("boston/original", nullptr, {});
+        QVERIFY(!original.allGray());
+        QVERIFY(!photos.sample("boston/original").allGray());
+        QVERIFY(photos.sample("boston/monochrome").allGray());
+        QCOMPARE(photos.requestImage("boston/unknown", nullptr, {}).size(), QSize(1, 1));
+    }
     void sceneTransitions() {
         // Exercise the real failure path without changing the shipped assets.
         class MissingPhotos : public ScenePhotos {
           public:
             QImage requestImage(const QString &id, QSize *size, const QSize &requested) override {
-                const bool missing = id == "yankee" || id == "manhattan";
+                const bool missing = id.startsWith("yankee/") || id.startsWith("manhattan/");
                 return ScenePhotos::requestImage(missing ? "missing" : id, size, requested);
             }
         };
@@ -84,11 +99,14 @@ class PrototypeTests : public QObject {
         const auto displayed = [&] { return deck->property("displayed").toString(); };
         const auto blend = [&] { return deck->property("blend").toDouble(); };
         QCOMPARE(displayed(), "baseball");
-        QCOMPARE(photos->sample("baseball").size(), QSize(380, 305));
+        QCOMPARE(photos->sample("baseball/soft-dusk").size(), QSize(380, 305));
         deck->setProperty("requested", "manhattan");
         QCOMPARE(displayed(), "neutral");
         deck->setProperty("cityFallback", "football");
         QCOMPARE(displayed(), "football");
+        deck->setProperty("treatment", "monochrome");
+        QCOMPARE(displayed(), "football");
+        QVERIFY(photos->sample("football/monochrome").allGray());
         deck->setProperty("cityFallback", "soccer");
         QCOMPARE(displayed(), "soccer");
         deck->setProperty("cityFallback", "neutral");
@@ -114,6 +132,41 @@ class PrototypeTests : public QObject {
         QVERIFY(image && image->property("source").toUrl().isEmpty());
         deck->setProperty("requested", "../teams/bru");
         QCOMPARE(displayed(), "neutral");
+    }
+    void backgroundPicker() {
+        click("tab3");
+        auto *deck = find("sceneBackdrop");
+        QVERIFY(deck);
+        const auto current = [&] {
+            return deck->property("current").value<QObject *>()->property("resource").toString();
+        };
+        QTRY_COMPARE(current(), "boston/soft-dusk");
+        click("settings");
+        click("backgroundSettings");
+        QCOMPARE(state("overlay").toString(), "Background");
+        QTest::keyClick(window, Qt::Key_Right);
+        QCOMPARE(session->property("sceneTreatment").toString(), "original");
+        QTRY_VERIFY(deck->property("blend").toDouble() > 0);
+        click("treatment-dimmed");
+        click("treatment-warm-sepia");
+        click("treatment-blue-hour");
+        click("treatment-monochrome");
+        QTRY_COMPARE(current(), "boston/monochrome");
+        QCOMPARE(session->property("treatmentLabel").toString(), "Black & white");
+        QTest::keyClick(window, Qt::Key_Left);
+        QCOMPARE(session->property("sceneTreatment").toString(), "blue-hour");
+        click("backToSettings");
+        click("option1");
+        click("backgroundSettings");
+        click("treatment-soft-dusk");
+        QTRY_COMPARE(current(), "boston/soft-dusk");
+        QCOMPARE(deck->property("blend").toDouble(), 0.);
+        click("closeBackground");
+        QCOMPARE(state("overlay").toString(), "");
+        click("settings");
+        click("option1");
+        QTest::keyClick(window, Qt::Key_Escape);
+        click("tab0");
     }
     void scenesAndSpoilers() {
         click("hideScore");

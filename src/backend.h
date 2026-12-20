@@ -10,8 +10,11 @@
 // Active layers hold implicitly shared copies even after cache eviction.
 class ScenePhotos : public QQuickImageProvider {
     Q_OBJECT
+    Q_PROPERTY(QVariantList treatments READ treatments CONSTANT)
   public:
     ScenePhotos();
+    QVariantList treatments() const;
+    Q_INVOKABLE QColor treatedColor(const QColor &color, const QString &treatment) const;
     QImage requestImage(const QString &id, QSize *size, const QSize &requested) override;
     Q_INVOKABLE QImage sample(const QString &id);
 

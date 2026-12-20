@@ -126,6 +126,27 @@ Rectangle {
                 }
             }
             ActionKey {
+                visible: app.overlay === "Settings"
+                objectName: "backgroundSettings"
+                width: body.width
+                height: 60
+                framed: true
+                hint: "Background · " + app.session.treatmentLabel
+                onClicked: app.overlay = "Background"
+                LabelText {
+                    x: 14
+                    height: parent.height
+                    text: "Background"
+                }
+                LabelText {
+                    anchors.right: parent.right
+                    anchors.rightMargin: 14
+                    height: parent.height
+                    color: app.mint
+                    text: app.session.treatmentLabel + "  ›"
+                }
+            }
+            ActionKey {
                 visible: app.liveMode && app.overlay === "Settings"
                 objectName: "dailySettings"
                 width: body.width

@@ -14,6 +14,9 @@ QtObject {
     signal message(string text)
     property bool highContrast: false
     property bool motion: true
+    readonly property var treatments: scenePhotos.treatments
+    property string sceneTreatment: treatments[0].id
+    readonly property string treatmentLabel: treatments.find(look => look.id === sceneTreatment).label
 
     readonly property GameRadio radio: GameRadio { owner: session }
     property string gameId: liveMode ? catalog.selectGame(radio.rows) : initialView === "hockey" ? catalog.hockey : catalog.baseball
@@ -108,6 +111,7 @@ QtObject {
                 favorites = Array.from(prefs.favoriteStations);
             highContrast = prefs.highContrast ?? false;
             motion = prefs.motion ?? true;
+            sceneTreatment = prefs.sceneTreatment ?? treatments[0].id;
             preferredVolume = prefs.volume ?? 0.68;
             rewindMinutes = prefs.rewindMinutes ?? 30;
         }
@@ -160,6 +164,10 @@ QtObject {
         save({
             highContrast: highContrast
         });
+    }
+    function chooseTreatment(id) {
+        if (id !== sceneTreatment && save({sceneTreatment: id}))
+            sceneTreatment = id;
     }
     function toggleMotion() {
         motion = !motion;

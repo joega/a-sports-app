@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "scenetreatment.h"
 #ifdef SPORTS_LAYER_SHELL
 #include "tickerplacement.h"
 #endif
@@ -16,16 +17,42 @@
 
 ScenePhotos::ScenePhotos() : QQuickImageProvider(QQuickImageProvider::Image) {}
 
+QVariantList ScenePhotos::treatments() const {
+    QVariantList result;
+    for (const auto &look : sceneTreatments)
+        result.append(QVariantMap{{"id", look.id}, {"label", look.label}});
+    return result;
+}
+
+QColor ScenePhotos::treatedColor(const QColor &color, const QString &treatment) const {
+    const auto *look = sceneTreatment(treatment);
+    return look ? QColor::fromRgba(look->apply(color.rgba())) : color;
+}
+
 QImage ScenePhotos::requestImage(const QString &id, QSize *size, const QSize &) {
-    static const QRegularExpression valid(QStringLiteral("^[a-z0-9-]+$"));
+    // Use the full request as the sample key. Different windows and both
+    // sides of a transition can show the same city with different colors.
+    static const QRegularExpression valid(QStringLiteral("^([a-z0-9-]+)/([a-z-]+)$"));
+    const auto match = valid.match(id);
+    const auto *look = match.hasMatch() ? sceneTreatment(match.captured(2)) : nullptr;
     QImage photo;
-    if (valid.match(id).hasMatch())
-        photo.load(":/assets/scenes/" + id);
+    if (look)
+        photo.load(":/assets/scenes/" + match.captured(1));
     if (photo.isNull()) {
         // A one-pixel result lets QML try a fallback without an Image warning.
         photo = QImage(1, 1, QImage::Format_ARGB32_Premultiplied);
         photo.fill(Qt::transparent);
     } else {
+        // Run once during decode, before sampling the glass. No per-frame
+        // work or shader dependency, including on Qt Quick's software backend.
+        if (look->opacity != 100 || look->saturation != 100) {
+            photo.convertTo(QImage::Format_RGB32);
+            for (int y = 0; y < photo.height(); ++y) {
+                auto *line = reinterpret_cast<QRgb *>(photo.scanLine(y));
+                for (int x = 0; x < photo.width(); ++x)
+                    line[x] = look->apply(line[x]);
+            }
+        }
         auto blur = photo.scaled(76, 61, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
                         .scaled(380, 305, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         QMutexLocker lock(&mutex);

@@ -434,6 +434,7 @@ ApplicationWindow {
             width: stage.width
             height: stage.height
             requested: app.scene
+            treatment: app.session.sceneTreatment
             cityFallback: app.compact || app.page < 3 ? Scenes.sportFor(app.session.game?.league) : "neutral"
             motion: app.motion
             compact: app.compact
@@ -444,23 +445,23 @@ ApplicationWindow {
             gradient: Gradient {
                 GradientStop {
                     position: 0
-                    color: "#55091122"
+                    color: app.backdrop.shade("#55091122")
                 }
                 GradientStop {
                     position: 0.15
-                    color: "#18081120"
+                    color: app.backdrop.shade("#18081120")
                 }
                 GradientStop {
                     position: 0.30
-                    color: app.backdrop.overlayTint
+                    color: app.backdrop.shade(app.backdrop.overlayTint)
                 }
                 GradientStop {
                     position: 0.70
-                    color: "#370a1824"
+                    color: app.backdrop.shade("#370a1824")
                 }
                 GradientStop {
                     position: 1
-                    color: "#60051525"
+                    color: app.backdrop.shade("#60051525")
                 }
             }
         }
@@ -473,7 +474,8 @@ ApplicationWindow {
         Loader {
             anchors.fill: parent
             active: app.overlay !== ""
-            source: ({"Providers": "ProviderStatus.qml", "Recorder": "RecorderDialog.qml", "Metadata": "MetadataDialog.qml",
+            source: ({"Background": "BackgroundPicker.qml", "Providers": "ProviderStatus.qml",
+                      "Recorder": "RecorderDialog.qml", "Metadata": "MetadataDialog.qml",
                       "Import": "ImportDialog.qml", "Record": "RecordDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",
                       "LibraryEdit": "LibraryEdit.qml", "Clip": "ClipDialog.qml", "Following": "Preferences.qml", "Details": "GameDetails.qml",
                       "Schedule": "TeamSchedule.qml", "Calendar": "SportsCalendar.qml",

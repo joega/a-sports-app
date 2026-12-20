@@ -1,4 +1,5 @@
 #include "profile.h"
+#include "scenetreatment.h"
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
@@ -26,6 +27,9 @@ bool valid(const QJsonObject &data) {
         const QJsonValue v = i.value();
         if (key == "volume") {
             if (!v.isDouble() || v.toDouble() < 0 || v.toDouble() > 1)
+                return false;
+        } else if (key == "sceneTreatment") {
+            if (!sceneTreatment(v.toString()))
                 return false;
         } else if (key == "background") {
             // Preserve the original true (always) / false (exit) values.
