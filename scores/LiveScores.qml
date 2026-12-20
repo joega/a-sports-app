@@ -18,6 +18,9 @@ QtObject {
     id: root
     property bool enabled: false
     property string dateKey: "" // Local YYYYMMDD. An empty key follows midnight.
+    // Date-only consumers can still request a single specific slate. The main
+    // session always reserves the live slate alongside the one being browsed.
+    property bool keepLive: false
     property var leagues: ["nhl", "mlb"]
     property var transport: ScoreTransport
     property var standingsFixtures: ({})
@@ -32,6 +35,10 @@ QtObject {
         .filter(id => typeof id === "string" && Catalog.getLeague(id)?.id === id)
     readonly property var games: selected.reduce((rows, id) =>
         rows.concat(cache[key(id)]?.games ?? []), [])
+    readonly property var liveGames: !dateKey ? games : selected.reduce((rows, id) =>
+        rows.concat(cache[id + ":" + liveDay(id)]?.games ?? []), [])
+    readonly property string liveSnapshot: dateKey ? JSON.stringify(statuses(true)) : statusSnapshot
+    readonly property var liveStatusByLeague: dateKey ? JSON.parse(liveSnapshot) : statusByLeague
     // Compare a small value snapshot before notifying views. A clock tick alone
     // must not rebuild rows or disturb keyboard selection in a list.
     readonly property string statusSnapshot: JSON.stringify(statuses())
@@ -64,8 +71,16 @@ QtObject {
     onSelectedChanged: reconcile()
     onDateKeyChanged: reconcile()
 
+    function liveDay(id) {
+        return overnight[id] || Dates.providerDateKey(today)
+    }
+
+    function wanted(id, date) {
+        return selected.includes(id) && (date === day(id) || (keepLive && date === liveDay(id)))
+    }
+
     function day(id) {
-        return dateKey || overnight[id] || activeDate
+        return dateKey || liveDay(id)
     }
 
     function key(id) {
@@ -81,7 +96,7 @@ QtObject {
             return
         manualKeys = []
         for (const request of Object.values(pending)) {
-            if (enabled && selected.includes(request.league) && request.date === day(request.league))
+            if (enabled && wanted(request.league, request.date))
                 continue
             // A transfer already on the wire must still establish its host's gap.
             request.discard = true
@@ -114,10 +129,9 @@ QtObject {
         nowMs = time
     }
 
-    function routeFor(id) {
+    function routeFor(id, date = day(id)) {
         if (!id || Catalog.getLeague(id)?.id !== id)
             return null
-        const date = day(id)
         const dateKey = iso(date)
         if (!/^\d{8}$/.test(date) || !Dates.isDateKey(dateKey))
             return null
@@ -131,11 +145,12 @@ QtObject {
         return {league: id, date, dateKey, url, provider, host: Outcome.origin(url)}
     }
 
-    function statuses() {
+    function statuses(live = false) {
         const rows = {}
         for (const id of selected) {
-            const current = cache[key(id)] ?? {}
-            const route = routeFor(id)
+            const date = live ? liveDay(id) : day(id)
+            const current = cache[id + ":" + date] ?? {}
+            const route = routeFor(id, date)
             const pause = route ? Outcome.remaining(cooldowns, route.url, nowMs) : 0
             const resume = route ? (pause ? nowMs + pause : 0)
                 : id === "mlb" && mlbHealth.espn && mlbHealth["mlb-stats"]
@@ -145,8 +160,8 @@ QtObject {
                 && nowMs > current.dueAt + Freshness.MIN_STALE_THRESHOLD_MS)
             const state = resume > nowMs ? "paused" : stale ? "stale" : current.hasData ? "fresh"
                 : current.errorCode || !route ? "error" : "loading"
-            rows[id] = {state, date: day(id), updatedAt: Date.parse(current.lastSuccessAt) || 0,
-                refreshing: !!pending[id] && !pending[id].discard && pending[id].date === day(id),
+            rows[id] = {state, date, updatedAt: Date.parse(current.lastSuccessAt) || 0,
+                refreshing: !!pending[id] && !pending[id].discard && pending[id].date === date,
                 retryAt: Math.max(current.dueAt ?? 0, resume, hostReady[route?.host] ?? 0),
                 provider: current.provider ?? route?.provider ?? "", errorCode: current.errorCode ?? ""}
         }
@@ -166,17 +181,28 @@ QtObject {
         if (manual)
             manualKeys = selected.filter(id => !pending[id]).map(id => key(id))
         browse.advance(true)
-        // Oldest deadlines first so a busy host cannot starve the last league.
-        const order = selected.slice().sort((a, b) =>
-            (cache[key(a)]?.dueAt ?? 0) - (cache[key(b)]?.dueAt ?? 0) || selected.indexOf(a) - selected.indexOf(b))
-        for (const id of order) {
-            const route = routeFor(id)
+        // Share pending slots, host pacing and cooldowns. Oldest deadline
+        // wins, with live games first on a tie. No duplicate overnight reads.
+        const order = []
+        function add(id, date) {
+            const slot = id + ":" + date
+            const due = cache[slot]?.dueAt ?? 0
+            if (manualKeys.includes(slot) || nowMs >= due)
+                order.push({id, date, slot, due})
+        }
+        if (keepLive)
+            selected.forEach(id => add(id, liveDay(id)))
+        for (const id of selected)
+            if (!keepLive || day(id) !== liveDay(id))
+                add(id, day(id))
+        order.sort((a, b) => a.due - b.due)
+        for (const {id, date, slot} of order) {
+            const route = routeFor(id, date)
             if (!route || pending[id] || hostBusy(route.host)
-                || Outcome.remaining(cooldowns, route.url, nowMs) > 0
-                || (!manualKeys.includes(key(id)) && nowMs < (cache[key(id)]?.dueAt ?? 0)))
+                || Outcome.remaining(cooldowns, route.url, nowMs) > 0)
                 continue
-            if (manualKeys.includes(key(id)))
-                manualKeys = manualKeys.filter(slot => slot !== key(id))
+            if (manualKeys.includes(slot))
+                manualKeys = manualKeys.filter(key => key !== slot)
             const request = Object.assign(route, {id: ++sequence, startedAt: nowMs})
             pending = Object.assign({}, pending, {[id]: request})
             transport.request(request, response => finish(request, response))
@@ -202,14 +228,14 @@ QtObject {
         clearPending(id)
         const outcome = releaseHost(request, response)
         const time = nowMs
-        if (request.discard || !enabled || !selected.includes(id) || request.date !== day(id))
+        if (request.discard || !enabled || !wanted(id, request.date))
             return
         const parsed = outcome.code ? null : parse(request.provider, response.body, id)
         if (id === "mlb")
             mlbHealth = !parsed || parsed.errors.length
                 ? Fallback.recordFailure(mlbHealth, request.provider, time)
                 : Fallback.recordSuccess(mlbHealth, request.provider)
-        publish(id, parsed, outcome.code, request.provider)
+        publish(id, parsed, outcome.code, request.provider, request.date)
     }
 
     function releaseHost(request, response) {
@@ -235,11 +261,11 @@ QtObject {
         }
     }
 
-    function applyFixture(id, rows, time, errorCode = "") {
+    function applyFixture(id, rows, time, errorCode = "", live = false) {
         if (enabled || !selected.includes(id))
             return
         roll(time)
-        publish(id, errorCode ? null : {games: rows, errors: []}, errorCode, "fixture")
+        publish(id, errorCode ? null : {games: rows, errors: []}, errorCode, "fixture", live ? liveDay(id) : day(id))
     }
 
     // ESPN event IDs and MLB gamePk values identify the same games differently.
@@ -263,8 +289,8 @@ QtObject {
         }
     }
 
-    function publish(id, parsed, errorCode, provider) {
-        const slot = key(id)
+    function publish(id, parsed, errorCode, provider, date = day(id)) {
+        const slot = id + ":" + date
         const old = cache[slot]
         let next
         if (!parsed || parsed.errors.length) {
@@ -279,7 +305,7 @@ QtObject {
             next = Freshness.applySuccess(old, parsed.games, nowMs)
             next.provider = provider
             next.intervalMs = Poll.selectCadence(parsed.games, [], true, nowMs,
-                Poll.seedForGames(parsed.games), iso(day(id)), today).intervalMs
+                Poll.seedForGames(parsed.games), iso(date), today).intervalMs
         }
         next.dueAt = nowMs + Poll.spreadIntervalMs(next.intervalMs, jitter)
         // Keep recent slates for quick return navigation without unbounded growth.
@@ -287,7 +313,8 @@ QtObject {
         delete recent[slot]
         recent[slot] = next
         if (Object.keys(recent).length > 16)
-            delete recent[Object.keys(recent).find(k => !selected.some(league => key(league) === k))]
+            delete recent[Object.keys(recent).find(k => !selected.some(league => key(league) === k
+                || (keepLive && league + ":" + liveDay(league) === k)))]
         cache = recent
     }
 }

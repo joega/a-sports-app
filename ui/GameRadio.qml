@@ -9,12 +9,14 @@ QtObject {
     required property var owner
     readonly property var catalog: owner.catalog
     readonly property var games: owner.liveMode ? catalog.games : ({})
+    readonly property var liveGames: owner.liveMode ? catalog.liveGames : ({})
+    readonly property var pairedGames: owner.liveMode && catalog.dateKey ? Object.assign({}, games, liveGames) : games
     property string pairingId: ""
     property string linkedKey: ""
     readonly property string linkedId: {
         if (!linkedKey || !owner.player.ready || ["idle","error"].includes(owner.player.state))
             return "";
-        return Object.keys(games).find(id => Identity.matchingKeys(id, games, [linkedKey]).length) || "";
+        return Object.keys(pairedGames).find(id => Identity.matchingKeys(id, pairedGames, [linkedKey]).length) || "";
     }
     property var teamStations: ({})
     property var overrides: ({})
@@ -29,7 +31,7 @@ QtObject {
     onProtectedGamesChanged: ++alertGeneration
     onSpoilerModeChanged: ++alertGeneration
     function canAnnounce(id) {
-        return !spoilerMode && !!rows[id] && !protectedGame(id);
+        return !spoilerMode && !!liveRows[id] && !liveRows[id].masked;
     }
 
     function restore(prefs) {
@@ -41,12 +43,14 @@ QtObject {
 
     // These are the only game rows consumed by live score displays. A reveal
     // under global spoiler mode is private to this session, as in Sportray.
-    readonly property var rows: {
+    readonly property var rows: project(games)
+    readonly property var liveRows: owner.liveMode && catalog.dateKey ? project(liveGames) : rows
+    function project(slate) {
         const result = {};
-        for (const id of Object.keys(games)) {
-            const hidden = Spoilers.isHidden(spoilerMode, revealed, revealKey(id))
-                || Identity.matchingKeys(id, games, protectedGames, true).length > 0;
-            result[id] = hidden ? Spoilers.matchup(games[id]) : games[id];
+        for (const id of Object.keys(slate)) {
+            const hidden = Spoilers.isHidden(spoilerMode, revealed, id + "@" + slate[id].gameDay)
+                || Identity.matchingKeys(id, slate, protectedGames, true).length > 0;
+            result[id] = hidden ? Spoilers.matchup(slate[id]) : slate[id];
         }
         return result;
     }
@@ -76,7 +80,7 @@ QtObject {
         if (!key || (protectedGames.includes(key) && !protectionUnsaved))
             return;
         // This can arrive while browsing a different day or during an outage.
-        revealed = revealed.filter(entry => !Identity.matchingKeys(entry.split("@")[0], games, [key], true).length);
+        revealed = revealed.filter(entry => !Identity.matchingKeys(entry.split("@")[0], pairedGames, [key], true).length);
         if (!protectedGames.includes(key))
             protectedGames = protectedGames.concat(key);
         saveProtection();

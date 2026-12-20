@@ -300,6 +300,36 @@ TestCase {
         compare(scores.statusByLeague.mlb.provider, "espn")
     }
 
+    function test_keepsLiveWhileBrowsing() {
+        const scores = make(["nhl"])
+        scores.keepLive = true
+        scores.dateKey = "20261001"
+        // An already running live read survives the change of date.
+        scores.reply(0, localServer.fixture("nhl/live"))
+        compare(scores.liveGames[0].status, "live")
+        compare(scores.games.length, 0)
+        scores.poll(start + 2999)
+        compare(scores.calls.length, 1)
+        scores.poll(start + 3000)
+        compare(scores.calls[1].route.date, "20261001")
+        scores.reply(1, localServer.fixture("nhl/scheduled"))
+        compare(scores.games[0].status, "scheduled")
+        scores.poll(start + 20000)
+        // Local midnight passed but the previous slate still has a live game.
+        compare(scores.calls[2].route.date, "20260929")
+        scores.reply(2, localServer.fixture("nhl/final"))
+        compare(scores.liveGames[0].status, "final")
+        compare(scores.games[0].status, "scheduled")
+        compare(scores.liveStatusByLeague.nhl.date, "20260929")
+        scores.poll(start + 23000)
+        compare(scores.calls[3].route.date, "20260930")
+        scores.reply(3, '{"games":[]}')
+        compare(scores.liveGames.length, 0)
+        scores.dateKey = ""
+        compare(scores.statusByLeague.nhl.date, "20260930")
+        compare(scores.statusByLeague.nhl.state, "fresh")
+    }
+
     function test_midnightAndNavigation() {
         const scores = make()
         scores.reply(0, localServer.fixture("nhl/live"))
