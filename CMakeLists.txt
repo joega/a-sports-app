@@ -15,6 +15,7 @@ add_library(sports_core STATIC src/backend.cpp src/backend.h src/stations.cpp sr
 target_include_directories(sports_core PUBLIC src)
 target_link_libraries(sports_core PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::Svg)
 add_subdirectory(scores)
+include(cmake/Ticker.cmake)
 file(GLOB_RECURSE content RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS ui/*.qml ui/*.js assets/*)
 # Embed the large image collection directly in object files. Avoid compiling
 # hundreds of megabytes of generated C++ on each artwork update.

@@ -67,7 +67,9 @@ ApplicationWindow {
     readonly property Dvr dvr: Dvr { owner: app }
     readonly property DailyTools daily: DailyTools { owner: app }
     readonly property GameAlerts gameAlerts: GameAlerts { owner: app }
+    readonly property bool tickerAnchored: tickerLoader.item?.edgeAnchored ?? false
     Loader {
+        id: tickerLoader
         active: app.liveMode && app.daily.ticker
         source: "SportsTicker.qml"
     }
@@ -81,12 +83,17 @@ ApplicationWindow {
     property string notice: ""
     property string noticeGame: ""
     readonly property int alertGeneration: session.radio.alertGeneration
-    onAlertGenerationChanged: {
-        // Retire the old banner immediately, before row bindings reevaluate.
+    property string noticeDay: ""
+    function clearGameAlerts() {
+        desktopService?.clearAlerts();
         if (noticeGame) {
             notice = "";
             noticeGame = "";
         }
+    }
+    onAlertGenerationChanged: {
+        // Retire the old banner immediately, before row bindings reevaluate.
+        clearGameAlerts();
     }
     property string overlay: ""
     property bool clipOpen: false
@@ -164,12 +171,30 @@ ApplicationWindow {
     }
     visible: true
     flags: compact ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
-    function notify(message, gameId = "") {
+    function notify(message, gameId = "", day = "") {
         noticeGame = gameId;
+        noticeDay = day;
         notice = message;
         dismiss.restart();
     }
-    function queueGameNotice(id, text, deliver = false) {
+    function openLiveGame(id, day = "") {
+        restoreMain();
+        if (!liveMode || !id)
+            return;
+        const catalog = session.catalog;
+        const league = id.split(":")[0];
+        const live = catalog.source.liveDay(league);
+        catalog.dateKey = day && day !== live ? day : "";
+        if (catalog.games[id] && (!day || catalog.games[id].gameDay === day)) {
+            chooseGame(id);
+        } else {
+            navigate(1);
+            notify("That matchup is no longer available. Showing scores for the day.");
+        }
+        if (compact)
+            switchSize();
+    }
+    function queueGameNotice(id, text, deliver = false, type = "score-change", day = "") {
         if (!session.radio.canAnnounce(id))
             return;
         const generation = alertGeneration;
@@ -178,11 +203,14 @@ ApplicationWindow {
             if (generation !== app.alertGeneration || !app.session.radio.canAnnounce(id))
                 return;
             if (deliver) {
-                if (policy !== app.daily.generation || !app.daily.canDeliver(id))
+                if (policy !== app.daily.generation || !app.gameAlerts.canDeliver(id, type, day))
                     return;
-                app.desktopService?.sendAlert("A Sports App", text);
+                if (app.desktopService) {
+                    app.desktopService.sendAlert("A Sports App", text, id, day, type, !app.daily.desktopAlerts);
+                    return;
+                }
             }
-            app.notify(text, id);
+            app.notify(text, id, day);
         });
     }
     function navigate(to) {
@@ -239,7 +267,7 @@ ApplicationWindow {
     }
     Timer {
         id: dismiss
-        interval: 2400
+        interval: app.noticeGame ? 6500 : 2400
         onTriggered: {
             app.noticeGame = "";
             app.notice = "";
@@ -386,13 +414,25 @@ ApplicationWindow {
             height: message.height + 22
             radius: height / 2
             color: "#f2112639"
+            ActionKey {
+                objectName: "openNotice"
+                anchors.fill: parent
+                hint: message.text
+                enabled: !!app.noticeGame && !app.session.radio.protectionUnsaved
+                onClicked: {
+                    const id = app.noticeGame, day = app.noticeDay;
+                    app.noticeGame = "";
+                    app.notice = "";
+                    app.openLiveGame(id, day);
+                }
+            }
             LabelText {
                 id: message
                 width: parent.width - 44
                 wrapMode: Text.Wrap
                 horizontalAlignment: Text.AlignHCenter
                 anchors.centerIn: parent
-                text: app.session.radio.protectionUnsaved ? "Spoiler settings haven’t been saved. They may be lost on close." : app.notice
+                text: app.session.radio.protectionUnsaved ? "Spoiler settings haven’t been saved. They may be lost on close." : app.notice + (app.noticeGame ? "   ·   Open game  ›" : "")
                 px: app.compact ? 15 : 22
             }
         }

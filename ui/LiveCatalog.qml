@@ -211,7 +211,8 @@ QtObject {
                 "final": "Final"
             })[g.status] || g.statusDetail || "Pending";
         const score = (live || finished) && Number.isFinite(g.awayScore) && Number.isFinite(g.homeScore) ? g.awayScore + " – " + g.homeScore : "";
-        const stale = (today ? source.liveStatusByLeague[g.league] : health(g.league))?.state !== "fresh";
+        const status = today ? source.liveStatusByLeague[g.league] : health(g.league);
+        const stale = status?.state !== "fresh";
         const a = g.awayTeam.id, b = g.homeTeam.id;
         return {
             id: g.id,
@@ -234,7 +235,7 @@ QtObject {
             goals: g.goalSummary,
             leaders: ["points", "rebounds", "assists"].reduce((rows, key) => rows.concat(
                 (g[key + "Leaders"] || []).map(player => ({side: player.side, name: player.name, key, value: player[key]}))), []),
-            state: health(g.league).errorCode === "partial-data" ? "Partial" : stale ? "Stale" : detail,
+            state: status?.errorCode === "partial-data" ? "Partial" : stale ? "Stale" : detail,
             venue: g.venue || "",
             tv: (g.broadcasts || []).join(", ")
         };

@@ -157,9 +157,9 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 
 ### 7A · Keep live games current while browsing
 
-- [ ] The [score service](scores/LiveScores.qml) now keeps the selected date and live slate in one bounded cache and request queue, including games that continue past midnight. Finish integrating alerts and desktop surfaces. Preserve today's alert baseline, ticker and paired game while browsing. Reuse Sportray’s live and calendar split with one rate-limited queue. Test a goal while viewing tomorrow, a return to Today, a midnight rollover and a protected game. Expect one eligible alert and no historical alerts.
+- [x] The [score service](scores/LiveScores.qml) keeps the selected date and live slate in one bounded cache and request queue. A goal while browsing tomorrow triggers one alert, updates the ticker and opens the right game on Today. Historical changes stay silent. Tests cover a midnight rollover and returning from the radio to a protected, paused NHL or MLB game.
 - [ ] Sportray’s [notification targeting](scores/model/NotificationModel.js) and [close-game rules](scores/model/CloseGamePolicy.js) now cover favorites, watches, overlapping teams, starts, scores, close games, finals and reminders. Profile validation supports per-team rules, a shared 60-minute lead and snooze. Finish the controls and verify restart, quiet hours and protection in the application.
-- [ ] Add delivery choices, a test notification and a bounded queue that prioritizes finals. Opening a desktop alert should go to the right matchup and date. Today the [tray click](src/desktop.cpp) shows the window. Restore ticker edge, speed, scrolling and tray pause controls. Offer an explicit review of previously unsupported [import settings](src/sportimport.cpp) without overwriting edits or enabling alerts automatically.
+- [ ] The [desktop queue](src/alertdelivery.cpp) prioritizes finals, replaces obsolete scores and drops stale alerts. Clicks identify the matchup and day on Linux D-Bus. Qt tray clicks expose only the latest message. The [ticker](ui/SportsTicker.qml) supports edge placement, scrolling, speed and pause controls. Finish the settings screen and explicit review of older imports.
 
 ### 7B · Make unattended recording dependable
 

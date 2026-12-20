@@ -4,7 +4,7 @@ import QtQuick.Controls.Basic
 Item {
     id: radio
     readonly property real h: stage.height
-    readonly property var linkedGame: app.session.radio.rows[app.session.radio.linkedId]
+    readonly property var linkedGame: app.session.radio.liveRows[app.session.radio.linkedId] ?? app.session.radio.rows[app.session.radio.linkedId]
     property bool favoritesOnly: !app.liveMode
     readonly property var matches: app.session.catalog.stationIds.filter(i => {
         const s = app.session.catalog.stations[i];
@@ -74,7 +74,7 @@ Item {
                     + (game.masked ? "   ·   Score protected" : "");
             }
             hint: "Open paired game"
-            onClicked: app.chooseGame(app.session.radio.linkedId)
+            onClicked: app.openLiveGame(app.session.radio.linkedId, app.session.radio.pairedGames[app.session.radio.linkedId]?.gameDay)
         }
         LabelText {
             visible: !radio.linkedGame

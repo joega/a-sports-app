@@ -10,11 +10,10 @@ Window {
     title: qsTr("A Sports App · Following")
     transientParent: null
     flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
-    visible: true
     color: app.highContrast ? "#060e16" : "#102334"
     readonly property var catalog: app.session.catalog
     readonly property var rows: {
-        const safe = app.session.radio.rows;
+        const safe = app.session.radio.liveRows;
         // Provider event order can change with game state. Break ties by ID.
         const games = Object.keys(safe).sort().map(id => ({
             id, league: safe[id].league.toLowerCase(),
@@ -27,14 +26,24 @@ Window {
     readonly property int capacity: Math.max(1, Math.min(3, Math.floor((screen.width - 225) / 232)))
     readonly property int count: Math.min(capacity, rows.length)
     readonly property bool overflow: rows.length > count
-    readonly property bool moving: visible && visibility !== Window.Minimized && overflow
-        && app.motion && !app.daily.tickerPaused && !hover.hovered && !keyboardFocus
-    readonly property bool keyboardFocus: activeFocusItem?.visualFocus ?? false
+    readonly property bool animate: app.motion && overflow
+    readonly property bool moving: visible && visibility !== Window.Minimized && animate
+        && !app.daily.tickerPaused && !hover.hovered && !keyboardFocus
+    readonly property bool keyboardFocus: (activeFocusItem as AbstractButton)?.visualFocus ?? false
     property bool moved: false
-    property int leading: 0
-    width: Math.min(screen.width - 12, 35 + Math.max(1, count) * 232 + controls.width)
+    readonly property bool topEdge: app.daily.prefs.tickerPosition === "top"
+    readonly property int pixelsPerSecond: app.daily.prefs.tickerSpeed === "slow" ? 24
+        : app.daily.prefs.tickerSpeed === "fast" ? 72 : 44
+    readonly property real cellWidth: Math.max(1, strip.width / Math.max(1, count))
+    readonly property int leading: Math.floor(offset / cellWidth)
+    property real offset: 0
+    property bool edgeAnchored: false
+    width: Math.min(screen.width - 12, grip.width + Math.max(1, count) * 232 + controls.width)
     height: 74
-    onRowsChanged: if (leading >= rows.length || !overflow) leading = 0
+    onRowsChanged: if (leading >= rows.length || !overflow) offset = 0
+    onOverflowChanged: if (!overflow) offset = 0
+    onAnimateChanged: if (!animate) step(0)
+    onKeyboardFocusChanged: if (keyboardFocus) step(0)
     onClosing: event => {
         if (app.quitting)
             return;
@@ -47,37 +56,58 @@ Window {
     }
     function step(direction) {
         if (overflow)
-            leading = (leading + direction + rows.length) % rows.length;
+            offset = ((leading + direction + rows.length) % rows.length) * cellWidth;
     }
     function activate(game) {
-        if (!game || !app.session.radio.rows[game.id])
+        if (!game || !app.session.radio.liveRows[game.id])
             return;
-        app.restoreMain();
-        app.chooseGame(game.id);
+        app.openLiveGame(game.id);
     }
     function code(id) {
         return catalog.teams[id]?.code || catalog.teams[id]?.name || "—";
     }
 
-    // Let the Wayland compositor choose placement, as for the main window.
+    // The Wayland role must be selected before the first show. Without layer
+    // shell the compositor positions the window and the grip remains available.
+    function place() {
+        moved = false;
+        if (typeof tickerPlacement !== "undefined")
+            edgeAnchored = tickerPlacement.place(ticker, topEdge);
+        if (edgeAnchored && visible)
+            update(); // Commit the new edge even when no animation is running.
+    }
+    Component.onCompleted: {
+        place();
+        show();
+    }
+    onTopEdgeChanged: if (visible) place()
     Binding on x {
         when: !ticker.moved && !Qt.platform.pluginName.startsWith("wayland")
         value: ticker.screen.virtualX + Math.max(0, Math.round((ticker.screen.width - ticker.width) / 2))
         restoreMode: Binding.RestoreNone
     }
-    Component.onCompleted: {
-        if (!Qt.platform.pluginName.startsWith("wayland"))
-            y = screen.virtualY + 24;
+    Binding on y {
+        when: !ticker.moved && !Qt.platform.pluginName.startsWith("wayland")
+        value: ticker.screen.virtualY + (ticker.topEdge ? 12
+            : Math.min(ticker.screen.height, ticker.screen.desktopAvailableHeight || ticker.screen.height) - ticker.height - 12)
+        restoreMode: Binding.RestoreNone
     }
-    Timer {
-        interval: 8000
-        repeat: true
+    FrameAnimation {
         running: ticker.moving
-        onTriggered: ticker.step(1)
+        onTriggered: {
+            if (ticker.overflow)
+                ticker.offset = (ticker.offset + Math.min(frameTime, 0.1) * ticker.pixelsPerSecond)
+                    % (ticker.rows.length * ticker.cellWidth);
+        }
     }
     HoverHandler { id: hover }
     Shortcut { sequence: "Left"; onActivated: ticker.step(-1) }
     Shortcut { sequence: "Right"; onActivated: ticker.step(1) }
+    Shortcut {
+        sequence: "P"
+        enabled: ticker.animate
+        onActivated: app.daily.setOption("tickerPaused", !app.daily.tickerPaused)
+    }
     Shortcut { sequence: "Ctrl+W"; onActivated: ticker.dismiss() }
 
     Rectangle {
@@ -87,7 +117,8 @@ Window {
     }
     LabelText {
         id: grip
-        width: 34
+        visible: !ticker.edgeAnchored
+        width: visible ? 34 : 0
         height: parent.height
         text: "⠿"
         px: 20
@@ -116,7 +147,8 @@ Window {
             px: 15
         }
         Repeater {
-            model: ticker.count
+            // One extra cell enters at the right as the leading game leaves.
+            model: ticker.count + (ticker.overflow ? 1 : 0)
             delegate: AbstractButton {
                 id: cell
                 required property int index
@@ -125,15 +157,18 @@ Window {
                 readonly property string matchup: game ? [ticker.code(game.a),
                     masked ? "vs" : game.score || "vs", ticker.code(game.b)].join("   ") : ""
                 readonly property string detail: !game ? "" : [ticker.catalog.leagueName(game.league),
-                    ticker.catalog.dateKey ? ticker.catalog.dayLabel : "",
                     !masked && game.stale ? game.state : "",
                     masked ? qsTr("Score protected") : game.detail].filter(Boolean).join("  ·  ")
                 objectName: "tickerGame-" + (game?.id ?? "")
-                x: index * width
-                width: strip.width / Math.max(1, ticker.count)
+                x: index * width - Math.floor(ticker.offset % width)
+                width: ticker.cellWidth
+                visible: x < strip.width
+                clip: true
                 height: strip.height
                 hoverEnabled: true
-                focusPolicy: Qt.TabFocus
+                focusPolicy: index < ticker.count ? Qt.TabFocus : Qt.NoFocus
+                Keys.onReturnPressed: ticker.activate(game)
+                Keys.onEnterPressed: ticker.activate(game)
                 Accessible.name: matchup + "  " + detail
                 onClicked: ticker.activate(game)
                 background: Rectangle {
@@ -190,7 +225,7 @@ Window {
         }
         ControlKey {
             objectName: "tickerPause"
-            visible: ticker.overflow && app.motion
+            visible: ticker.animate
             glyph: app.daily.tickerPaused ? "play" : "pause"
             ink: app.mint
             hint: app.daily.tickerPaused ? qsTr("Resume ticker") : qsTr("Pause ticker")

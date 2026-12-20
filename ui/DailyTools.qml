@@ -13,14 +13,32 @@ QtObject {
     readonly property bool alerts: prefs.alerts ?? false
     readonly property bool scoreAlerts: prefs.scoreAlerts ?? true
     readonly property bool finalAlerts: prefs.finalAlerts ?? true
-    readonly property int reminderMinutes: prefs.reminderMinutes ?? 15
+    readonly property bool reminders: prefs.reminders ?? (prefs.reminderMinutes !== 0)
+    readonly property int reminderMinutes: prefs.reminderMinutes || 15
+    readonly property bool startAlerts: prefs.startAlerts ?? false
+    readonly property bool closeAlerts: prefs.closeAlerts ?? false
+    readonly property bool desktopAlerts: prefs.desktopAlerts ?? true
+    readonly property bool snoozed: (prefs.snoozedUntilMs ?? 0) > clock
+    property double clock: Date.now()
+    readonly property Timer clockTimer: Timer {
+        running: daily.alerts || daily.snoozed
+        interval: 1000
+        repeat: true
+        onTriggered: daily.clock = Date.now()
+    }
+    readonly property bool quietNow: quietAt(clock)
     readonly property bool quietHours: prefs.quietHours ?? false
     readonly property int quietStart: prefs.quietStart ?? 1320
     readonly property int quietEnd: prefs.quietEnd ?? 420
-    readonly property string policy: [alerts, scoreAlerts, finalAlerts, reminderMinutes,
-        quietHours, quietStart, quietEnd].join("/")
+    readonly property string policy: [alerts, scoreAlerts, finalAlerts, reminders, reminderMinutes,
+        quietHours, quietStart, quietEnd, quietNow, startAlerts, closeAlerts, desktopAlerts,
+        prefs.snoozedUntilMs, JSON.stringify(prefs.teamAlerts), JSON.stringify(prefs.favoriteTeams),
+        JSON.stringify(prefs.watchedGames), JSON.stringify(prefs.enabledLeagues)].join("/")
     property int generation: 0
-    onPolicyChanged: ++generation
+    onPolicyChanged: {
+        ++generation;
+        owner.clearGameAlerts();
+    }
 
     function setOption(key, value) {
         return owner.session.save({[key]: value});
@@ -35,11 +53,12 @@ QtObject {
         return quietStart < quietEnd ? minute >= quietStart && minute < quietEnd
                                      : minute >= quietStart || minute < quietEnd;
     }
-    function canDeliver(id) {
-        const catalog = owner.session.catalog;
-        const state = catalog.source.statusByLeague[id.split(":")[0]];
-        return alerts && !quietAt(Date.now()) && !catalog.dateKey && catalog.following.includes(id)
-            && state?.state === "fresh" && !state.errorCode;
+    function testDelivery() {
+        const text = "Test notification · A Sports App is ready.";
+        if (desktopAlerts && desktop)
+            desktop.sendAlert("A Sports App", text, "", "", "preview");
+        else
+            owner.notify(text);
     }
 
     function publish() {
@@ -60,6 +79,13 @@ QtObject {
     }
     readonly property Connections controls: Connections {
         target: daily.desktop
+        function onOpenGame(id, day) { daily.owner.openLiveGame(id, day); }
+        function onFallback(id, day, message) {
+            if (!id || (daily.alerts && !daily.quietNow && !daily.snoozed
+                    && daily.owner.session.radio.canAnnounce(id)
+                    && daily.owner.session.catalog.source.liveDay(id.split(":")[0]) === day))
+                daily.owner.notify(message, id, day);
+        }
         function onAvailableChanged() {
             if (!daily.desktop.available && !daily.owner.visible)
                 daily.owner.restoreMain();
@@ -75,6 +101,7 @@ QtObject {
             case "hide": if (daily.available) window.hide(); break;
             case "quit": window.quitApp(); break;
             case "ticker": daily.setOption("ticker", !daily.ticker); break;
+            case "pauseTicker": daily.setOption("tickerPaused", !daily.tickerPaused); break;
             case "toggle": player.togglePlayback(); break;
             case "play": if (!player.playing) player.togglePlayback(); break;
             case "pause": if (player.playing) player.togglePlayback(); break;

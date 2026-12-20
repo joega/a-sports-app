@@ -16,10 +16,14 @@ class Desktop final : public QObject {
     bool available() const { return tray.isVisible(); }
     Q_INVOKABLE void setPlayback(const QString &stationName, const QString &state, double volume);
     Q_INVOKABLE void setTimeline(int positionMs, int durationMs);
-    Q_INVOKABLE void sendAlert(const QString &title, const QString &body);
+    Q_INVOKABLE void sendAlert(const QString &title, const QString &body, const QString &gameId,
+                               const QString &day, const QString &type, bool banner = false);
+    Q_INVOKABLE void clearAlerts();
     Q_INVOKABLE void choosePath(const QString &purpose, const QString &initialPath);
     Q_INVOKABLE bool reveal(const QString &absoluteFilePath);
   signals:
+    void openGame(const QString &gameId, const QString &day);
+    void fallback(const QString &gameId, const QString &day, const QString &message);
     void pathChosen(const QString &purpose, const QString &path);
     void pathError(const QString &reason);
     void availableChanged();
@@ -34,6 +38,7 @@ class Desktop final : public QObject {
     QMenu menu;
     QPointer<QObject> chooser;
     QSystemTrayIcon tray;
+    class AlertDelivery *delivery;
     QAction *toggle;
     QAction *stop;
     QString currentStation;

@@ -16,8 +16,23 @@ class TestDesktop : public QObject {
         volume = level;
     }
     Q_INVOKABLE void setTimeline(int, int) {}
-    Q_INVOKABLE void sendAlert(const QString &, const QString &body) { alerts << body; }
+    Q_INVOKABLE void sendAlert(const QString &title, const QString &body, const QString &gameId,
+                               const QString &day, const QString &type, bool banner = false) {
+        Q_UNUSED(title)
+        if (banner) {
+            emit fallback(gameId, day, body);
+            return;
+        }
+        alerts << body;
+        gameIds << gameId;
+        days << day;
+        types << type;
+    }
+    QStringList gameIds, days, types;
+    Q_INVOKABLE void clearAlerts() {}
   signals:
+    void openGame(const QString &gameId, const QString &day);
+    void fallback(const QString &gameId, const QString &day, const QString &message);
     void availableChanged();
     void command(const QString &action);
     void volumeRequested(double volume);

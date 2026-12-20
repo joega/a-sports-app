@@ -1,4 +1,5 @@
 #include "desktop.h"
+#include "alertdelivery.h"
 #include <QApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -21,6 +22,7 @@ Desktop::Desktop(QObject *parent) : QObject(parent) {
     action(tr("Show A Sports App"), "show");
     action(tr("Hide window"), "hide");
     action(tr("Toggle ticker"), "ticker");
+    action(tr("Pause or resume ticker"), "pauseTicker");
     menu.addSeparator();
     toggle = action(tr("Play"), "toggle");
     stop = action(tr("Stop"), "stop");
@@ -33,7 +35,9 @@ Desktop::Desktop(QObject *parent) : QObject(parent) {
         if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick)
             emit command("show");
     });
-    connect(&tray, &QSystemTrayIcon::messageClicked, this, [this] { emit command("show"); });
+    delivery = new AlertDelivery(&tray, this);
+    connect(delivery, &AlertDelivery::openGame, this, &Desktop::openGame);
+    connect(delivery, &AlertDelivery::fallback, this, &Desktop::fallback);
 
     // Like Sportray, recheck availability after a Linux host restart and
     // application focus changes. Qt provides no tray availability signal.
@@ -76,9 +80,13 @@ void Desktop::setTimeline(int positionMs, int durationMs) {
     emit timelineChanged(positionMs, durationMs);
 }
 
-void Desktop::sendAlert(const QString &title, const QString &body) {
-    if (available() && QSystemTrayIcon::supportsMessages())
-        tray.showMessage(title, body, QSystemTrayIcon::Information);
+void Desktop::sendAlert(const QString &title, const QString &body, const QString &gameId,
+                        const QString &day, const QString &type, bool banner) {
+    delivery->send({title, body, gameId, day, type, 0, banner});
+}
+
+void Desktop::clearAlerts() {
+    delivery->clear();
 }
 
 bool Desktop::eventFilter(QObject *, QEvent *event) {

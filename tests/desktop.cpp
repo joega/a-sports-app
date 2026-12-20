@@ -1,4 +1,5 @@
 #include "desktop.h"
+#include "alertdelivery.h"
 #include <QApplication>
 #include <QDesktopServices>
 #include <QtTest>
@@ -6,6 +7,28 @@
 #include <QDBusInterface>
 #include <QDBusReply>
 #include <QDBusArgument>
+
+class Notifications final : public QObject {
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.freedesktop.Notifications")
+  public:
+    QStringList bodies, keys;
+    bool cancel = false;
+  public slots:
+    uint Notify(QString, uint, QString, QString, QString body, QStringList actions, QVariantMap, int) {
+        bodies.append(body);
+        keys.append(actions.value(2));
+        if (cancel) {
+            emit cancelDelivery();
+            return 0;
+        }
+        return bodies.size();
+    }
+  signals:
+    void ActionInvoked(uint id, QString action);
+    void NotificationClosed(uint id, uint reason);
+    void cancelDelivery();
+};
 
 class FilePortal final : public QObject {
     Q_OBJECT
@@ -53,6 +76,39 @@ class UrlReceiver : public QObject {
 class DesktopTests : public QObject {
     Q_OBJECT
   private slots:
+    void deliveryPolicy() {
+        AlertQueue queue;
+        auto &pending = queue.pending;
+        auto add = [&](QString game, QString type, QString day = "20261219") {
+            queue.enqueue({"Sports", "message", game, day, type}, 1000);
+        };
+        add("a", "pregame-reminder");
+        add("a", "game-start");
+        add("a", "score-change");
+        add("a", "score-change");
+        QCOMPARE(pending.size(), 2);
+        QCOMPARE(pending.first().type, "game-start");
+        add("a", "game-final");
+        add("a", "score-change");
+        add("a", "game-start", "20261220");
+        QCOMPARE(pending.size(), 2);
+        QCOMPARE(pending.first().type, "game-final");
+        for (int i = 0; i < 20; ++i)
+            add(QString::number(i), "score-change");
+        QCOMPARE(pending.size(), 16);
+        QCOMPARE(pending.first().gameId, "a");
+        for (int i = 0; i < 15; ++i)
+            add(QString::number(i), "game-final");
+        add("b", "preview");
+        QCOMPARE(pending.size(), 16);
+        for (const auto &alert : pending)
+            QCOMPARE(alert.type, "game-final");
+        queue.prune(121000);
+        QVERIFY(pending.isEmpty());
+        add("b", "preview");
+        queue.prune(999);
+        QVERIFY(pending.isEmpty());
+    }
     void reveal() {
         Desktop desktop;
         QSignalSpy errors(&desktop, &Desktop::pathError);
@@ -104,7 +160,67 @@ class DesktopTests : public QObject {
         QCOMPARE(seek.size(), 1);
         QCOMPARE(seek.first().at(0).toDouble(), -10.);
     }
+    void queuedBanners() {
+        Desktop desktop;
+        QSignalSpy fallback(&desktop, &Desktop::fallback);
+        desktop.sendAlert("Sports", "early", "a", "20261219", "score-change", true);
+        desktop.sendAlert("Sports", "final", "b", "20261219", "game-final", true);
+        QTRY_COMPARE(fallback.size(), 1);
+        QCOMPARE(fallback.first(), QVariantList({"b", "20261219", "final"}));
+        desktop.clearAlerts();
+        desktop.sendAlert("Sports", "new", "c", "20261220", "game-start", true);
+        QTRY_COMPARE(fallback.size(), 2);
+        QCOMPARE(fallback.last(), QVariantList({"c", "20261220", "new"}));
+    }
+    void deliveryFallback() {
+        Desktop desktop;
+        QSignalSpy fallback(&desktop, &Desktop::fallback);
+        desktop.sendAlert("Sports", "test", "a", "20261219", "preview");
+        QTRY_COMPARE(fallback.size(), 1);
+        QCOMPARE(fallback.first(), QVariantList({"a", "20261219", "test"}));
+    }
 #ifdef SPORTS_TEST_MPRIS
+    void notifications() {
+        auto bus = QDBusConnection::sessionBus();
+        Notifications daemon;
+        constexpr auto name = "org.freedesktop.Notifications";
+        constexpr auto object = "/org/freedesktop/Notifications";
+        QVERIFY(bus.registerService(name));
+        QVERIFY(bus.registerObject(object, &daemon, QDBusConnection::ExportAllSlots | QDBusConnection::ExportAllSignals));
+        const auto cleanup = qScopeGuard([&] {
+            bus.unregisterObject(object);
+            bus.unregisterService(name);
+        });
+        Desktop desktop;
+        QSignalSpy opened(&desktop, &Desktop::openGame);
+        QSignalSpy fallback(&desktop, &Desktop::fallback);
+        desktop.sendAlert("Sports", "old", "a", "20261219", "score-change");
+        desktop.sendAlert("Sports", "<new>", "a", "20261219", "score-change");
+        desktop.sendAlert("Sports", "final", "b", "20261218", "game-final");
+        desktop.sendAlert("Sports", "third", "c", "20261219", "game-start");
+        QTRY_COMPARE(daemon.bodies.size(), 3);
+        QCOMPARE(daemon.bodies, QStringList({"final", "&lt;new&gt;", "third"}));
+        QVERIFY(!daemon.keys.first().isEmpty());
+        emit daemon.ActionInvoked(1, daemon.keys.at(1));
+        emit daemon.ActionInvoked(2, daemon.keys.at(1));
+        emit daemon.ActionInvoked(2, "default");
+        emit daemon.NotificationClosed(3, 2);
+        emit daemon.ActionInvoked(3, "default");
+        emit daemon.ActionInvoked(1, "default");
+        QTRY_COMPARE(opened.size(), 2);
+        QCOMPARE(opened.first(), QVariantList({"a", "20261219"}));
+        QCOMPARE(opened.last(), QVariantList({"b", "20261218"}));
+        daemon.cancel = true;
+        connect(&daemon, &Notifications::cancelDelivery, &desktop, &Desktop::clearAlerts);
+        desktop.sendAlert("Sports", "in flight", "a", "20261219", "game-start");
+        desktop.sendAlert("Sports", "protected", "b", "20261219", "score-change");
+        QTRY_COMPARE(daemon.bodies.size(), 4);
+        daemon.cancel = false;
+        desktop.sendAlert("Sports", "fresh", "b", "20261219", "score-change");
+        QTRY_COMPARE(daemon.bodies.size(), 5);
+        QCOMPARE(daemon.bodies.last(), "fresh");
+        QVERIFY(fallback.isEmpty());
+    }
     void filePortal() {
         auto bus = QDBusConnection::sessionBus();
         Desktop desktop;

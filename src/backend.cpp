@@ -1,4 +1,8 @@
 #include "backend.h"
+#ifdef SPORTS_LAYER_SHELL
+#include "tickerplacement.h"
+#include <QQmlContext>
+#endif
 #include "profile.h"
 #include "stations.h"
 #include "HttpTransport.h"
@@ -128,6 +132,9 @@ void loadPrototype(QQmlApplicationEngine &engine, QString view, QVariantMap prop
     registerScoreTransport();
     qmlRegisterType<Frost>("Sports", 1, 0, "Frost");
     engine.addImageProvider("badges", new Badges);
+#ifdef SPORTS_LAYER_SHELL
+    engine.rootContext()->setContextProperty("tickerPlacement", new TickerPlacement(&engine));
+#endif
     if (properties.value("liveMode").toBool()) {
         auto *profile = properties.value("profile").value<Profile *>();
         auto *stations = new Stations(profile ? profile->directory() : QString(), &engine);
