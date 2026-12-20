@@ -1,0 +1,17 @@
+# Preview artwork
+
+The three original AI-generated scenes are illustrative interpretations of the
+Boston skyline, Fenway Park and a hockey arena. They contain no app controls.
+The fixture scores and team marks are drawn separately by Qt.
+
+Team and station trademarks and artwork belong to their respective owners.
+These identification assets are excluded from the code license. This private
+visual study is unaffiliated with the teams, leagues or broadcasters. Review
+rights and replace assets if needed before public distribution.
+
+- Boston hanging socks from [Wikimedia](https://upload.wikimedia.org/wikipedia/en/6/6d/RedSoxPrimary_HangingSocks.svg)
+- Yankees from [MLB](https://www.mlbstatic.com/team-logos/147.svg)
+- Other baseball marks from ESPN's MLB 500-dark CDN (chc, stl, sd, lad)
+- NHL, NBA and NFL sample badges from locally cached scoreboard artwork
+- Station identification artwork from local Yakker assets, originally sourced
+  from WEEI, 98.5 The Sports Hub, 104.3 The Score and 92.9 The Game
