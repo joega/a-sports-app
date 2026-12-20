@@ -11,11 +11,11 @@ import (
 const loginFlag = "login-recorder.enabled"
 
 func LoginEnabled(dir string) (bool, error) {
-	info, err := os.Lstat(filepath.Join(dir, loginFlag))
+	raw, err := readMetadataFile(filepath.Join(dir, loginFlag), 2)
 	if os.IsNotExist(err) {
 		return false, nil
 	}
-	if err != nil || !info.Mode().IsRegular() || info.Size() != 2 {
+	if err != nil || string(raw) != "1\n" {
 		return false, errors.New("Cannot verify login recorder ownership. Check library permissions.")
 	}
 	return true, nil

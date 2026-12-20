@@ -34,10 +34,13 @@ class Units:
         self.unit = None
         self.service = None
         self.starts = 0
+        self.reject = None
 
     def run(self, args):
         assert args[:2] == ["--user", "--no-ask-password"], args
         action, *options = args[2:]
+        if action == self.reject:
+            return False
         if action == "enable":
             self.unit = Path(options[-1])
             assert self.unit.parent == self.library / "login-recorder", self.unit
@@ -73,8 +76,8 @@ def mock_systemd(root, library):
 
     class Control(socketserver.StreamRequestHandler):
         def handle(self):
-            units.run(json.loads(self.rfile.readline()))
-            self.wfile.write(b"1")
+            result = units.run(json.loads(self.rfile.readline()))
+            self.wfile.write(b"0" if result is False else b"1")
 
     shim = root / "systemctl"
     shim.write_text(f"#!{sys.executable}\n" + SHIM)
@@ -101,8 +104,26 @@ def exercise(executable, library, units, url, connections):
         assert first.library["available"] and not first.library.get("loginEnabled")
         assert units.unit is None
         first.dvr("settings", settings=dict(first.library["settings"], freeSpaceReserveBytes=0))
-        first.dvr("enableLogin")
+        # Failed registration keeps local ownership. Failed startup after
+        # handoff retains the opt-in and never falls back to a second owner.
+        for action, managed in (("enable", False), ("start", True)):
+            units.reject = action
+            try:
+                first.dvr("enableLogin")
+            except AssertionError as error:
+                assert f"Cannot {action}" in str(error), error
+            else:
+                raise AssertionError("unexpected login success")
+            assert first.library["loginEnabled"] == managed
+            assert first.library["available"] != managed
+        units.reject = None
+        first.dvr("retryLogin")
         assert first.library["loginEnabled"] and first.library["available"], first.library
+        first.dvr("disableLogin")
+        assert first.library["available"] and not first.library["loginEnabled"]
+        first.dvr("enableLogin")
+        assert first.library["loginEnabled"] and first.library["available"]
+        first.dvr("metadataBackup")
         now = dt.datetime.now(dt.timezone.utc)
         end = now + dt.timedelta(minutes=4)
         first.dvr("schedule", schedule=dict(
@@ -126,7 +147,7 @@ def exercise(executable, library, units, url, connections):
             raise AssertionError("active owner allowed disable")
         assert units.service.poll() is None
         second.dvr("retryLogin")
-        assert units.starts == 1
+        assert units.starts == 2
         second.dvr("stopRecord", id=active["id"])
         second.wait(lambda reply: reply.get("library", {}).get("activeCount") == 0)
         assert connections == ["/radio.mp3"], connections
@@ -139,7 +160,7 @@ def exercise(executable, library, units, url, connections):
         assert third.library["error"]
         third.dvr("retryLogin")
         assert third.library["available"] and third.library["loginEnabled"], third.library
-        assert units.starts == 2
+        assert units.starts == 3
         third.dvr("disableLogin")
         assert third.library["available"] and not third.library.get("loginEnabled"), third.library
         assert units.unit is None

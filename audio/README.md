@@ -144,7 +144,11 @@ to the live edge.
 ## DVR sessions
 
 The live app supplies `--library <absolute directory>` when it owns a profile.
-Opening the library acquires a single-writer lock and starts the scheduler.
+The local recorder normally takes the single-writer lock and starts the scheduler.
+On Linux, a private `login-recorder.enabled` marker directs the live helper
+to connect to the owner over a same-user Unix socket. An unreachable owner
+leaves the library unavailable until reconnection. A malformed marker blocks
+local takeover. Neither case starts another scheduler.
 The manager owns a versioned, atomically replaced index and uses embedded
 time zone data. A busy or damaged library reports its own error so listening
 can continue. Never open an existing Yakker library with `--library`.
@@ -164,6 +168,28 @@ An export acknowledges submission first, then returns the result on a progress
 frame. The [command handler](dvr.go) and [playback and cut logic](library.go)
 define the supported fields. The helper strips stream addresses from snapshots.
 Stored schedules include stream addresses in the private on-disk index.
+
+The [login controller](internal/recording/login_linux.go) handles `enableLogin`,
+`retryLogin` and `disableLogin`. A confirmed opt-in installs a private copy of
+the helper and a systemd user unit for this library. The unit invokes
+`--recorder --library <absolute directory>` without opening a playback device.
+Use `library.loginEnabled` to identify the intended owner and
+`library.available` to check access. A client disconnect leaves the service
+running. Switching owners requires an idle recorder. The live helper also
+checks saved playback and clip work before handing off.
+
+`recorderOptions` takes the complete `options` object with `sleepProtection`,
+`notifyStarts` and `notifyOutcomes`. These preferences live outside the
+recording index. All default to false. Check `schedulerReadiness`,
+`sleepProtection` and `notifications` on the library for current status.
+
+`metadataBackup` rotates local snapshots. `metadataExport` takes a new absolute
+`path`. Pass a snapshot `id` or an absolute file `path` to `metadataPreview`.
+After confirmation, pass the returned `library.metadata.preview.token` to
+`metadataRestore` within five minutes. The recorder rechecks the source, index,
+audio and pending work before replacing settings and schedules, pausing all
+restored schedules and preserving current recordings, clips and annotations
+when the index is readable. A damaged index can only recover backed-up entries.
 
 `playSaved` switches the primary source. `stopRecord` ends one capture by ID,
 while transport `stop` only ends playback. A preview temporarily takes over

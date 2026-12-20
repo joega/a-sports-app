@@ -69,7 +69,13 @@ func (d *dvrSession) login(action string) error {
 		return check
 	}
 	if d.managed != enabled {
-		if d.store != nil {
+		// A failed marker write can still be visible after rename. Never
+		// drop an active capture to reconcile an uncertain preference.
+		if local != nil {
+			if closeErr := local.CloseIdle(); closeErr != nil {
+				return closeErr
+			}
+		} else if d.store != nil {
 			_ = d.store.Close()
 		}
 		d.store = nil
