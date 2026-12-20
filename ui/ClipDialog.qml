@@ -24,6 +24,9 @@ SportsDialog {
 
     readonly property int duration: cut.durationMs
     readonly property var peaks: Array.from(cut.detail || cut.peaks)
+    // Start with the last 30 seconds at the playhead. A new recording
+    // without a resume point starts with its first 30 seconds.
+    readonly property int initialEnd: cut.playheadMs >= 500 ? Math.min(duration, cut.playheadMs) : Math.min(duration, 30000)
     property int previewFromMs: 0
     property int previewToMs: 0
     property int positionMs: Math.min(duration, cut.playheadMs ?? duration)
@@ -66,11 +69,14 @@ SportsDialog {
         }
         setEdge(start, cursorMs);
     }
-    function preview(first, last) {
+    function preview(first, last, loop = false) {
         if (!editable || first >= last)
             return;
         detail.forceActiveFocus();
-        if (dvr.send("preview", {fromMs: first, toMs: last})) {
+        const selection = {fromMs: first, toMs: last};
+        if (loop)
+            selection.loop = true;
+        if (dvr.send("preview", selection)) {
             previewFromMs = first;
             previewToMs = last;
             locate(first, true);
@@ -80,13 +86,13 @@ SportsDialog {
         preview(Math.max(0, ms - 2000), Math.min(duration, ms + 2000));
         locate(ms, true);
     }
-    function togglePreview() {
+    function togglePreview(loop = false) {
         if (previewing) {
             locate(cursorMs);
             detail.forceActiveFocus();
             dvr.send("endPreview", {});
         } else {
-            preview(fromMs, toMs);
+            preview(fromMs, toMs, loop);
         }
     }
     function nudge(event) {
@@ -99,7 +105,7 @@ SportsDialog {
         sequence: "Ctrl+P"
         autoRepeat: false
         enabled: editor.editable && !["clipTitle", "clipPath"].includes(app.activeFocusItem?.objectName)
-        onActivated: editor.togglePreview()
+        onActivated: editor.togglePreview(true)
     }
     Keys.onPressed: event => {
         if (!editable || event.modifiers !== Qt.NoModifier || event.isAutoRepeat
@@ -195,8 +201,8 @@ SportsDialog {
             to: editor.duration
             stepSize: 1
             snapMode: RangeSlider.SnapAlways
-            first.value: 0
-            second.value: to
+            first.value: Math.max(0, editor.initialEnd - 30000)
+            second.value: editor.initialEnd
             enabled: editor.editable && !editor.previewing
             first.handle: Grip { handle: range.first; start: true; Accessible.name: "Clip start" }
             second.handle: Grip { handle: range.second; start: false; Accessible.name: "Clip end" }
@@ -320,6 +326,13 @@ SportsDialog {
                 glyph: editor.previewing ? "" : "play"
                 enabled: editor.editable && (editor.previewing || editor.valid)
                 onClicked: editor.togglePreview()
+            }
+            ClipButton {
+                objectName: "loopClip"
+                text: "Loop"
+                hint: "Repeat the selection until stopped"
+                enabled: editor.editable && !editor.previewing && editor.valid
+                onClicked: editor.togglePreview(true)
             }
             ClipButton {
                 objectName: "previewStart"

@@ -108,7 +108,11 @@ QtObject {
         const row = recordings.find(r => r.id === id);
         const playhead = savedId === id && saved ? owner.session.player.positionMs : (row?.resumePosition || 0) * 1000;
         frozenPlayheadMs = Math.round(playhead);
-        send("freeze", {kind, id, stationName: owner.session.station.name, positionMs: Math.max(0, Math.round(playhead) - 30000)});
+        // Yakker leaves room after a saved playhead and moves the two-minute
+        // window earlier near the end of a recording.
+        const lastWindow = Math.round((row?.durationSeconds ?? 0) * 1000) - 120000;
+        const positionMs = Math.max(0, Math.min(frozenPlayheadMs - 90000, lastWindow));
+        send("freeze", {kind, id, stationName: owner.session.station.name, positionMs});
     }
     function choosePath(purpose, initialPath) {
         problem = "";

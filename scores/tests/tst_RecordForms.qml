@@ -27,7 +27,7 @@ TestCase {
         property bool masked: false
         property bool previewing: false
         property var editState
-        property var cut: ({kind: "recording", id: "b", sourceTitle: "Show", durationMs: 120000,
+        property var cut: ({kind: "recording", id: "b", sourceTitle: "Show", durationMs: 120000, playheadMs: 90000,
             sourceStart: 47.25, peaks: Array.from({length: 192}, (v, i) => Math.abs(Math.sin(i * 1.3)))})
         property string savedId: ""
         property real speed: 1
@@ -170,8 +170,9 @@ TestCase {
         const dialog = createTemporaryObject(clipDialog, app);
         verify(dialog);
         const range = findChild(dialog, "clipRange");
-        compare(dialog.fromMs, 0);
-        compare(dialog.toMs, 120000);
+        compare(dialog.fromMs, 60000);
+        compare(dialog.toMs, 90000);
+        compare(dialog.cursorMs, 90000);
         compare(dialog.offset, 47250);
         range.setValues(10000, 10000);
         verify(!findChild(dialog, "exportClip").enabled);
@@ -227,6 +228,8 @@ TestCase {
         compare(dvr.fields, {fromMs: 50345, toMs: 54345});
         findChild(dialog, "previewEnd").clicked();
         compare(dvr.fields, {fromMs: 51345, toMs: 55345});
+        findChild(dialog, "loopClip").clicked();
+        compare(dvr.fields, {fromMs: 52345, toMs: 53345, loop: true});
         findChild(dialog, "clipTitle").forceActiveFocus();
         keyClick(Qt.Key_I);
         keyClick(Qt.Key_O);

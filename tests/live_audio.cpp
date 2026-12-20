@@ -168,6 +168,7 @@ class LiveAudioTests : public QObject {
         QVERIFY(editor);
         auto ms = [&](const char *name) { return editor->property(name).toInt(); };
         QVERIFY(ms("duration") > 1200);
+        click("selectAllClip");
         click("clipZoom");
         QVERIFY(ms("spanMs") < ms("duration"));
         item("clipStart")->forceActiveFocus();
@@ -180,6 +181,12 @@ class LiveAudioTests : public QObject {
         QTest::keyClick(window, Qt::Key_Right, Qt::ShiftModifier);
         QTest::keyClick(window, Qt::Key_O);
         QCOMPARE(ms("toMs"), 1100);
+        click("loopClip");
+        QTRY_VERIFY(audio.previewing() && audio.previewMs() > 0);
+        QTest::qWait(1150);
+        QVERIFY(audio.previewing() && audio.previewMs() < 1000);
+        QTest::keyClick(window, Qt::Key_P, Qt::ControlModifier);
+        QTRY_VERIFY(!audio.previewing());
         click("previewEnd");
         QTRY_VERIFY(audio.previewing() && audio.previewMs() > 0);
         QTest::keyClick(window, Qt::Key_P);

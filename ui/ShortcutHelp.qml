@@ -36,7 +36,7 @@ SportsDialog {
             ["I / O", "Mark start / end at cursor"],
             ["← / →", "Move cursor or edge by 50 ms"],
             ["Shift+← / →", "Move by one second"],
-            ["P", "Preview selection or stop"],
+            ["P / Ctrl+P", "Preview once / loop, then stop"],
             ["Esc", "Dismiss panel"]
         ]
         delegate: Item {
