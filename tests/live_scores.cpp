@@ -128,6 +128,64 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void sportScenes() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        const QStringList leagues{"nfl", "nba", "mlb", "eng.1", "college-football"};
+        QVERIFY(profile.save({{"enabledLeagues", leagues}, {"followedLeagues", leagues},
+                              {"favoriteTeams", QStringList{}}, {"motion", false}}));
+        const auto helper = qEnvironmentVariable("SPORTS_TEST_HELPER");
+        Audio audio(helper.isEmpty() ? tmp.filePath("missing") : helper, {"--live", "--null-output"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        if (!helper.isEmpty()) {
+            audio.retry();
+            QTRY_VERIFY(audio.ready());
+        }
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        evaluate(engine, R"JS(
+            function feature(league, away, home) {
+                const id = league + ":123";
+                const team = n => ({id:league+":"+n, abbreviation:"UNK", name:"Guest"});
+                const [awayScore, homeScore, periodLabel, clock] = ({
+                    nba:[86, 91, "4th", "08:12"], mlb:[4, 2, "Top 7th", ""],
+                    "eng.1":[1, 1, "2nd half", "73′"]
+                })[league] || [14, 17, "3rd", "06:48"];
+                feed.applyFixture(league, [{id, league, providerGameId:"123", status:"live",
+                    startTime:new Date().toISOString(), awayTeam:team(away), homeTeam:team(home),
+                    awayScore, homeScore, periodLabel, clock}], Date.now(), "");
+                win.session.catalog.feature(id);
+            }
+        )JS");
+        const QList<QStringList> games{{"nfl", "3", "2", "football"}, {"nba", "4", "2", "basketball"},
+                                       {"mlb", "12", "21", "baseball"}, {"eng.1", "359", "364", "soccer"},
+                                       {"college-football", "2016", "9999999", "football"}};
+        for (const auto &game : games) {
+            const auto &league = game[0];
+            evaluate(engine, QString("feature('%1',%2,%3)").arg(league, game[1], game[2]));
+            QTRY_COMPARE(window->property("scene").toString(), game[3]);
+            for (int i : {1, 2}) {
+                const auto name = "heroMark-" + league + ":" + game[i];
+                QTRY_VERIFY(item(name));
+                QTRY_COMPARE(item(name)->property("hasLogo").toBool(), game[i] != "9999999");
+            }
+            capture(league);
+            if (league == "nfl") {
+                click("compactButton");
+                QTRY_COMPARE(window->size(), QSize(480, 320));
+                QCOMPARE(window->property("scene").toString(), "football");
+                capture("nfl-compact");
+                click("restore");
+                click("tab1");
+                click("filter-nba");
+                QTRY_COMPARE(window->property("scene").toString(), "basketball");
+                click("tab0");
+                QTRY_COMPARE(window->property("scene").toString(), "football");
+            }
+        }
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void desktopSession() {
         QTemporaryDir tmp;
         TestDesktop desktop;

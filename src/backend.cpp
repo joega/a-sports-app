@@ -11,7 +11,19 @@
 #include <numbers>
 
 namespace {
-QHash<QString, QImage> frosted;
+QImage frostedScene(const QString &scene) {
+    if (scene.isEmpty() || scene == "neutral")
+        return {};
+    // QQuickPaintedItem can paint on the render thread. Cache only small
+    // samples of scenes actually seen on this thread, across all its cards.
+    static thread_local QHash<QString, QImage> samples;
+    if (!samples.contains(scene)) {
+        QImage photo(":/assets/scenes/" + scene + ".png");
+        samples[scene] = photo.scaled(76, 61, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                             .scaled(380, 305, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    }
+    return samples.value(scene);
+}
 
 // The preview uses short names. Live IDs are league-qualified, including
 // opponents which appear only in schedules and never enter the team picker.
@@ -100,7 +112,7 @@ void Frost::paint(QPainter *p) {
     p->setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
     QPainterPath shape;
     shape.addRoundedRect(box, radius, radius);
-    const auto blur = frosted.value(scene);
+    const auto blur = frostedScene(scene);
     if (!blur.isNull()) {
         p->save();
         p->setClipPath(shape);
@@ -116,12 +128,6 @@ void loadPrototype(QQmlApplicationEngine &engine, QString view, QVariantMap prop
     registerScoreTransport();
     qmlRegisterType<Frost>("Sports", 1, 0, "Frost");
     engine.addImageProvider("badges", new Badges);
-    for (const QString &name : {QString("fenway"), QString("boston"), QString("arena")}) {
-        QImage photo(":/assets/scenes/" + name + ".png");
-        // Downsample once. Smooth upsampling softens the scene behind each card.
-        frosted[name] = photo.scaled(76, 61, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-                            .scaled(380, 305, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-    }
     if (properties.value("liveMode").toBool()) {
         auto *profile = properties.value("profile").value<Profile *>();
         auto *stations = new Stations(profile ? profile->directory() : QString(), &engine);

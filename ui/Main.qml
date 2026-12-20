@@ -72,7 +72,8 @@ ApplicationWindow {
         source: "SportsTicker.qml"
     }
     property string previewId: liveMode ? "" : session.catalog.upcoming
-    readonly property string scene: Scenes.resolve(session.game, session.station, page, compact)
+    property string browseLeague: ""
+    readonly property string scene: Scenes.resolve(session.game, session.station, page, compact, browseLeague)
     readonly property string typeface: Qt.platform.os === "windows" ? "Segoe UI" : Qt.platform.os === "osx" ? Qt.application.font.family : "Adwaita Sans"
     readonly property color mint: "#7df4d2"
     readonly property bool highContrast: session.highContrast
@@ -98,12 +99,16 @@ ApplicationWindow {
             clipOpen = false;
         }
     }
-    // Anchor the horizon when cropping wide windows. Compact mode zooms into
-    // the upper part of the photograph to leave the field above the controls.
-    readonly property real photoWidth: Math.max(stage.width, stage.height * (compact ? 1.58 : 1.25))
-    readonly property real photoHeight: photoWidth * 1122 / 1402
-    readonly property real photoX: (stage.width - photoWidth) / 2
-    readonly property real photoY: (stage.height - photoHeight) * (compact ? 0 : 0.22)
+    // Each photograph keeps its own crop during a crossfade. Glass panes
+    // sample the same rectangle as the incoming scene.
+    function frameFor(name) {
+        const aspect = name === "soccer" ? 1467 / 1072 : 1402 / 1122;
+        const width = Math.max(stage.width, stage.height * Math.max(compact ? 1.58 : 1.25, aspect));
+        const height = width / aspect;
+        const anchor = !compact ? 0.22 : ["football", "baseball", "soccer", "basketball"].includes(name) ? 0.44 : 0;
+        return Qt.rect((stage.width - width) / 2, (stage.height - height) * anchor, width, height);
+    }
+    readonly property rect photo: frameFor(scene)
     property size fullSize: Qt.size(Math.min(1120, Screen.width * 0.92, Screen.height * 1.125), Math.min(896, Screen.height * 0.90, Screen.width * 0.736))
     property size smallSize: Qt.size(480, 320)
     width: compact ? 480 : fullSize.width
@@ -206,8 +211,7 @@ ApplicationWindow {
             }
             return;
         }
-        // The study has scenery for two live fixtures. Other rows have
-        // pregame details without implying a different venue is Fenway.
+        // The offline study opens pregame details for its upcoming fixtures.
         if (!app.session.catalog.games[id].score) {
             previewId = id;
             overlay = "Upcoming";
@@ -315,14 +319,16 @@ ApplicationWindow {
             }
         }
         Repeater {
-            model: ["fenway", "arena", "boston"]
+            model: ["fenway", "arena", "boston", "baseball", "football", "basketball", "soccer"]
             Image {
                 required property string modelData
-                x: app.photoX
-                y: app.photoY
-                width: app.photoWidth
-                height: app.photoHeight
-                source: "../assets/scenes/" + modelData + ".png"
+                readonly property rect frame: app.frameFor(modelData)
+                x: frame.x
+                y: frame.y
+                width: frame.width
+                height: frame.height
+                // Only the selected photo and its outgoing crossfade need textures.
+                source: visible ? "../assets/scenes/" + modelData + ".png" : ""
                 opacity: app.scene === modelData ? 1 : 0
                 visible: opacity > 0
                 Behavior on opacity {
@@ -346,7 +352,7 @@ ApplicationWindow {
                 }
                 GradientStop {
                     position: 0.30
-                    color: app.scene === "boston" ? "#11031725" : "#29001523"
+                    color: app.scene === "boston" ? "#11031725" : app.scene === "basketball" ? "#69001523" : "#29001523"
                 }
                 GradientStop {
                     position: 0.70

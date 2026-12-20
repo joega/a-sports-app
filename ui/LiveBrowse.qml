@@ -1,6 +1,11 @@
 import QtQuick
 
 Item {
+    Binding {
+        target: app
+        property: "browseLeague"
+        value: browser.item?.league ?? ""
+    }
     LabelText {
         anchors.horizontalCenter: parent.horizontalCenter
         y: stage.height * 0.036
@@ -10,6 +15,7 @@ Item {
         text: app.page === 1 ? "Scores" : "Standings"
     }
     Loader {
+        id: browser
         active: app.page === 1 || app.page === 2
         x: 29
         width: parent.width - 58

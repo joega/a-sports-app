@@ -3,18 +3,31 @@
 let lastGameId = ""
 let lastVenue = ""
 
-function resolve(game, station, page, compact) {
+const sportScene = {
+    "NHL": "arena",
+    "MLB": "baseball",
+    "NFL": "football",
+    "COLLEGE-FOOTBALL": "football",
+    "NBA": "basketball",
+    "MENS-COLLEGE-BASKETBALL": "basketball",
+    "ENG.1": "soccer",
+    "USA.1": "soccer"
+}
+
+function resolve(game, station, page, compact, browseLeague) {
     const id = game?.id || ""
     const venue = (game?.venue || "").trim()
     if (!id || id !== lastGameId || venue)
         lastVenue = venue
     lastGameId = id
 
-    if ((!compact && (page === 3 || page === 4)) || !game?.league)
+    const browsing = !compact && (page === 1 || page === 2) && browseLeague
+    const league = (browsing || game?.league || "").toUpperCase()
+    if ((!compact && (page === 3 || page === 4)) || !league)
         return /^Boston(?:,\s*MA)?$/i.test((station?.city || "").trim()) ? "boston" : "neutral"
-    if (game.league === "NHL")
-        return "arena"
-    if (game.league === "MLB" && /^Fenway Park(?:\s*·|,|$)/i.test(lastVenue))
+    // Only use a named venue for a specific game. League filters can show
+    // an entirely different sport while that game stays selected.
+    if (!browsing && league === "MLB" && /^Fenway Park(?:\s*·|,|$)/i.test(lastVenue))
         return "fenway"
-    return "neutral"
+    return sportScene[league] || "neutral"
 }

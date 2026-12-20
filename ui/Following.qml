@@ -80,6 +80,7 @@ Item {
                 height: parent.height
                 x: parent.width / 2 + (index ? 1 : -1) * Math.min(parent.width * 0.255, 390) - width / 2
                 TeamMark {
+                    objectName: "heroMark-" + modelData
                     height: Math.min(220, parent.height * 0.455)
                     width: height
                     anchors.horizontalCenter: parent.horizontalCenter
