@@ -73,12 +73,12 @@ All ten suites passed on Linux with Qt 6.12.1 and 6.8.3. The separate Qt-only bu
 
 ## 3 · Combine the experiences
 
-This is the first build to use alongside Yakker and Sportray on an ordinary game night.
+**In progress on Linux** · `89d5c96` validates team preferences, game protections and global spoiler mode in the atomic profile. `e63a76b` added [game identity](ui/GameIdentity.js) across provider changes and a [shared scene policy](ui/Scenes.js). Profile and score suites passed. An uncertain same-day MLB rematch is shielded conservatively. A station override only follows an exact ID or a unique time and team match. If both IDs and the slate date change, the app cannot safely infer a reschedule.
 
 - [ ] Let a team have preferred stations and a matchup have a one-time override. A game action says **Listen to WEEI** or **Choose station**. A preferred station may carry different programming online. Only promise access to the station. Ordinary sports talk works without selecting a game.
 - [ ] Preserve manual **Hide score** and global spoiler mode. Offer **Protect this game while listening** when pairing audio. On pause or rewind, shield the linked game across the header, rows, details, compact mode, ticker, library titles and alerts. Suppress queued notifications and indirect result clues. Keep unrelated games readable unless global protection is on.
 - [ ] Never infer the score at the audio playhead. A stream can lag the scoreboard even at its live edge. Offer **Reveal score** explicitly, keep protection through reconnects and restarts, and let listeners finish a recording before revealing a result.
-- [ ] Apply a single scene policy. Following and compact use the featured matchup. Radio uses the station city. Prefer a matching venue, then a suitable sport or city scene, then neutral artwork. Keep the scene steady through score changes. Ship the three existing scenes and neutral fallback first. Add curated art in small batches after reviewing full and compact crops. Never label Fenway as another ballpark or show Boston as every station's home.
+- [x] Apply a single scene policy. Following and compact use the featured matchup. Radio uses the station city. Prefer a matching venue, then a suitable sport or city scene, then neutral artwork. Keep the scene steady through score changes. Ship the three existing scenes and neutral fallback first. Add curated art in small batches after reviewing full and compact crops. Never label Fenway as another ballpark or show Boston as every station's home.
 
 **Game-night check.** Select Bruins–Leafs, choose 98.5, protect the game, pause, let a replayed goal arrive, rewind and switch to compact. Verify silence from alerts and no score leak. Return to live, reveal once, browse Scores and retune to WEEI. Repeat with baseball and a simulated outage of each service. Record a new set of screenshots using the original fixture data for direct comparison.
 
