@@ -6,30 +6,43 @@ import "providers/NhlProvider.js" as Nhl
 import "providers/EspnProvider.js" as Espn
 import "providers/MlbStatsProvider.js" as Mlb
 
-// A single explicit team selection owns a bounded, sequential batch. Never
-// feed these historical results into the scoreboard or its alert baselines.
+import "model/TeamSchedulePolicy.js" as Team
+import "model/ScheduleCache.js" as Cache
+import "providers/GlobalCalendarProvider.js" as Global
+
+// One foreground visit owns a sequential batch. It shares transport pacing
+// with the scoreboard but never publishes games into live alert baselines.
 QtObject {
     id: service
     required property var scores
+    property var storage: null
     property var cache: ({})
     property var run: null
     property bool masked: false
     readonly property bool live: scores.enabled
     readonly property var leagues: scores.selected
     readonly property string today: scores.today
-    readonly property string startDate: Dates.addDays(today, -14)
-    readonly property string endDate: Dates.addDays(today, 20)
     readonly property int freshMs: 15 * 60000
     readonly property int retryMs: 60000
     property double clock: 0
+    property bool ready: false
+    property bool saveFailed: false
 
+    Component.onCompleted: { ready = true; restore() }
     onTodayChanged: cancel()
     onMaskedChanged: if (masked) cancel()
-    onLeaguesChanged: if (run && !leagues.includes(run.leagueId)) cancel()
-    onLiveChanged: {
+    onLeaguesChanged: cancel()
+    onLiveChanged: restore()
+    onStorageChanged: restore()
+
+    function restore() {
+        if (!ready) return
         cancel()
-        cache = {}
+        clock = scores.nowMs
+        saveFailed = false
+        cache = live && storage ? Cache.restore(storage.readScheduleCache(), clock, scores.teamCatalog, leagues) : {}
     }
+
     readonly property double nextChange: {
         let next = Infinity
         for (const item of Object.values(cache)) {
@@ -57,99 +70,148 @@ QtObject {
             scores.browse.cancel(previous.key)
     }
 
-    function teamId(team) {
-        return typeof team === "string" ? team : team?.id ?? ""
+    function selection(team, page) {
+        const values = typeof team === "string" || team?.id ? [team] : team ?? []
+        const valid = Number.isInteger(page) && Math.abs(page) <= 52 && values.length <= Cache.MAX_FAVORITES
+        const ids = !valid || masked ? [] : Array.from(new Set(Array.from(values, t =>
+            typeof t === "string" ? t : t?.id))).filter(id => Team.resolve(id, scores.teamCatalog, leagues))
+        const start = Dates.addDays(today, 35 * (valid ? page : 0) - 14)
+        return {ids, start, end: Dates.addDays(start, 34), daily: false, page}
     }
 
-    function table(team) {
-        const id = teamId(team)
-        const available = !masked && leagues.includes(id.split(":")[0])
-            && scores.teamCatalog.some(t => t.id === id)
-        const item = available ? cache[id] : null
-        const hasData = !!item?.games
-        const loading = available && run?.teamId === id
-        const paused = live && item && Transport.remaining(scores.cooldowns, item.url, clock) > 0
-        const stale = live && hasData && (!!item.failed || item.day !== today || clock - item.updated >= freshMs)
-        const canRefresh = available && live && !loading && !paused
-            && (!item || item.checkedDay !== today || clock - item.checked >= retryMs)
-        const message = masked ? qsTr("Schedule hidden in spoiler mode.")
-            : !available ? qsTr("Team schedule unavailable.")
-            : loading ? qsTr("Loading schedule…")
-            : paused ? qsTr("Provider paused. Try again later.")
-            : !live ? qsTr("Local fixtures · Only available games are shown.")
-            : item?.failed ? (hasData ? qsTr("Update incomplete. Showing available games.") : qsTr("Schedule unavailable."))
-            : stale ? qsTr("Showing an earlier schedule. Refresh to update.")
-            : item?.partial ? qsTr("Partial schedule · Some games may be missing.") : ""
-        return {teamId: id, games: item?.games ?? [], startDate: item?.startDate ?? startDate,
-            endDate: item?.endDate ?? endDate, loading, stale, canRefresh, hasData, message,
-            partial: !!item?.partial || !!item?.failed, lastSuccessAt: hasData ? new Date(item.updated).toISOString() : ""}
+    function daily(date, selected) {
+        const ids = !masked && Dates.isDateKey(date) ? leagues.filter(id => selected.includes(id)) : []
+        return {ids, start: date, end: date, daily: true}
     }
 
-    function load(team, force = false) {
-        clock = scores.nowMs
-        const id = teamId(team)
-        if (run && run.teamId !== id)
-            cancel()
-        const state = table(id)
-        if (masked || state.loading || (live && !state.canRefresh) || (!force && state.hasData && !state.stale))
-            return false
-        const plan = Provider.buildPlan(id, startDate, endDate, scores.teamCatalog, Mlb.TEAM_IDS_BY_STATS_ID)
-        if (plan.kind !== "plan" || !leagues.includes(plan.leagueId))
-            return false
-        if (!live) {
-            const fixtures = scores.scheduleFixtures[id] ?? scores.games
-            const games = fixtures.filter(game => game.homeTeam?.id === id || game.awayTeam?.id === id)
-                .map(game => Object.assign({dateKey: Dates.dateKeyFromTimestamp(game.startTime),
-                    timeKnown: !!game.startTime}, game))
-            store(id, {games, updated: clock, partial: true, day: today})
-            return true
+    function teamWindow(id, page = 0) {
+        const scope = selection(id, page)
+        return scope.ids.length === 1 ? cache[Cache.key(scope.ids[0], scope.start)] ?? null : null
+    }
+
+    function table(team, page = 0) { return project(selection(team, page)) }
+    function day(date, selected = leagues) { return project(daily(date, selected)) }
+    function load(team, force = false, page = 0) { return begin(selection(team, page), force) }
+    function loadDay(date, force = false, selected = leagues) { return begin(daily(date, selected), force) }
+
+    function scopeKey(scope) { return scope.start + "/" + scope.ids.join(",") }
+    function stale(item) { return live && item?.games && (item.failed || clock - item.updated >= freshMs) }
+    function paused(id) {
+        const league = id.split(":")[0]
+        const host = league === "nhl" ? "api-web.nhle.com" : league === "mlb" ? "statsapi.mlb.com" : "site.api.espn.com"
+        return Transport.remaining(scores.cooldowns, "https://" + host + "/", clock) > 0
+    }
+    function available(id, item) {
+        return live && !paused(id) && (!item || clock - item.checked >= retryMs)
+    }
+
+    function project(scope) {
+        const {ids, start, end} = scope
+        const records = ids.map(id => cache[Cache.key(id, start)])
+        const loading = !!run && run.scope === scopeKey(scope)
+        const data = records.filter(item => item?.games)
+        const hasData = data.length > 0
+        const failed = records.some(item => item?.failed)
+        const old = records.some(item => stale(item))
+        const canRefresh = !loading && ids.some((id, i) => available(id, records[i]))
+        const days = Cache.dates(start, end)
+        const coverage = {}
+        let coveredDays = 0
+        for (const date of days) {
+            const complete = hasData && records.every(item => !item?.failed && item?.covered?.includes(date))
+            coverage[date] = complete ? "complete" : hasData ? "partial" : "unknown"
+            if (complete) ++coveredDays
         }
-        run = Object.assign(plan, {index: 0, entries: new Map(), failed: false, partial: false})
+        const partial = coveredDays < days.length
+        const message = masked ? qsTr("Schedule hidden in spoiler mode.")
+            : !ids.length ? (scope.daily ? qsTr("Choose leagues to follow.") : qsTr("Choose a team to see its schedule."))
+            : loading ? qsTr("Loading schedule…")
+            : !live ? qsTr("Local fixtures · Only available games are shown.")
+            : ids.some(id => paused(id)) ? qsTr("Provider paused. Try again later.")
+            : failed ? (hasData ? qsTr("Update incomplete. Showing available games.") : qsTr("Schedule unavailable."))
+            : old ? qsTr("Showing an earlier schedule. Refresh to update.")
+            : partial && hasData ? qsTr("Partial schedule · Some games may be missing.") : ""
+        return {teamId: ids.length === 1 && !scope.daily ? ids[0] : "", games: Cache.merge(data),
+            startDate: start, endDate: end, loading, stale: old, canRefresh, hasData, partial,
+            coverage, coveredDays, totalDays: days.length,
+            message: !masked && saveFailed ? message + " " + qsTr("Could not save schedule.") : message,
+            lastSuccessAt: hasData ? new Date(Math.min(...data.map(item => item.updated))).toISOString() : ""}
+    }
+
+    function begin(scope, force) {
+        clock = scores.nowMs
+        const key = scopeKey(scope)
+        if (run?.scope === key) return false
+        cancel()
+        const plans = []
+        for (const id of scope.ids) {
+            const item = cache[Cache.key(id, scope.start)]
+            if (live && (!available(id, item) || (!force && item?.games && !stale(item)))) continue
+            if (!live) {
+                const fixtures = scope.daily ? scores.scheduleFixtures[scope.start] ?? scores.games
+                    : scores.scheduleFixtures[id] ?? scores.games
+                const games = fixtures.filter(game => scope.daily ? game.league === id
+                    : game.homeTeam?.id === id || game.awayTeam?.id === id)
+                    .map(game => Object.assign({dateKey: Dates.dateKeyFromTimestamp(game.startTime),
+                        timeKnown: !!game.startTime}, game))
+                    .filter(game => (!scope.daily && scope.page === 0 && scores.scheduleFixtures[id])
+                        || (game.dateKey >= scope.start && game.dateKey <= scope.end))
+                cache = Cache.put(cache, {id, games, updated: clock, partial: true, covered: [],
+                    startDate: scope.start, endDate: scope.end})
+                continue
+            }
+            const plan = scope.daily ? Global.buildPlan([id], leagues, scope.start)
+                : Provider.buildPlan(id, scope.start, scope.end, scores.teamCatalog, Mlb.TEAM_IDS_BY_STATS_ID)
+            if (plan.kind === "plan")
+                plans.push(Object.assign(plan, {id, entries: new Map(), complete: [], forms: [], accepted: false, failed: false}))
+        }
+        if (!plans.length) return !live && scope.ids.length > 0
+        run = {scope: key, plans}
         step(run)
         return true
     }
 
-    function store(id, item) {
-        const next = Object.assign({}, cache)
-        delete next[id]
-        next[id] = item
-        if (Object.keys(next).length > 16)
-            delete next[Object.keys(next)[0]]
-        cache = next
-    }
-
     function step(batch) {
-        if (run !== batch)
+        if (batch !== run) return
+        const plan = batch.plans[0]
+        if (!plan) {
+            run = null
             return
-        const request = batch.requests[batch.index++]
+        }
+        const request = plan.requests.shift()
         if (!request || Transport.remaining(scores.cooldowns, request.url, scores.nowMs) > 0) {
-            batch.failed = batch.failed || !!request
-            finish(batch)
+            if (request) plan.failed = true
+            finish(plan)
+            batch.plans.shift()
+            step(batch)
             return
         }
         batch.key = "schedule:" + request.url
-        const route = Object.assign({}, request, {league: batch.leagueId, dateKey: batch.startDate})
+        const daily = request.kind === "global-day"
+        const route = daily ? {league: request.leagueId, dateKey: request.dateKey, url: request.url}
+            : Object.assign({}, request, {league: request.leagueId, dateKey: plan.startDate})
         const done = response => {
-            if (run !== batch)
-                return
+            if (run !== batch) return
             let parsed = null
             if (response?.exitCode === 0) {
                 try {
-                    parsed = Provider.parseResponse(request, response.body, {
-                        parseNhl: Nhl.parseScheduleResponse, parseMlb: Mlb.parseScoreResponse,
-                        parseEspn: Espn.parseScoreboardResponse
-                    })
+                    const parsers = {parseNhl: daily ? Nhl.parseScoreResponse : Nhl.parseScheduleResponse,
+                        parseMlb: Mlb.parseScoreResponse, parseEspn: Espn.parseScoreboardResponse}
+                    parsed = daily ? Global.parseResponse(request, response.body, parsers)
+                        : Provider.parseResponse(request, response.body, parsers)
                 } catch (error) {
                     parsed = null
                 }
             }
             if (parsed?.accepted) {
-                batch.partial = batch.partial || !parsed.complete
+                plan.accepted = true
+                if (parsed.complete) plan.complete.push(request.monthKey ?? request.kind)
+                if (parsed.regularSeasonForm) plan.forms.push(parsed.regularSeasonForm)
                 for (const entry of parsed.entries)
-                    batch.entries.set(entry.game.id, Object.assign({}, entry.game,
+                    plan.entries.set(entry.game.id, Object.assign({}, entry.game,
                         {dateKey: entry.dateKey, timeKnown: entry.timeKnown}))
             } else {
-                batch.failed = true
+                plan.failed = true
             }
             step(batch)
         }
@@ -157,17 +219,19 @@ QtObject {
             done(null)
     }
 
-    function finish(batch) {
+    function finish(plan) {
         clock = scores.nowMs
-        const previous = cache[batch.teamId]
-        const games = Array.from(batch.entries.values()).sort((a, b) =>
-            a.dateKey.localeCompare(b.dateKey) || (a.startTime ?? "").localeCompare(b.startTime ?? ""))
-        const keep = (batch.failed && (previous?.games || !games.length))
-            || (batch.partial && !games.length && previous?.games?.length)
-        const data = keep ? previous : {games, day: today, updated: clock, partial: batch.partial,
-            startDate: batch.startDate, endDate: batch.endDate}
-        store(batch.teamId, Object.assign({}, data, {url: batch.requests[0].url,
-            checked: clock, checkedDay: today, failed: !!keep || batch.failed}))
-        run = null
+        const {id, startDate, endDate} = plan
+        const previous = cache[Cache.key(id, startDate)]
+        const games = Array.from(plan.entries.values())
+        const covered = Cache.covered(plan, plan.complete)
+        const partial = covered.length !== (startDate === endDate ? 1 : 35)
+        const keep = !plan.accepted || (plan.failed && previous?.games)
+            || (partial && previous?.games?.length && (!games.length || !previous.partial))
+        const data = keep ? previous : {games, updated: clock, partial, covered, regularSeasonForm: plan.forms}
+        cache = Cache.put(cache, Object.assign({}, data, {id, startDate, endDate,
+            checked: clock, failed: !!keep || plan.failed}))
+        if (storage && (plan.accepted || previous?.games))
+            saveFailed = !storage.writeScheduleCache(Cache.encode(cache, clock))
     }
 }
