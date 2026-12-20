@@ -1,0 +1,341 @@
+package main
+
+import (
+	"errors"
+	"math"
+	"path/filepath"
+	"strings"
+	"time"
+	_ "time/tzdata"
+
+	"github.com/joega/a-sports-app/audio/internal/recording"
+)
+
+// Only a live session with an owned profile supplies --library. Recordings
+// have their own capture jobs. Listening and preview share the output device.
+type libraryRequest struct {
+	Action, ID, Kind, Title, Path, BookmarkID, StationName string
+	Revision                                               int64
+	DurationMinutes                                        int
+	PositionMs                                             *int
+	FromMs, ToMs                                           int64
+	Speed                                                  float64
+	Schedule                                               recording.Schedule
+	Settings                                               recording.Settings
+}
+type libraryResult struct {
+	Action  string `json:"action"`
+	Error   string `json:"error,omitempty"`
+	Path    string `json:"path,omitempty"`
+	Preview any    `json:"preview,omitempty"`
+	Cut     any    `json:"cut,omitempty"`
+}
+type dvrFields struct {
+	Library    *recording.Snapshot `json:"library,omitempty"`
+	Result     *libraryResult      `json:"result,omitempty"`
+	SavedID    string              `json:"savedId,omitempty"`
+	SavedType  string              `json:"savedType,omitempty"`
+	Speed      float64             `json:"speed,omitempty"`
+	Previewing bool                `json:"previewing,omitempty"`
+}
+type dvrSession struct {
+	*radio
+	store                *recording.Manager
+	initError            error
+	changed              bool
+	result               *libraryResult
+	nextScan, checkpoint time.Time
+	saved, preview       Deck
+	kind                 string
+	frozen               *FrozenAudio
+	clip                 recording.Clip
+	exporting            <-chan error
+}
+
+func openDVR(r *radio, dir string) *dvrSession {
+	d := &dvrSession{radio: r, changed: true}
+	d.store, d.initError = recording.Open(recording.Config{DataDir: filepath.Clean(dir), Backend: &Recorder{}})
+	r.override = func(out []byte) bool {
+		r.output.mu.Lock()
+		gain := int(math.Round(r.output.volume * 100))
+		r.output.mu.Unlock()
+		return d.preview.Render(out, gain) || d.saved.Render(out, gain)
+	}
+	return d
+}
+
+func (d *dvrSession) close() {
+	d.radio.close()
+	d.preview.Close()
+	d.saveProgress()
+	d.saved.Close()
+	if d.exporting != nil {
+		<-d.exporting
+	}
+	if d.store != nil {
+		_ = d.store.Close()
+	}
+}
+
+func (d *dvrSession) snapshot(id uint64, err error) reply {
+	s := d.radio.snapshot(id, err)
+	s.dvrFields = &dvrFields{Result: d.result, Previewing: d.preview.Head().Length > 0}
+	d.result = nil
+	if d.changed {
+		d.changed = false
+		if d.store == nil {
+			s.Library = &recording.Snapshot{Error: d.initError.Error()}
+		} else {
+			state := d.store.Snapshot()
+			for i := range state.Schedules {
+				state.Schedules[i].StreamURL = ""
+			}
+			s.Library = &state
+			d.nextScan = time.Time{}
+			if state.ActiveCount > 0 {
+				d.nextScan = time.Now().Add(3 * time.Second)
+			}
+		}
+	}
+	if h := d.saved.Head(); h.ID != "" {
+		s.SavedID, s.SavedType, s.Speed = h.ID, d.kind, h.Speed
+		s.Position, s.Duration = int(h.Frame*1000/Rate), int(h.Length*1000/Rate)
+		s.State = "paused"
+		s.Playing = false
+		if !h.Paused {
+			s.State = "buffering"
+			if d.manager != nil && d.manager.ready.Load() {
+				s.State = "playing"
+				s.Playing = true
+			}
+			if d.manager != nil && d.manager.recovering.Load() {
+				s.State = "recovering"
+				s.Playing = false
+			}
+		}
+	}
+	return s
+}
+
+func (d *dvrSession) tick() (bool, error) {
+	if d.store != nil {
+		select {
+		case <-d.store.Updates():
+			d.changed = true
+		default:
+		}
+		if !d.nextScan.IsZero() && time.Now().After(d.nextScan) {
+			d.changed = true
+		}
+	}
+	select {
+	case err := <-d.exporting:
+		d.exporting = nil
+		d.finish("export", err)
+	default:
+	}
+	preview, _, warnings := d.preview.Drain()
+	if preview.Length > 0 && (preview.Completed || preview.Paused || len(warnings) > 0) {
+		d.endPreview()
+		if len(warnings) > 0 {
+			d.finish("preview", errors.New("Could not decode the preview."))
+		}
+	}
+	head, completed, warnings := d.saved.Drain()
+	if d.kind == "recording" {
+		for _, id := range completed {
+			d.progress(id, 0, true)
+		}
+		if !head.Paused && time.Now().After(d.checkpoint) {
+			d.saveProgress()
+		}
+	}
+	if len(warnings) > 0 {
+		d.finish("playSaved", errors.New("A recording part could not be read."))
+	}
+	if head.ID != "" {
+		return true, nil
+	}
+	active, err := d.radio.tick()
+	return active || d.changed || d.result != nil || preview.Length > 0, err
+}
+
+// Recorder errors belong to the library. They must never tear down a radio
+// stream or kill another capture on this helper.
+func (d *dvrSession) finish(action string, err error) {
+	if d.result == nil {
+		d.result = &libraryResult{Action: action}
+	}
+	if err != nil {
+		d.result.Error = err.Error()
+	}
+	d.changed = true
+}
+
+func (d *dvrSession) apply(c request) error {
+	if c.Op == "dvr" {
+		if c.DVR == nil {
+			return errors.New("missing library command")
+		}
+		if d.store == nil {
+			d.finish(c.DVR.Action, d.initError)
+			return nil
+		}
+		d.result = &libraryResult{Action: c.DVR.Action}
+		err := d.command(*c.DVR)
+		if c.DVR.Action == "export" && err == nil {
+			d.result = nil
+		} else {
+			d.finish(c.DVR.Action, err)
+		}
+		return nil
+	}
+	if c.Op == "tune" {
+		// Validate before releasing a saved source or its preview.
+		if _, err := d.radio.tuneAddress(c); err != nil {
+			return err
+		}
+	}
+	if c.Op == "tune" || c.Op == "stop" || c.Op == "quit" {
+		d.endPreview()
+		d.saveProgress()
+		d.saved.Close()
+		d.kind = ""
+	} else if h := d.saved.Head(); h.ID != "" {
+		switch c.Op {
+		case "pause":
+			d.saved.Pause(true)
+			d.saveProgress()
+			return nil
+		case "play", "seek":
+			if c.Op == "play" && !h.Completed {
+				d.saved.Pause(false)
+				return nil
+			}
+			ms := 0
+			if c.Op == "seek" && c.Position != nil {
+				ms = *c.Position
+			}
+			if err := d.load(h.ID, d.kind, &ms, h.Speed, c.Op == "seek" && h.Paused); err != nil {
+				d.finish("playSaved", err)
+			}
+			return nil
+		case "live":
+			return nil
+		}
+	}
+	return d.radio.apply(c)
+}
+
+func (d *dvrSession) command(c libraryRequest) error {
+	m := d.store
+	rev := c.Revision
+	switch c.Action {
+	case "refresh":
+		return nil
+	case "settings":
+		c.Settings.Folder = filepath.Clean(c.Settings.Folder)
+		return m.SetSettings(rev, c.Settings)
+	case "record", "preflight", "schedule":
+		row := c.Schedule
+		addr, err := stationURL(row.StationID, row.StreamURL)
+		if err != nil {
+			return err
+		}
+		row.StreamURL = addr
+		if c.Action == "record" {
+			if c.DurationMinutes < 1 || c.DurationMinutes > 720 {
+				return errors.New("Choose a duration from 1 to 720 minutes.")
+			}
+			return m.StartNow(rev, row, time.Duration(c.DurationMinutes)*time.Minute)
+		}
+		next, err := recording.PreviewSchedule(row, time.Now())
+		if err != nil {
+			return err
+		}
+		if row.Enabled && next.NextStart == "" {
+			return errors.New("No upcoming recording. Check the date and local clock change.")
+		}
+		if c.Action == "schedule" {
+			return m.UpsertSchedule(rev, row)
+		}
+		check, err := m.SchedulePreflight(row)
+		if err != nil {
+			return err
+		}
+		next.StreamURL = ""
+		d.result.Preview = map[string]any{"schedule": next, "preflight": check, "revision": rev}
+		return nil
+	case "deleteSchedule":
+		return m.DeleteSchedule(rev, c.ID)
+	case "stopRecord":
+		return m.StopRecording(rev, c.ID)
+	case "playSaved":
+		if c.Speed == 0 {
+			c.Speed = 1
+		}
+		return d.load(c.ID, c.Kind, c.PositionMs, c.Speed, false)
+	case "speed":
+		h := d.saved.Head()
+		if h.ID == "" {
+			return errors.New("Select a recording first.")
+		}
+		ms := int(h.Frame * 1000 / Rate)
+		return d.load(h.ID, d.kind, &ms, c.Speed, h.Paused)
+	case "bookmark":
+		h := d.saved.Head()
+		if d.kind != "recording" || h.ID != c.ID {
+			return errors.New("Play this recording to bookmark it.")
+		}
+		return m.AddBookmark(h.ID, recording.Bookmark{Name: c.Title, Position: float64(h.Frame) / Rate})
+	case "removeBookmark":
+		return m.RemoveBookmark(rev, c.ID, c.BookmarkID)
+	case "freeze", "preview", "endPreview", "export", "release":
+		return d.cut(c)
+	case "reveal":
+		if c.Kind == "clip" {
+			clip, err := m.ClipPath(c.ID)
+			d.result.Path = clip.Path
+			return err
+		}
+		_, path, err := m.RecordingPath(c.ID)
+		d.result.Path = path
+		return err
+	}
+	if c.ID == "" || (c.Kind != "recording" && c.Kind != "clip") {
+		return errors.New("Select an item in Library.")
+	}
+	if c.Action != "rename" && d.saved.Head().ID == c.ID {
+		return errors.New("Stop playback before changing this file.")
+	}
+	clip := c.Kind == "clip"
+	switch c.Action {
+	case "rename":
+		if strings.TrimSpace(c.Title) == "" {
+			return errors.New("Enter a title.")
+		}
+		if clip {
+			return m.RenameClip(rev, c.ID, c.Title)
+		}
+		return m.RenameRecording(rev, c.ID, c.Title)
+	case "remove":
+		if clip {
+			return m.RemoveClip(rev, c.ID)
+		}
+		return m.RemoveRecording(rev, c.ID)
+	case "delete":
+		if clip {
+			return m.DeleteClip(rev, c.ID)
+		}
+		return m.DeleteRecording(rev, c.ID)
+	case "locate":
+		if c.Path == "" {
+			return errors.New("Choose a local file.")
+		}
+		if clip {
+			return m.LocateClip(rev, c.ID, filepath.Clean(c.Path))
+		}
+		return m.LocateRecording(rev, c.ID, filepath.Clean(c.Path))
+	}
+	return errors.New("unknown library command")
+}

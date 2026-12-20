@@ -19,6 +19,7 @@ type LiveFields struct {
 }
 
 type radio struct {
+	override   func([]byte) bool
 	rewind     int
 	output     *player
 	station    string
@@ -40,14 +41,14 @@ func newRadio(silent bool) (*radio, error) {
 }
 
 func (r *radio) close() {
-	if r.history == nil {
-		return
-	}
-	r.cancel()
 	if r.manager != nil {
 		r.manager.close()
 		r.manager = nil
 	}
+	if r.history == nil {
+		return
+	}
+	r.cancel()
 	<-r.done
 	r.history.Close()
 	r.history = nil
@@ -72,6 +73,13 @@ func (h *Player) configureRewind(minutes int) {
 	h.cursor = max(h.cursor, h.floor)
 }
 
+func (r *radio) tuneAddress(c request) (string, error) {
+	if c.Generation <= r.generation || c.Generation > 1<<53-1 {
+		return "", errors.New("invalid generation")
+	}
+	return stationURL(c.Station, c.StreamURL)
+}
+
 func (r *radio) apply(c request) error {
 	switch c.Op {
 	case "hello":
@@ -93,10 +101,7 @@ func (r *radio) apply(c request) error {
 		}
 		return nil
 	case "tune":
-		if c.Generation <= r.generation || c.Generation > 1<<53-1 {
-			return errors.New("invalid generation")
-		}
-		addr, err := stationURL(c.Station, c.StreamURL)
+		addr, err := r.tuneAddress(c)
 		if err != nil {
 			return err
 		}
@@ -186,14 +191,28 @@ func (r *radio) tick() (bool, error) {
 		r.failure = "Station unavailable. Try again."
 		r.close()
 	} else if ready && r.manager == nil {
-		r.manager = superviseOutput(context.Background(), h.Render, func(cb malgo.DeviceCallbacks) (func(), error) {
-			if err := r.output.openCallbacks(cb); err != nil {
-				return nil, err
-			}
-			return r.output.pause, nil
-		}, time.Second)
+		r.startOutput()
 	}
 	return true, nil
+}
+
+func (r *radio) startOutput() {
+	h := r.history
+	r.manager = superviseOutput(context.Background(), func(out []byte) {
+		if r.override != nil && r.override(out) {
+			return
+		}
+		if h != nil {
+			h.Render(out)
+		} else {
+			clear(out)
+		}
+	}, func(cb malgo.DeviceCallbacks) (func(), error) {
+		if err := r.output.openCallbacks(cb); err != nil {
+			return nil, err
+		}
+		return r.output.pause, nil
+	}, time.Second)
 }
 
 func (r *radio) snapshot(id uint64, err error) reply {

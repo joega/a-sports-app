@@ -15,6 +15,11 @@ class Audio final : public QObject {
     Q_PROPERTY(QString stationId READ stationId NOTIFY stateChanged)
     Q_PROPERTY(QString metadata READ metadata NOTIFY stateChanged)
     Q_PROPERTY(int rewindMinutes READ rewindMinutes NOTIFY stateChanged)
+    Q_PROPERTY(QVariantMap library READ library NOTIFY libraryChanged)
+    Q_PROPERTY(QString savedId READ savedId NOTIFY stateChanged)
+    Q_PROPERTY(QString savedType READ savedType NOTIFY stateChanged)
+    Q_PROPERTY(double speed READ speed NOTIFY stateChanged)
+    Q_PROPERTY(bool previewing READ previewing NOTIFY stateChanged)
     Q_PROPERTY(bool playing READ playing NOTIFY stateChanged)
     Q_PROPERTY(int positionMs READ positionMs NOTIFY stateChanged)
     Q_PROPERTY(int durationMs READ durationMs NOTIFY stateChanged)
@@ -31,6 +36,12 @@ class Audio final : public QObject {
     QString stationId() const { return station; }
     QString metadata() const { return title; }
     int rewindMinutes() const { return minutes; }
+    QVariantMap library() const { return catalog; }
+    QString savedId() const { return saved; }
+    QString savedType() const { return kind; }
+    double speed() const { return playbackRate; }
+    bool previewing() const { return audition; }
+    Q_INVOKABLE bool libraryCommand(const QString &action, const QVariantMap &fields);
     bool playing() const { return active; }
     int positionMs() const { return position; }
     int durationMs() const { return duration; }
@@ -49,6 +60,8 @@ class Audio final : public QObject {
     Q_INVOKABLE void seek(int absoluteMs);
     Q_INVOKABLE void setVolume(double value);
   signals:
+    void libraryChanged();
+    void libraryResult(const QVariantMap &result);
     void readyChanged();
     void stateChanged();
     void volumeChanged();
@@ -61,6 +74,7 @@ class Audio final : public QObject {
     void dispatch();
     void readFrames();
     void accept(const QJsonObject &frame);
+    void acceptLibrary(const QJsonObject &frame);
     void fail(const QString &message);
     void shutdown();
 
@@ -68,6 +82,12 @@ class Audio final : public QObject {
     QTimer watchdog;
     QQueue<QJsonObject> queue;
     QByteArray buffer;
+    QVariantMap catalog;
+    QString saved, kind;
+    double playbackRate = 1;
+    bool audition = false;
+    bool recorder = false;
+    int normalTimeout = 0;
     int nextId = 0;
     int pending = 0;
     bool live = false;

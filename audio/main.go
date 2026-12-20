@@ -18,18 +18,20 @@ const (
 )
 
 type request struct {
-	StreamURL  string   `json:"streamUrl,omitempty"`
-	Rewind     *int     `json:"rewindMinutes"`
-	Station    string   `json:"stationId,omitempty"`
-	Generation uint64   `json:"generation,omitempty"`
-	Version    int      `json:"v"`
-	ID         uint64   `json:"id"`
-	Op         string   `json:"op"`
-	Position   *int     `json:"positionMs"`
-	Volume     *float64 `json:"volume"`
+	DVR        *libraryRequest `json:"dvr,omitempty"`
+	StreamURL  string          `json:"streamUrl,omitempty"`
+	Rewind     *int            `json:"rewindMinutes"`
+	Station    string          `json:"stationId,omitempty"`
+	Generation uint64          `json:"generation,omitempty"`
+	Version    int             `json:"v"`
+	ID         uint64          `json:"id"`
+	Op         string          `json:"op"`
+	Position   *int            `json:"positionMs"`
+	Volume     *float64        `json:"volume"`
 }
 
 type reply struct {
+	*dvrFields
 	*LiveFields
 	Version  int       `json:"v"`
 	ID       uint64    `json:"id"`
@@ -169,11 +171,17 @@ func serve(p controller, in io.Reader, out io.Writer) error {
 func main() {
 	silent := flag.Bool("null-output", false, "Use a silent audio output for testing")
 	live := flag.Bool("live", false, "Enable radio streaming")
+	library := flag.String("library", "", "Absolute directory for the live recorder and scheduler")
 	flag.Parse()
 	var p controller
 	var err error
 	if *live {
-		p, err = newRadio(*silent)
+		var r *radio
+		r, err = newRadio(*silent)
+		p = r
+		if err == nil && *library != "" {
+			p = openDVR(r, *library)
+		}
 	} else {
 		p, err = newPlayer(*silent)
 	}

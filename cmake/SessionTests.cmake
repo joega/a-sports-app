@@ -8,6 +8,16 @@ if(BUILD_TESTING)
     target_link_libraries(audio_tests PRIVATE sports_core Qt6::Test)
     add_test(NAME audio_protocol COMMAND audio_tests)
     if(SPORTS_BUILD_AUDIO)
+        find_package(Python3 COMPONENTS Interpreter)
+        if(Python3_Interpreter_FOUND)
+            add_test(NAME recorder_recovery COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/recorder_recovery.py"
+                "${SPORTS_AUDIO_HELPER}" "${CMAKE_CURRENT_SOURCE_DIR}/audio/ballpark.mp3")
+            add_test(NAME dvr_smoke COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/bin/soak-dvr" --helper "${SPORTS_AUDIO_HELPER}" --seconds 8)
+            set_tests_properties(recorder_recovery dvr_smoke PROPERTIES TIMEOUT 60)
+        endif()
+
         add_executable(sample_tests tests/sample.cpp)
         target_link_libraries(sample_tests PRIVATE sports_core Qt6::Test)
         add_dependencies(sample_tests sports_audio)

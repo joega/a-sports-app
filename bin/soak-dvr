@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+"""Offline, real-time DVR check. Run bin/soak-dvr --hours 8 after bin/build.
+
+The default 10-second smoke run stops manually. Whole-minute runs must
+finish on their own. Linux /proc provides helper CPU and resident memory.
+"""
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+import queue
+import signal
+import subprocess
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+ROOT = Path(__file__).resolve().parents[1]
+CLOCK = time.monotonic
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+class Stream(BaseHTTPRequestHandler):
+    # ballpark.mp3 has a 45-byte ID3 tag, then 80 kb/s CBR frames at 32 kHz.
+    # Loop whole frames, leaving the tag out, so each source stays continuous.
+    audio = (ROOT / "audio/ballpark.mp3").read_bytes()[45:]
+    require(len(audio) % 360 == 0 and audio.startswith(b"\xff\xfb\x68"),
+            "updated MP3 fixture needs a new pacing check")
+
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        if self.path not in self.server.opens:
+            self.send_error(404)
+            return
+        self.server.opens[self.path] += 1
+        self.send_response(200)
+        self.send_header("Content-Type", "audio/mpeg")
+        self.end_headers()
+        self.connection.settimeout(3)
+        start = CLOCK()
+        frame = 0 if self.path == "/a" else 500
+        try:
+            while not self.server.stop.is_set():
+                offset = (frame * 360) % len(self.audio)
+                self.wfile.write(self.audio[offset:offset + 360])
+                frame += 1
+                start += .036
+                self.server.stop.wait(max(0, start - CLOCK()))
+        except OSError:
+            pass  # the helper disconnected
+
+
+class Session:
+    def __init__(self, helper, folder):
+        self.seq = 0
+        self.library = {}
+        self.inbox = queue.Queue(maxsize=128)
+        self.child = subprocess.Popen(
+            [helper, "--live", "--library", folder, "--null-output"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+            env={**os.environ, "XDG_CACHE_HOME": folder, "NO_PROXY": "127.0.0.1"},
+            start_new_session=True)
+        threading.Thread(target=self.read, daemon=True).start()
+
+    def read(self):
+        for line in self.child.stdout:
+            self.inbox.put(line)
+        self.inbox.put(None)
+
+    def next(self, deadline):
+        try:
+            line = self.inbox.get(timeout=max(0, min(5, deadline - CLOCK())))
+        except queue.Empty:
+            raise TimeoutError("no timely helper reply") from None
+        require(line, "unexpected helper exit")
+        row = json.loads(line)
+        self.library = row.get("library", self.library)
+        for obj in [row, row.get("result", {}), self.library]:
+            require(not obj.get("error"), obj.get("error"))
+        require(row["ok"], "command failed")
+        return row
+
+    def wait(self, predicate, timeout=10):
+        deadline = CLOCK() + timeout
+        while CLOCK() < deadline:
+            row = self.next(deadline)
+            if predicate(row):
+                return row
+        raise TimeoutError("helper did not reach expected state")
+
+    def command(self, op, **fields):
+        self.seq += 1
+        msg = dict(v=1, id=self.seq, op=op, **fields)
+        self.child.stdin.write(json.dumps(msg) + "\n")
+        self.child.stdin.flush()
+        return self.wait(lambda r: r["id"] == self.seq)
+
+    def dvr(self, action, **fields):
+        return self.command("dvr", dvr=dict(action=action,
+                            revision=self.library["revision"], **fields))
+
+    def close(self):
+        try:
+            self.command("quit")
+            require(self.child.wait(timeout=10) == 0, "helper exit failed")
+        finally:
+            try:
+                self.child.stdin.close()
+            except BrokenPipeError:
+                pass
+            if self.child.poll() is None:
+                self.child.kill()
+                self.child.wait(timeout=5)
+            if os.name == "posix":
+                try:
+                    os.killpg(self.child.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                else:
+                    raise RuntimeError("helper left a process behind")
+
+
+def resources(pid):
+    stat = Path(f"/proc/{pid}/stat")
+    if not stat.exists():
+        return float("nan"), float("nan")
+    fields = stat.read_text().rsplit(")", 1)[1].split()
+    cpu = (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+    return cpu, int(fields[21]) * os.sysconf("SC_PAGE_SIZE") / 2**20
+
+
+def check_pages(path, duration):
+    # The recorder flushes Ogg every 200 ms. Check the entire file, including
+    # sequence, time gaps and final sample trim, without loading it into RAM.
+    previous = seq = 0
+    with path.open("rb") as f:
+        while header := f.read(27):
+            require(len(header) == 27 and header[:4] == b"OggS", "invalid Ogg page")
+            require(int.from_bytes(header[18:22], "little") == seq, "lost Ogg page")
+            size = sum(f.read(header[26]))
+            body = f.read(size)
+            require(len(body) == size, "short Ogg page")
+            if seq == 0:
+                require(body.startswith(b"OpusHead"), "missing Opus header")
+                skip = int.from_bytes(body[10:12], "little")
+            granule = int.from_bytes(header[6:14], "little")
+            require(0 <= granule - previous <= 48000, "recording timeline gap")
+            previous = granule
+            seq += 1
+            if header[5] & 4:
+                require(not f.read(1), "trailing data")
+                require(abs((granule - skip) / 48000 - duration) < .001, "wrong final duration")
+                return
+    raise RuntimeError("no final Ogg page")
+
+
+def exercise(s, server, seconds):
+    base = f"http://127.0.0.1:{server.server_port}"
+    s.command("hello")
+    s.command("tune", stationId="custom-a", generation=1, streamUrl=base+"/a")
+    s.wait(lambda r: r["playing"] and r["positionMs"] > 300)
+    start = CLOCK()
+    initial_cpu, baseline = resources(s.child.pid)
+    peak = baseline
+    s.dvr("record", durationMinutes=math.ceil(seconds/60),
+          schedule=dict(stationId="custom-b", stationName="B",
+                        label="DVR endurance", streamUrl=base+"/b"))
+    require(s.library["activeCount"] == 1, "recording did not start")
+    manual = seconds % 60 != 0
+    stopped = False
+    item, = s.library["recordings"]
+    partial = Path(item["folder"]) / item["filename"]
+    size = 0
+    last_growth = last_playing = start
+    max_gap = next_sample = 0
+    while s.library["activeCount"]:
+        row = s.next(start + seconds + 15)
+        now = CLOCK()
+        elapsed = now - start
+        require(elapsed < seconds + 15, "recording did not finish")
+        require(row["stationId"] == "custom-a" and row["generation"] == 1,
+                "recording changed stations")
+        require(row["state"] not in {"interrupted", "recovering", "error"}, row["state"])
+        max_gap = max(max_gap, now - last_playing)
+        require(max_gap < 2, f"live playback or snapshot gap of {max_gap:.2f}s")
+        if row["playing"]:
+            last_playing = now
+        require(row["durationMs"] - row["positionMs"] < 3000, "live audio fell behind")
+        if elapsed >= next_sample:
+            if elapsed < seconds - 1:
+                written = partial.stat().st_size
+                if written > size:
+                    last_growth, size = now, written
+                require(now - last_growth < 5, "recording stopped growing")
+            cpu, rss = resources(s.child.pid)
+            peak = max(peak, rss)
+            require(math.isnan(rss) or rss < baseline + 128, f"RSS grew by {rss-baseline:.1f} MiB")
+            if int(next_sample) % 60 == 0:
+                print(f"{elapsed:.1f}s RSS={rss:.1f} MiB CPU={cpu-initial_cpu:.2f}s "
+                      f"max live gap={max_gap:.3f}s", flush=True)
+            next_sample = int(elapsed) + 1
+        require(len(s.library["recordings"]) == 1, "duplicate job or unexpected retry")
+        if elapsed >= seconds and manual and not stopped:
+            s.dvr("stopRecord", id=s.library["recordings"][0]["id"])
+            stopped = True
+    item, = s.library["recordings"]
+    expected = ("partial", "stopped by user") if manual else ("complete", "")
+    require((item["status"], item["reason"]) == expected and item["playable"], item)
+    duration = item["durationSeconds"]
+    require(abs(duration - seconds) < 1.5, f"recorded {duration:.3f}s for {seconds}s")
+    require(server.opens == {"/a": 1, "/b": 1}, f"unexpected requests {server.opens}")
+    path = Path(item["folder"]) / item["filename"]
+    require(path.stat().st_size == item["bytes"], "library byte count mismatch")
+    check_pages(path, duration)
+    s.dvr("playSaved", kind="recording", id=item["id"], positionMs=0)
+    s.wait(lambda r: r.get("savedId") == item["id"] and r["positionMs"] >= 300)
+    s.command("seek", positionMs=int(duration * 1000) - 1000)
+    s.wait(lambda r: r.get("savedId") == item["id"] and r["state"] == "paused"
+           and r["positionMs"] == r["durationMs"], timeout=20)
+    print(f"recorded={duration:.3f}s peak RSS={peak:.1f} MiB "
+          f"CPU={cpu-initial_cpu:.2f}s max live gap={max_gap:.3f}s "
+          f"status={item['status']} reopened through EOF", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--helper", type=Path, default=ROOT / "build/a-sports-audio")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--hours", type=float)
+    group.add_argument("--seconds", type=int, default=10)
+    args = parser.parse_args()
+    seconds = args.seconds if args.hours is None else round(args.hours * 3600)
+    if not 4 <= seconds <= 43200:
+        parser.error("choose between four seconds and twelve hours")
+    if os.name == "posix":
+        # Convert termination into normal cleanup for interrupted unattended runs.
+        def terminate(*_):
+            raise SystemExit("soak interrupted")
+        signal.signal(signal.SIGTERM, terminate)
+    with tempfile.TemporaryDirectory(prefix="sports-soak-") as folder, \
+            ThreadingHTTPServer(("127.0.0.1", 0), Stream) as server:
+        server.stop = threading.Event()
+        server.opens = {"/a": 0, "/b": 0}
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        s = Session(args.helper.resolve(), folder)
+        try:
+            exercise(s, server, seconds)
+        finally:
+            server.stop.set()
+            server.shutdown()
+            s.close()
+    print("PASS  helper exited and temporary library removed")
+
+
+if __name__ == "__main__":
+    main()

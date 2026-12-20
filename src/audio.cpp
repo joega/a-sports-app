@@ -24,6 +24,8 @@ QString Audio::bundledPath() {
 
 Audio::Audio(QString program, QStringList arguments, int timeoutMs) {
     live = arguments.contains("--live");
+    normalTimeout = timeoutMs;
+    recorder = live && arguments.contains("--library");
     child.setProgram(program);
     child.setArguments(arguments);
     child.setStandardErrorFile(QProcess::nullDevice());
@@ -52,7 +54,7 @@ void Audio::shutdown() {
     if (child.state() != QProcess::NotRunning) {
         // EOF also closes the Go audio device when Qt exits mid-command.
         child.closeWriteChannel();
-        if (!child.waitForFinished(450)) {
+        if (!child.waitForFinished(recorder ? 15000 : 450)) {
             child.kill();
             child.waitForFinished(1000);
         }
@@ -85,6 +87,11 @@ void Audio::fail(const QString &message) {
     connected = active = false;
     station.clear();
     title.clear();
+    saved.clear();
+    kind.clear();
+    audition = false;
+    catalog.clear();
+    emit libraryChanged();
     streamError.clear();
     transport = "idle";
     position = duration = 0;
@@ -101,6 +108,17 @@ bool Audio::validStreamUrl(const QString &url) {
            (parsed.scheme() == "http" || parsed.scheme() == "https") &&
            !parsed.host().isEmpty() && !parsed.authority().contains('@') &&
            !parsed.hasFragment() && parsed.port(1) > 0;
+}
+
+bool Audio::libraryCommand(const QString &action, const QVariantMap &fields) {
+    if (!connected || !recorder || action.isEmpty() || queue.size() >= maxCommands)
+        return false;
+    auto body = QJsonObject::fromVariantMap(fields);
+    body.insert("action", action);
+    if (QJsonDocument(body).toJson(QJsonDocument::Compact).size() > maxFrame - 256)
+        return false;
+    enqueue({{"op", "dvr"}, {"dvr", body}});
+    return connected;
 }
 
 void Audio::setRewindMinutes(int value) {
@@ -175,12 +193,18 @@ void Audio::dispatch() {
     const auto bytes = QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n';
     if (child.write(bytes) != bytes.size())
         return fail(tr("Cannot send an audio command."));
-    watchdog.start();
+    // Opening a large index or checking a relocated recording can take
+    // longer than a transport acknowledgement, especially on slow storage.
+    watchdog.start(recorder && (request["op"] == "dvr" || request["op"] == "hello")
+                       ? 60000 : normalTimeout);
 }
 
 void Audio::readFrames() {
+    // Recorder indexes are independently bounded on disk. Only an opted-in
+    // library process may send a full snapshot instead of a small audio frame.
+    const int limit = recorder ? 32 * 1024 * 1024 : maxFrame;
     while (failure.isEmpty() && child.bytesAvailable() > 0) {
-        const auto piece = child.readLine(maxFrame + 1 - buffer.size());
+        const auto piece = child.readLine(limit + 1 - buffer.size());
         if (piece.isEmpty())
             return;
         buffer.append(piece);
@@ -188,10 +212,21 @@ void Audio::readFrames() {
             const auto message = QJsonDocument::fromJson(buffer).object();
             buffer.clear();
             accept(message);
-        } else if (buffer.size() >= maxFrame) {
+        } else if (buffer.size() >= limit) {
             fail(tr("Oversized audio message."));
         }
     }
+}
+
+void Audio::acceptLibrary(const QJsonObject &frame) {
+    if (!recorder)
+        return;
+    if (frame["library"].isObject()) {
+        catalog = frame["library"].toObject().toVariantMap();
+        emit libraryChanged();
+    }
+    if (frame["result"].isObject())
+        emit libraryResult(frame["result"].toObject().toVariantMap());
 }
 
 void Audio::accept(const QJsonObject &frame) {
@@ -204,6 +239,8 @@ void Audio::accept(const QJsonObject &frame) {
         if (received < 0 || received > issuedGeneration || (id && received != issuedGeneration))
             return fail(tr("Invalid audio generation."));
         if (received < generation) {
+            // Tuning supersedes audio progress, never a completed recording edit.
+            acceptLibrary(frame);
             // A superseded command still owns its reply slot. Progress events
             // can never release that slot or refresh its deadline.
             if (id) {
@@ -234,8 +271,15 @@ void Audio::accept(const QJsonObject &frame) {
         if (title.size() > 512 || (minutes != 0 && minutes != 5 && minutes != 15 && minutes != 30))
             return fail(tr("Invalid radio settings."));
         const bool sound = frame["playing"].toBool();
+        saved = frame["savedId"].toString();
+        kind = frame["savedType"].toString();
+        playbackRate = frame["speed"].toDouble(1);
+        audition = frame["previewing"].toBool();
+        if (!saved.isEmpty() && (!recorder || !station.isEmpty() ||
+            (kind != "recording" && kind != "clip") || playbackRate < 0.75 || playbackRate > 2))
+            return fail(tr("Invalid library playback state."));
         if (!states.contains(transport) ||
-            (transport != "idle" && (station.isEmpty() || station != requestedStation)) ||
+            (saved.isEmpty() && transport != "idle" && (station.isEmpty() || station != requestedStation)) ||
             (transport == "playing" && !sound) ||
             (sound && (transport == "paused" || transport == "idle" || transport == "error")))
             return fail(tr("Invalid radio state."));
@@ -261,13 +305,14 @@ void Audio::accept(const QJsonObject &frame) {
     }
     if (oldError != streamError)
         emit errorChanged();
+    acceptLibrary(frame);
     if (first)
         emit readyChanged();
     emit stateChanged();
     // Unsolicited progress must never extend a pending command deadline.
     if (!pending) {
         if (active || (live && transport != "idle" && transport != "error"))
-            watchdog.start();
+            watchdog.start(normalTimeout);
         else
             watchdog.stop();
     }

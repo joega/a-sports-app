@@ -129,6 +129,11 @@ int main(int argc, char **argv) {
         QStringList arguments;
         if (live)
             arguments << "--live";
+        if (live && profile) {
+            const auto base = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+            if (!base.isEmpty())
+                arguments << "--library" << base + "/dvr";
+        }
         if (options.isSet("null-output"))
             arguments << "--null-output";
         audio = std::make_unique<Audio>(Audio::bundledPath(), arguments);

@@ -115,6 +115,8 @@ The four original demo captures still match the references pixel for pixel on Qt
 
 ## 5 · Bring back the DVR
 
+**In progress** · `9b75512` adapts Yakker’s scheduler, storage checks, single-writer index and recovery logic. Manager tests passed with Go’s race detector on Linux. Windows and macOS manager test binaries cross-compiled. `f2c9470` brings over the native recorder, pitch-preserving saved playback and frozen cuts, with a pinned libopusenc build. Focused tests include a synthetic twelve-hour seek, interrupted files and reopening exports. The helper uses a dedicated app library and never opens a Yakker index.
+
 - [ ] Port Yakker's recorder and library with its recovery and storage tests. Start with manual record, stop, saved playback, resume, speed, bookmarks and interrupted parts. Allow listening to station A while recording B without disturbing A's rewind history.
 - [ ] Add one-time and weekly schedules, time zones, padding, conflicts, space limits, missed-run explanations and recovery. From a matchup, prefill the station, title and time. Confirm the end time, overtime padding and any changed start before saving. Explain when the computer must stay awake.
 - [ ] Restore clipping from live history and saved audio, range preview, Opus export, rename, reveal and reconnect moved files. Distinguish removing an entry from deleting audio.
