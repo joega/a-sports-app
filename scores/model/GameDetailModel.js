@@ -1,4 +1,5 @@
 .import "TeamModel.js" as TeamModel
+.import "GameModel.js" as GameModel
 
 var MAX_DETAILS = 256;
 var MAX_OUTCOME_SCORE = 9999;
@@ -69,10 +70,26 @@ function normalizeTeam(team) {
   };
 }
 
+// Recheck cached and fixture URLs at the browser boundary. Only the same
+// HTTPS hosts admitted for scoreboard games can appear in Details.
+function providerUrl(value) {
+  if (typeof value !== "string" || value.length > MAX_LINK_URL_LENGTH
+      || /[\s\\\x00-\x1f\x7f]/.test(value)) return null;
+  return GameModel.safeGameUrl(value);
+}
+
+function providerLinks(game) {
+  var links = normalizeDetailLinks(game);
+  var url = providerUrl(game && game.link);
+  if (!url) return links;
+  var provider = /^https:\/\/(?:www\.)?([^.]+)/i.exec(url)[1].toUpperCase();
+  return [{key: "source", label: provider + " game", url: url}].concat(
+    links.filter(function(link) { return link.url !== url; }));
+}
+
 function normalizeSource(source, game) {
   var input = isRecord(source) ? source : {};
-  var url = cleanString(input.url) || (game ? cleanString(game.link) : null);
-  if (url && !/^https:\/\//i.test(url)) url = null;
+  var url = providerUrl(input.url) || providerUrl(game && game.link);
   return {
     provider: cleanString(input.provider),
     label: cleanString(input.label),
@@ -214,11 +231,11 @@ function normalizeDetailLinks(game) {
   for (var i = 0; i < input.length && entries.length < MAX_DETAIL_LINKS; i++) {
     var entry = input[i];
     if (!isRecord(entry)) continue;
+    if (typeof entry.key !== "string" || !Object.prototype.hasOwnProperty.call(LINK_LABELS, entry.key)
+        || seenKeys[entry.key]) continue;
     var label = LINK_LABELS[entry.key];
-    if (!label || seenKeys[entry.key]) continue;
-    var url = cleanString(entry.url);
-    if (!url || url.length > MAX_LINK_URL_LENGTH) continue;
-    if (!/^https:\/\//i.test(url) || /\s/.test(url)) continue;
+    var url = providerUrl(entry.url);
+    if (!url) continue;
     seenKeys[entry.key] = true;
     entries.push({key: entry.key, label: label, url: url});
   }
