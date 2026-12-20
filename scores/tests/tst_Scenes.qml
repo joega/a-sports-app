@@ -109,6 +109,11 @@ TestCase {
             ["NFL", "Gillette Stadium, Foxboro, Massachusetts", "boston"],
             ["NFL", "MetLife Stadium · East Rutherford, NJ", "manhattan"],
             ["ENG.1", "Emirates Stadium, London, England", "london"],
+            ["ENG.1", "Gtech Community Stadium, Brentford, England", "london"],
+            ["ENG.1", "Gtech Community Stadium, London", "london"],
+            ["ENG.1", "Gtech Community Stadium, Tottenham", "soccer"],
+            ["ENG.1", "Tottenham Hotspur Stadium · Tottenham, London", "london"],
+            ["ENG.1", "Wembley Stadium, Wembley, England", "london"],
             ["ENG.1", "Stamford Bridge", "london"],
             ["USA.1", "BMO Stadium", "los-angeles"],
             ["USA.1", "Dignity Health Sports Park · Carson, CA", "los-angeles"],
@@ -118,6 +123,8 @@ TestCase {
             ["MLB", "UNIQLO Field at Dodger Stadium", "los-angeles"],
             ["NBA", "Intuit Dome", "los-angeles"],
             ["NHL", "Crypto.com Arena", "los-angeles"],
+            ["MLB", "Angel Stadium · Anaheim, CA", "los-angeles"],
+            ["NHL", "Honda Center", "los-angeles"],
             ["NHL", "TD Garden", "boston"],
             ["COLLEGE-FOOTBALL", "Rose Bowl · Pasadena, CA", "los-angeles"],
             ["MENS-COLLEGE-BASKETBALL", "Madison Square Garden", "manhattan"],
@@ -138,6 +145,8 @@ TestCase {
     }
 
     function test_addressContext() {
+        compare(Scenes.resolve({id: "2", league: "NFL", venueCity: "Pasadena", venueCountry: "US"},
+                               boston, 0, false), "football")
         const game = {id: "1", league: "NFL", venueCity: "Inglewood", venueState: "CA", venueCountry: "USA"}
         compare(Scenes.resolve(game, boston, 0, false), "los-angeles")
         compare(Scenes.resolve({id: "1", league: "NFL"}, chicago, 0, true), "los-angeles")

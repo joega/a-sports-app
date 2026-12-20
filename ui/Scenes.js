@@ -29,14 +29,23 @@ const markets = [boston, chicago, ny, la, london]
 function suburb(market, cities, states = market.states) {
     return {scene: market.scene, countries: market.countries, states, cities}
 }
-const bronx = suburb(ny, ["bronx", "the bronx"])
-const queens = suburb(ny, ["flushing", "queens", "flushing queens"])
+function district(market, cities) {
+    return Object.assign(suburb(market, cities), {parent: market})
+}
+const bronx = district(ny, ["bronx", "the bronx"])
+const queens = district(ny, ["flushing", "queens", "flushing queens"])
 const meadowlands = suburb(ny, ["east rutherford"], ["nj", "new jersey"])
 const foxborough = suburb(boston, ["foxborough", "foxboro"])
 const inglewood = suburb(la, ["inglewood"])
 const pasadena = suburb(la, ["pasadena"])
 const carson = suburb(la, ["carson"])
-const sites = markets.concat([bronx, queens, meadowlands, foxborough, inglewood, pasadena, carson])
+const anaheim = suburb(la, ["anaheim"])
+// Football feeds can give the district or simply London for the same ground.
+const brentford = district(london, ["brentford", "brentford london"])
+const tottenham = district(london, ["tottenham", "tottenham london"])
+const wembley = district(london, ["wembley", "wembley london"])
+const sites = markets.concat([bronx, queens, meadowlands, foxborough, inglewood, pasadena, carson,
+    anaheim, brentford, tottenham, wembley])
 
 // Exact names are also usable when the provider omits its address. A named
 // venue constrains all supplied location fields and any known provider ID.
@@ -59,8 +68,12 @@ const venues = [
         "banc of california stadium", "los angeles memorial coliseum", "la memorial coliseum"]},
     {site: pasadena, names: ["rose bowl", "rose bowl stadium"]},
     {site: carson, names: ["dignity health sports park"]},
+    {site: anaheim, names: ["angel stadium", "angel stadium of anaheim", "honda center"]},
+    {site: brentford, names: ["gtech community stadium", "brentford community stadium"]},
+    {site: tottenham, names: ["tottenham hotspur stadium"]},
+    {site: wembley, names: ["wembley stadium"]},
     {site: london, names: ["emirates stadium", "arsenal stadium", "stamford bridge", "london stadium",
-        "tottenham hotspur stadium", "craven cottage", "selhurst park", "wembley stadium"]}
+        "craven cottage", "selhurst park"]}
 ]
 
 function key(value) {
@@ -111,10 +124,13 @@ function venueScene(game, league) {
     const site = candidates.find(s => {
         if ((country && !s.countries.includes(country)) || (state && !s.states.includes(state)))
             return false
-        // Providers may use NYC instead of the specific borough.
+        // A borough and its parent city are both valid for a named venue.
+        // For an unknown US suburb, country alone cannot distinguish e.g.
+        // Pasadena, California from Pasadena, Texas.
         function matches(value) {
-            return matchesCity(s, value, !!(venue || state || country))
-                || (venue && (s === bronx || s === queens) && matchesCity(ny, value, true))
+            const qualified = !!(venue || state || (country && (markets.includes(s) || s.parent)))
+            return matchesCity(s, value, qualified)
+                || (venue && s.parent && matchesCity(s.parent, value, true))
         }
         return (!city || matches(city)) && (!location || matches(location))
     })
