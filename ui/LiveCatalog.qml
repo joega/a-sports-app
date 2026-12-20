@@ -186,13 +186,13 @@ QtObject {
     function row(g) {
         const start = Date.parse(g.startTime) || 0;
         const live = ["live", "intermission"].includes(g.status);
-        const final = g.status === "final";
+        const finished = g.status === "final";
         const detail = g.status === "scheduled" ? (start ? Qt.formatTime(new Date(start), "h:mm AP") : "Time TBD") : live ? [g.periodLabel || g.statusDetail, g.clock].filter(Boolean).join("  ") || "Live" : ({
                 postponed: "Postponed",
                 canceled: "Canceled",
-                final: "Final"
+                "final": "Final"
             })[g.status] || g.statusDetail || "Pending";
-        const score = (live || final) && Number.isFinite(g.awayScore) && Number.isFinite(g.homeScore) ? g.awayScore + " – " + g.homeScore : "";
+        const score = (live || finished) && Number.isFinite(g.awayScore) && Number.isFinite(g.homeScore) ? g.awayScore + " – " + g.homeScore : "";
         const stale = health(g.league).state !== "fresh";
         const a = g.awayTeam.id, b = g.homeTeam.id;
         return {
@@ -202,7 +202,7 @@ QtObject {
             start,
             league: g.league.toUpperCase(),
             live,
-            final,
+            finished,
             stale,
             score,
             detail,
@@ -226,7 +226,7 @@ QtObject {
         return idx >= 0 ? idx : watches[g.id] ? favoriteTeams.length : favoriteTeams.length + 1;
     }
     function priority(g) {
-        return g.live ? 0 : g.status === "scheduled" ? 1 : g.final ? 2 : 3;
+        return g.live ? 0 : g.status === "scheduled" ? 1 : g.finished ? 2 : 3;
     }
     readonly property var following: allGames.filter(id => {
         const g = games[id];
