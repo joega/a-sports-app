@@ -9,6 +9,7 @@ ApplicationWindow {
     property var audioService: null
     property var desktopService: null
     property var profile: null
+    property var migration: null
     property var stationStore: null
     property string editingStation: ""
     property bool liveMode: false
@@ -117,7 +118,7 @@ ApplicationWindow {
         if (!quitting && daily.background && daily.available) {
             event.accepted = false;
             hide();
-        } else if (liveMode && !quitting && dvr.working) {
+        } else if (liveMode && !quitting && (dvr.working || migration?.busy)) {
             event.accepted = false;
             quitApp();
         } else if (liveMode && desktopService && !quitting) {
@@ -133,7 +134,17 @@ ApplicationWindow {
         raise();
         requestActivate();
     }
+    function switchImport(action, token) {
+        if (dvr.working || session.player.canStop || !migration?.requestSwitch(action, token))
+            return;
+        quitApp(true);
+    }
     function quitApp(force = false) {
+        if (migration?.busy) {
+            restoreMain();
+            notify("Wait for the import to finish before quitting.");
+            return;
+        }
         if (!force && dvr.working) {
             if (!visible || visibility === Window.Minimized)
                 restoreMain();
@@ -356,7 +367,7 @@ ApplicationWindow {
         Loader {
             anchors.fill: parent
             active: app.overlay !== ""
-            source: ({"Record": "RecordDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",
+            source: ({"Import": "ImportDialog.qml", "Record": "RecordDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",
                       "LibraryEdit": "LibraryEdit.qml", "Clip": "ClipDialog.qml", "Following": "Preferences.qml", "Details": "GameDetails.qml",
                       "Schedule": "TeamSchedule.qml", "Calendar": "SportsCalendar.qml",
                       "Daily": "DailySettings.qml", "Station": "StationEditor.qml", "Playback": "PlaybackOptions.qml"})[app.overlay] || "Overlay.qml"

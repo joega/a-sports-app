@@ -2,6 +2,8 @@
 #include "audio.h"
 #include "backend.h"
 #include "profile.h"
+#include "migration.h"
+#include "importservice.h"
 #include "stations.h"
 #include <QQuickStyle>
 #include <QtQuickTest/quicktest.h>
@@ -478,6 +480,82 @@ class LiveAudioTests : public QObject {
 
   private slots:
     void initTestCase() { QQuickStyle::setStyle("Basic"); }
+    void importWorkflow() {
+        warnings.clear();
+        QTemporaryDir workspace;
+        QVERIFY(workspace.isValid());
+        const auto write = [&](const QString &path, const QByteArray &bytes) {
+            QFile file(workspace.filePath(path));
+            QVERIFY(QDir().mkpath(QFileInfo(file).absolutePath()));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            QCOMPARE(file.write(bytes), bytes.size());
+        };
+        write(
+            "legacy/sportray-desktop/profile.json",
+            R"({"schemaVersion":1,"favoriteTeamIds":["nhl:6","nba:2"],"alertsEnabled":true,"enabledLeagues":["nhl","nba"]})");
+        write(
+            "legacy/sportray-widget/sportray.json",
+            R"({"schemaVersion":3,"favoriteTeamIds":["nhl:6","nba:2","mlb:2","nfl:17","usa.1:189","eng.1:382"],"enabledLeagues":["nhl","nba","mlb","nfl","usa.1","eng.1"],"notifications":{"gameFinal":true},"hideBettingOdds":true})");
+        write("legacy/yakker-desktop/desktop.json",
+              R"({"Listening":{"Station":"wbz-fm","Volume":65},"Buffer":15})");
+        write("legacy/yakker-widget/stations.json", "[]");
+        const auto paths = Migration::Paths::discover(workspace.path());
+        auto profile = std::make_unique<Profile>(paths.profile({}));
+        QVERIFY(profile->save({{"motion", false}}));
+        Audio audio(qEnvironmentVariable("SPORTS_TEST_HELPER"), {"--live", "--null-output"});
+        audio.retry();
+        QTRY_VERIFY(audio.ready());
+        ImportService migration(workspace.path(), qEnvironmentVariable("SPORTS_TEST_APP"));
+        {
+            QQmlApplicationEngine engine;
+            connect(&engine, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
+                for (const auto &e : errors)
+                    warnings << e.toString();
+            });
+            loadPrototype(engine, "library",
+                          {{"liveMode", true},
+                           {"scorePolling", false},
+                           {"audioService", QVariant::fromValue(&audio)},
+                           {"profile", QVariant::fromValue(profile.get())},
+                           {"migration", QVariant::fromValue(&migration)}});
+            QVERIFY(!engine.rootObjects().isEmpty());
+            window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+            window->resize(1120, 896);
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            click("settings");
+            click("importData");
+            QTRY_VERIFY(!migration.busy());
+            QVERIFY2(migration.report()["ready"].toBool(), qPrintable(migration.error()));
+            click("import-sports-widget");
+            QTRY_VERIFY(!migration.busy());
+            QCOMPARE(migration.report()["teams"].toInt(), 6);
+            capture("import");
+            click("importStage");
+            QTRY_VERIFY_WITH_TIMEOUT(!migration.busy(), 15000);
+            QVERIFY2(migration.report()["staged"].toBool(), qPrintable(migration.error()));
+            click("importActivate");
+            QVERIFY(item("importConfirm"));
+            click("importCancel");
+            QVERIFY(migration.pendingAction().isEmpty());
+            click("closeSports");
+            QVERIFY(profile->settings().value("favoriteTeams").toStringList().isEmpty());
+            const auto id = migration.report()["token"].toString();
+            QVERIFY(Migration::run(paths, "activate", {}, {}, id).contains("error"));
+            QVERIFY(migration.requestSwitch("activate", id));
+            QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        }
+        profile.reset();
+        const auto id = migration.pendingToken();
+        QCOMPARE(Migration::run(paths, migration.pendingAction(), {}, {}, id)["active"].toString(), id);
+        QString error;
+        QCOMPARE(Migration::active(paths, error), id);
+        Profile copy(paths.profile(id));
+        QVERIFY(copy.isOpen());
+        QCOMPARE(copy.settings()["favoriteTeams"].toStringList().size(), 6);
+        QCOMPARE(copy.settings()["stationId"].toString(), "wbz-fm");
+        QVERIFY(!copy.settings()["alerts"].toBool());
+    }
+
     // Explicit manual check only. CI exercises the same controls on loopback.
     void publicStations() {
         if (qEnvironmentVariable("SPORTS_CHECK_STATIONS") != "1")

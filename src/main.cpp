@@ -1,5 +1,6 @@
 #include "audio.h"
 #include "migration.h"
+#include "importservice.h"
 #include "backend.h"
 #include "profile.h"
 #include "desktop.h"
@@ -9,6 +10,7 @@
 #include <QFontMetrics>
 #include <QIcon>
 #include <QImageReader>
+#include <QMessageBox>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QStandardPaths>
@@ -68,13 +70,7 @@ void exerciseAudio(Audio &audio) {
 }
 } // namespace
 
-int main(int argc, char **argv) {
-    if (argc>1 && QByteArray(argv[1]) == "--migration") {
-        QCoreApplication command(argc,argv);
-        command.setApplicationName("a-sports-app");
-        return Migration::command(command.arguments());
-    }
-    QApplication app(argc, argv);
+static int runWindow(QApplication &app, ImportService &migration) {
     app.setApplicationName("a-sports-app");
     app.setApplicationDisplayName("A Sports App");
     app.setDesktopFileName("a-sports-app");
@@ -106,7 +102,9 @@ int main(int argc, char **argv) {
              .contains(view))
         return report("Unknown view.", 2);
 
-    std::unique_ptr<Profile> profile;
+    const auto paths = Migration::Paths::discover();
+    QString selected;
+    std::unique_ptr<Profile> original, profile;
     std::unique_ptr<Desktop> desktop;
     std::unique_ptr<Audio> audio;
     QVariantMap properties;
@@ -126,8 +124,21 @@ int main(int argc, char **argv) {
                 return report(profile->error());
             }
             if (live) {
+                // The original lock and activation socket remain stable across
+                // switches. Only the selected profile owns settings and a DVR.
+                QString problem;
+                selected = Migration::active(paths, problem);
+                if (!problem.isEmpty())
+                    return report(problem);
+                if (!selected.isEmpty()) {
+                    original = std::move(profile);
+                    profile = std::make_unique<Profile>(paths.profile(selected));
+                    if (!profile->isOpen())
+                        return report(profile->error());
+                }
+                properties.insert("migration", QVariant::fromValue(&migration));
                 desktop = std::make_unique<Desktop>();
-                desktop->listenForActivation(profile->directory());
+                desktop->listenForActivation(path);
                 properties.insert("desktopService", QVariant::fromValue(desktop.get()));
             }
             properties.insert("profile", QVariant::fromValue(profile.get()));
@@ -138,7 +149,7 @@ int main(int argc, char **argv) {
         if (live && profile) {
             const auto base = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
             if (!base.isEmpty())
-                arguments << "--library" << base + "/dvr";
+                arguments << "--library" << paths.dvr(selected);
         }
         if (options.isSet("null-output"))
             arguments << "--null-output";
@@ -186,4 +197,25 @@ int main(int argc, char **argv) {
     }
     const int result = app.exec();
     return qmlFailed ? report("QML warnings during diagnostic run.", 3) : result;
+}
+
+int main(int argc, char **argv) {
+    if (argc > 1 && QByteArray(argv[1]) == "--migration") {
+        QCoreApplication command(argc, argv);
+        command.setApplicationName("a-sports-app");
+        return Migration::command(command.arguments());
+    }
+    QApplication app(argc, argv);
+    ImportService migration;
+    int result = runWindow(app, migration);
+    if (result != 0 || migration.pendingAction().isEmpty())
+        return result;
+    // QML, the live helper and both profile locks have been released.
+    const auto reply = Migration::run(Migration::Paths::discover(), migration.pendingAction(),
+                                      {}, {}, migration.pendingToken());
+    if (reply.contains("error"))
+        QMessageBox::warning(nullptr, "Profile unchanged", reply["error"].toString());
+    if (!QProcess::startDetached(QCoreApplication::applicationFilePath(), {"--mode", "live"}))
+        return report("Please reopen A Sports App to load your selected profile.");
+    return 0;
 }

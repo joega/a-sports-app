@@ -134,6 +134,15 @@ Rectangle {
                 text: "Desktop and alerts  ›"
                 onClicked: app.overlay = "Daily"
             }
+            ActionKey {
+                visible: app.liveMode && !!app.migration && app.overlay === "Settings"
+                objectName: "importData"
+                width: body.width
+                height: 60
+                framed: true
+                text: "Import from Sportray and Yakker  ›"
+                onClicked: app.overlay = "Import"
+            }
             LabelText {
                 visible: !overlayLayer.pairing
                 text: app.liveMode ? "Live scores  ·  Radio" : app.sampleMode ? "Local audio  ·  Scores and stations are examples." : "Offline preview  ·  Scores and audio are simulated."
