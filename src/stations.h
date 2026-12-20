@@ -1,0 +1,27 @@
+#pragma once
+#include <QObject>
+#include <QVariantList>
+
+// Keep custom URLs out of the preferences and logs. The live profile's lock
+// covers this sidecar too. Captures have no access to either file.
+class Stations final : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QVariantList entries READ entries NOTIFY changed)
+    Q_PROPERTY(QString error READ error NOTIFY errorChanged)
+  public:
+    explicit Stations(const QString &directory, QObject *parent = nullptr);
+    QVariantList entries() const { return catalog; }
+    QString error() const { return problem; }
+    Q_INVOKABLE QString store(const QString &id, QString name, QString city, QString url);
+    Q_INVOKABLE bool remove(const QString &id);
+    Q_INVOKABLE QString url(const QString &id) const;
+  signals:
+    void changed();
+    void errorChanged();
+  private:
+    bool fail(const QString &reason);
+    bool write(const QVariantList &next);
+    QString path, problem;
+    QVariantList catalog, custom;
+    bool writable = false;
+};

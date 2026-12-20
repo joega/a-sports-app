@@ -1,9 +1,46 @@
 #include "profile.h"
+#include "stations.h"
 #include <QtTest>
 
 class ProfileTests : public QObject {
     Q_OBJECT
   private slots:
+    void customStations() {
+        QTemporaryDir dir;
+        Stations stations(dir.path());
+        QCOMPARE(stations.entries().size(), 37);
+        QSet<QString> ids;
+        for (const auto &entry : stations.entries()) {
+            const auto row = entry.toMap();
+            ids.insert(row.value("id").toString());
+            QVERIFY(!row.contains("streamUrl"));
+            QVERIFY(QFile::exists(":/assets/stations/" + QFileInfo(row.value("artwork").toString()).fileName()));
+        }
+        QCOMPARE(ids.size(), 37);
+        const auto address = QStringLiteral("https://radio.example/live?channel=1");
+        for (const auto &bad : {"file:///tmp/test", "ftp://example.org", "http://a:b@example.org/",
+                                "http://localhost/#foo", "https://", "not a URL"})
+            QVERIFY(stations.store({}, "Name", {}, bad).isEmpty());
+        const auto id = stations.store({}, "My station", "Home", address);
+        QVERIFY(!id.isEmpty());
+        QCOMPARE(stations.entries().size(), 38);
+        QVERIFY(!stations.entries().last().toMap().contains("url"));
+        Stations reopened(dir.path());
+        QCOMPARE(reopened.url(id), address);
+        QCOMPARE(reopened.store(id, "Edited", {}, address), id);
+        QVERIFY(!reopened.remove("weei-fm"));
+        QVERIFY(reopened.remove(id));
+        QCOMPARE(Stations(dir.path()).entries().size(), 37);
+        QFile corrupt(dir.filePath("stations.json"));
+        QVERIFY(corrupt.open(QIODevice::WriteOnly));
+        corrupt.write("broken");
+        corrupt.close();
+        Stations safe(dir.path());
+        QVERIFY(!safe.error().isEmpty());
+        QVERIFY(safe.store({}, "Test", {}, address).isEmpty());
+        QVERIFY(corrupt.open(QIODevice::ReadOnly));
+        QCOMPARE(corrupt.readAll(), "broken");
+    }
     void dailyPreferences() {
         QTemporaryDir dir;
         Profile p(dir.path());

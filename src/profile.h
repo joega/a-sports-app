@@ -1,5 +1,6 @@
 #pragma once
 #include <QLockFile>
+#include <QFileInfo>
 #include <QObject>
 #include <QVariantMap>
 
@@ -11,6 +12,7 @@ class Profile final : public QObject {
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
   public:
     explicit Profile(const QString &directory);
+    QString directory() const { return opened ? QFileInfo(path).absolutePath() : QString(); }
     bool isOpen() const { return opened; }
     QString error() const { return errorText; }
     QVariantMap settings() const { return preferences; }

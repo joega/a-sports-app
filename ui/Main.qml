@@ -8,6 +8,7 @@ ApplicationWindow {
     required property string initialView
     property var audioService: null
     property var profile: null
+    property var stationStore: null
     property bool liveMode: false
     property bool demoCapture: false
     property bool scorePolling: true

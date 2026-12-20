@@ -1,4 +1,6 @@
 #include "backend.h"
+#include "profile.h"
+#include "stations.h"
 #include "HttpTransport.h"
 #include <QPainter>
 #include <QPainterPath>
@@ -84,6 +86,11 @@ void loadPrototype(QQmlApplicationEngine &engine, QString view, QVariantMap prop
         // Downsample once. Smooth upsampling softens the scene behind each card.
         frosted[name] = photo.scaled(76, 61, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
                             .scaled(380, 305, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    }
+    if (properties.value("liveMode").toBool()) {
+        auto *profile = properties.value("profile").value<Profile *>();
+        auto *stations = new Stations(profile ? profile->directory() : QString(), &engine);
+        properties.insert("stationStore", QVariant::fromValue(stations));
     }
     properties.insert("initialView", view);
     engine.setInitialProperties(properties);
