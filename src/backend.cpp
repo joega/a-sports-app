@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "HttpTransport.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <QQuickImageProvider>
@@ -75,6 +76,7 @@ void Frost::paint(QPainter *p) {
 }
 
 void loadPrototype(QQmlApplicationEngine &engine, QString view, QVariantMap properties) {
+    registerScoreTransport();
     qmlRegisterType<Frost>("Sports", 1, 0, "Frost");
     engine.addImageProvider("badges", new Badges);
     for (const QString &name : {QString("fenway"), QString("boston"), QString("arena")}) {
