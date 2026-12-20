@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import "../scores/model/GameDetailModel.js" as Details
+import "../scores/model/RecentForm.js" as Form
 
 SportsDialog {
     id: detail
@@ -11,6 +12,18 @@ SportsDialog {
     readonly property bool protectedScore: !game.id || !!game.masked
     readonly property var snapshot: protectedScore ? null : catalog.source.games.find(g => g.id === gameId)
     readonly property var links: Details.providerLinks(snapshot)
+    // A game reveal does not reveal the results of other protected games.
+    readonly property bool showHistory: snapshot?.status === "scheduled"
+        && ["nhl", "nba"].includes(snapshot.league) && !app.session.radio.standingsHidden(snapshot.league)
+    readonly property var records: showHistory ? Details.pregameSeasonRecords(snapshot,
+        snapshot.league === "nba" ? catalog.source.standings.table("nba") : null) : null
+    readonly property var recent: {
+        if (!showHistory)
+            return [];
+        const schedule = catalog.source.schedule;
+        return teams.map(id => Form.project(snapshot, schedule.teamWindow(id),
+            catalog.source.nowMs, schedule.freshMs));
+    }
     readonly property var teams: [game.a, game.b]
     readonly property bool showOdds: app.profile?.settings.showOdds ?? false
     function code(side) {
@@ -185,6 +198,29 @@ SportsDialog {
                                 }
                             }
                         }
+                    }
+                    LabelText {
+                        objectName: "detailSeasonRecords"
+                        visible: !!detail.records
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        px: 21
+                        text: detail.records ? [detail.code("away") + "  " + detail.records.away,
+                            qsTr("Season record"), detail.code("home") + "  " + detail.records.home].join("     ·     ") : ""
+                        Accessible.description: detail.records?.updatedAt ? qsTr("Standings updated %1")
+                            .arg(Qt.formatDateTime(new Date(detail.records.updatedAt), "MMM d h:mm AP")) : ""
+                    }
+                    LabelText {
+                        objectName: "detailRecentForm"
+                        visible: detail.recent.some(Boolean)
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        px: 21
+                        wrapMode: Text.Wrap
+                        text: visible ? qsTr("Last five, newest first") + "     ·     " +
+                            detail.recent.map((results, index) => results ?
+                                detail.code(index ? "home" : "away") + "   " + results.join("  ") : "")
+                                .filter(Boolean).join("     ·     ") : ""
                     }
                     LabelText {
                         objectName: "oddsLine"
