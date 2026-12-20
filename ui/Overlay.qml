@@ -105,7 +105,7 @@ Rectangle {
                         width: 134
                         height: 88
                         anchors.verticalCenter: parent.verticalCenter
-                        source: "../assets/scenes/" + ["fenway", "arena", "boston"][index] + ".png"
+                        source: visible ? "../assets/scenes/" + ["fenway", "arena", "boston"][index] : ""
                         fillMode: Image.PreserveAspectCrop
                         clip: true
                     }

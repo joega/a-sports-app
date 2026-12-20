@@ -20,7 +20,7 @@ QImage ScenePhotos::requestImage(const QString &id, QSize *size, const QSize &) 
     static const QRegularExpression valid(QStringLiteral("^[a-z0-9-]+$"));
     QImage photo;
     if (valid.match(id).hasMatch())
-        photo.load(":/assets/scenes/" + id + ".png");
+        photo.load(":/assets/scenes/" + id);
     if (photo.isNull()) {
         // A one-pixel result lets QML try a fallback without an Image warning.
         photo = QImage(1, 1, QImage::Format_ARGB32_Premultiplied);
@@ -70,7 +70,7 @@ class Badges : public QQuickImageProvider {
         const auto id = markName(key);
         const auto path = QStringLiteral(":/assets/teams/") + id;
         const bool vector = id == "bos" || id == "nyy";
-        const auto raster = vector || id.isEmpty() ? QImage() : QImage(path + ".png");
+        const auto raster = vector || id.isEmpty() ? QImage() : QImage(path);
         if (!vector && raster.isNull()) {
             // Sportray uses a transparent pixel for expected cache misses.
             // Preserve its native size so QML can show the abbreviation.

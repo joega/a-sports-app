@@ -242,7 +242,8 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 - [x] **Skyline batch 5** · Columbus, Cleveland and Dublin complete all 37 bundled stations in 19 markets. `58bee7a` checks the Qt Radio and Library test cases against the station directory. `a43b25b` matches venues and distinguishes Dublin, Ireland from Dublin, Ohio. The second Columbus view keeps LeVeque Tower clear of the Blue Jackets logo.
 - [x] **Batch 5 · Linux verification** · `33abded` adds [Radio](docs/artwork/batch5-radio.jpg), [Following](docs/artwork/batch5-games.jpg) and [compact](docs/artwork/batch5-compact.jpg) scenery. `13ec9a4` cycles all [19 markets](docs/artwork/station-skylines.jpg) twice while playing and recording. All 18 Linux groups, 9 Qt-only groups and 150% checks passed. Four demos matched pixel for pixel. The executable grew by 7.02 MiB. See [prompts, sources and measurements](docs/artwork/batch5-prompts.md).
 - [ ] **8C** · Decide which venues merit their own art. SoFi and Emirates remain candidates for football and soccer. Keep generic sport scenes for uncertain locations and test all eight leagues.
-- [ ] **8D** · Compare packaged formats, startup and long-session memory with the [complete set of skylines](docs/artwork/venue-sprint.md#city-batches).
+- [x] **8D · Build and package checks** · Pack the original art locally with Qt at build time. Keep Boston, Fenway and the hockey arena as PNG references. Check lossless team marks against their original rendered pixels. `246a192` decodes every installed scene and its glass sample. `aa7f23c` measures switching and memory over repeated passes.
+- [ ] **8D · Measurements** · Compare packaged formats, startup and repeated switching with the [complete set of skylines](docs/artwork/venue-sprint.md#city-batches).
 
 ## Platform checks throughout
 
