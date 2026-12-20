@@ -42,7 +42,7 @@ TestCase {
     function test_detachedSlatesShareOneQueue() {
         const scores = make(["nhl"])
         scores.keepLive = true
-        scores.windowDates = ["20260929", "20260927", "20260927", "invalid"]
+        scores.windowViews = ["20260929", "20260927", "20260927", "invalid"].map(date => ({date}))
         scores.reply(0, localServer.fixture("nhl/live"))
         scores.poll(start + 2999)
         compare(scores.calls.length, 1)
@@ -54,13 +54,30 @@ TestCase {
         compare(scores.games[0].status, "final")
         compare(scores.liveGames[0].status, "live")
         scores.dateKey = ""
-        scores.windowDates = ["20260926"]
+        scores.windowViews = [{date:"20260926"}]
         scores.poll(start + 6000)
         compare(scores.calls[2].route.date, "20260926")
-        scores.windowDates = []
+        scores.windowViews = []
         scores.reply(2, localServer.fixture("nhl/final"))
         verify(!scores.cache["nhl:20260926"])
         compare(scores.games[0].status, "live")
+    }
+
+    function test_detachedLeagueDemand() {
+        const scores = make(["nhl", "mlb"])
+        scores.windowViews = [{date:"20260928", league:"mlb"}]
+        verify(!scores.wanted("nhl", "20260928"))
+        verify(scores.wanted("mlb", "20260928"))
+        scores.reply(0, localServer.fixture("nhl/live"))
+        scores.reply(1, localServer.fixture("mlb/mlb-live"))
+        scores.poll(start + 3000)
+        compare(scores.calls.length, 3)
+        compare(scores.calls[2].route.league, "mlb")
+        scores.windowViews = scores.windowViews.concat([{date:"20260928", league:"nhl"}])
+        scores.poll(start + 3100)
+        compare(scores.calls.length, 4)
+        compare(scores.calls[3].route.league, "nhl")
+        compare(scores.extraDates, ["20260928"])
     }
 
     function test_providerFixtures() {

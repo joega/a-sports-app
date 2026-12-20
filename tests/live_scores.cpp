@@ -606,6 +606,33 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void agendaReturnPosition() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        fixtures(engine, QDate::currentDate().startOfDay().addSecs(12 * 3600).toMSecsSinceEpoch());
+        evaluate(engine, R"JS(
+            const slate = Array.from({length:24}, (_, i) => game("nhl:" + (100+i), 10, 6, "Garden", "live", 1, 2));
+            feed.applyFixture("nhl", slate, fixtureTime);
+        )JS");
+        click("openCalendar");
+        auto *list = item("agendaList");
+        QVERIFY(list);
+        QTRY_VERIFY(list->property("count").toInt() >= 24);
+        QVERIFY(list->setProperty("contentY", 1380.0));
+        QTRY_VERIFY(item("scheduleGame-nhl:118"));
+        const double offset = list->property("contentY").toDouble();
+        click("scheduleGame-nhl:118");
+        QTRY_COMPARE(profile.settings()["gameId"].toString(), "nhl:118");
+        click("backToAgenda");
+        QTRY_VERIFY(item("scheduleGame-nhl:118"));
+        QTRY_VERIFY(item("scheduleGame-nhl:118")->hasActiveFocus());
+        QVERIFY(qAbs(item("agendaList")->property("contentY").toDouble() - offset) < 1.0);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void scheduleAcrossProviders() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());

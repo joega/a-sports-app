@@ -24,9 +24,19 @@ QtObject {
     property var leagues: ["nhl", "mlb"]
     // Detached windows share this scheduler and its per-host limits. Only
     // distinct explicit dates need extra work. An empty date uses liveGames.
-    property var windowDates: []
-    readonly property var extraDates: Array.from(new Set(windowDates))
-        .filter(date => typeof date === "string" && /^\d{8}$/.test(date) && Dates.isDateKey(iso(date))).slice(0, 3)
+    property var windowViews: []
+    readonly property var windowRequests: {
+        const requests = {}
+        for (const view of windowViews.slice(0, 3)) {
+            const date = view.date
+            if (typeof date !== "string" || !/^\d{8}$/.test(date) || !Dates.isDateKey(iso(date)))
+                continue
+            const leagues = selected.includes(view.league) ? [view.league] : selected
+            requests[date] = Array.from(new Set((requests[date] ?? []).concat(leagues)))
+        }
+        return requests
+    }
+    readonly property var extraDates: Object.keys(windowRequests)
     property var transport: ScoreTransport
     property var standingsFixtures: ({})
     property var scheduleStorage: null
@@ -76,14 +86,15 @@ QtObject {
     onEnabledChanged: reconcile()
     onSelectedChanged: reconcile()
     onDateKeyChanged: reconcile()
-    onExtraDatesChanged: if (ready) reconcile()
+    onWindowRequestsChanged: if (ready) reconcile()
 
     function liveDay(id) {
         return overnight[id] || Dates.providerDateKey(today)
     }
 
     function wanted(id, date) {
-        return selected.includes(id) && (date === day(id) || extraDates.includes(date) || (keepLive && date === liveDay(id)))
+        return selected.includes(id) && (date === day(id) || (keepLive && date === liveDay(id))
+            || !!windowRequests[date]?.includes(id))
     }
 
     function day(id) {
@@ -205,7 +216,7 @@ QtObject {
             if (!keepLive || day(id) !== liveDay(id))
                 add(id, day(id))
         for (const date of extraDates)
-            for (const id of selected)
+            for (const id of windowRequests[date])
                 if (date !== day(id) && (!keepLive || date !== liveDay(id)))
                     add(id, date)
         order.sort((a, b) => a.due - b.due)
