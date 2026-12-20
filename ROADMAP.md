@@ -21,6 +21,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 7A · Live alerts and ticker (Linux verified) | Browse other dates without losing today’s games, customize alerts and review prior Sportray settings | 4 + 6 |
 | 7B · Unattended recording (Linux verified in isolation) | Keep schedules running after quit, check recorder health and recover library metadata | 5 + 6 |
 | 7C · Scores and schedules (Linux verified) | Browse a combined agenda, open separate score windows, check the feeds and inspect pregame form | 4 + 7A |
+| 7D · Radio and Library (in progress) | Pick stations in compact mode, trim clips precisely and diagnose playback privately | 5 + 7B |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -202,9 +203,13 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 
 ### 7D · Restore radio and library shortcuts
 
-- [ ] Restore a compact station picker without expanding, multiword search, keyboard favorite and selection controls, queue-while-stopped behavior, custom 1–240 minute sleep timer, configurable default recording duration and shortcut help.
-- [ ] Restore clip zoom, I/O points, 50 ms nudges, edge previews and Play original at the source position. [ClipDialog](ui/ClipDialog.qml) already supports range selection, preview and export. Check timestamp accuracy across recovered parts and moved files.
-- [ ] Add private diagnostic export and richer interruption details. Check saved playback and recording controls against Yakker’s keyboard workflows.
+**Try it on Linux** · Open Radio, stop playback, press Ctrl+E and click the station name. Search for “Hub Boston”, press Down, F and Enter. The window stays compact and the selection waits for Play. In Library, trim a recording, export a clip and choose Play original.
+
+- [x] `cad64b2` and `6f36964` restored compact selection, multiword search, keyboard favorites and the stopped queue. The loopback radio check verified zero stream requests until Play, and retuning during playback.
+- [x] `90cbccd` and `6f36964` added a 1–240 minute sleep timer and a 1–720 minute default for new recordings and schedules. Imports recognize Yakker’s desktop duration. Game windows keep the existing three hours and padding.
+- [x] `f2ba8f9`, `95a4c5a` and `6f36964` added a zoomable waveform, I/O marks, 50 ms nudges, edge previews and Play original. `2fbadf4` verified the exact sample at 303 ms in a recovered second part after moving and relinking it.
+- [x] `b2d2193` and `edf01cb` added a local diagnostics preview and export, capture intervals and estimated gaps between parts. Desktop tests check redaction, owner-only Unix permissions and refusal to overwrite existing files.
+- [ ] Add shortcut help and verify saved playback and recording controls against Yakker’s keyboard workflows.
 
 ### Optional legacy surfaces and release checks
 
