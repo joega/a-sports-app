@@ -124,9 +124,20 @@ class LiveScoreTests : public QObject {
                 QVERIFY(!engine.evaluate("win.daily.alerts || win.daily.background").toBool());
                 click("settings");
                 click("dailySettings");
-                click("toggle-background");
-                click("toggle-alerts");
-                click("toggle-ticker");
+                // Tab from Dismiss into the first option, then use only Space
+                // and Tab. Focus must stay in the dialog, off the main player.
+                QTest::keyClick(window, Qt::Key_Tab);
+                QTRY_VERIFY(window->activeFocusItem() && window->activeFocusItem()->objectName() == "toggle-ticker");
+                QTest::keyClick(window, Qt::Key_Space);
+                QTRY_VERIFY(profile.settings()["ticker"].toBool());
+                window->requestActivate();
+                QTRY_VERIFY(window->isActive());
+                QTest::keyClick(window, Qt::Key_Tab);
+                QTRY_VERIFY(window->activeFocusItem() && window->activeFocusItem()->objectName() == "toggle-background");
+                QTest::keyClick(window, Qt::Key_Space);
+                QTest::keyClick(window, Qt::Key_Tab);
+                QTRY_VERIFY(window->activeFocusItem() && window->activeFocusItem()->objectName() == "toggle-alerts");
+                QTest::keyClick(window, Qt::Key_Space);
                 QTRY_VERIFY(ticker());
                 click("reminder5");
                 click("toggle-quietHours");

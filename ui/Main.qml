@@ -323,6 +323,8 @@ ApplicationWindow {
         }
         Loader {
             anchors.fill: parent
+            // Keep keyboard traversal inside a modal panel while it is open.
+            enabled: !app.overlay
             source: app.compact ? "Compact.qml" : "Desktop.qml"
         }
         Loader {

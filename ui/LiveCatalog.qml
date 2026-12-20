@@ -166,7 +166,11 @@ QtObject {
             "mlb:16": "chc",
             "mlb:24": "stl",
             "mlb:25": "sd",
-            "mlb:19": "lad"
+            "mlb:19": "lad",
+            "nba:2": "cel",
+            "nba:8": "det",
+            "nfl:17": "ne",
+            "nfl:2": "buf"
         };
         return {
             id: t.id,
