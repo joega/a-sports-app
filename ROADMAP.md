@@ -11,7 +11,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are prop
 | Milestone | What you can do | Depends on |
 | --- | --- | --- |
 | 0 · Visual preview ✓ | Explore five tabs, three scenes and compact mode with sample data on Linux | [Current prototype](README.md) |
-| 1 · Portable foundation | Run the same preview with interchangeable data sources and test the audio connection on each OS | 0 |
+| 1 · Portable foundation (in progress) | Run the same preview with interchangeable data sources and test the audio connection on each OS | 0 |
 | 2A · Real radio | Listen, retune, pause and rewind from any view | 1 |
 | 2B · Real scores | Follow a team, open a matchup and browse live results | 1, independent of 2A |
 | 3 · First daily build | Pair a station with a game and listen without spoilers | 2A + 2B |
@@ -23,7 +23,12 @@ The prototype at `45896d6` is the visual baseline. The milestones below are prop
 
 ## 1 · Keep the design, separate the data
 
-- [ ] Move the simulated clock, games, stations, player and library out of [Main.qml](ui/Main.qml) into replaceable services. Keep navigation, window size, focus and scene transitions in Qt. Store stable team, game and station IDs instead of array positions. The featured game and tuned station are independent selections.
+**Linux progress** · Both the installed Qt 6.12.1 and an isolated Qt 6.8.3 passed these checks. Keep developing on current Qt. The older SDK checks compatibility without pinning the build.
+
+- `6b7c175` added the [single-writer profile](src/profile.cpp). [Profile tests](tests/profile.cpp) cover ownership, restart, malformed input and failed writes. Sample mode integration is next.
+- `3cdfdf0` extracted [session](ui/Session.qml), [catalog](ui/DemoCatalog.qml) and [playback](ui/DemoPlayer.qml) state. The interaction suite checks session identity and independent game/station selection. The four baseline views matched, apart from animation timing within the waveform.
+
+- [x] Move the simulated clock, games, stations, player and library out of [Main.qml](ui/Main.qml) into replaceable services. Keep navigation, window size, focus and scene transitions in Qt. Store stable team, game and station IDs instead of array positions. The featured game and tuned station are independent selections.
 - [ ] Keep an explicit offline demo mode with the existing [fixtures](ui/Fixtures.js), shortcuts, screenshot command and [interaction tests](tests/ui.cpp). Give it separate state. A live connection failure must never silently switch to sample scores or fake playback.
 - [ ] Establish a clean checkout build for Qt Quick, C++20 and a bundled Go audio helper. Start CI on Linux, Windows and macOS. Test Qt 6.8 as the common baseline before changing the declared minimum. Verify native codec builds, Qt image plugins, font fallback and helper discovery from a packaged app on each OS.
 - [ ] Prove Qt can start the helper, exchange versioned messages, play a local audio fixture, receive playhead and waveform updates and recover after helper failure. Run this before porting the full station catalog. Keep raw audio and clip buffers inside Go.
