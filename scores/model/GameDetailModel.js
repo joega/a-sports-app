@@ -289,6 +289,9 @@ function emptyDetail(errorCode) {
       lastUpdated: null
     },
     venue: null,
+    venueProvider: null,
+    venueId: null,
+    neutralSite: null,
     outcome: null,
     lines: null,
     stats: null,
@@ -343,6 +346,9 @@ function normalizeDetail(game, source) {
       lastUpdated: normalizeTimestamp(game.lastUpdated)
     },
     venue: cleanString(game.venue),
+    venueProvider: cleanString(game.venueProvider),
+    venueId: GameModel.normalizeProviderGameId(game.venueId),
+    neutralSite: typeof game.neutralSite === "boolean" ? game.neutralSite : null,
     outcome: normalizeOutcome(game),
     lines: normalizeLines(game),
     stats: normalizeStats(game),
