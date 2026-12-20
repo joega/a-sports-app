@@ -1,0 +1,36 @@
+#pragma once
+
+#include <QMenu>
+#include <QSystemTrayIcon>
+
+// Owned by the live application. Every surface sends commands back to the
+// same session, which publishes acknowledged playback and filtered alerts.
+class Desktop final : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool available READ available NOTIFY availableChanged)
+  public:
+    explicit Desktop(QObject *parent = nullptr);
+    static bool activateExisting(const QString &directory);
+    bool listenForActivation(const QString &directory);
+    bool available() const { return tray.isVisible(); }
+    Q_INVOKABLE void setPlayback(const QString &stationName, const QString &state, double volume);
+    Q_INVOKABLE void setTimeline(int positionMs, int durationMs);
+    Q_INVOKABLE void sendAlert(const QString &title, const QString &body);
+  signals:
+    void availableChanged();
+    void command(const QString &action);
+    void volumeRequested(double volume);
+    void seekRequested(double seconds);
+    void playbackChanged(const QString &station, const QString &status, double volume);
+    void timelineChanged(int positionMs, int durationMs);
+  private:
+    bool eventFilter(QObject *target, QEvent *event) override;
+    void refreshAvailability();
+    QMenu menu;
+    QSystemTrayIcon tray;
+    QAction *toggle;
+    QAction *stop;
+    QString currentStation;
+    QString currentStatus;
+    double currentVolume = -1;
+};

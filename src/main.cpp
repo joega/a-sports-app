@@ -1,10 +1,11 @@
 #include "audio.h"
 #include "backend.h"
 #include "profile.h"
+#include "desktop.h"
+#include <QApplication>
 #include <QCommandLineParser>
 #include <QFontInfo>
 #include <QFontMetrics>
-#include <QGuiApplication>
 #include <QIcon>
 #include <QImageReader>
 #include <QQuickStyle>
@@ -67,7 +68,7 @@ void exerciseAudio(Audio &audio) {
 } // namespace
 
 int main(int argc, char **argv) {
-    QGuiApplication app(argc, argv);
+    QApplication app(argc, argv);
     app.setApplicationName("a-sports-app");
     app.setApplicationDisplayName("A Sports App");
     app.setDesktopFileName("a-sports-app");
@@ -100,6 +101,7 @@ int main(int argc, char **argv) {
         return report("Unknown view.", 2);
 
     std::unique_ptr<Profile> profile;
+    std::unique_ptr<Desktop> desktop;
     std::unique_ptr<Audio> audio;
     QVariantMap properties;
     if (capture && !sample && !live)
@@ -112,8 +114,16 @@ int main(int argc, char **argv) {
             if (live && !path.isEmpty())
                 path += "/live";
             profile = std::make_unique<Profile>(path);
-            if (!profile->isOpen())
+            if (!profile->isOpen()) {
+                if (live && Desktop::activateExisting(path))
+                    return 0;
                 return report(profile->error());
+            }
+            if (live) {
+                desktop = std::make_unique<Desktop>();
+                desktop->listenForActivation(profile->directory());
+                properties.insert("desktopService", QVariant::fromValue(desktop.get()));
+            }
             properties.insert("profile", QVariant::fromValue(profile.get()));
         }
         QStringList arguments;

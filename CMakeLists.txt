@@ -73,3 +73,4 @@ if(UNIX AND NOT APPLE)
 endif()
 
 include(cmake/SessionTests.cmake)
+include(cmake/Desktop.cmake)

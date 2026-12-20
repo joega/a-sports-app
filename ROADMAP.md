@@ -97,8 +97,10 @@ The four original demo captures still match the references pixel for pixel on Qt
 
 **In progress on Linux** · `eefe737` added validated league, odds, rewind and desktop preferences. `0312f0a` brought over Sportray’s eight league providers, game detail parsing and 269 catalog teams. The provider gate and 47 Qt score checks passed. NHL and MLB remain the default selection.
 
-- [ ] **Sportray.** Add NBA, NFL, NCAA football, NCAA men's basketball, Premier League and MLS. Restore game details, period or inning summaries, available stats, optional odds, standings where supported, calendar, recent results and upcoming schedules. Keep coverage and freshness visible when results are partial.
+- [x] **Sportray.** Add NBA, NFL, NCAA football, NCAA men's basketball, Premier League and MLS. Restore game details, period or inning summaries, available stats, optional odds, standings where supported, calendar, recent results and upcoming schedules. Keep coverage and freshness visible when results are partial.
+  - `b81d450`, `eb2c854`, `10e9800` connect the calendar, team schedules, six leagues with standings, matchup details and manual refresh. The integrated live-score, profile, sample and preview tests passed on Linux.
 - [ ] **Yakker.** Restore the 37-station catalog, search, filters, favorites, custom streams, metadata, sleep timer and live-only or 5/15/30-minute rewind. Preserve news and talk stations alongside sports.
+  - `c1758c0`, `f89469c`, `eb2c854` bring in Yakker’s station catalog and artwork, an editable local directory, filters, ICY titles, sleep timer and adjustable history. Integrated playback checks are in progress.
 - [ ] **Desktop.** Add one tray or menu-bar presence, media keys, optional ticker, quiet hours, pregame reminders, score and final alerts with deduplication. Reuse the existing session and score snapshot. Provide in-app controls where a desktop integration is unavailable. Offer a thin Omarchy companion after the standalone paths work.
 
 **Pass when** the same favorites, watches, audio and alerts survive closing and reopening the main window according to the chosen background policy. Test reduced motion, keyboard-only operation, restart, sleep and wake. Avoid duplicate notifications while the original apps are active.

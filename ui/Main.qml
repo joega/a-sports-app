@@ -7,6 +7,7 @@ ApplicationWindow {
     // The design grid is 1400 x 1120 for full view and 480 x 320 for compact.
     required property string initialView
     property var audioService: null
+    property var desktopService: null
     property var profile: null
     property var stationStore: null
     property string editingStation: ""
