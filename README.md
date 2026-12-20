@@ -140,7 +140,17 @@ listening. Use **Stop recording** in Library to end a capture early.
 Open **Teams** to enable the NBA, NFL, NCAA football, NCAA men’s basketball,
 Premier League or MLS alongside the default NHL and MLB. The team picker
 includes 269 teams, with selected colleges. A scoreboard can also show
-teams outside the picker. **Scores → Calendar** opens another date.
+teams outside the picker. All 269 picker entries have bundled logos. The
+college set also covers opponents outside the picker. A team without a local
+mark gets an abbreviation badge. The app makes no network requests for art.
+
+Following and [compact mode](docs/artwork/football-compact.png) use Fenway
+when the venue matches. Other games use a [sport-specific scene](docs/artwork/sport-scenes.jpg)
+for baseball, football, basketball, soccer or hockey. Selecting a league in
+Scores or Standings changes the scenery without changing your featured game.
+The screenshots use sample scores.
+
+**Scores → Calendar** opens another date.
 **Details** shows available period or inning summaries, statistics and
 league-specific information. Odds are off by default.
 

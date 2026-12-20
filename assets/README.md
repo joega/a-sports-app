@@ -1,8 +1,9 @@
-# Preview artwork
+# Artwork
 
-The three original AI-generated scenes are illustrative interpretations of the
-Boston skyline, Fenway Park and a hockey arena. They contain no app controls.
-The fixture scores and team marks are drawn separately by Qt.
+Seven AI-generated scenes depict the Boston skyline, Fenway Park, a hockey
+arena and four [generic venues](../docs/artwork/scene-prompts.md). Qt draws
+the interface and team marks separately. City and venue artwork can take
+priority over the generic scenes without changing team identities.
 
 Team and station trademarks and artwork belong to their respective owners.
 These identification assets are excluded from the code license. This private
@@ -11,6 +12,8 @@ rights and replace assets if needed before public distribution.
 
 - Boston hanging socks from [Wikimedia](https://upload.wikimedia.org/wikipedia/en/6/6d/RedSoxPrimary_HangingSocks.svg)
 - Yankees from [MLB](https://www.mlbstatic.com/team-logos/147.svg)
-- Other baseball marks from ESPN's MLB 500-dark CDN (chc, stl, sd, lad)
-- NHL, NBA and NFL badges from locally cached scoreboard artwork. The NHL set uses the 32 current roster entries from Sportray’s NHL team catalog and matching ESPN team-logo cache entries. No logo downloads occur at runtime.
+- Original Cubs, Cardinals, Padres and Dodgers marks from ESPN's MLB 500-dark CDN.
+- The original NHL set and the Boston and Detroit NBA and New England and Buffalo NFL marks came from locally cached scoreboard artwork.
+- The [source list](../docs/artwork/team-sources.tsv) records 914 additional team images. Of these, 37 came from Sportray’s read-only logo cache and 877 from ESPN’s CDN. The cache uses the SHA-256 of the full URL plus `.img`. Match by provider ID and sport. Codes like CHI can identify several teams.
+- The same school artwork serves college football and men's basketball. The ESPN snapshot supplied 782 distinct school marks, including all 365 men's basketball teams and 681 football programs. Another 82 football records had no published mark in the snapshot. Missing marks use the team abbreviation. No logo downloads occur at runtime.
 - All 37 radio marks come from [Yakker’s artwork collection](stations/SOURCES.md) at revision `d1449db`. The same revision supplies the bundled station directory. Custom streams use the app mark and never download logos.
