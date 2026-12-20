@@ -8,6 +8,7 @@ SportsDialog {
     title: manual ? "Record now" : draft.id ? "Edit schedule" : "Schedule a recording"
     readonly property var dvr: app.dvr
     readonly property var draft: dvr.draft
+    readonly property bool privateTitle: !!draft.id && !!dvr.masked
     readonly property bool manual: draft.mode === "now"
     property bool weekly: draft.mode === "weekly" || (!!draft.id && !draft.mode)
     property bool armed: draft.enabled ?? true
@@ -22,7 +23,7 @@ SportsDialog {
     property var review: null
     readonly property var row: ({
         id: draft.id || "", stationId: station ? stationId : "",
-        label: showTitle.text.trim() || station?.name || "",
+        label: showTitle.text.trim() || (privateTitle ? draft.label : "") || station?.name || "",
         kind: manual ? "now" : weekly ? "weekly" : "once",
         enabled: armed, weekdays: weekly ? selectedDays : [], date: weekly ? "" : dateField.text,
         startTime: start.text, endTime: end.text, timezone: zone.text.trim(),
@@ -142,9 +143,9 @@ SportsDialog {
             width: parent.width
             caption: "Recording title"
             fieldName: "recordTitle"
-            text: form.draft.label || ""
+            text: form.privateTitle ? "" : form.draft.label || ""
             maximumLength: 256
-            placeholder: form.station?.name || ""
+            placeholder: form.privateTitle ? "Title hidden · Leave blank to keep it" : form.station?.name || ""
         }
         Column {
             visible: form.manual

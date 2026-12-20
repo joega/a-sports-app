@@ -4,6 +4,7 @@
 #include "profile.h"
 #include "stations.h"
 #include <QQuickStyle>
+#include <QtQuickTest/quicktest.h>
 #include <QQuickWindow>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -30,6 +31,8 @@ class LiveAudioTests : public QObject {
 
     void click(const QString &name) {
         QCoreApplication::processEvents();
+        // QML exposes newly visible actions before their Row has laid them out.
+        QVERIFY(QQuickTest::qWaitForPolish(window));
         auto *key = item(name);
         QVERIFY2(key && key->isEnabled(), qPrintable(name));
         const auto center = key->mapToScene(key->boundingRect().center()).toPoint();
@@ -51,6 +54,7 @@ class LiveAudioTests : public QObject {
 
     void libraryControls(Audio &audio, const QString &directory, const int &weei, const int &wbz,
                          QQmlApplicationEngine &engine, TestDesktop &desktop, Profile &profile) {
+        engine.globalObject().setProperty("rootWindow", engine.newQObject(window));
         auto rows = [&](const QString &key) { return audio.library().value(key).toList(); };
         auto first = [&](const QString &key) { return rows(key).value(0).toMap(); };
         auto enter = [this](const QString &name, const QString &text) {
@@ -114,6 +118,16 @@ class LiveAudioTests : public QObject {
         click("confirmLibraryEdit");
         QTRY_COMPARE(first("recordings")["bookmarks"].toList().size(), 1);
         capture("library");
+        const auto masked = engine.evaluate(R"JS(
+            rootWindow.session.radio.toggleSpoilerMode();
+            rootWindow.dvr.title(rootWindow.dvr.playingRow)
+        )JS");
+        QCOMPARE(masked.toString(), first("recordings")["stationName"].toString());
+        QCOMPARE(desktop.station, "Saved audio");
+        click("renameSaved");
+        QCOMPARE(label("libraryEditTitle"), QString());
+        click("closeSports");
+        QVERIFY(!engine.evaluate("rootWindow.session.radio.toggleSpoilerMode()").isError());
         click("stopSaved");
         QTRY_VERIFY(audio.savedId().isEmpty());
         click("makeClip");
@@ -127,6 +141,7 @@ class LiveAudioTests : public QObject {
         QVERIFY(QFile::exists(path));
         click("playSaved");
         QTRY_COMPARE(audio.savedType(), "clip");
+        QTRY_VERIFY(audio.playing());
         click("stopSaved");
         QTRY_VERIFY(audio.savedId().isEmpty());
         click("renameSaved");
@@ -169,7 +184,6 @@ class LiveAudioTests : public QObject {
         auto *source = window->findChild<QObject *>("scoreSource");
         QVERIFY(source);
         engine.globalObject().setProperty("feed", engine.newQObject(source));
-        engine.globalObject().setProperty("rootWindow", engine.newQObject(window));
         const auto script = engine.evaluate(R"JS(
             var game = {id:"mlb:321", league:"mlb", providerGameId:"321",
                 awayTeam:{id:"mlb:2"}, homeTeam:{id:"mlb:10"}, status:"scheduled",
@@ -197,6 +211,18 @@ class LiveAudioTests : public QObject {
         QTRY_COMPARE(rows("schedules").size(), 1);
         QCOMPARE(first("schedules")["kind"].toString(), "once");
         QTRY_VERIFY(!profile.settings()["protectedGames"].toStringList().isEmpty());
+        const auto schedule = first("schedules");
+        const auto edit = "editSchedule-" + schedule["id"].toString();
+        QTRY_VERIFY(item(edit));
+        click(edit);
+        QVERIFY(item("recordTitle"));
+        QCOMPARE(label("recordTitle"), QString());
+        enter("scheduleLate", "1200");
+        click("submitRecording");
+        QTRY_COMPARE(label("submitRecording"), "Save schedule");
+        click("submitRecording");
+        QTRY_COMPARE(first("schedules")["postRollSeconds"].toInt(), 1200);
+        QCOMPARE(first("schedules")["label"], schedule["label"]);
         QVERIFY(audio.ready());
     }
 
