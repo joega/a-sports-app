@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -48,7 +47,7 @@ func TestLocalFormats(t *testing.T) {
 		seconds      float64
 	}{{"MP3", "mp3", 2.95}, {"AAC", "tone", .62}, {"AAC mid-frame", "joined", .60}, {"HLS", "master", 1.24}} {
 		t.Run(tc.format, func(t *testing.T) {
-			p := newHistoryPlayer(5)
+			p := newTestPlayer(t, 5)
 			p.EnableWaveform()
 			h := playlistCursor{}
 			var conv converter
@@ -64,56 +63,6 @@ func TestLocalFormats(t *testing.T) {
 				t.Fatal("missing sequence")
 			}
 		})
-	}
-}
-
-func TestDiskWrapAndPlayback(t *testing.T) {
-	p := newHistoryPlayer(5)
-	if err := p.UseDiskHistory(t.TempDir()); err != nil {
-		t.Fatal(err)
-	}
-	defer p.Close()
-	p.paused = true
-	var buf packet
-	for i := 1; i <= 600; i++ {
-		for j := range buf {
-			buf[j] = int16(i * 2)
-		}
-		if err := p.Append(buf[:]); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if p.cursor != 7*Rate || p.end != 12*Rate {
-		t.Fatal("retained window", p.cursor, p.end)
-	}
-	info, err := p.disk.file.Stat()
-	if err != nil || info.Size() != int64(len(p.packets.pages)*pageBytes) {
-		t.Fatal("disk ring size", info, err)
-	}
-	out := make([]byte, block*4)
-	p.Render(out)
-	if p.played != 0 {
-		t.Fatal("playback advanced while paused")
-	}
-	p.paused = false
-	p.volume = .5
-	for i := 351; i <= 600; i++ {
-		deadline := time.Now().Add(2 * time.Second)
-		for {
-			_, _, before := p.Stats()
-			p.Render(out)
-			_, _, after := p.Stats()
-			if before != after {
-				break
-			}
-			if time.Now().After(deadline) {
-				t.Fatal("stuck at", i)
-			}
-			time.Sleep(time.Millisecond)
-		}
-		if got := binary.LittleEndian.Uint16(out); int(got) != i {
-			t.Fatalf("block %d decoded %d", i, got)
-		}
 	}
 }
 
@@ -209,7 +158,7 @@ func TestReconnectPreservesPause(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	p := newHistoryPlayer(10)
+	p := newTestPlayer(t, 10)
 	p.paused = true
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
@@ -225,7 +174,7 @@ func TestIcyAndStalledStream(t *testing.T) {
 	if err != nil || string(got) != "abcdef" {
 		t.Fatal(string(got), err)
 	}
-	p := newHistoryPlayer(5)
+	p := newTestPlayer(t, 5)
 	err = p.attempt(t.Context(), func(ctx context.Context, _ sampleSink) error { <-ctx.Done(); return ctx.Err() }, 10*time.Millisecond)
 	if err == nil || errors.Is(err, context.Canceled) {
 		t.Fatal("missed stalled input")

@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"path/filepath"
 	"sync/atomic"
 	"time"
 )
@@ -87,9 +88,15 @@ func (r *radio) apply(c request) error {
 		}
 		r.close()
 		r.station, r.generation, r.failure = c.Station, c.Generation, ""
-		h := newHistoryPlayer(300)
+		h, err := newHistoryPlayer(Seconds)
+		if err != nil {
+			r.failure = "Could not initialize audio rewind. Try again."
+			return nil
+		}
 		// A private unlinked file, or a bounded memory ring on storage failure.
-		_ = h.UseDiskHistory(os.TempDir())
+		if cache, err := os.UserCacheDir(); err == nil {
+			_ = h.UseDiskHistory(filepath.Join(cache, "a-sports-app", "rewind"))
+		}
 		h.EnableWaveform()
 		h.volume = r.output.volume
 		r.history = h

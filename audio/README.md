@@ -3,18 +3,26 @@
 By default the helper decodes an original 64-second instrumental loop,
 [`ballpark.mp3`](ballpark.mp3), embedded at build time. This mode stays offline. The sample
 was synthesized from chords, bass, melody and percussion for this preview.
-No external decoder, music file or streaming account is required at runtime.
+The CMake build needs no separate codec installation or music file at runtime.
 
 With `--live`, the helper starts idle and only connects on a Tune command.
 It supports WEEI 93.7 (`weei-fm`) and 98.5 The Sports Hub (`wbz-fm`).
 Programming and geographical availability depend on the broadcaster.
 No station URL or PCM data crosses the pipe.
 
-Build from this directory with Go 1.24 or newer and cgo enabled. Use a native
-C compiler, including MinGW-w64 GCC on Windows. The main CMake build places
-the helper beside the Qt executable.
+Use Go 1.24 or newer with cgo enabled and a native C compiler, including
+MinGW-w64 GCC on Windows. The main CMake build compiles a pinned static
+Opus 1.5.2 library and places the helper beside the Qt executable.
+
+For standalone development from this directory, install the libopus
+development headers and library. The following shell commands use
+`pkg-config` to locate `opus.h` and libopus. A dynamically linked standalone
+build also needs the matching shared library at runtime.
 
 ```sh
+export CGO_ENABLED=1
+export CGO_CFLAGS="-O2 -g $(pkg-config --cflags opus)"
+export CGO_LDFLAGS="$(pkg-config --libs-only-L opus)"
 go build -mod=readonly -o a-sports-audio .
 go test -mod=readonly ./...
 ```
@@ -96,28 +104,46 @@ fresh receiver. Discard older snapshots while a retune is pending.
   a user-facing message in `error` and keep the pipe open. The `ok` field
   reports protocol command success independently of station availability.
 
-Duration covers at most five minutes of stereo 48 kHz PCM. Position and
+Duration covers at most 30 minutes of stereo 48 kHz audio. Position and
 seek targets are relative to the oldest retained frame. Pause can only
 hold audio until it ages out. Delay equals duration minus position.
 `live` resumes 125 ms behind the newest decoded frame, or at the beginning
 of a shorter buffer. Network bursts may temporarily empty the buffer.
 The 192 waveform bins summarize the retained audio before gain.
 
-The rewind ring uses a private temporary file under the OS temporary
+The rewind ring uses a private temporary file under the app’s cache
 directory, unlinked immediately on Unix and deleted on close on Windows.
-The file grows to about 58 MB. Disk reads run outside the audio callback.
-Storage failures fall back to bounded RAM. A corrupt required page
-discards history and returns playback to the live edge.
+The two most recent seconds play directly from the original PCM. For older
+audio, the helper stores 20 ms Opus packets at a constant 128 kbit/s in
+5.12-second pages. The file grows to about 29 MB, including the extra
+space for wraps and decoder preroll. The reader prefetches pages outside
+the audio callback and verifies each checksum. A cold seek can produce
+brief silence while the requested page loads. The cursor stays at the
+requested frame until playback resumes. Storage failures fall back to
+bounded RAM. A corrupt required page discards history and returns playback
+to the live edge.
 
 ## Offline tests
 
 The Go suite uses loopback HTTP servers and silent output. It exercises
 direct MP3, ADTS AAC, HLS master and media playlists with packed audio and
-MPEG-TS AAC, disk wrap, interruption, cancellation and device stop.
+MPEG-TS AAC, interruption, cancellation and device stop. Rewind tests
+compare disk playback with an in-memory reference after cold seeks and
+wraps, check Opus alignment against a generated tone, and exercise failed
+writes, short reads, checksum failures and recycled page slots.
 Encrypted HLS, byte ranges and initialization maps are unsupported.
 For local integration tests, `A_SPORTS_APP_WEEI_URL` and
 `A_SPORTS_APP_WBZ_URL` accept HTTP URLs with loopback IP literals.
 The tests need no internet access once Go modules are available.
+
+For an accelerated test of the full 30-minute ring, use the same standalone
+cgo settings above and run the following command. It encodes a generated
+stereo signal twice, wraps the physical file and compares playback with
+the in-memory copy at the oldest frame, a page boundary and the PCM tail.
+
+```sh
+A_SPORTS_APP_DISK_SOAK=1 go test -mod=readonly -count=1 -v -run TestDiskFullRingSoak .
+```
 
 The short synthetic tone fixtures can be regenerated with FFmpeg.
 
@@ -138,7 +164,9 @@ ffmpeg -i testdata/tone.aac -c:a copy -f mpegts testdata/tone.ts
   MIT. Adapted station addresses, stream transport, reconnect logic, frame
   decoders, rate conversion, disk pages, private rewind files, waveform
   and output monitoring from `stations.json` and `tools/go-player`.
-  The PCM ring avoids native Opus libraries. No sibling checkout is needed.
+  The Opus rewind engine and its tests come from the same revision.
+  No sibling checkout is needed.
+- [Opus](licenses/opus.txt) 1.5.2, BSD, encodes and decodes rewind audio.
 - Live MP3 uses the dr_mp3 implementation already linked by malgo.
   [mp3.h](mp3.h) contains its frame declarations from the same pinned
   miniaudio header. Refresh the declarations and verify the ABI on upgrades.
