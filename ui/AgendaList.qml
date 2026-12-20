@@ -34,7 +34,7 @@ ListView {
         if (!game || app.session.radio.standingsHidden(game.id.split(":")[0]))
             return;
         app.openAgendaGame(game, Object.assign({}, context, {
-            gameId: game.id, offset: index * stride - (contentY - originY)
+            gameId: game.id, date: game.dateKey.replace(/-/g, ""), offset: index * stride - (contentY - originY)
         }));
     }
     function focusRow(index) {

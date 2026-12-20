@@ -1,153 +1,224 @@
 import QtQuick
-import QtQuick.Controls.Basic
+import "../scores/model/DateModel.js" as Dates
 
 SportsDialog {
     id: page
     readonly property var catalog: app.session.catalog
     readonly property var service: catalog.source.schedule
-    readonly property string team: app.previewId
-    readonly property bool hidden: app.session.radio.standingsHidden(team.split(":")[0])
-    readonly property var table: hidden ? null : service.table(team)
+    property string team: ""
+    property int rangePage: 0
     property bool recent: false
+    readonly property var favorites: catalog.favoriteTeams.filter(id =>
+        catalog.enabledLeagues.includes(id.split(":")[0]))
+    readonly property var selection: team ? [team] : favorites
+    readonly property var allowed: selection.filter(id =>
+        !app.session.radio.standingsHidden(id.split(":")[0]))
+    readonly property var scope: team || allowed
+    readonly property var table: allowed.length ? service.table(scope, rangePage) : null
     readonly property var games: {
         const all = table?.games ?? [];
         const results = all.filter(game => (game.status === "final" ||
             game.dateKey < service.today) === recent);
         return recent ? results.reverse() : results;
     }
-    function dateLabel(key) {
-        return Qt.formatDate(catalog.dateFor(key.replace(/-/g, "")), "ddd, MMM d");
-    }
+
     function load() {
-        if (hidden)
+        if (!allowed.length)
             service.cancel();
         else
-            service.load(team);
+            service.load(scope, false, rangePage);
     }
-    title: (catalog.teams[team]?.name ?? team) + "   ·   Schedule"
-    Component.onCompleted: Qt.callLater(load)
+    function changeRange(next) {
+        list.restore = null;
+        rangePage = next;
+        recent = next < 0;
+        load();
+        list.positionViewAtBeginning();
+    }
+    function showResults(results) {
+        list.restore = null;
+        recent = results;
+        list.positionViewAtBeginning();
+    }
+    Component.onCompleted: {
+        team = app.previewId;
+        const back = app.agendaReturn;
+        if (back?.overlay === "Schedule" && back.team === team) {
+            rangePage = back.page;
+            recent = back.recent;
+            list.restore = back;
+            app.agendaReturn = null;
+        }
+        Qt.callLater(load);
+    }
     Component.onDestruction: service?.cancel()
-    onHiddenChanged: Qt.callLater(load)
+    onAllowedChanged: Qt.callLater(load)
     Connections {
         target: page.service
         function onTodayChanged() { Qt.callLater(page.load); }
     }
+
+    title: team ? (catalog.teams[team]?.name ?? team) + qsTr("   ·   Schedule") : qsTr("Favorites schedule")
+    panelWidth: 1060
+    panelHeight: 858
     Row {
-        spacing: 12
-        visible: !page.hidden
+        spacing: 8
+        visible: !!page.table
         ActionKey {
-            framed: true
-            text: "Upcoming & live"
+            text: qsTr("Upcoming & live")
             objectName: "upcomingGames"
-            ink: page.recent ? "white" : app.mint
-            onClicked: page.recent = false
+            width: 222
+            ink: page.recent ? "white" : "#10263c"
+            fill: page.recent ? "#14ffffff" : app.mint
+            onClicked: page.showResults(false)
         }
         ActionKey {
-            framed: true
-            text: "Recent results"
+            text: qsTr("Recent results")
             objectName: "recentGames"
-            ink: page.recent ? app.mint : "white"
-            onClicked: page.recent = true
+            width: 202
+            ink: page.recent ? "#10263c" : "white"
+            fill: page.recent ? app.mint : "#14ffffff"
+            onClicked: page.showResults(true)
+        }
+    }
+    Row {
+        anchors.right: parent.right
+        spacing: 20
+        ActionKey {
+            objectName: "scheduleFavorites"
+            visible: !!page.team
+            glyph: "heart"
+            text: qsTr("Favorites")
+            ink: app.mint
+            onClicked: {
+                page.team = "";
+                page.changeRange(0);
+            }
         }
         ActionKey {
+            objectName: "scheduleCalendar"
+            text: qsTr("Calendar")
+            onClicked: app.overlay = "Calendar"
+        }
+        ActionKey {
+            visible: !!page.table
             glyph: "refresh"
-            text: "Refresh"
+            text: qsTr("Refresh")
             enabled: !!page.table?.canRefresh
             opacity: enabled ? 1 : 0.45
-            onClicked: page.service.load(page.team, true)
+            onClicked: page.service.load(page.scope, true, page.rangePage)
+        }
+    }
+
+    Rectangle {
+        id: coverage
+        y: 66
+        visible: !!page.table
+        width: parent.width
+        height: 106
+        radius: 15
+        color: "#800a1e32"
+        ActionKey {
+            x: 9
+            y: 9
+            glyph: "left"
+            objectName: "previousSchedule"
+            hint: qsTr("Previous 35 days")
+            enabled: page.rangePage > -52
+            onClicked: page.changeRange(page.rangePage - 1)
+        }
+        LabelText {
+            x: 57
+            y: 9
+            width: 377
+            height: 48
+            horizontalAlignment: Text.AlignHCenter
+            px: 22
+            bold: true
+            text: page.table ? Qt.formatDate(Dates.parseDateKey(page.table.startDate), "MMM d, yyyy")
+                + "  –  " + Qt.formatDate(Dates.parseDateKey(page.table.endDate), "MMM d, yyyy") : ""
+        }
+        ActionKey {
+            x: 440
+            y: 9
+            glyph: "right"
+            objectName: "nextSchedule"
+            hint: qsTr("Next 35 days")
+            enabled: page.rangePage < 52
+            onClicked: page.changeRange(page.rangePage + 1)
+        }
+        ActionKey {
+            x: 508
+            y: 9
+            ink: app.mint
+            text: qsTr("Today")
+            objectName: "scheduleToday"
+            onClicked: page.changeRange(0)
+        }
+        LabelText {
+            objectName: "scheduleCoverage"
+            anchors.right: parent.right
+            anchors.rightMargin: 18
+            y: 9
+            height: 48
+            color: page.table?.partial ? "#ffcf9a" : "#c6d9ec"
+            px: 19
+            text: qsTr("%1 of %2 days complete").arg(page.table?.coveredDays ?? 0).arg(page.table?.totalDays ?? 35)
+        }
+        Row {
+            x: 18
+            y: 65
+            spacing: 4
+            Repeater {
+                model: page.table ? 35 : 0
+                Rectangle {
+                    id: segment
+                    required property int index
+                    readonly property string day: Dates.addDays(page.table?.startDate || "", index)
+                    readonly property string stateName: page.table?.coverage?.[day] ?? "unknown"
+                    width: (coverage.width - 36 - 34 * 4) / 35
+                    height: 26
+                    radius: 5
+                    color: stateName === "complete" ? "#397df4d2" : stateName === "partial" ? "#51ffba72" : "#16ffffff"
+                    border.color: day === page.service.today ? app.mint : "transparent"
+                    LabelText {
+                        anchors.centerIn: parent
+                        text: Number(segment.day.slice(-2))
+                        px: 15
+                        bold: segment.day === page.service.today
+                        color: segment.stateName === "complete" ? app.mint : segment.stateName === "partial" ? "#ffcf9a" : "#b5c5d6"
+                    }
+                }
+            }
         }
     }
     LabelText {
         objectName: "scheduleStatus"
         width: parent.width
-        y: 65
-        text: page.hidden ? "Schedule hidden to protect scores in this league." :
-            [page.table?.message, page.table?.lastSuccessAt ? "Updated " +
-                Qt.formatDateTime(new Date(page.table.lastSuccessAt), "MMM d h:mm AP") : ""].filter(Boolean).join("   ·   ")
+        y: page.table ? 174 : 78
+        height: 69
+        text: !page.selection.length ? qsTr("Favorite a team in an enabled league to see its schedule.")
+            : !page.allowed.length ? qsTr("Schedule hidden to protect scores in this league.")
+            : [page.allowed.length < page.selection.length ? qsTr("Protected leagues hidden") : "",
+                page.table?.message, page.table?.lastSuccessAt ? qsTr("Updated %1").arg(
+                    Qt.formatDateTime(new Date(page.table.lastSuccessAt), "MMM d h:mm AP")) : ""].filter(Boolean).join("   ·   ")
         color: page.table?.stale || page.table?.partial ? "#ffcf9a" : "#d5e6f7"
-        px: 20
+        px: 19
         wrapMode: Text.Wrap
     }
     LabelText {
-        visible: !!page.table
-        y: 126
-        text: page.table ? page.dateLabel(page.table.startDate) + "  –  " + page.dateLabel(page.table.endDate)
-            + "     ·     Select a game to open that day’s scores" : ""
-        px: 20
-        color: "#bed4e9"
+        visible: !!page.table?.hasData && !page.table?.loading && !page.games.length
+        anchors.centerIn: list
+        text: page.recent ? qsTr("No recent results listed in this range") : qsTr("No upcoming games listed in this range")
     }
-    LabelText {
-        visible: !page.hidden && !!page.table?.hasData && !page.games.length
-        anchors.centerIn: parent
-        text: page.recent ? "No recent results in this schedule" : "No upcoming games in this schedule"
-    }
-    ListView {
+    AgendaList {
         id: list
-        y: 178
+        objectName: "agendaList"
+        y: 248
         width: parent.width
         height: parent.height - y
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ScrollBar {}
-        model: page.games
-        delegate: ActionKey {
-            id: row
-            required property var modelData
-            required property int index
-            readonly property bool away: modelData.awayTeam.id === page.team
-            readonly property var opponent: away ? modelData.homeTeam : modelData.awayTeam
-            readonly property string result: {
-                const g = modelData;
-                if (["live", "intermission", "final"].includes(g.status) && Number.isFinite(g.awayScore) && Number.isFinite(g.homeScore))
-                    return (g.status === "final" ? "Final" : "Live") + "   " +
-                        (away ? g.awayScore + " – " + g.homeScore : g.homeScore + " – " + g.awayScore);
-                if (g.status === "scheduled")
-                    return g.timeKnown ? Qt.formatTime(new Date(g.startTime), "h:mm AP") : "Time TBD";
-                return g.statusDetail || g.status || "Pending";
-            }
-            objectName: "scheduleGame-" + modelData.id
-            width: list.width - 15
-            height: 76
-            fill: index % 2 ? "transparent" : "#14ffffff"
-            hint: date.text + " " + matchup.text + " " + result
-            onClicked: {
-                page.catalog.selectDate(modelData.dateKey.replace(/-/g, ""));
-                app.navigate(1);
-            }
-            LabelText {
-                id: date
-                x: 15
-                height: parent.height
-                text: page.dateLabel(row.modelData.dateKey)
-                px: 21
-            }
-            TeamMark {
-                teamId: row.opponent.id
-                abbreviation: row.opponent.abbreviation ?? ""
-                anchors.verticalCenter: parent.verticalCenter
-                x: 195
-                width: 45
-                height: width
-            }
-            LabelText {
-                id: matchup
-                x: 255
-                width: 370
-                height: parent.height
-                text: (row.away ? "at " : "vs ") + (page.catalog.teams[row.opponent.id]?.name ?? row.opponent.name ?? row.opponent.id)
-                px: 22
-            }
-            LabelText {
-                objectName: "result-" + row.modelData.id
-                anchors.right: parent.right
-                anchors.rightMargin: 16
-                horizontalAlignment: Text.AlignRight
-                height: parent.height
-                width: 230
-                text: row.result
-                px: 22
-                bold: true
-            }
-        }
+        team: page.team
+        games: page.games
+        context: ({overlay: "Schedule", team: page.team, page: page.rangePage, recent: page.recent})
     }
 }
