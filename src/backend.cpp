@@ -5,6 +5,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QQuickImageProvider>
+#include <QRegularExpression>
 #include <QSvgRenderer>
 #include <cmath>
 #include <numbers>
@@ -12,23 +13,57 @@
 namespace {
 QHash<QString, QImage> frosted;
 
+// The preview uses short names. Live IDs are league-qualified, including
+// opponents which appear only in schedules and never enter the team picker.
+QString markName(const QString &key) {
+    static const QHash<QString, QString> originals{
+        {"nhl-6", "bru"}, {"nhl-10", "tor"}, {"mlb-2", "bos"}, {"mlb-10", "nyy"},
+        {"mlb-16", "chc"}, {"mlb-24", "stl"}, {"mlb-25", "sd"}, {"mlb-19", "lad"},
+        {"nba-2", "cel"}, {"nba-8", "det"}, {"nfl-17", "ne"}, {"nfl-2", "buf"}};
+    static const QRegularExpression team(
+        R"(^(nhl|mlb|nfl|nba|eng\.1|usa\.1|college-football|mens-college-basketball)-([0-9]{1,8})$)");
+    const auto match = team.match(key);
+    if (!match.hasMatch())
+        return originals.values().contains(key) ? key : QString();
+    const auto league = match.captured(1);
+    if (league == "college-football" || league == "mens-college-basketball")
+        return "ncaa-" + match.captured(2);
+    if (league == "eng.1" || league == "usa.1")
+        return "soccer-" + match.captured(2);
+    return originals.value(key, key);
+}
+
 class Badges : public QQuickImageProvider {
   public:
     Badges() : QQuickImageProvider(QQuickImageProvider::Image) {}
-    QImage requestImage(const QString &id, QSize *size, const QSize &requested) override {
+    QImage requestImage(const QString &key, QSize *size, const QSize &requested) override {
+        const auto id = markName(key);
         const auto path = QStringLiteral(":/assets/teams/") + id;
+        const bool vector = id == "bos" || id == "nyy";
+        const auto raster = vector || id.isEmpty() ? QImage() : QImage(path + ".png");
+        if (!vector && raster.isNull()) {
+            // Sportray uses a transparent pixel for expected cache misses.
+            // Preserve its native size so QML can show the abbreviation.
+            QImage empty(1, 1, QImage::Format_ARGB32_Premultiplied);
+            empty.fill(Qt::transparent);
+            if (size)
+                *size = empty.size();
+            return empty;
+        }
         QImage logo(400, 400, QImage::Format_ARGB32_Premultiplied);
         logo.fill(Qt::transparent);
         QPainter p(&logo);
         p.setRenderHint(QPainter::Antialiasing);
         p.setRenderHint(QPainter::SmoothPixmapTransform);
-        if (id == "bos" || id == "nyy") {
+        if (vector) {
             QSvgRenderer svg(path + ".svg");
             const auto box = svg.defaultSize().scaled(370, 370, Qt::KeepAspectRatio);
             svg.render(
                 &p, QRect((400 - box.width()) / 2, (400 - box.height()) / 2, box.width(), box.height()));
         } else {
-            p.drawImage(QRect(0, 0, 400, 400), QImage(path + ".png"));
+            const auto box = raster.size().scaled(400, 400, Qt::KeepAspectRatio);
+            p.drawImage(QRect((400 - box.width()) / 2, (400 - box.height()) / 2,
+                              box.width(), box.height()), raster);
         }
         p.end();
         // Add a fine light keyline to the dark marks so they work on all scenes.

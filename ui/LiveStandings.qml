@@ -125,6 +125,7 @@ GlassCard {
                     width: 50
                     height: width
                     teamId: row.team?.id ?? ""
+                    abbreviation: row.team?.abbreviation ?? ""
                 }
                 LabelText {
                     id: teamName

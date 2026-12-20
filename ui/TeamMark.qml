@@ -4,15 +4,17 @@ Item {
     id: badge
     required property string teamId
     readonly property var info: app.session.catalog.teams[teamId]
-    readonly property string art: app.liveMode ? info?.art ?? "" : teamId
+    property string abbreviation: ""
+    readonly property bool hasLogo: logo.status === Image.Ready && logo.implicitWidth > 1
     Image {
+        id: logo
         anchors.fill: parent
-        source: badge.art ? "image://badges/" + badge.art : ""
+        source: badge.teamId ? "image://badges/" + badge.teamId.replace(":", "-") : ""
         mipmap: true
         sourceSize: Qt.size(Math.ceil(width * stage.unit), Math.ceil(height * stage.unit))
     }
     Rectangle {
-        visible: !badge.art
+        visible: !badge.hasLogo
         anchors.fill: parent
         anchors.margins: parent.width * 0.05
         color: badge.info?.color || "#203a54"
@@ -28,7 +30,7 @@ Item {
         LabelText {
             anchors.centerIn: parent
             width: parent.width * 0.84
-            text: badge.info?.code || ""
+            text: badge.info?.code || badge.abbreviation || "–"
             horizontalAlignment: Text.AlignHCenter
             bold: true
             px: Math.round(parent.width * 0.345)

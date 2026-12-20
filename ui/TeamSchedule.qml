@@ -123,6 +123,7 @@ SportsDialog {
             }
             TeamMark {
                 teamId: row.opponent.id
+                abbreviation: row.opponent.abbreviation ?? ""
                 anchors.verticalCenter: parent.verticalCenter
                 x: 195
                 width: 45

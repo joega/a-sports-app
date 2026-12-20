@@ -149,7 +149,7 @@ QtObject {
     readonly property var teams: {
         const result = {};
         for (const t of source.teamCatalog)
-            result[t.id] = team(t, true);
+            result[t.id] = team(t);
         for (const game of source.games) {
             for (const t of [game.awayTeam, game.homeTeam])
                 if (!result[t.id])
@@ -157,27 +157,12 @@ QtObject {
         }
         return result;
     }
-    function team(t, known = false) {
-        const art = {
-            "nhl:6": "bru",
-            "nhl:10": "tor",
-            "mlb:2": "bos",
-            "mlb:10": "nyy",
-            "mlb:16": "chc",
-            "mlb:24": "stl",
-            "mlb:25": "sd",
-            "mlb:19": "lad",
-            "nba:2": "cel",
-            "nba:8": "det",
-            "nfl:17": "ne",
-            "nfl:2": "buf"
-        };
+    function team(t) {
         return {
             id: t.id,
             league: t.league,
             name: t.name || t.shortName || t.abbreviation || t.id,
             code: t.abbreviation || t.shortName || "–",
-            art: art[t.id] || (known && t.league === "nhl" ? "nhl-" + t.providerTeamId : ""),
             color: t.primaryColor || "#204568"
         };
     }

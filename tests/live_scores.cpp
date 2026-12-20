@@ -2,6 +2,7 @@
 #include "audio.h"
 #include "backend.h"
 #include "profile.h"
+#include <QQuickImageProvider>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QtTest>
@@ -95,6 +96,37 @@ class LiveScoreTests : public QObject {
 
   private slots:
     void initTestCase() { QQuickStyle::setStyle("Basic"); }
+
+    void bundledLogos() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        auto *provider = static_cast<QQuickImageProvider *>(engine.imageProvider("badges"));
+        QVERIFY(provider);
+        const auto ids = engine.evaluate("feed.teamCatalog.map(t => t.id)").toVariant().toStringList();
+        QCOMPARE(ids.size(), 269);
+        for (auto id : ids) {
+            const auto mark = provider->requestImage(id.replace(':', '-'), nullptr, QSize(48, 48));
+            QCOMPARE(mark.size(), QSize(48, 48));
+            bool visible = false;
+            for (int y = 0; y < mark.height() && !visible; ++y)
+                for (int x = 0; x < mark.width() && !visible; ++x)
+                    visible = qAlpha(mark.pixel(x, y)) > 128;
+            QVERIFY2(visible, qPrintable(id));
+        }
+        // Same city, different sports. Both colleges share an ESPN school ID.
+        auto logo = [provider](const QString &key) {
+            return provider->requestImage(key, nullptr, QSize(64, 64));
+        };
+        QVERIFY(logo("nfl-3") != logo("nba-4"));
+        QCOMPARE(logo("college-football-2016").size(), QSize(64, 64));
+        QCOMPARE(logo("college-football-2016"), logo("mens-college-basketball-2016"));
+        QCOMPARE(logo("college-football-9999999").width(), 1);
+        QCOMPARE(logo("../scenes/boston").width(), 1);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
 
     void desktopSession() {
         QTemporaryDir tmp;

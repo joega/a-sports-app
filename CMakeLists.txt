@@ -16,6 +16,11 @@ target_include_directories(sports_core PUBLIC src)
 target_link_libraries(sports_core PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::Svg)
 add_subdirectory(scores)
 file(GLOB_RECURSE content RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS ui/*.qml ui/*.js assets/*)
+# Embed the large image collection directly in object files. Avoid compiling
+# hundreds of megabytes of generated C++ on each artwork update.
+file(GLOB art RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS assets/teams/*.png assets/scenes/*.png)
+list(REMOVE_ITEM content ${art})
+qt_add_resources(sports_core "artwork" BIG_RESOURCES PREFIX "/" FILES ${art} OPTIONS -no-compress)
 qt_add_resources(sports_core "sports" PREFIX "/" FILES ${content} share/a-sports-app.svg audio/stations.json)
 qt_add_executable(a-sports-app src/main.cpp)
 target_link_libraries(a-sports-app PRIVATE sports_core)
