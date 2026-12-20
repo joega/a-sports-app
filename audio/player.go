@@ -41,7 +41,7 @@ type player struct {
 	device   *malgo.Device
 }
 
-func newPlayer(silent bool) (*player, error) {
+func newOutput(silent bool) (*player, error) {
 	p := &player{volume: 0.68}
 	if silent {
 		// malgo v0.11.24's Go enum skips the C ma_backend_custom entry
@@ -59,6 +59,14 @@ func newPlayer(silent bool) (*player, error) {
 		default:
 			return nil, errors.New("unsupported audio platform")
 		}
+	}
+	return p, nil
+}
+
+func newPlayer(silent bool) (*player, error) {
+	p, err := newOutput(silent)
+	if err != nil {
+		return nil, err
 	}
 	d, err := mp3.NewDecoder(bytes.NewReader(fixture))
 	if err != nil {
@@ -102,6 +110,9 @@ func (p *player) render(out, _ []byte, _ uint32) {
 }
 
 func (p *player) play() error {
+	return p.open(p.render)
+}
+func (p *player) open(render malgo.DataProc) error {
 	if p.device != nil && p.device.IsStarted() {
 		return nil
 	}
@@ -115,7 +126,7 @@ func (p *player) play() error {
 	config.Playback.Format = malgo.FormatS16
 	config.Playback.Channels = 2
 	config.SampleRate = uint32(p.rate)
-	p.device, err = malgo.InitDevice(ctx.Context, config, malgo.DeviceCallbacks{Data: p.render})
+	p.device, err = malgo.InitDevice(ctx.Context, config, malgo.DeviceCallbacks{Data: render})
 	if err != nil || p.device.Start() != nil {
 		p.pause()
 		return errors.New("could not start audio device")

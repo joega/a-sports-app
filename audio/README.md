@@ -1,12 +1,16 @@
-# Local audio helper
+# Audio helper
 
-This Phase 1 player decodes an original 64-second instrumental loop,
-[`ballpark.mp3`](ballpark.mp3), embedded at build time. It has no network
-input, user file access, station catalog or recording support. The sample
+By default the helper decodes an original 64-second instrumental loop,
+[`ballpark.mp3`](ballpark.mp3), embedded at build time. This mode stays offline. The sample
 was synthesized from chords, bass, melody and percussion for this preview.
 No external decoder, music file or streaming account is required at runtime.
 
-Build from this directory with Go 1.23 or newer and cgo enabled. Use a native
+With `--live`, the helper starts idle and only connects on a Tune command.
+It supports WEEI 93.7 (`weei-fm`) and 98.5 The Sports Hub (`wbz-fm`).
+Programming and geographical availability depend on the broadcaster.
+No station URL or PCM data crosses the pipe.
+
+Build from this directory with Go 1.24 or newer and cgo enabled. Use a native
 C compiler, including MinGW-w64 GCC on Windows. The main CMake build places
 the helper beside the Qt executable.
 
@@ -15,12 +19,12 @@ go build -mod=readonly -o a-sports-audio .
 go test -mod=readonly ./...
 ```
 
-The device opens on Play and closes on Pause, Stop, Quit and input EOF.
+In sample mode the device opens on Play and closes on Pause, Stop, Quit and input EOF.
 Linux uses PulseAudio or ALSA, Windows uses WASAPI, DirectSound or WinMM, and
 macOS uses Core Audio. Failure returns an error. The explicit
 `--null-output` option sends the same decoded audio to miniaudio's silent
 backend for tests. It verifies callback timing and state without proving
-audible output. Playback loops automatically.
+audible output. The sample loops automatically.
 
 ## Pipe protocol v1
 
@@ -63,6 +67,65 @@ No desktop clock synthesizes the playback state. Device loss stops playback
 and emits an error. An owner can restart the helper and perform a new
 handshake.
 
+## Live mode
+
+Use the same version, handshake, volume, pause, play, seek, stop and quit
+messages. To start listening after hello, tune with an increasing positive
+generation. Retry uses another Tune with a fresh generation.
+
+```json
+{"v":1,"id":2,"op":"tune","stationId":"weei-fm","generation":1}
+{"v":1,"id":3,"op":"live"}
+{"v":1,"id":4,"op":"tune","stationId":"wbz-fm","generation":2}
+```
+
+Every live snapshot adds `generation` (initially zero), `stationId` and
+`state`. Stop returns to `idle`, clears the station and keeps the last
+generation. A tune cancels and joins its predecessor before starting a
+fresh receiver. Discard older snapshots while a retune is pending.
+
+- `connecting` waits for a response. `buffering` waits for decoded audio.
+  The device starts after 250 ms of audio has arrived.
+- `playing` means the device has audio to consume. Muting sets volume to
+  zero. `paused` holds the cursor while the station continues to buffer.
+- `interrupted` indicates a connection gap. Buffered audio can continue
+  playing. A paused cursor stays paused across a reconnect. After four
+  consecutive attempts with less than five seconds of audio each, the
+  helper lets buffered audio finish and reports `error`. A stopped or
+  stalled output device also produces `error`. These snapshots carry
+  a user-facing message in `error` and keep the pipe open. The `ok` field
+  reports protocol command success independently of station availability.
+
+Duration covers at most five minutes of stereo 48 kHz PCM. Position and
+seek targets are relative to the oldest retained frame. Pause can only
+hold audio until it ages out. Delay equals duration minus position.
+`live` resumes 125 ms behind the newest decoded frame, or at the beginning
+of a shorter buffer. Network bursts may temporarily empty the buffer.
+The 192 waveform bins summarize the retained audio before gain.
+
+The rewind ring uses a private temporary file under the OS temporary
+directory, unlinked immediately on Unix and deleted on close on Windows.
+The file grows to about 58 MB. Disk reads run outside the audio callback.
+Storage failures fall back to bounded RAM. A corrupt required page
+discards history and returns playback to the live edge.
+
+## Offline tests
+
+The Go suite uses loopback HTTP servers and silent output. It exercises
+direct MP3, ADTS AAC, HLS master and media playlists with packed audio and
+MPEG-TS AAC, disk wrap, interruption, cancellation and device stop.
+Encrypted HLS, byte ranges and initialization maps are unsupported.
+For local integration tests, `A_SPORTS_APP_WEEI_URL` and
+`A_SPORTS_APP_WBZ_URL` accept HTTP URLs with loopback IP literals.
+The tests need no internet access once Go modules are available.
+
+The short synthetic tone fixtures can be regenerated with FFmpeg.
+
+```sh
+ffmpeg -f lavfi -i sine=frequency=523:duration=0.6 -ar 44100 -ac 1 -c:a aac -b:a 48k -f adts testdata/tone.aac
+ffmpeg -i testdata/tone.aac -c:a copy -f mpegts testdata/tone.ts
+```
+
 ## Dependencies
 
 - [go-mp3](licenses/go-mp3.txt) v0.3.4, copyright 2017 Hajime Hoshi,
@@ -71,3 +134,16 @@ handshake.
   access. Its bundled miniaudio uses the public domain license option.
   This pin matches Yakker's Go player. Recheck the null backend enum against
   the bundled miniaudio header before changing it.
+- [Yakker](licenses/yakker.txt) `d1449dbd6445569eb59a8f4766334d665d8db96d`,
+  MIT. Adapted station addresses, stream transport, reconnect logic, frame
+  decoders, rate conversion, disk pages, private rewind files, waveform
+  and output monitoring from `stations.json` and `tools/go-player`.
+  The PCM ring avoids native Opus libraries. No sibling checkout is needed.
+- Live MP3 uses the dr_mp3 implementation already linked by malgo.
+  [mp3.h](mp3.h) contains its frame declarations from the same pinned
+  miniaudio header. Refresh the declarations and verify the ABI on upgrades.
+- [aac](licenses/aac.txt) v0.2.1, MIT, decodes ADTS audio in Go.
+- [m3u8](licenses/m3u8.txt) v0.12.1, BSD, handles playlists.
+- [go-astits](licenses/go-astits.txt) v1.13.0 and
+  [go-astikit](licenses/go-astikit.txt) v0.30.0, MIT, handle MPEG-TS.
+- [x/sys](licenses/sys.txt) v0.35.0, BSD, opens private Windows rewind files.

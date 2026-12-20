@@ -18,14 +18,17 @@ const (
 )
 
 type request struct {
-	Version  int      `json:"v"`
-	ID       uint64   `json:"id"`
-	Op       string   `json:"op"`
-	Position *int     `json:"positionMs"`
-	Volume   *float64 `json:"volume"`
+	Station    string   `json:"stationId,omitempty"`
+	Generation uint64   `json:"generation,omitempty"`
+	Version    int      `json:"v"`
+	ID         uint64   `json:"id"`
+	Op         string   `json:"op"`
+	Position   *int     `json:"positionMs"`
+	Volume     *float64 `json:"volume"`
 }
 
 type reply struct {
+	*LiveFields
 	Version  int       `json:"v"`
 	ID       uint64    `json:"id"`
 	OK       bool      `json:"ok"`
@@ -79,8 +82,26 @@ func (p *player) apply(cmd request) error {
 	return nil
 }
 
-func serve(p *player, in io.Reader, out io.Writer) error {
-	defer p.pause()
+type controller interface {
+	apply(request) error
+	snapshot(uint64, error) reply
+	close()
+	tick() (bool, error)
+}
+
+func (p *player) close() { p.pause() }
+func (p *player) tick() (bool, error) {
+	if p.device == nil {
+		return false, nil
+	}
+	if !p.device.IsStarted() {
+		p.pause()
+		return true, errors.New("audio device stopped")
+	}
+	return true, nil
+}
+func serve(p controller, in io.Reader, out io.Writer) error {
+	defer p.close()
 	// Only the command loop writes responses. A stalled consumer cannot
 	// grow an event queue, and the realtime callback never waits on I/O.
 	lines := make(chan []byte)
@@ -128,12 +149,10 @@ func serve(p *player, in io.Reader, out io.Writer) error {
 				err = p.apply(cmd)
 			}
 		case <-ticker.C:
-			if p.device == nil {
+			var active bool
+			active, err = p.tick()
+			if !active {
 				continue
-			}
-			if !p.device.IsStarted() {
-				p.pause()
-				err = errors.New("audio device stopped")
 			}
 		}
 		if writeErr := enc.Encode(p.snapshot(cmd.ID, err)); writeErr != nil {
@@ -147,8 +166,15 @@ func serve(p *player, in io.Reader, out io.Writer) error {
 
 func main() {
 	silent := flag.Bool("null-output", false, "Use a silent audio output for testing")
+	live := flag.Bool("live", false, "Enable Boston radio streaming")
 	flag.Parse()
-	p, err := newPlayer(*silent)
+	var p controller
+	var err error
+	if *live {
+		p, err = newRadio(*silent)
+	} else {
+		p, err = newPlayer(*silent)
+	}
 	if err == nil {
 		err = serve(p, os.Stdin, os.Stdout)
 	}
