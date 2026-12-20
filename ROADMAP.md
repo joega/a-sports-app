@@ -19,6 +19,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 5 · Recording and library (Linux endurance test in progress) | Record from a matchup, schedule a show, resume, bookmark and clip | 3, plus schedules from 4 |
 | 6 · Personal migration and release (Linux profile active, weekly trial pending) | Bring over existing data, validate packaged builds and switch over safely | 4 + 5 |
 | 7A · Live alerts and ticker (Linux verified) | Browse other dates without losing today’s games, customize alerts and review prior Sportray settings | 4 + 6 |
+| 7B · Unattended recording (Linux verified in isolation) | Keep schedules running after quit, check recorder health and recover library metadata | 5 + 6 |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -174,8 +175,10 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 
 - [x] Restore Yakker’s **Keep if busy** close preference alongside Exit and Always use tray. The decision is made at close, including paused playback, local captures and enabled local schedules. Live audio, profile, desktop, live score and Yakker import checks passed on Linux.
 - [x] **Optional Linux login recorder.** The [service controller](audio/internal/recording/login_linux.go) registers a private helper with the systemd user manager. The [loopback test](tests/login_recorder.py) ran that binary with an isolated replacement for systemctl. An enabled schedule opened one connection, survived both window clients, rejected disabling during capture, recovered after service failure and returned to local ownership while idle. Profile switching refuses to leave another recorder behind. The unit passed systemd-analyze verification. A failed registration keeps the local recorder. A failed start preserves the login choice until Retry or an explicit switch back. Damaged ownership markers block takeover. Real login and logout remain field checks.
-- [ ] Add optional sleep inhibition during capture, recording start, outcome and missed-job notifications, readiness checks and actionable recovery. Distinguish preventing idle sleep from waking a sleeping computer. Use Yakker’s recording notices and inhibition code. Keep titles private under spoiler protection.
-- [ ] Add ongoing DVR metadata snapshots, export, restore preview and confirmed restore using Yakker’s metadata logic. The [migration backup](src/migration.cpp) is a separate point-in-time copy. Verify a restore after new recordings, bookmarks and clips have been added without overwriting newer work or deleting audio.
+- [x] **[Recorder controls](docs/phase7/recorder.png)** show readiness, storage and connection problems with recovery actions. Linux users can request sleep protection for the duration of each capture and separate notices for starts and outcomes, including missed runs. Notice text always hides titles, stations and scores. Tests cover helper failure, late lock acquisition, release, privacy and avoiding old notices after restart. Sleep protection cannot wake a sleeping computer.
+- [x] **[Library backups](docs/phase7/metadata.png)** keep eight verified snapshots in addition to the separate [migration backup](src/migration.cpp). Export to a new file or [preview and confirm a restore](docs/phase7/metadata-preview.png). The recorder rechecks the source, library, audio and upcoming work. It replaces storage settings and schedules, pauses restored schedules and preserves current recordings, clips, edits and bookmarks from a readable index. Recovery leaves audio files alone. A damaged index can only recover backed-up entries.
+
+**Try it on Linux** · Open **Library → Recorder**. Back up now and inspect a preview before trying a restore. To record with the app closed, check for matching Yakker schedules, choose [Start recorder at login](docs/phase7/login-confirm.png) and confirm while idle. Schedule a short show, quit the app, stay signed in and awake, then reopen it and check the capture. Switch to local recording before switching profiles.
 
 ### 7C · Restore score browsing and game details
 
@@ -223,4 +226,4 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-Review the eight-hour DVR log and repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Continue the weekly trial on the active import. Continue with 7B, unattended recording and reliable handoff between the app and recorder. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.
+Review the eight-hour DVR log and repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Continue the weekly trial on the active import. Field-test 7B with a real Linux login, notification delivery and sleep protection. Continue with 7C, score browsing and game details. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.

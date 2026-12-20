@@ -149,14 +149,15 @@ ApplicationWindow {
         requestActivate();
     }
     function switchImport(action, token) {
-        if (dvr.working || session.player.canStop || !migration?.requestSwitch(action, token))
+        if (dvr.working || dvr.managed || session.player.canStop || !migration?.requestSwitch(action, token))
             return;
         quitApp(true);
     }
     function quitApp(force = false) {
-        if (migration?.busy) {
+        if (migration?.busy || dvr.committing) {
             restoreMain();
-            notify("Wait for the import to finish before quitting.");
+            notify(dvr.committing ? "Wait for the recorder change to finish before quitting."
+                                  : "Wait for the import to finish before quitting.");
             return;
         }
         if (!force && dvr.working) {
@@ -432,7 +433,8 @@ ApplicationWindow {
         Loader {
             anchors.fill: parent
             active: app.overlay !== ""
-            source: ({"Import": "ImportDialog.qml", "Record": "RecordDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",
+            source: ({"Recorder": "RecorderDialog.qml", "Metadata": "MetadataDialog.qml",
+                      "Import": "ImportDialog.qml", "Record": "RecordDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",
                       "LibraryEdit": "LibraryEdit.qml", "Clip": "ClipDialog.qml", "Following": "Preferences.qml", "Details": "GameDetails.qml",
                       "Schedule": "TeamSchedule.qml", "Calendar": "SportsCalendar.qml",
                       "Daily": "DailySettings.qml", "Station": "StationEditor.qml", "Playback": "PlaybackOptions.qml"})[app.overlay] || "Overlay.qml"

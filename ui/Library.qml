@@ -62,6 +62,16 @@ Item {
             onClicked: app.overlay = "Storage"
         }
         ActionKey {
+            objectName: "openRecorder"
+            text: "Recorder"
+            framed: true
+            ink: library.dvr.managed ? app.mint : "white"
+            onClicked: {
+                library.dvr.problem = "";
+                app.overlay = "Recorder";
+            }
+        }
+        ActionKey {
             objectName: "libraryRefresh"
             hint: "Refresh library"
             glyph: "refresh"

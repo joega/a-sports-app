@@ -108,7 +108,8 @@ SportsDialog {
             }
         }
         Note {
-            text: "Keep the app running and the computer awake through the end of the recording. Quitting stops the recorder."
+            text: form.dvr.managed ? "The login recorder can finish after you quit. Stay signed in and keep the computer awake."
+                : "Keep the app running and the computer awake through the end of the recording. Quitting stops the recorder."
         }
         Note {
             objectName: "gameTimeChange"

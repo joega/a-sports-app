@@ -496,6 +496,120 @@ class LiveAudioTests : public QObject {
 
   private slots:
     void initTestCase() { QQuickStyle::setStyle("Basic"); }
+
+    void metadataWorkflow() {
+        warnings.clear();
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"motion", false}}));
+        TestDesktop desktop;
+        Audio audio(qEnvironmentVariable("SPORTS_TEST_HELPER"),
+                    {"--live", "--null-output", "--library", tmp.filePath("DVR")});
+        QQmlApplicationEngine engine;
+        connect(&engine, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
+            for (const auto &e : errors)
+                warnings << e.toString();
+        });
+        loadPrototype(engine, "library",
+                      {{"liveMode", true},
+                       {"scorePolling", false},
+                       {"desktopService", QVariant::fromValue(&desktop)},
+                       {"audioService", QVariant::fromValue(&audio)},
+                       {"profile", QVariant::fromValue(&profile)}});
+        QVERIFY(!engine.rootObjects().isEmpty());
+        window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(1120, 896);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        audio.retry();
+        auto metadata = [&] { return audio.library()["metadata"].toMap(); };
+        auto revision = [&] { return audio.library()["revision"].toLongLong(); };
+        auto open = [&] {
+            click("openRecorder");
+            QTRY_VERIFY(item("openMetadata"));
+            click("openMetadata");
+            QTRY_VERIFY(item("metadataPath"));
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(audio.ready() && metadata()["writable"].toBool(), 10000);
+        click("openRecorder");
+        QTRY_VERIFY(label("recorderReadiness").contains("No upcoming schedules"));
+        capture("recorder");
+        if (item("changeLogin")->isEnabled()) {
+            click("changeLogin");
+            QTRY_VERIFY(item("cancelLogin"));
+            capture("login-confirm");
+            click("cancelLogin");
+            QVERIFY(!item("confirmLogin"));
+            QVERIFY(!audio.library()["loginEnabled"].toBool());
+        }
+#ifdef Q_OS_LINUX
+        // No active jobs. These controls only change the temporary profile.
+        for (const QString key : {"sleepProtection", "notifyStarts", "notifyOutcomes"}) {
+            click(key);
+            QTRY_VERIFY(audio.library()["options"].toMap()[key].toBool());
+        }
+        QCOMPARE(audio.library()["sleepProtection"].toString(), "standby");
+        for (const QString key : {"sleepProtection", "notifyStarts", "notifyOutcomes"}) {
+            click(key);
+            QTRY_VERIFY(!audio.library()["options"].toMap()[key].toBool());
+        }
+#endif
+        click("openMetadata");
+        QTRY_VERIFY(item("metadataPath"));
+        click("metadataBackup");
+        QTRY_COMPARE(metadata()["backups"].toList().value(0).toMap()["reason"].toString(), "Manual");
+        const auto path = tmp.filePath("DVR backup.json");
+        QVERIFY(item("metadataPath")->setProperty("text", path));
+        click("metadataExport");
+        QTRY_VERIFY(label("metadataStatus").contains("exported"));
+        QFile exported(path);
+        QVERIFY(exported.open(QIODevice::ReadOnly));
+        const auto original = exported.readAll();
+        exported.close();
+        QVERIFY(!original.isEmpty());
+        click("metadataExport");
+        QTRY_VERIFY(label("metadataStatus").contains("never overwritten"));
+        QVERIFY(exported.open(QIODevice::ReadOnly));
+        QCOMPARE(exported.readAll(), original);
+        exported.close();
+        const auto before = revision();
+        click("metadataPreview");
+        QTRY_VERIFY(item("metadataRestore"));
+        QCOMPARE(revision(), before);
+        capture("metadata-preview");
+        click("metadataCancel");
+        QVERIFY(!item("metadataRestore"));
+        QCOMPARE(revision(), before);
+        click("metadataPreview");
+        QTRY_VERIFY(item("metadataRestore"));
+        // A file changed after review must never be applied with the old token.
+        QVERIFY(exported.open(QIODevice::Append));
+        QCOMPARE(exported.write(" "), 1);
+        exported.close();
+        click("metadataRestore");
+        QTRY_VERIFY(label("metadataStatus").contains("preview again"));
+        QVERIFY(!item("metadataRestore"));
+        QCOMPARE(revision(), before);
+        click("metadataSnapshot0");
+        QTRY_VERIFY(item("metadataRestore"));
+        click("closeSports");
+        open();
+        QVERIFY(!item("metadataRestore"));
+        QCOMPARE(revision(), before);
+        capture("metadata");
+        click("metadataSnapshot0");
+        QTRY_VERIFY(item("metadataRestore"));
+        click("metadataRestore");
+        QTRY_VERIFY(label("metadataStatus").contains("Metadata restored"));
+        QCOMPARE(revision(), before + 1);
+        QVERIFY(!item("metadataRestore"));
+        QVERIFY(!metadata().contains("preview"));
+        click("closeSports");
+        window->close();
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void importWorkflow() {
         warnings.clear();
         QTemporaryDir workspace;

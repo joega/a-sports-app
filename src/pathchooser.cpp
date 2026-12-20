@@ -20,7 +20,16 @@ QString unavailable() {
     return Desktop::tr("The file picker is unavailable. Enter a local path manually.");
 }
 
-QString opusName(QString name) {
+bool metadataPath(const QString &purpose) {
+    return purpose == "metadataExport" || purpose == "metadataOpen";
+}
+
+QString exportName(const QString &purpose, QString name) {
+    if (metadataPath(purpose)) {
+        if (name.isEmpty())
+            return "Recording metadata.json";
+        return name.endsWith(".json", Qt::CaseInsensitive) ? name : name + ".json";
+    }
     if (name.isEmpty())
         return "Clip.opus";
     if (!name.endsWith(".opus", Qt::CaseInsensitive))
@@ -32,13 +41,14 @@ void selected(Desktop *owner, const QString &purpose, QString path) {
     const QFileInfo file(path);
     if (!file.isAbsolute() || path.contains(QChar::Null) ||
         (purpose == "folder" && !file.isDir()) ||
+        (purpose == "metadataOpen" && (!file.isFile() || file.isSymLink())) ||
         (purpose == "locate" && (!file.isFile() || file.isSymLink() ||
           !(path.endsWith(".opus", Qt::CaseInsensitive) || path.endsWith(".partial"))))) {
-        emit owner->pathError(Desktop::tr("Choose a local folder or audio file."));
+        emit owner->pathError(Desktop::tr("Choose a regular local file or folder."));
         return;
     }
-    if (purpose == "export")
-        path = opusName(path);
+    if (purpose == "export" || purpose == "metadataExport")
+        path = exportName(purpose, path);
     emit owner->pathChosen(purpose, QDir::toNativeSeparators(path));
 }
 
@@ -47,12 +57,14 @@ constexpr auto portal = "org.freedesktop.portal.Desktop";
 constexpr auto requestInterface = "org.freedesktop.portal.Request";
 
 // The portal's filters option has D-Bus signature a(sa(us)).
-QVariant audioFilters(bool save) {
+QVariant fileFilters(const QString &purpose, bool save) {
     using Pattern = std::pair<uint, QString>;
     using Filter = std::pair<QString, QList<Pattern>>;
     qDBusRegisterMetaType<Pattern>();
     qDBusRegisterMetaType<Filter>();
     qDBusRegisterMetaType<QList<Filter>>();
+    if (metadataPath(purpose))
+        return QVariant::fromValue(QList<Filter>{{Desktop::tr("Recording metadata"), {{0, "*.[jJ][sS][oO][nN]"}}}});
     QList<Pattern> patterns{{0, "*.[oO][pP][uU][sS]"}};
     if (!save)
         patterns.append({0, "*.partial"});
@@ -66,7 +78,7 @@ class PortalChooser final : public QObject {
         : QObject(owner), owner(owner), purpose(purpose) {}
 
     void open(const QString &title, const QString &folder, const QString &name) {
-        const bool save = purpose == "export";
+        const bool save = purpose == "export" || purpose == "metadataExport";
         const QString token = "sports_" + QUuid::createUuid().toString(QUuid::Id128);
         QVariantMap options{{"handle_token", token}};
         if (!folder.isEmpty())
@@ -76,7 +88,7 @@ class PortalChooser final : public QObject {
         else
             options["directory"] = purpose == "folder";
         if (purpose != "folder")
-            options["filters"] = audioFilters(save);
+            options["filters"] = fileFilters(purpose, save);
 
         // Subscribe before the call. A fast portal can send Response before
         // the method reply. Each request has a separate, unpredictable path.
@@ -142,7 +154,7 @@ class PortalChooser final : public QObject {
 } // namespace
 
 void Desktop::choosePath(const QString &purpose, const QString &initialPath) {
-    if (purpose != "export" && purpose != "locate" && purpose != "folder") {
+    if (!metadataPath(purpose) && purpose != "export" && purpose != "locate" && purpose != "folder") {
         emit pathError(tr("Unknown file picker action."));
         return;
     }
@@ -150,14 +162,15 @@ void Desktop::choosePath(const QString &purpose, const QString &initialPath) {
         emit pathError(tr("Finish the open file picker first."));
         return;
     }
-    const bool save = purpose == "export";
+    const bool save = purpose == "export" || purpose == "metadataExport";
     const bool directory = purpose == "folder";
-    const QString title = directory ? tr("Choose recording folder")
+    const QString title = metadataPath(purpose) ? (save ? tr("Export recording metadata") : tr("Preview recording metadata"))
+        : directory ? tr("Choose recording folder")
         : save ? tr("Export Opus clip") : tr("Locate saved audio");
     const QFileInfo initial(initialPath);
     const QString folder = !initial.isAbsolute() ? QString()
         : directory || initial.isDir() ? initial.filePath() : initial.absolutePath();
-    const QString name = opusName(initial.isDir() ? QString() : initial.fileName());
+    const QString name = exportName(purpose, initial.isDir() ? QString() : initial.fileName());
 #ifdef SPORTS_FILE_PORTAL
     auto *dialog = new PortalChooser(this, purpose);
     chooser = dialog;
@@ -172,11 +185,11 @@ void Desktop::choosePath(const QString &purpose, const QString &initialPath) {
         dialog->setOption(QFileDialog::ShowDirsOnly);
     } else if (save) {
         dialog->setAcceptMode(QFileDialog::AcceptSave);
-        dialog->setNameFilter(tr("Opus audio (*.opus)"));
-        dialog->setDefaultSuffix("opus");
+        dialog->setNameFilter(metadataPath(purpose) ? tr("Recording metadata (*.json)") : tr("Opus audio (*.opus)"));
+        dialog->setDefaultSuffix(metadataPath(purpose) ? "json" : "opus");
         dialog->selectFile(name);
     } else {
-        dialog->setNameFilter(tr("Saved audio (*.opus *.partial)"));
+        dialog->setNameFilter(metadataPath(purpose) ? tr("Recording metadata (*.json)") : tr("Saved audio (*.opus *.partial)"));
     }
     connect(this, &QObject::destroyed, dialog, &QObject::deleteLater);
     connect(dialog, &QFileDialog::fileSelected, this, [this, purpose](const QString &path) {

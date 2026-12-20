@@ -258,6 +258,14 @@ class DesktopTests : public QObject {
         QCOMPARE(portal.method, "SaveFile");
         QCOMPARE(portal.options.value("current_name").toString(), "Post game #2.opus");
         QVERIFY(portal.options.contains("filters"));
+        expect("metadataExport", dir.path(), file, file + ".json");
+        QCOMPARE(portal.method, "SaveFile");
+        QCOMPARE(portal.options.value("current_name").toString(), "Recording metadata.json");
+        QFile backup(file + ".json");
+        QVERIFY(backup.open(QIODevice::WriteOnly));
+        backup.close();
+        expect("metadataOpen", dir.path(), backup.fileName(), backup.fileName());
+        QCOMPARE(portal.method, "OpenFile");
         QFile partial(file + ".partial");
         QVERIFY(partial.open(QIODevice::WriteOnly));
         partial.close();

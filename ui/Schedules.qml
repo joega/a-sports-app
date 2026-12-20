@@ -11,7 +11,8 @@ Item {
         height: 42
         px: 20
         color: "#c4d5e2"
-        text: "Keep the app running and the computer awake. Removing a schedule leaves its recordings intact."
+        text: app.dvr.managed ? "The login recorder runs after Quit. Stay signed in and keep the computer awake."
+            : "Keep the app running and the computer awake. Removing a schedule leaves its recordings intact."
     }
     ListView {
         id: list

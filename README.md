@@ -114,10 +114,10 @@ listening. Use **Stop recording** in Library to end a capture early.
   capture window, estimated space and conflicts before saving. The **Schedules**
   tab lists upcoming times and missed runs. Saved schedules retain the stream
   address they were given. Edit a schedule to pick up a changed custom URL.
-- **Keep the app running and the computer awake.** Enable background mode on
-  supported desktops to keep recording when the window closes. Quitting stops
-  the recorder. If you reopen during a recoverable capture window, the helper
-  can continue in a linked part. A gap cannot be recovered from a live stream.
+- **Keep the computer awake.** By default the app needs to stay running for
+  schedules and captures. On Linux you can use the [login recorder](#unattended-recording)
+  to quit the app while recording. If interrupted, the recorder can continue
+  in a linked part during a recoverable window. A gap in live audio is lost.
 - **[Recordings](docs/phase5/library.png)** lets you resume, change speed,
   bookmark or restart a show. Selecting saved audio replaces live playback
   and clears that rewind buffer. Go live tunes the selected station again.
@@ -134,6 +134,45 @@ listening. Use **Stop recording** in Library to end a capture early.
   holds `dvr/recordings.json` and, by default, `dvr/Audio`. Keep this directory
   private. Schedules can contain plain-text stream addresses. The recorder
   has its own single-writer lock and leaves Yakker's library alone.
+
+### Unattended recording
+
+Open **Library → [Recorder](docs/phase7/recorder.png)** to check the next
+schedule, storage and recorder connection. Choose **Refresh** after fixing a
+problem. All three Linux features below start off.
+
+- **[Start recorder at login](docs/phase7/login-confirm.png)** installs a
+  private copy of the audio helper for this library and starts a systemd user
+  service. You can quit the app and reopen it during a capture. Stay signed
+  in. Turn off matching schedules in Yakker to avoid duplicate recordings.
+  If disconnected, choose **Retry**. The app waits for the owner to reconnect
+  instead of starting a second recorder.
+- **Prevent sleep during capture** uses `systemd-inhibit` only while recording.
+  It cannot wake a sleeping computer for a scheduled start.
+- **Recording notifications** use `notify-send`. Choose starts and outcomes
+  independently. Finish, failure and missed recordings count as outcomes.
+  Messages omit titles, stations and scores regardless of spoiler settings.
+
+Choose **Switch to local recording** while idle before switching profiles.
+To refresh the private helper after an update, switch to local and enable
+login recording again. Local recording and metadata recovery also work
+without systemd.
+
+### Back up the recording library
+
+In **Library → Recorder → [Back up or restore metadata](docs/phase7/metadata.png)**,
+choose **Back up now** or export to a new JSON file. The library keeps up
+to eight verified snapshots, including automatic backups. Keep exported files
+private because they include file paths and stream addresses. **Back up audio
+files separately.**
+
+With recording, saved playback and clip editing stopped, [preview a restore](docs/phase7/metadata-preview.png)
+from a snapshot or trusted file. Check the available and missing audio counts.
+Confirm within five minutes. Changed files or library edits require a fresh
+preview. Restoring replaces storage settings and schedules and **pauses all
+restored schedules** for review. It preserves current recordings, clips,
+bookmarks and edits when the index is readable. A damaged index can only
+recover entries in the backup. Restoring leaves audio files untouched.
 
 ## Scores and standings
 
@@ -190,9 +229,11 @@ and alerts start off for a new profile.
   Motion is off. Hover, press **P** or use the tray to pause. Arrow keys step
   through games. Select a matchup to open it. On Wayland, automatic placement
   needs a compatible compositor and LayerShellQt. Otherwise use the drag handle.
-- **Run in tray** hides the main window on close and preserves playback, watches
-  and the ticker. Reopen from the tray or launcher. Without a tray, closing
-  quits. **Ctrl+Q** always quits.
+- **Run in tray** cycles between **Exit on close**, **Always use tray** and
+  **Keep if busy**. The last choice keeps the app running for playing or
+  paused audio, local recordings and enabled local schedules. Reopen from
+  the tray or launcher. Without a tray, closing quits. **Ctrl+Q** requests
+  quit even in tray mode. The login recorder runs independently.
 - **Alerts** covers favorite teams and watched games. Following an entire
   league adds games to the ticker without sending alerts for all of them.
   Choose starts, score changes, close games, finals and pregame reminders
