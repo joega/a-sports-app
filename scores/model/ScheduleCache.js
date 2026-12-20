@@ -92,14 +92,18 @@ function restore(value, now, catalog, leagues) {
         if ((!team && !leagues.includes(league)) || row.endDate !== Dates.addDays(row.startDate, team ? 34 : 0))
             continue;
         const days = dates(row.startDate, row.endDate);
-        if (row.covered.length > days.length || !row.covered.every(d => days.includes(d))
+        if (row.covered.length > days.length || new Set(row.covered).size !== row.covered.length
+                || !row.covered.every(d => days.includes(d))
                 || (row.covered.length && (!team || !["nhl", "mlb"].includes(league))))
             continue;
         const games = [];
         for (const raw of row.games) {
             const game = Games.normalizeGame(raw);
             if (!game.isValid || game.league !== league || game.id !== raw.id
+                    || !/^\d{1,32}$/.test(game.providerGameId) || game.status === "canceled"
                     || game.homeTeam?.league !== league || game.awayTeam?.league !== league
+                    || ![game.homeTeam, game.awayTeam].every(t => /^\d{1,32}$/.test(t.providerTeamId))
+                    || game.homeTeam.id === game.awayTeam.id || games.some(g => g.id === game.id)
                     || (team && team.id !== game.homeTeam.id && team.id !== game.awayTeam.id)
                     || !days.includes(raw.dateKey) || typeof raw.timeKnown !== "boolean"
                     || (raw.timeKnown && (!game.startTime || Dates.dateKeyFromTimestamp(game.startTime) !== raw.dateKey)))

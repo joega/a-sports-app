@@ -145,7 +145,9 @@ TestCase {
         verify(parsed.accepted && parsed.entries.length > 0, parsed.reason)
         if (id === "mens-college-basketball:26")
             verify(!Provider.parseResponse(request, localServer.fixture("upcoming/ncaab-mich-2027-regular"), parsers).accepted)
-        scores.scheduleFixtures = {[id]: parsed.entries.map(entry => entry.game)}
+        scores.roll(Dates.parseDateKey(Dates.addDays(data.date, 14)).getTime())
+        scores.scheduleFixtures = {[id]: parsed.entries.map(entry =>
+            Object.assign({}, entry.game, {dateKey: entry.dateKey, timeKnown: entry.timeKnown}))}
         verify(scores.schedule.load(id))
         compare(scores.schedule.table(id).games.length, parsed.entries.length)
         compare(scores.calls.length, 0)

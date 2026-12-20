@@ -95,7 +95,7 @@ QtObject {
     function loadDay(date, force = false, selected = leagues) { return begin(daily(date, selected), force) }
 
     function scopeKey(scope) { return scope.start + "/" + scope.ids.join(",") }
-    function stale(item) { return live && item?.games && (item.failed || clock - item.updated >= freshMs) }
+    function stale(item) { return live && item?.games && (item.overlap || item.failed || clock - item.updated >= freshMs) }
     function paused(id) {
         const league = id.split(":")[0]
         const host = league === "nhl" ? "api-web.nhle.com" : league === "mlb" ? "statsapi.mlb.com" : "site.api.espn.com"
@@ -105,9 +105,36 @@ QtObject {
         return live && !paused(id) && (!item || clock - item.checked >= retryMs)
     }
 
+    function record(scope, id) {
+        const exact = cache[Cache.key(id, scope.start)]
+        if (!live) return exact
+        if (scope.daily) {
+            // Prefer a newer scoreboard snapshot, including the live slate.
+            // Never let browsing change the active date or alert baselines.
+            const slate = scores.cache[id + ":" + Dates.providerDateKey(scope.start)]
+            const updated = Date.parse(slate?.lastSuccessAt ?? "")
+            if (!slate?.hasData || !Number.isFinite(updated) || (exact?.updated ?? 0) >= updated)
+                return exact
+            const games = slate.games.filter(game => game.status !== "canceled"
+                && Dates.dateKeyFromTimestamp(game.startTime) === scope.start)
+                .map(game => Object.assign({}, game, {dateKey: scope.start, timeKnown: true}))
+            return {games, updated, checked: Math.max(exact?.checked ?? 0, updated),
+                covered: [], failed: slate.stale || !!exact?.failed && exact.checked > updated}
+        }
+        if (exact?.games) return exact
+        // Local midnight shifts every page by one day. Retain only actual
+        // overlap while the replacement is loading or the provider is down.
+        const recent = Object.values(cache).filter(item => item.id === id && item.games
+            && item.startDate <= scope.end && item.endDate >= scope.start
+            && clock - item.updated <= Cache.MAX_AGE).sort((a, b) => b.updated - a.updated)[0]
+        if (!recent) return exact
+        return {games: recent.games.filter(game => game.dateKey >= scope.start && game.dateKey <= scope.end),
+            updated: recent.updated, checked: exact?.checked ?? 0, covered: [], overlap: true, failed: !!exact?.failed}
+    }
+
     function project(scope) {
         const {ids, start, end} = scope
-        const records = ids.map(id => cache[Cache.key(id, start)])
+        const records = ids.map(id => record(scope, id))
         const loading = !!run && run.scope === scopeKey(scope)
         const data = records.filter(item => item?.games)
         const hasData = data.length > 0
@@ -145,17 +172,16 @@ QtObject {
         cancel()
         const plans = []
         for (const id of scope.ids) {
-            const item = cache[Cache.key(id, scope.start)]
+            const item = record(scope, id)
             if (live && (!available(id, item) || (!force && item?.games && !stale(item)))) continue
             if (!live) {
                 const fixtures = scope.daily ? scores.scheduleFixtures[scope.start] ?? scores.games
                     : scores.scheduleFixtures[id] ?? scores.games
-                const games = fixtures.filter(game => scope.daily ? game.league === id
+                const rows = fixtures.filter(game => scope.daily ? game.league === id
                     : game.homeTeam?.id === id || game.awayTeam?.id === id)
                     .map(game => Object.assign({dateKey: Dates.dateKeyFromTimestamp(game.startTime),
                         timeKnown: !!game.startTime}, game))
-                    .filter(game => (!scope.daily && scope.page === 0 && scores.scheduleFixtures[id])
-                        || (game.dateKey >= scope.start && game.dateKey <= scope.end))
+                const games = rows.filter(game => game.dateKey >= scope.start && game.dateKey <= scope.end)
                 cache = Cache.put(cache, {id, games, updated: clock, partial: true, covered: [],
                     startDate: scope.start, endDate: scope.end})
                 continue
