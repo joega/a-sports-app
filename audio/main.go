@@ -1,0 +1,159 @@
+// A private child of A Sports App. Standard output is the protocol only.
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"time"
+)
+
+const (
+	version    = 1
+	maxMessage = 64 * 1024
+)
+
+type request struct {
+	Version  int      `json:"v"`
+	ID       uint64   `json:"id"`
+	Op       string   `json:"op"`
+	Position *int     `json:"positionMs"`
+	Volume   *float64 `json:"volume"`
+}
+
+type reply struct {
+	Version  int       `json:"v"`
+	ID       uint64    `json:"id"`
+	OK       bool      `json:"ok"`
+	Error    string    `json:"error,omitempty"`
+	Playing  bool      `json:"playing"`
+	Position int       `json:"positionMs"`
+	Duration int       `json:"durationMs"`
+	Volume   float64   `json:"volume"`
+	Peaks    []float64 `json:"peaks"`
+}
+
+func (p *player) snapshot(id uint64, err error) reply {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	r := reply{
+		Version: version, ID: id, OK: err == nil,
+		Playing: p.device != nil, Position: p.frame * 1000 / p.rate,
+		Duration: p.durationMs(), Volume: p.volume, Peaks: p.peaks,
+	}
+	if err != nil {
+		r.Error = err.Error()
+	}
+	return r
+}
+
+func (p *player) apply(cmd request) error {
+	switch cmd.Op {
+	case "hello": // snapshot only
+	case "play":
+		return p.play()
+	case "pause":
+		p.pause()
+	case "stop", "quit":
+		p.pause()
+		p.seek(0)
+	case "seek":
+		if cmd.Position == nil || *cmd.Position < 0 || *cmd.Position > p.durationMs() {
+			return errors.New("invalid positionMs")
+		}
+		p.seek(*cmd.Position)
+	case "volume":
+		if cmd.Volume == nil || *cmd.Volume < 0 || *cmd.Volume > 1 {
+			return errors.New("invalid volume")
+		}
+		p.mu.Lock()
+		p.volume = *cmd.Volume
+		p.mu.Unlock()
+	default:
+		return errors.New("unknown operation")
+	}
+	return nil
+}
+
+func serve(p *player, in io.Reader, out io.Writer) error {
+	defer p.pause()
+	// Only the command loop writes responses. A stalled consumer cannot
+	// grow an event queue, and the realtime callback never waits on I/O.
+	lines := make(chan []byte)
+	done := make(chan struct{})
+	defer close(done)
+	var readErr error
+	go func() {
+		defer close(lines)
+		scanner := bufio.NewScanner(in)
+		scanner.Buffer(nil, maxMessage)
+		for scanner.Scan() {
+			select {
+			case lines <- []byte(scanner.Text()):
+			case <-done:
+				return
+			}
+		}
+		readErr = scanner.Err()
+	}()
+	enc := json.NewEncoder(out)
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
+	var lastID uint64
+	ready := false
+	for {
+		var cmd request
+		var err error
+		select {
+		case line, ok := <-lines:
+			if !ok {
+				return readErr
+			}
+			switch {
+			case json.Unmarshal(line, &cmd) != nil:
+				err = errors.New("invalid JSON request")
+			case cmd.Version != version:
+				err = errors.New("unsupported protocol version")
+			case cmd.ID <= lastID || cmd.ID > 1<<53-1:
+				err = errors.New("expected increasing positive request ID")
+			case !ready && cmd.Op != "hello":
+				err = errors.New("hello required")
+			default:
+				lastID = cmd.ID
+				ready = true
+				err = p.apply(cmd)
+			}
+		case <-ticker.C:
+			if p.device == nil {
+				continue
+			}
+			if !p.device.IsStarted() {
+				p.pause()
+				err = errors.New("audio device stopped")
+			}
+		}
+		if writeErr := enc.Encode(p.snapshot(cmd.ID, err)); writeErr != nil {
+			return writeErr
+		}
+		if err == nil && cmd.Op == "quit" {
+			return nil
+		}
+	}
+}
+
+func main() {
+	silent := flag.Bool("null-output", false, "Use a silent audio output for testing")
+	flag.Parse()
+	p, err := newPlayer(*silent)
+	if err == nil {
+		err = serve(p, os.Stdin, os.Stdout)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Audio helper:", err)
+		os.Exit(1)
+	}
+}
