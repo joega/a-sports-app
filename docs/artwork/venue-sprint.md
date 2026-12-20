@@ -1,11 +1,12 @@
 # Phase 8 · City and venue artwork
 
-**Skyline batch 3 is complete on Linux.** Thirteen markets cover 29 of 37 bundled stations (78%). Game views reuse the same local art across sports. Three buildings keep four signature sport configurations. Boston and Fenway remain the visual references.
+**Skyline batch 4 is complete on Linux.** Sixteen markets cover 34 of 37 bundled stations (92%). Game views reuse the same local art across sports. Three buildings keep four signature sport configurations. Boston and Fenway remain the visual references.
 
 - **New York and Chicago** · [Skylines](phase8-cities.jpg) · [Following](phase8-venues.jpg) · [Compact](phase8-compact.jpg) · [Production prompts](phase8-prompts.md)
 - **Los Angeles and London** · [Skylines](phase8b-radio.jpg) · [Following](phase8b-games.jpg) · [Compact](phase8b-compact.jpg) · [Production prompts and locations](phase8b-prompts.md)
 - **Dallas–Fort Worth, Toronto, Atlanta and Philadelphia** · [Skylines](batch2-radio.jpg) · [Following](batch2-games.jpg) · [Compact](batch2-compact.jpg) · [Production prompts and locations](batch2-prompts.md)
 - **Montréal, Detroit, Seattle and Minneapolis** · [Skylines](batch3-radio.jpg) · [Following](batch3-games.jpg) · [Compact](batch3-compact.jpg) · [Production prompts and locations](batch3-prompts.md)
+- **San Diego, Denver and Pittsburgh** · [Skylines](batch4-radio.jpg) · [Following](batch4-games.jpg) · [Compact](batch4-compact.jpg) · [Production prompts and locations](batch4-prompts.md)
 
 ## City-first selection
 
@@ -27,7 +28,7 @@ One skyline serves every station in a market. The [bundled directory](../../audi
 | 1 ✓ | New York (4), Los Angeles (3), Chicago (2), London (3) | 12 | 16/37 · 43% |
 | 2 ✓ | Dallas–Fort Worth (1), Toronto (2), Atlanta (1), Philadelphia (2) | 6 | 22/37 · 59% |
 | 3 ✓ | Montréal (1), Detroit (2), Seattle (2), Minneapolis (2) | 7 | 29/37 · 78% |
-| 4 | San Diego (2), Denver (2), Pittsburgh (1) | 5 | 34/37 · 92% |
+| 4 ✓ | San Diego (2), Denver (2), Pittsburgh (1) | 5 | 34/37 · 92% |
 | 5 | Columbus (1), Cleveland (1), Dublin (1) | 3 | 37/37 · 100% |
 
 These are broad population tiers among markets with bundled stations. The percentages measure catalog coverage. We have no listening-share data. Use favorite stations and actual feedback to break ties. Recount when the station directory changes. Include custom stations with an unambiguous city match without counting them in the denominator.
@@ -43,7 +44,12 @@ Population references use different regional boundaries, so avoid precision rank
 
 - [x] Added seven stations. Both Montréal and Montreal match. St. Paul, Minnesota shares the Minneapolis skyline. The game resolver requires a location or a matching MLB ID to distinguish venues named Olympic Stadium.
 - [x] Reviewed 40 Qt captures and selected a higher framing of the Stone Arch Bridge for Minneapolis. Cycled all 13 markets twice during playback and recording. See [measurements and review notes](batch3-prompts.md#linux-review).
-- [ ] Next up are San Diego, Denver and Pittsburgh. Those five stations would raise coverage to 34 of 37 (92%).
+
+## Skyline batch 4
+
+- [x] Added five stations. For games, San Diego covers La Jolla and Denver covers Commerce City and Boulder. Pittsburgh’s PNC Park and Raleigh’s PNC Arena stay distinct.
+- [x] Checked 30 Qt captures and compared two Pittsburgh views. The river-level view keeps the yellow arch in frame above the player at 360 × 240. Cycled all 16 cities twice during playback and recording. See [measurements and review notes](batch4-prompts.md#linux-review).
+- [ ] Finish the bundled station directory with Columbus, Cleveland and Dublin. Those three stations would bring coverage to 37 of 37.
 
 ## First sprint
 
