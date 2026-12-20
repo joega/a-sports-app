@@ -18,7 +18,10 @@ Item {
     readonly property rect frame: displayedLayer.frame
     readonly property rect currentFrame: current.frame
     readonly property string tintPreset: displayedLayer.spec.tint
-    readonly property color overlayTint: tintPreset === "city" ? "#11031725" : tintPreset === "basketball" ? "#69001523" : "#29001523"
+    // Team labels sit on the bright horizon when the skyline backs a score.
+    readonly property color overlayTint: tintPreset === "city"
+        ? (cityFallback === "neutral" ? "#11031725" : "#4c031725")
+        : tintPreset === "basketball" ? "#69001523" : "#29001523"
     readonly property color cardTint: tintPreset === "arena" ? "#a5265279" : tintPreset === "fenway" ? "#b41e3541" : "#b51d324b"
     readonly property color playerTint: tintPreset === "arena" ? "#be103859" : "#bf132d40"
     property bool initialized: false

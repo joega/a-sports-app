@@ -410,6 +410,7 @@ class LiveAudioTests : public QObject {
         click("searchStations");
         QTest::keyClick(window, Qt::Key_Return);
         QTRY_COMPARE(profile.settings()["stationId"].toString(), id);
+        QTRY_COMPARE(window->property("displayedScene").toString(), "neutral");
         QCOMPARE(audio.state(), "idle");
         QCOMPARE(original + edited, 0);
         click("play");
