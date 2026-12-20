@@ -30,13 +30,50 @@ to tune in. Switch tabs or press **Ctrl+E** for compact mode. Pause, skip
 Pause holds your place until it ages out of the selected history window.
 Stop and retuning clear that history. Changing games leaves the radio alone.
 Online programming depends on the broadcaster and can differ from the
-local game broadcast. Recording and the saved library are planned for Phase 5.
+local game broadcast.
 
 The Linux desktop entry starts live mode. A direct launch without arguments
 opens the offline preview. Live mode stores preferences in `live/profile.json`
 under Qt’s application configuration directory. Sample mode uses a separate
 `profile.json`. Each profile supports one writer. Captures, diagnostics and
 demo sessions leave both profiles alone. No legacy preferences are imported.
+
+## Record and replay
+
+In **Radio**, press **Record** and choose the station and duration. You can keep
+listening to WEEI while [recording 98.5](docs/phase5/recording.png). The red dot
+on **Library** means a recorder is active. The player’s **Stop** button ends
+listening. Use **Stop recording** in Library to end a capture early.
+
+- **Record a game** from its **Details** panel. Check the station and title,
+  end time, time zone and overtime padding. A game starts with a three-hour
+  window plus 30 minutes of padding. If the feed moves the start while you
+  are reviewing, [reload or explicitly keep your times](docs/phase5/matchup.png).
+  Saved schedules use the times you confirmed. Check for later postponements.
+- **New schedule** in Library supports one-time and weekly shows. Review the
+  capture window, estimated space and conflicts before saving. The **Schedules**
+  tab lists upcoming times and missed runs. Saved schedules retain the stream
+  address they were given. Edit a schedule to pick up a changed custom URL.
+- **Keep the app running and the computer awake.** Enable background mode on
+  supported desktops to keep recording when the window closes. Quitting stops
+  the recorder. If you reopen during a recoverable capture window, the helper
+  can continue in a linked part. A gap cannot be recovered from a live stream.
+- **[Recordings](docs/phase5/library.png)** lets you resume, change speed,
+  bookmark or restart a show. Selecting saved audio replaces live playback
+  and clears that rewind buffer. Go live tunes the selected station again.
+  While any game is protected, the Library uses station names and generic
+  bookmark labels to avoid revealing results in saved titles.
+- **[Clip](docs/phase5/clip.png)** freezes up to two minutes ending at the
+  live playhead. For saved audio, seek to the passage first. Adjust the range,
+  preview and export to a new `.opus` file. Existing files are never overwritten.
+  **Remove** keeps the file on disk. **Delete** asks before erasing the audio.
+  Use **Locate** to reconnect an original file after moving it.
+- **Storage** sets the folder for future recordings, the library limit, free
+  space reserve and up to three simultaneous recordings. The initial limits
+  are 5 GiB and 1 GiB respectively. Qt’s local application data directory
+  holds `dvr/recordings.json` and, by default, `dvr/Audio`. Keep this directory
+  private. Schedules can contain plain-text stream addresses. The recorder
+  has its own single-writer lock and leaves Yakker's library alone.
 
 ## Scores and standings
 
@@ -142,15 +179,16 @@ global protection in advance.
 
 Use a C++20 compiler, CMake 3.21 or newer and Qt 6 with Quick, Quick
 Controls, Widgets, Network, SVG, WebP and a working TLS backend. Tests use Qt Test,
-Qt Quick Test and, on Linux, Python 3 for the shared provider gate check.
+Qt Quick Test and Python 3 for DVR and provider integration checks.
 The helper uses Go 1.24 or newer and a C compiler for cgo. Use Make on
 Linux and macOS. On Windows use the MSVC Qt kit, MinGW-w64 GCC for cgo
 and Ninja for Opus.
 
-The first audio build downloads Go modules and a checksum-pinned Opus
-1.5.2 archive. For an offline build with cached Go modules, pass
-`-DSPORTS_OPUS_ARCHIVE=/path/to/opus-1.5.2.tar.gz` to CMake. The helper
-links Opus statically. Develop on current Qt. Linux checks cover Qt 6.12.1
+The first audio build downloads Go modules and checksum-pinned Opus
+1.5.2 and libopusenc 0.2.1 archives. For an offline build with cached Go modules, pass
+`-DSPORTS_OPUS_ARCHIVE=/path/to/opus-1.5.2.tar.gz` and
+`-DSPORTS_OPUSENC_ARCHIVE=/path/to/libopusenc-0.2.1.tar.gz` to CMake.
+Both libraries are linked statically. Develop on current Qt. Linux checks cover Qt 6.12.1
 and 6.8.3. CMake still accepts 6.5, which hasn't been verified. Native
 Windows and macOS checks are pending.
 

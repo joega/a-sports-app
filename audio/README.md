@@ -5,24 +5,25 @@ By default the helper decodes an original 64-second instrumental loop,
 was synthesized from chords, bass, melody and percussion for this preview.
 The CMake build needs no separate codec installation or music file at runtime.
 
-With `--live`, the helper starts idle and only connects on a Tune command.
+With `--live`, the helper starts idle and opens listening streams on Tune.
+With a library, scheduled captures can start independently of listening.
 It embeds all 37 stations in [Yakker’s catalog](stations.json) and accepts custom HTTP(S) streams.
 Programming and geographical availability depend on the broadcaster.
 Only custom URLs cross the private input pipe. Replies omit URLs and PCM audio.
 
 Use Go 1.24 or newer with cgo enabled and a native C compiler, including
-MinGW-w64 GCC on Windows. The main CMake build compiles a pinned static
-Opus 1.5.2 library and places the helper beside the Qt executable.
+MinGW-w64 GCC on Windows. The main CMake build links Opus 1.5.2
+and libopusenc 0.2.1 statically and places the helper beside the Qt executable.
 
-For standalone development from this directory, install the libopus
-development headers and library. The following shell commands use
-`pkg-config` to locate `opus.h` and libopus. A dynamically linked standalone
+For standalone development from this directory, install libopus and
+libopusenc development headers and libraries. The following shell commands use
+`pkg-config` to locate the headers and libraries. A dynamically linked standalone
 build also needs the matching shared library at runtime.
 
 ```sh
 export CGO_ENABLED=1
-export CGO_CFLAGS="-O2 -g $(pkg-config --cflags opus)"
-export CGO_LDFLAGS="$(pkg-config --libs-only-L opus)"
+export CGO_CFLAGS="-O2 -g $(pkg-config --cflags opus libopusenc)"
+export CGO_LDFLAGS="$(pkg-config --libs-only-L opus libopusenc)"
 go build -mod=readonly -o a-sports-audio .
 go test -mod=readonly ./...
 ```
@@ -38,7 +39,8 @@ audible output. The sample loops automatically.
 
 The parent writes one UTF-8 JSON object per line to standard input. Replies
 and progress events use standard output. Diagnostics use standard error.
-Limit each message to 65,536 bytes including the newline. Oversized input
+Limit requests and regular audio replies to 65,536 bytes including the newline.
+The Qt bridge allows up to 32 MiB per reply for a library session. Oversized input
 terminates the helper. Each process starts with a fresh ID sequence.
 
 ```json
@@ -139,7 +141,45 @@ requested frame until playback resumes. Storage failures fall back to
 bounded RAM. A corrupt required page discards history and returns playback
 to the live edge.
 
+## DVR sessions
+
+The live app supplies `--library <absolute directory>` when it owns a profile.
+Opening the library acquires a single-writer lock and starts the scheduler.
+The manager owns a versioned, atomically replaced index and uses embedded
+time zone data. A busy or damaged library reports its own error so listening
+can continue. Never point the helper at an existing Yakker library.
+
+A hello or library change includes `library` with settings, revision, schedules,
+recordings, clips, space use and active count. During recording, the helper also
+refreshes file sizes every three seconds. The app sends `op: "dvr"` and a nested
+`dvr` object with an action and its fields. Use the revision returned by the
+last review for a schedule write. For example, after hello with revision 1:
+
+```json
+{"v":1,"id":2,"op":"dvr","dvr":{"action":"record","revision":1,"durationMinutes":60,"schedule":{"stationId":"weei-fm","stationName":"WEEI 93.7","label":"Postgame"}}}
+```
+
+Check `result.action` and `result.error` independently of transport health.
+An export acknowledges submission first, then returns the result on a progress
+frame. The [command handler](dvr.go) and [playback and cut logic](library.go)
+define the supported fields. The helper strips stream addresses from snapshots.
+Stored schedules include stream addresses in the private on-disk index.
+
+`playSaved` switches the primary source. `stopRecord` ends one capture by ID,
+while transport `stop` only ends playback. A preview temporarily takes over
+the renderer without advancing the underlying source. Selection times are
+milliseconds relative to frozen audio. On export the helper decodes the new
+Opus file before publishing it without replacement.
+
 ## Offline tests
+
+From the repository root, run `bin/soak-dvr --hours 8` after building. It
+uses two locally paced MP3 streams, a temporary library, silent output and
+the actual helper. It watches live continuity, recording growth and duplicate
+jobs, checks all Ogg pages and reopens the recording through the end.
+Linux additionally samples resident memory and CPU. CTest runs a short
+version and a separate forced-exit and restart check when Python is present.
+
 
 The Go suite uses loopback HTTP servers and silent output. It exercises
 direct MP3, ADTS AAC, HLS master and media playlists with packed audio and
@@ -184,9 +224,11 @@ ffmpeg -i testdata/tone.aac -c:a copy -f mpegts testdata/tone.ts
   MIT. Adapted station addresses, stream transport, reconnect logic, frame
   decoders, rate conversion, disk pages, private rewind files, waveform
   and output monitoring from `stations.json` and `tools/go-player`.
-  The Opus rewind engine and its tests come from the same revision.
+  The recording manager, scheduler, recovery, saved playback, tempo
+  processing, clip encoder and their tests also come from this revision.
   No sibling checkout is needed.
 - [Opus](licenses/opus.txt) 1.5.2, BSD, encodes and decodes rewind audio.
+- [libopusenc](licenses/opusenc.txt) 0.2.1, BSD, writes recordings and clips.
 - Live MP3 uses the dr_mp3 implementation already linked by malgo.
   [mp3.h](mp3.h) contains its frame declarations from the same pinned
   miniaudio header. Refresh the declarations and verify the ABI on upgrades.

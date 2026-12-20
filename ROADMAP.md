@@ -16,7 +16,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 2B · Real scores (Linux verified) | Follow a team, open a matchup and browse live results | 1, independent of 2A |
 | 3 · First daily build (Linux verified) | Pair a station with a game and listen without spoilers | 2A + 2B |
 | 4 · Complete sports and radio views (Linux field checks) | Use the wider catalogs, schedules, standings, ticker and alerts | 3 |
-| 5 · Recording and library | Record from a matchup, schedule a show, resume, bookmark and clip | 3, plus schedules from 4 |
+| 5 · Recording and library (Linux endurance test in progress) | Record from a matchup, schedule a show, resume, bookmark and clip | 3, plus schedules from 4 |
 | 6 · Personal migration and release | Bring over existing data, validate packaged builds and switch over safely | 4 + 5 |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
@@ -80,7 +80,7 @@ All ten suites passed on Linux with Qt 6.12.1 and 6.8.3. The separate Qt-only bu
 - [x] Pausing, rewinding or scrubbing backward protects the linked game, even if initial protection was off. A change to the featured game never retunes audio. Go live, Stop, retuning, reconnecting and reopening the app never reveal a protected result. Only **Reveal score** does. The app never estimates the score at the audio playhead.
 - [x] `1c16e51` keeps the featured matchup stable when masking, clears visible and pending game notices, and retries failed protection writes. An unsaved setting stays visible with a warning. `d2ea013` added the return link from Radio and the paired station label.
 - [x] `e63a76b` centralized [scene selection](ui/Scenes.js) and [game identity](ui/GameIdentity.js). Radio uses the station city. Following and compact prioritize the featured venue or sport. A missing venue on a refresh preserves the current scene. Unmatched venues and cities use neutral scenery. The original three scenes remain the art set.
-- [ ] Recheck native Windows and macOS builds on those hosts. Phase 4 covers ticker and alert redaction. Extend these checks to recording titles and delayed playback in Phase 5.
+- [ ] Recheck native Windows and macOS builds on those hosts. Linux checks cover delayed playback, ticker and alert redaction and protected Library titles.
 
 **Game-night check passed on Linux** · [Player tests](tests/live_audio.cpp) replayed Bruins–Leafs with 98.5 and Red Sox–Yankees with WEEI. Both used controlled score changes and local streams through the real helper. They paused, rewound 30 seconds, visited Radio and compact, interrupted both feeds, returned to live, revealed a final, switched stations and verified the same-station rewind history. [Score tests](tests/live_scores.cpp) covered three launches, MLB provider changes, global exceptions, failed writes and cancellation of queued in-app results. The separate public station check passed at zero volume on a native device. All ten suites passed on Linux Qt 6.12.1 and 6.8.3, including a separate staged package check on 6.8.3.
 
@@ -115,12 +115,24 @@ The four original demo captures still match the references pixel for pixel on Qt
 
 ## 5 · Bring back the DVR
 
-**In progress** · `9b75512` adapts Yakker’s scheduler, storage checks, single-writer index and recovery logic. Manager tests passed with Go’s race detector on Linux. Windows and macOS manager test binaries cross-compiled. `f2c9470` brings over the native recorder, pitch-preserving saved playback and frozen cuts, with a pinned libopusenc build. Focused tests include a synthetic twelve-hour seek, interrupted files and reopening exports. The helper uses a dedicated app library and never opens a Yakker index.
+**Try it on Linux** · Run `./build/a-sports-app --mode live --view library`. In Radio, play WEEI, press **Record**, and choose 98.5. Check the [active recording](docs/phase5/recording.png), then stop it in Library and [play the saved audio](docs/phase5/library.png). Open a matchup’s **Details** to [schedule the broadcast](docs/phase5/matchup.png). See the [DVR guide](README.md#record-and-replay) for storage and shutdown behavior.
 
-- [ ] Port Yakker's recorder and library with its recovery and storage tests. Start with manual record, stop, saved playback, resume, speed, bookmarks and interrupted parts. Allow listening to station A while recording B without disturbing A's rewind history.
-- [ ] Add one-time and weekly schedules, time zones, padding, conflicts, space limits, missed-run explanations and recovery. From a matchup, prefill the station, title and time. Confirm the end time, overtime padding and any changed start before saving. Explain when the computer must stay awake.
-- [ ] Restore clipping from live history and saved audio, range preview, Opus export, rename, reveal and reconnect moved files. Distinguish removing an entry from deleting audio.
-- [ ] Make closing a window, continuing in the background and quitting explicit. Keep the session owner alive for background playback or recording. If a separate login recorder is needed, establish exclusive ownership and handoff before enabling it. Never run two schedulers on the same library.
+**Engine** · `9b75512` adapts Yakker’s scheduler, storage checks, single-writer index and recovery logic. Manager tests passed with Go’s race detector on Linux. Windows and macOS manager test binaries cross-compiled. `f2c9470` brings over the native recorder, pitch-preserving saved playback and frozen cuts, with a pinned libopusenc build. Focused tests include a synthetic twelve-hour seek, interrupted files and reopening exports. The helper uses a dedicated app library and never opens a Yakker index.
+
+- [x] Port Yakker's recorder and library with its recovery and storage tests. Start with manual record, stop, saved playback, resume, speed, bookmarks and interrupted parts. Allow listening to station A while recording B without disturbing A's rewind history.
+- [x] Add one-time and weekly schedules, time zones, padding, conflicts, space limits, missed-run explanations and recovery. From a matchup, prefill the station, title and time. Confirm the end time, overtime padding and any changed start before saving. Explain when the computer must stay awake.
+- [x] Restore clipping from live history and saved audio, range preview, Opus export, rename, reveal and reconnect moved files. Distinguish removing an entry from deleting audio.
+- [x] Make closing a window, continuing in the background and quitting explicit. Keep the session owner alive for background playback or recording. If a separate login recorder is needed, establish exclusive ownership and handoff before enabling it. Never run two schedulers on the same library.
+
+**Linux integration** · `c370c17` and `b7311df` connect the recorder to the live helper and cover its commands. The [forced-exit test](tests/recorder_recovery.py) killed the owner during a scheduled capture. A second owner was refused, the original bytes survived, one new part was linked and both parts reopened. Manager tests cover low space, time changes, padding, missed jobs and restart. `a045b17` adds a Linux portal picker with a manual path fallback, native dialogs on Windows and macOS, and reveal in folder. Linux tests use a private test portal.
+
+**Qt workflow** · `866a5f9` and `2312a76` add the Library and game controls. `f31ed0c` verifies that a protected schedule can be edited without revealing or overwriting its original title. [Qt tests](tests/live_audio.cpp) use two local streams and a disposable profile. They check that closing to the background leaves capture running, quitting asks for confirmation, saved playback publishes a generic title and a changed matchup invalidates the reviewed times. The [clip editor](docs/phase5/clip.png) freezes actual samples. Exports are verified before publication and reopened in the helper.
+
+**Dropped connections and desktop startup** · `1ae8417` cuts one real loopback MP3 connection. The first part reports an interruption, one retry fills the remaining window until stopped, both parts decode and saved playback advances across the gap. The other station stays connected. `7d6338f` holds Library events until Qt completes the handshake. A delayed startup test and a native Wayland launch verified the fix.
+
+**Build checks** · All 13 test groups passed on Linux with Qt 6.12.1 and 6.8.3. The 6.8.3 Qt-only build passed seven groups. The staged package rendered the preview, played the offline sample and recorded and reopened a local stream. The original Following, hockey, Radio and compact previews were pixel-identical on the current Qt build. Go vet and the race suite passed.
+
+**Endurance gate still open** · A short manual run and a one-minute timed run passed on Linux. The first [eight-hour run](bin/soak-dvr) started December 19, 2026 at 21:21 Eastern with an isolated copy of the recorder and a disposable library. Check `build/phase5/soak.log` for the final duration, page continuity, memory and cleanup before marking this milestone complete. Silent local streams exercise the recorder independently of broadcaster availability. Native Windows and macOS runs remain outstanding.
 
 **Pass when** an eight-hour listening and recording run finishes without lost audio during normal operation, duplicate jobs, unbounded memory growth or leftover helpers. Separately test forced exit, low disk, disconnects, clock changes and recovery. Report gaps honestly and verify every saved export can be reopened.
 
@@ -153,4 +165,4 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-Finish the Phase 4 host checks alongside the first Phase 5 work. Start with Yakker’s manual recorder, interrupted-part recovery and library tests before adding scheduled jobs. Verify physical output changes on Linux and run native Windows and macOS jobs as hosts become available. Keep both offline modes and the original apps available throughout.
+Review the eight-hour DVR log and repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Run native Windows and macOS jobs as hosts become available. Start Phase 6 with read-only discovery and an import preview. Keep Yakker and Sportray installed and their data untouched until migration has been verified.
