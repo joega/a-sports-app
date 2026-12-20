@@ -7,6 +7,8 @@ All games, standings, playback, clips and recordings are simulated in memory.
 The app makes no network requests, plays no sound, writes no recordings and
 does not connect to Yakker or Sportray.
 
+[Integration roadmap](ROADMAP.md) · From the current preview to live scores, radio and recording.
+
 [Hockey](docs/hockey.png) · [Boston radio](docs/radio.png) · [Compact player](docs/compact.png)
 
 ## Run
