@@ -107,11 +107,18 @@ TestCase {
         scores.roll(start + 1000)
         verify(scores.statusByLeague === snapshot)
         scores.dateKey = "20260929"
-        scores.roll(start + 1800001)
+        const due = scores.statusByLeague.nhl.retryAt
+        verify(due > start + 1800001)
+        scores.roll(due)
+        compare(scores.statusByLeague.nhl.state, "fresh")
+        scores.roll(due + 300001)
         compare(scores.statusByLeague.nhl.state, "stale")
-        scores.applyFixture("nhl", [], start + 1800002, "offline")
-        compare(scores.statusByLeague.nhl.updatedAt, start)
-        scores.applyFixture("nhl", [], start + 1800003)
+        scores.applyFixture("nhl", [], due + 300002)
+        compare(scores.statusByLeague.nhl.state, "fresh")
+        scores.applyFixture("nhl", [], due + 300003, "offline")
+        compare(scores.statusByLeague.nhl.state, "stale")
+        compare(scores.statusByLeague.nhl.updatedAt, due + 300002)
+        scores.applyFixture("nhl", [], due + 300004)
         compare(scores.statusByLeague.nhl.state, "fresh")
         compare(scores.calls.length, 0)
     }
@@ -226,6 +233,27 @@ TestCase {
         scores.dateKey = "20260929"
         compare(scores.games.length, 2)
         compare(Dates.addDays("2028-02-28", 1), "2028-02-29")
+    }
+
+    function test_overnightReturnFromExplicitDate_data() {
+        return [{tag: "browse before midnight", offset: 5000},
+                {tag: "browse after midnight", offset: 11000}]
+    }
+
+    function test_overnightReturnFromExplicitDate(data) {
+        const scores = make(["nhl"])
+        scores.reply(0, localServer.fixture("nhl/live"))
+        scores.poll(start + data.offset)
+        scores.dateKey = "20261001"
+        scores.poll(start + 12000)
+        compare(scores.calls[1].route.date, "20261001")
+        scores.reply(1, localServer.fixture("nhl/scheduled"))
+        compare(scores.games[0].status, "scheduled")
+        scores.dateKey = ""
+        compare(scores.activeDate, "20260930")
+        compare(scores.games[0].status, "live")
+        scores.poll(start + 20000)
+        compare(scores.calls[2].route.date, "20260929")
     }
 
     function test_overnightFinish() {

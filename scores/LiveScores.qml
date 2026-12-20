@@ -55,10 +55,7 @@ QtObject {
     }
     onEnabledChanged: reconcile()
     onSelectedChanged: reconcile()
-    onDateKeyChanged: {
-        overnight = {}
-        reconcile()
-    }
+    onDateKeyChanged: reconcile()
 
     function day(id) {
         return dateKey || overnight[id] || activeDate
@@ -93,11 +90,14 @@ QtObject {
 
     function roll(time) {
         const next = Dates.localDateKey(time)
-        if (!dateKey && (today !== next || Object.keys(overnight).length)) {
+        // Keep tracking yesterday even while an explicit date overrides day().
+        if (today !== next || Object.keys(overnight).length) {
             const holds = {}
+            const yesterday = Dates.addDays(next, -1)
+            const previous = Dates.providerDateKey(yesterday)
             for (const id of selected) {
-                if (Poll.hasOvernightLiveGame(cache[key(id)]?.games, iso(day(id)), next))
-                    holds[id] = day(id)
+                if (Poll.hasOvernightLiveGame(cache[id + ":" + previous]?.games, yesterday, next))
+                    holds[id] = previous
             }
             if (JSON.stringify(holds) !== JSON.stringify(overnight))
                 overnight = holds
@@ -130,7 +130,9 @@ QtObject {
             const resume = route ? (pause ? nowMs + pause : 0)
                 : id === "mlb" && mlbHealth.espn && mlbHealth["mlb-stats"]
                 ? Math.min(...Object.values(mlbHealth).map(h => h.lastFailureAtMs + Fallback.COOLDOWN_MS)) : 0
-            const stale = Freshness.effectiveStale(current, nowMs, current.intervalMs)
+            // A successful idle slate can legitimately go hours between polls.
+            const stale = current.stale || (current.hasData
+                && nowMs > current.dueAt + Freshness.MIN_STALE_THRESHOLD_MS)
             const state = resume > nowMs ? "paused" : stale ? "stale" : current.hasData ? "fresh"
                 : current.errorCode || !route ? "error" : "loading"
             rows[id] = {state, date: day(id), updatedAt: Date.parse(current.lastSuccessAt) || 0,
