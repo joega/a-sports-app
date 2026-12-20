@@ -18,6 +18,8 @@ const (
 )
 
 type request struct {
+	StreamURL  string   `json:"streamUrl,omitempty"`
+	Rewind     *int     `json:"rewindMinutes"`
 	Station    string   `json:"stationId,omitempty"`
 	Generation uint64   `json:"generation,omitempty"`
 	Version    int      `json:"v"`
@@ -166,7 +168,7 @@ func serve(p controller, in io.Reader, out io.Writer) error {
 
 func main() {
 	silent := flag.Bool("null-output", false, "Use a silent audio output for testing")
-	live := flag.Bool("live", false, "Enable Boston radio streaming")
+	live := flag.Bool("live", false, "Enable radio streaming")
 	flag.Parse()
 	var p controller
 	var err error

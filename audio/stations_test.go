@@ -1,0 +1,111 @@
+package main
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestStationCatalog(t *testing.T) {
+	if len(stations) != 37 {
+		t.Fatal(len(stations))
+	}
+	for _, id := range []string{"wbur", "talksport", "tsn-690"} {
+		if addr, err := stationURL(id, ""); err != nil || addr == "" {
+			t.Fatal(id, err)
+		}
+	}
+	for _, addr := range []string{"", "file:///etc/passwd", "https://x:123456", "http://x:0", "https://x:", "https://user:pwd@example.org/", "https://foo/a b", "http://test/#x", "http://a/" + strings.Repeat("b", 2048)} {
+		if _, err := stationURL("custom-1", addr); err == nil {
+			t.Errorf("accepted %q", addr)
+		}
+	}
+	for _, id := range []string{"weei-fm", "custom-", "custom-a b", "custom-A", "custom-" + strings.Repeat("a", 65)} {
+		if _, err := stationURL(id, "https://example.org/feed"); err == nil {
+			t.Errorf("accepted %q", id)
+		}
+	}
+}
+
+func TestCustomMetadata(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.Header.Get("Icy-MetaData") != "1" {
+			t.Error("title not requested")
+		}
+		w.Header().Set("icy-metaint", "8192")
+		w.Write(fixture[:8192])
+		w.Write([]byte("\x02StreamTitle='Sunday   Sports';\x00\x00"))
+		w.Write(fixture[8192:16384])
+		w.(http.Flusher).Flush()
+		<-req.Context().Done()
+	}))
+	defer srv.Close()
+	r, err := newRadio(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.close()
+	if err = r.apply(request{Op: "tune", Station: "custom-local", StreamURL: srv.URL, Generation: 1}); err != nil {
+		t.Fatal(err)
+	}
+	awaitSnapshot(t, r, func(s reply) bool { return s.Metadata == "Sunday Sports" && s.Duration > 0 })
+	r.apply(request{Op: "stop"})
+	if r.snapshot(1, nil).Metadata != "" {
+		t.Fatal("stale program")
+	}
+}
+
+func TestRewindSettings(t *testing.T) {
+	h := newTestPlayer(t, Seconds)
+	r := radio{output: &player{}, history: h, rewind: 30}
+	set := func(minutes int) {
+		t.Helper()
+		if err := r.apply(request{Op: "rewind", Rewind: &minutes}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bad := 99
+	if r.apply(request{Op: "rewind", Rewind: &bad}) == nil {
+		t.Fatal("accepted unsupported duration")
+	}
+	set(0)
+	out := make([]byte, Rate*4)
+	for range 6 {
+		feed(t, h, 1)
+		h.Render(out)
+	}
+	if !h.deferred || r.snapshot(1, nil).Duration != 0 {
+		t.Fatal("live playback retained history")
+	}
+	r.apply(request{Op: "pause"})
+	feed(t, h, 5)
+	if s := r.snapshot(1, nil); s.Duration != 5000 || s.Position != 0 || h.capacity != 15*60*Rate {
+		t.Fatalf("temporary rewind: %+v", s)
+	}
+	r.apply(request{Op: "play"})
+	h.Render(out)
+	if h.cursor != 7*Rate {
+		t.Fatal("lost pause point")
+	}
+	r.apply(request{Op: "live"})
+	if !h.liveOnly || r.snapshot(1, nil).Duration != 0 {
+		t.Fatal("go live retained temporary buffer")
+	}
+	set(30)
+	h.end = 20 * 60 * Rate
+	h.cursor = 12 * 60 * Rate
+	h.paused = true
+	set(15)
+	if h.cursor != 12*60*Rate || h.first() != 5*60*Rate || !h.paused {
+		t.Fatal("lost paused cursor")
+	}
+	set(5)
+	if h.cursor != 15*60*Rate || h.first() != 15*60*Rate {
+		t.Fatal("expired cursor")
+	}
+	set(30)
+	if h.first() != 15*60*Rate {
+		t.Fatal("expired history reappeared")
+	}
+}

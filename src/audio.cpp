@@ -3,6 +3,8 @@
 #include <QDir>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QRegularExpression>
+#include <QUrl>
 #include <algorithm>
 #include <cmath>
 
@@ -82,6 +84,7 @@ void Audio::fail(const QString &message) {
         child.kill();
     connected = active = false;
     station.clear();
+    title.clear();
     streamError.clear();
     transport = "idle";
     position = duration = 0;
@@ -92,7 +95,28 @@ void Audio::fail(const QString &message) {
     emit peaksChanged();
 }
 
-void Audio::tune(const QString &id) {
+bool Audio::validStreamUrl(const QString &url) {
+    const QUrl parsed(url, QUrl::StrictMode);
+    return url.toUtf8().size() <= 2048 && parsed.isValid() &&
+           (parsed.scheme() == "http" || parsed.scheme() == "https") &&
+           !parsed.host().isEmpty() && !parsed.authority().contains('@') &&
+           !parsed.hasFragment() && parsed.port(1) > 0;
+}
+
+void Audio::setRewindMinutes(int value) {
+    if (live && (value == 0 || value == 5 || value == 15 || value == 30))
+        enqueue({{"op", "rewind"}, {"rewindMinutes", value}});
+}
+
+void Audio::tune(const QString &id) { startTune(id, {}); }
+
+void Audio::tuneCustom(const QString &id, const QString &url) {
+    static const QRegularExpression customId(R"(^custom-[a-z0-9-]{1,64}\z)");
+    if (customId.match(id).hasMatch() && validStreamUrl(url))
+        startTune(id, url);
+}
+
+void Audio::startTune(const QString &id, const QString &url) {
     if (!live || !connected)
         return;
     // A selection invalidates the old history immediately. Only the helper
@@ -102,10 +126,14 @@ void Audio::tune(const QString &id) {
     transport = "connecting";
     active = false;
     station.clear();
+    title.clear();
     position = duration = 0;
     waveform.clear();
     streamError.clear();
-    enqueue({{"op", "tune"}, {"stationId", id}, {"generation", generation}});
+    QJsonObject command{{"op", "tune"}, {"stationId", id}, {"generation", generation}};
+    if (!url.isEmpty())
+        command.insert("streamUrl", url);
+    enqueue(command);
     emit stateChanged();
     emit peaksChanged();
     emit errorChanged();
@@ -201,6 +229,10 @@ void Audio::accept(const QJsonObject &frame) {
                                         "paused", "interrupted", "recovering", "error"};
         transport = frame["state"].toString();
         station = frame["stationId"].toString();
+        title = frame["metadata"].toString();
+        minutes = frame["rewindMinutes"].toInt(30);
+        if (title.size() > 512 || (minutes != 0 && minutes != 5 && minutes != 15 && minutes != 30))
+            return fail(tr("Invalid radio settings."));
         const bool sound = frame["playing"].toBool();
         if (!states.contains(transport) ||
             (transport != "idle" && (station.isEmpty() || station != requestedStation)) ||

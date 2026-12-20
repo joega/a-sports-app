@@ -13,6 +13,8 @@ class Audio final : public QObject {
     Q_PROPERTY(bool ready READ ready NOTIFY readyChanged)
     Q_PROPERTY(QString state READ state NOTIFY stateChanged)
     Q_PROPERTY(QString stationId READ stationId NOTIFY stateChanged)
+    Q_PROPERTY(QString metadata READ metadata NOTIFY stateChanged)
+    Q_PROPERTY(int rewindMinutes READ rewindMinutes NOTIFY stateChanged)
     Q_PROPERTY(bool playing READ playing NOTIFY stateChanged)
     Q_PROPERTY(int positionMs READ positionMs NOTIFY stateChanged)
     Q_PROPERTY(int durationMs READ durationMs NOTIFY stateChanged)
@@ -27,6 +29,8 @@ class Audio final : public QObject {
     bool ready() const { return connected; }
     QString state() const { return transport; }
     QString stationId() const { return station; }
+    QString metadata() const { return title; }
+    int rewindMinutes() const { return minutes; }
     bool playing() const { return active; }
     int positionMs() const { return position; }
     int durationMs() const { return duration; }
@@ -35,6 +39,9 @@ class Audio final : public QObject {
     QString error() const { return failure.isEmpty() ? streamError : failure; }
     Q_INVOKABLE void retry();
     Q_INVOKABLE void tune(const QString &id);
+    Q_INVOKABLE void tuneCustom(const QString &id, const QString &url);
+    Q_INVOKABLE static bool validStreamUrl(const QString &url);
+    Q_INVOKABLE void setRewindMinutes(int value);
     Q_INVOKABLE void goLive() { enqueue({{"op", "live"}}); }
     Q_INVOKABLE void play() { enqueue({{"op", "play"}}); }
     Q_INVOKABLE void pause() { enqueue({{"op", "pause"}}); }
@@ -49,6 +56,7 @@ class Audio final : public QObject {
     void errorChanged();
 
   private:
+    void startTune(const QString &id, const QString &url);
     void enqueue(QJsonObject command);
     void dispatch();
     void readFrames();
@@ -68,6 +76,8 @@ class Audio final : public QObject {
     QString requestedStation;
     QString transport = "idle";
     QString station;
+    QString title;
+    int minutes = 30;
     QString streamError;
     bool connected = false;
     bool active = false;

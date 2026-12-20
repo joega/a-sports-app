@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/asticode/go-astits"
@@ -42,13 +43,18 @@ var client = &http.Client{Transport: &http.Transport{
 }}
 
 func fetch(ctx context.Context, addr string) (*http.Response, error) {
+	return fetchRadio(ctx, addr, false)
+}
+func fetchRadio(ctx context.Context, addr string, metadata bool) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", addr, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", "A-Sports-App/1")
 	req.Header.Set("Icy-MetaData", "0")
-
+	if metadata {
+		req.Header.Set("Icy-MetaData", "1")
+	}
 	res, err := client.Do(req)
 	if err != nil {
 		return nil, err
@@ -63,6 +69,7 @@ func fetch(ctx context.Context, addr string) (*http.Response, error) {
 type icyReader struct {
 	r              io.Reader
 	interval, left int
+	title          func(string)
 }
 
 func (i *icyReader) Read(p []byte) (int, error) {
@@ -72,8 +79,16 @@ func (i *icyReader) Read(p []byte) (int, error) {
 			return 0, err
 		}
 		if n[0] != 0 {
-			if _, err := io.CopyN(io.Discard, i.r, int64(n[0])*16); err != nil {
+			data := make([]byte, int(n[0])*16)
+			if _, err := io.ReadFull(i.r, data); err != nil {
 				return 0, err
+			}
+			if i.title != nil {
+				if _, rest, ok := strings.Cut(string(data), "StreamTitle='"); ok {
+					if title, _, ok := strings.Cut(rest, "';"); ok {
+						i.title(strings.Join(strings.Fields(strings.ToValidUTF8(title, "�")), " "))
+					}
+				}
 			}
 		}
 		i.left = i.interval
@@ -84,7 +99,7 @@ func (i *icyReader) Read(p []byte) (int, error) {
 }
 
 func (h *playlistCursor) receive(ctx context.Context, addr string, sink sampleSink) error {
-	res, err := fetch(ctx, addr)
+	res, err := fetchRadio(ctx, addr, h.title != nil)
 	if err != nil {
 		return err
 	}
@@ -94,7 +109,7 @@ func (h *playlistCursor) receive(ctx context.Context, addr string, sink sampleSi
 	}
 	var body io.Reader = res.Body
 	if interval, _ := strconv.Atoi(res.Header.Get("icy-metaint")); interval > 0 {
-		body = &icyReader{body, interval, interval}
+		body = &icyReader{body, interval, interval, h.title}
 	}
 	r := bufio.NewReaderSize(body, 32768)
 	magic, err := r.Peek(7)
@@ -259,6 +274,7 @@ func segment(ctx context.Context, b []byte, out io.Writer) error {
 
 // Preserve the position in the HLS window across HTTP reconnects.
 type playlistCursor struct {
+	title     func(string)
 	connected func()
 	next      uint64
 	started   bool
@@ -316,7 +332,12 @@ func (p *Player) attempt(ctx context.Context, receive receiver, timeout time.Dur
 // silence to history. Only a tune that never decodes enough audio to start
 // needs an explicit Retry after four failed connection attempts.
 func (p *Player) stream(ctx context.Context, addr string, initial time.Duration) {
-	h := playlistCursor{connected: func() { p.mu.Lock(); p.connected = true; p.mu.Unlock() }}
+	h := playlistCursor{title: func(title string) {
+		runes := []rune(title)
+		p.mu.Lock()
+		p.title = string(runes[:min(len(runes), 256)])
+		p.mu.Unlock()
+	}, connected: func() { p.mu.Lock(); p.connected = true; p.mu.Unlock() }}
 	receive := func(ctx context.Context, sink sampleSink) error { return h.receive(ctx, addr, sink) }
 	delay := initial
 	failures := 0
@@ -334,6 +355,7 @@ func (p *Player) stream(ctx context.Context, addr string, initial time.Duration)
 			failures++
 		}
 		p.interrupted = true
+		p.title = ""
 		p.failed = failures >= 4 && p.end < Rate/4
 		failed := p.failed
 		p.mu.Unlock()

@@ -9,6 +9,7 @@
 static int fakeHelper(QString mode) {
     int generation = 0;
     QString station;
+    int minutes = 30;
     std::string input;
     while (std::getline(std::cin, input)) {
         const auto request = QJsonDocument::fromJson(QByteArray::fromStdString(input)).object();
@@ -39,6 +40,12 @@ static int fakeHelper(QString mode) {
             }
             if (op == "stop")
                 station.clear();
+            if (op == "rewind")
+                minutes = request["rewindMinutes"].toInt();
+            reply["rewindMinutes"] = minutes;
+            reply["metadata"] = station.isEmpty() ? "" : "Live program";
+            if (station.startsWith("custom-") && op == "tune" && request["streamUrl"] != "https://example.org/music")
+                return 3;
             reply["generation"] = generation;
             reply["stationId"] = station;
             reply["state"] = station.isEmpty() ? "idle" : "playing";
@@ -117,6 +124,26 @@ class AudioTests : public QObject {
         QTRY_VERIFY(audio.ready());
         QVERIFY(audio.error().isEmpty());
         QVERIFY(!audio.playing());
+    }
+    void customRadio() {
+        Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "live", "--live"});
+        audio.retry();
+        QTRY_VERIFY(audio.ready());
+        for (const auto *bad : {"file:///etc/hosts", "https://user:secret@test.com",
+                                "https://host:0", "https://host/path#fragment", "http://"})
+            QVERIFY(!audio.validStreamUrl(bad));
+        audio.setRewindMinutes(5);
+        QTRY_COMPARE(audio.rewindMinutes(), 5);
+        audio.tuneCustom("wbz-fm", "https://example.org/music");
+        audio.tuneCustom("custom-one", "ftp://example.org/music");
+        QCOMPARE(audio.state(), "idle");
+        audio.tuneCustom("custom-one", "https://example.org/music");
+        QTRY_COMPARE(audio.stationId(), "custom-one");
+        QCOMPARE(audio.metadata(), "Live program");
+        audio.setRewindMinutes(0);
+        QTRY_COMPARE(audio.rewindMinutes(), 0);
+        audio.stop();
+        QTRY_VERIFY(audio.metadata().isEmpty());
     }
     void retune() {
         Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "live", "--live"});

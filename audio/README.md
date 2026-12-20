@@ -6,9 +6,9 @@ was synthesized from chords, bass, melody and percussion for this preview.
 The CMake build needs no separate codec installation or music file at runtime.
 
 With `--live`, the helper starts idle and only connects on a Tune command.
-It supports WEEI 93.7 (`weei-fm`) and 98.5 The Sports Hub (`wbz-fm`).
+It embeds all 37 stations in [Yakker’s catalog](stations.json) and accepts custom HTTP(S) streams.
 Programming and geographical availability depend on the broadcaster.
-No station URL or PCM data crosses the pipe.
+Only custom URLs cross the private input pipe. Replies omit URLs and PCM audio.
 
 Use Go 1.24 or newer with cgo enabled and a native C compiler, including
 MinGW-w64 GCC on Windows. The main CMake build compiles a pinned static
@@ -85,10 +85,18 @@ generation. Retry uses another Tune with a fresh generation.
 {"v":1,"id":2,"op":"tune","stationId":"weei-fm","generation":1}
 {"v":1,"id":3,"op":"live"}
 {"v":1,"id":4,"op":"tune","stationId":"wbz-fm","generation":2}
+{"v":1,"id":5,"op":"rewind","rewindMinutes":15}
+{"v":1,"id":6,"op":"tune","stationId":"custom-one","streamUrl":"https://example.org/live","generation":3}
 ```
 
 Every live snapshot adds `generation` (initially zero), `stationId` and
-`state`. Stop returns to `idle`, clears the station and keeps the last
+`state`, plus `rewindMinutes` and `metadata`. Metadata is the broadcaster’s
+current ICY StreamTitle, even when listening behind live. It can be empty
+and is limited to 256 Unicode code points. Treat it as plain text.
+Only IDs matching `^custom-[a-z0-9-]{1,64}$` accept a stream URL. The URL
+must be HTTP(S), at most 2048 bytes, without credentials or a fragment.
+
+Stop returns to `idle`, clears the station and keeps the last
 generation. A tune cancels and joins its predecessor before starting a
 fresh receiver. Discard older snapshots while a retune is pending.
 
@@ -103,6 +111,14 @@ fresh receiver. Discard older snapshots while a retune is pending.
 - `recovering` indicates that the device supervisor is reopening a stopped
   or stalled output. The station, rewind history and volume survive driver
   changes. The `ok` field reports command success independently of playback.
+
+The `rewind` command selects a 5, 15 or 30 minute window (default 30).
+Resizing preserves the station and any retained part of the timeline.
+The sparse physical ring has a 30-minute ceiling regardless of window size.
+With zero minutes, live playback skips encoding when the PCM tail holds
+all unheard audio. Pause opens temporary history from the cursor for up
+to 15 minutes. Go Live discards this temporary timeline. Sessions started
+in live-only mode keep any temporary history in bounded memory.
 
 Duration covers at most 30 minutes of stereo 48 kHz audio. Position and
 seek targets are relative to the oldest retained frame. Pause can only

@@ -69,6 +69,8 @@ type Player struct {
 	paused, connected, interrupted, failed bool
 	floor                                  int64
 	volume                                 float64
+	title                                  string
+	liveOnly, deferred                     bool
 }
 
 func newHistoryPlayer(seconds int) (*Player, error) {
@@ -127,10 +129,36 @@ func (p *Player) Append(samples []int16) error {
 			break
 		}
 		p.filled = 0
-		if err := p.encodeBlock(p.end, p.pending[:]); err != nil {
+		p.mu.Lock()
+		// Keep a short PCM runway in live-only mode. If input bursts ahead
+		// of playback, retain the backlog rather than dropping unheard audio.
+		if p.liveOnly && !p.paused && p.end+block-p.cursor <= recent-preroll*block {
+			if !p.deferred {
+				clear(p.packets.pages)
+				p.reader.index = -1
+				p.deferred = true
+			}
+			p.floor = max(p.floor, p.end+block-recent+preroll*block)
+			p.publishBlock()
+			p.mu.Unlock()
+			continue
+		}
+		deferred, end := p.deferred, p.end
+		p.mu.Unlock()
+		if deferred {
+			// Only this producer writes tail. Fill all needed decoder preroll
+			// before publishing a frame that would overwrite an older PCM block.
+			for pos := max(0, end-recent); pos < end; pos += block {
+				if err := p.encodeBlock(pos, p.tail[2*(pos%recent):]); err != nil {
+					return err
+				}
+			}
+		}
+		if err := p.encodeBlock(end, p.pending[:]); err != nil {
 			return err
 		}
 		p.mu.Lock()
+		p.deferred = false
 		p.publishBlock()
 		p.mu.Unlock()
 	}

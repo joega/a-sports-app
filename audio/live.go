@@ -3,47 +3,23 @@ package main
 import (
 	"context"
 	"errors"
-	"net"
-	"net/url"
 	"os"
 	"path/filepath"
-
 	"time"
 
 	"github.com/gen2brain/malgo"
 )
 
 type LiveFields struct {
+	Metadata   string `json:"metadata"`
+	Rewind     int    `json:"rewindMinutes"`
 	Station    string `json:"stationId"`
 	Generation uint64 `json:"generation"`
 	State      string `json:"state"`
 }
 
-// Station identities and redirects from Yakker's stations.json at d1449db.
-// No URL is accepted over the pipe. Local test servers can replace either feed.
-func stationURL(id string) (string, error) {
-	var addr, key string
-	switch id {
-	case "weei-fm":
-		key = "A_SPORTS_APP_WEEI_URL"
-		addr = "https://live.amperwave.net/manifest/audacy-weeifmaac-imc"
-	case "wbz-fm":
-		key = "A_SPORTS_APP_WBZ_URL"
-		addr = "https://playerservices.streamtheworld.com/api/livestream-redirect/WBZFMAAC.aac"
-	default:
-		return "", errors.New("unknown station")
-	}
-	if local, ok := os.LookupEnv(key); ok {
-		u, err := url.Parse(local)
-		if err != nil || u.Scheme != "http" || !net.ParseIP(u.Hostname()).IsLoopback() || u.User != nil {
-			return "", errors.New("invalid local stream")
-		}
-		return local, nil
-	}
-	return addr, nil
-}
-
 type radio struct {
+	rewind     int
 	output     *player
 	station    string
 	generation uint64
@@ -60,7 +36,7 @@ func newRadio(silent bool) (*radio, error) {
 		return nil, err
 	}
 	output.rate = Rate
-	return &radio{output: output}, nil
+	return &radio{output: output, rewind: 30}, nil
 }
 
 func (r *radio) close() {
@@ -77,15 +53,50 @@ func (r *radio) close() {
 	r.history = nil
 }
 
+// A logical limit over the same sparse ring lets us resize without
+// stopping the producer, reopening the device or copying compressed pages.
+func (h *Player) configureRewind(minutes int) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.liveOnly = minutes == 0 && !h.paused
+	if minutes == 0 {
+		minutes = 15 // Temporary history starting at Pause, until Go Live.
+		if h.liveOnly {
+			h.cursor = max(h.first(), h.end-Rate/8)
+		}
+		h.floor = h.cursor
+	}
+	h.floor = h.first() // Growing the window cannot resurrect expired audio.
+	h.capacity = int64(minutes) * 60 * Rate
+	h.floor = h.first()
+	h.cursor = max(h.cursor, h.floor)
+}
+
 func (r *radio) apply(c request) error {
 	switch c.Op {
 	case "hello":
+		return nil
+	case "rewind":
+		if c.Rewind == nil {
+			return errors.New("missing rewind duration")
+		}
+		switch *c.Rewind {
+		case 0, 5, 15, 30:
+		default:
+			return errors.New("invalid rewind duration")
+		}
+		if r.rewind != *c.Rewind {
+			r.rewind = *c.Rewind
+			if r.history != nil {
+				r.history.configureRewind(r.rewind)
+			}
+		}
 		return nil
 	case "tune":
 		if c.Generation <= r.generation || c.Generation > 1<<53-1 {
 			return errors.New("invalid generation")
 		}
-		addr, err := stationURL(c.Station)
+		addr, err := stationURL(c.Station, c.StreamURL)
 		if err != nil {
 			return err
 		}
@@ -97,7 +108,8 @@ func (r *radio) apply(c request) error {
 			return nil
 		}
 		// A private unlinked file, or a bounded memory ring on storage failure.
-		if cache, err := os.UserCacheDir(); err == nil {
+		h.configureRewind(r.rewind)
+		if cache, err := os.UserCacheDir(); err == nil && r.rewind != 0 {
 			_ = h.UseDiskHistory(filepath.Join(cache, "a-sports-app", "rewind"))
 		}
 		h.EnableWaveform()
@@ -136,7 +148,14 @@ func (r *radio) apply(c request) error {
 		h.paused = false
 	case "pause":
 		h.paused = true
+		if h.liveOnly {
+			h.floor = h.cursor
+			h.liveOnly = false
+		}
 	case "seek":
+		if h.liveOnly {
+			return nil
+		}
 		if c.Position == nil || *c.Position < 0 || *c.Position > int((h.end-h.first())*1000/Rate) {
 			return errors.New("invalid positionMs")
 		}
@@ -145,6 +164,7 @@ func (r *radio) apply(c request) error {
 	case "live":
 		h.cursor = max(h.first(), h.end-Rate/8)
 		h.paused = false
+		h.liveOnly = r.rewind == 0
 	default:
 		return errors.New("unknown operation")
 	}
@@ -178,7 +198,7 @@ func (r *radio) tick() (bool, error) {
 
 func (r *radio) snapshot(id uint64, err error) reply {
 	s := reply{
-		LiveFields: &LiveFields{Station: r.station, Generation: r.generation, State: "idle"},
+		LiveFields: &LiveFields{Rewind: r.rewind, Station: r.station, Generation: r.generation, State: "idle"},
 		Version:    version, ID: id, OK: err == nil,
 		Volume: r.output.volume, Peaks: make([]float64, peakCount),
 	}
@@ -195,8 +215,11 @@ func (r *radio) snapshot(id uint64, err error) reply {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	s.Position = int((h.cursor - h.first()) * 1000 / Rate)
-	s.Duration = int((h.end - h.first()) * 1000 / Rate)
+	s.Metadata = h.title
+	if !h.liveOnly {
+		s.Position = int((h.cursor - h.first()) * 1000 / Rate)
+		s.Duration = int((h.end - h.first()) * 1000 / Rate)
+	}
 	s.Playing = r.manager != nil && r.manager.ready.Load() && !h.paused && h.cursor < h.end
 	switch {
 	case h.paused:
