@@ -12,6 +12,14 @@ prompts and reference images](../docs/artwork/phase8-prompts.md), the
 the interface and team marks separately. City and venue artwork can take
 priority over the generic scenes without changing team identities.
 
+[Build-time packing](../cmake/Artwork.cmake) leaves these sources intact.
+The default uses quality 94 JPEG at original size for 25 scenes and keeps
+the Boston, Fenway and generic hockey PNGs for exact demo reproduction.
+The [Qt encoder](../tools/pack-artwork.cpp) uses lossless WebP for raster
+team logos only when it saves space and preserves every premultiplied pixel.
+The two SVG marks and station artwork pass through unchanged. See the
+[packaging measurements](../docs/artwork/phase8d.md) for details.
+
 Team and station trademarks and artwork belong to their respective owners.
 These identification assets are excluded from the code license. This private
 visual study is unaffiliated with the teams, leagues or broadcasters. Review

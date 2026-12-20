@@ -1,6 +1,6 @@
 # Phase 8 · City and venue artwork
 
-**All 37 bundled stations have local artwork on Linux.** [Compare all 19 markets in Radio](station-skylines.jpg). Game views reuse the same local art across sports. Three buildings keep four signature sport configurations. Boston and Fenway remain the visual references.
+**All 37 bundled stations have local artwork on Linux.** [Compare all 19 markets in Radio](station-skylines.jpg). Game views reuse the same local art across sports. Three buildings keep four signature sport configurations. Boston and Fenway remain the visual references. [Phase 8D](phase8d.md) keeps the collection offline and cuts the compressed Linux package by 35.6%.
 
 - **New York and Chicago** · [Skylines](phase8-cities.jpg) · [Following](phase8-venues.jpg) · [Compact](phase8-compact.jpg) · [Production prompts](phase8-prompts.md)
 - **Los Angeles and London** · [Skylines](phase8b-radio.jpg) · [Following](phase8b-games.jpg) · [Compact](phase8b-compact.jpg) · [Production prompts and locations](phase8b-prompts.md)
@@ -61,7 +61,7 @@ Population references use different regional boundaries, so avoid precision rank
 - [x] **8A · New York and Chicago.** Compared two candidates each for Manhattan and Yankee Stadium against Boston and Fenway. Repeated the style in Chicago and matched the United Center bowl across ice and hardwood. The [scene catalog](../../ui/SceneCatalog.js) stores framing, fallback and tint. The [resolver](../../ui/Scenes.js) owns market aliases and venue matching.
 - [x] **8B · Complete the four new skylines.** Los Angeles and London added six stations. Verified all 12 new stations and four Boston stations in both Radio and Library. The city-first game rules cover all eight leagues. See [review notes](phase8b-prompts.md).
 - [ ] **8C · Review the venue shortlist.** The original five-sport pilot has three new game views. Decide whether SoFi and Emirates warrant the remaining two images after testing skyline reuse.
-- [ ] **8D · Verify and record.** Commit the fixtures, contact sheet, asset sources, measured package size and performance results. Update the [roadmap](../../ROADMAP.md#artwork-coverage) with the exact shipped coverage and remaining exceptions. Repeat in small commits for subsequent batches.
+- [x] **8D · Linux packaging.** Compared three formats and selected JPEG for 25 scenes, PNG for three demo references and verified lossless WebP for raster marks where smaller. The [measurements](phase8d.md) and [comparison sheet](phase8d-comparison.png) cover all 19 markets and representative image details.
 
 | Market | Radio art direction | Game scene and recognition test |
 | --- | --- | --- |
@@ -114,12 +114,13 @@ The [market tests](../../tests/live_scores.cpp) use isolated profiles, ten stati
 2. **Resolution.** Preserve provider IDs and neutral-site flags when available through normalization, [LiveCatalog](../../ui/LiveCatalog.qml) and spoiler masking. Prefer an exact provider ID plus sport, then an unambiguous normalized alias in context. Use a team only to disambiguate verified candidates. Never guess the building from the home team. Keep a known venue on a partial refresh of the same game, clear it on game change, and honor explicit venue changes or neutral status immediately.
 3. **Views.** Following and compact use the featured game’s signature venue, verified market or sport background. Neutral sites and conflicting data keep the sport fallback. League browsing and detached scoreboards remain sport-based. Radio and Library use the selected station’s city, with the existing gradient for unknown markets. Keep city and game identity independent when listening to one market during another city’s game. Preserve the original demo scenes.
 4. **Rendering.** Keep aspect ratios and anchors in the catalog and tints in [SceneBackdrop.qml](../../ui/SceneBackdrop.qml). Share one crop calculation with [glass cards](../../ui/GlassCard.qml) and their [C++ background samples](../../src/backend.cpp). Load only the current and incoming scenes. Wait for successful decode before fading, cancel stale requests, honor reduced motion and cap the per-thread blur cache. Missing or corrupt files must fall back without a blank frame.
-5. **Delivery.** Keep every pilot scene available offline. The original seven total about 16.5 MiB. At their mean PNG size another 100 would add roughly 235 MiB. Compare optimized JPEG and WebP against PNG in a packaged build before choosing a format. Test the actual Qt image plugins, original color, sharpness, glass sampling, startup, switching and memory after cycling the catalog. Bundle the pilot locally. Decide on optional offline packs from measured growth before mass production.
+5. **Delivery.** Keep all 28 scenes offline. The Qt 6.12.1 build packs 69.2 MiB of source PNGs into 27.4 MiB of scenes. Preserve the original files and use the [build encoder](../../tools/pack-artwork.cpp) for new artwork. Reassess optional downloads if the collection grows substantially.
 
 ## Batch acceptance checklist
 
 - [x] Render a comparison sheet with the same fixture, logos and UI state for each candidate. Check Following, Radio, Library and compact as applicable at 1400 × 1120, 1120 × 896, 760 × 560, 480 × 320 and 360 × 240, plus 150% scaling. Review long names, high contrast, hidden scores and reduced motion.
 - [x] Extend [scene tests](../../scores/tests/tst_Scenes.qml) for all eight leagues, shared buildings, alternate names, neutral sites, moved games, missing fields, unknown cities and corrupt artwork. Ensure original demo captures remain unchanged.
 - [x] Cycle all 19 cities twice while playing and recording local streams, verify glass samples after eviction, and compare executable size and peak test memory with the prior batch. Verify offline artwork and record native OS checks still pending.
-- [ ] Compare installed package formats and run a long session to check for memory growth, stalls and flashes on native graphics backends.
+- [x] Compare PNG, JPEG and WebP in installed Linux packages, test missing codecs and measure startup, fades and memory under repeated switching.
+- [ ] Run a multi-hour session to check for memory growth, stalls and flashes on native graphics backends. Verify the Windows and macOS packages.
 - [x] Publish only approved images. Commit the updated catalog, reference notes, captures and coverage counts. Leave rejected images out of the bundle and keep the fallback active.

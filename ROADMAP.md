@@ -22,7 +22,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 7B · Unattended recording (Linux verified in isolation) | Keep schedules running after quit, check recorder health and recover library metadata | 5 + 6 |
 | 7C · Scores and schedules (Linux verified) | Browse a combined agenda, open separate score windows, check the feeds and inspect pregame form | 4 + 7A |
 | 7D · Radio and Library (Linux verified) | Pick stations in compact mode, trim clips precisely and diagnose playback privately | 5 + 7B |
-| 8 · City and venue artwork (station coverage complete on Linux) | See local scenery for all 37 stations and games across 19 markets | 7D |
+| 8 · City and venue artwork (station coverage and 8D verified on Linux) | See local scenery for all 37 stations and games across 19 markets | 7D |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -243,7 +243,8 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 - [x] **Batch 5 · Linux verification** · `33abded` adds [Radio](docs/artwork/batch5-radio.jpg), [Following](docs/artwork/batch5-games.jpg) and [compact](docs/artwork/batch5-compact.jpg) scenery. `13ec9a4` cycles all [19 markets](docs/artwork/station-skylines.jpg) twice while playing and recording. All 18 Linux groups, 9 Qt-only groups and 150% checks passed. Four demos matched pixel for pixel. The executable grew by 7.02 MiB. See [prompts, sources and measurements](docs/artwork/batch5-prompts.md).
 - [ ] **8C** · Decide which venues merit their own art. SoFi and Emirates remain candidates for football and soccer. Keep generic sport scenes for uncertain locations and test all eight leagues.
 - [x] **8D · Build and package checks** · Pack the original art locally with Qt at build time. Keep Boston, Fenway and the hockey arena as PNG references. Check lossless team marks against their original rendered pixels. `246a192` decodes every installed scene and its glass sample. `aa7f23c` measures switching and memory over repeated passes.
-- [ ] **8D · Measurements** · Compare packaged formats, startup and repeated switching with the [complete set of skylines](docs/artwork/venue-sprint.md#city-batches).
+- [x] **8D · Linux measurements** · `e113fdf` keeps all art offline and `9daa7c9` measures installed startup and scene loading. The selected Qt 6.12.1 build reduced the archive from 176.0 to 113.3 MiB. Median scene readiness fell from 28 to 17 ms. Verified 2,800 rapid switches and 196 animated switches. See [package measurements](docs/artwork/phase8d.md) and [Qt comparisons](docs/artwork/phase8d-comparison.png).
+- [ ] **8D · Native follow-up** · Repeat the installed checks on Windows and macOS, and monitor GPU memory and frame delivery during a multi-hour desktop session.
 
 ## Platform checks throughout
 
@@ -267,4 +268,4 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-Review the [Phase 8C shortlist](docs/artwork/venue-sprint.md#first-sprint) against the new city views. Measure packaged artwork size and switching performance across all 19 markets. Repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Continue the weekly trial on the active import. Field-test 7B with a real Linux login, notification delivery and sleep protection. Try the compact picker, loop preview and Play original during the trial. Decide which optional legacy controls still matter after daily use. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.
+Review the [Phase 8C shortlist](docs/artwork/venue-sprint.md#first-sprint) against the new city views. Check native rendering and memory over a full game with the optimized artwork. Repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Continue the weekly trial on the active import. Field-test 7B with a real Linux login, notification delivery and sleep protection. Try the compact picker, loop preview and Play original during the trial. Decide which optional legacy controls still matter after daily use. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.

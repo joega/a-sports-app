@@ -348,7 +348,7 @@ global protection in advance.
 ## Build
 
 Use a C++20 compiler, CMake 3.21 or newer and Qt 6 with Quick, Quick
-Controls, Widgets, Network, SVG, WebP and a working TLS backend. Tests use Qt Test,
+Controls, Widgets, Network, SVG, JPEG, WebP and a working TLS backend. Tests use Qt Test,
 Qt Quick Test and Python 3 for DVR and provider integration checks.
 The helper uses Go 1.24 or newer and a C compiler for cgo. Use Make on
 Linux and macOS. On Windows use the MSVC Qt kit, MinGW-w64 GCC for cgo
@@ -469,7 +469,11 @@ For a custom station, include the region when a city name is ambiguous.
 Examples include `London, UK`, `Columbus, OH`, `Cleveland, OH` and `Dublin, Ireland`.
 Other markets keep the gradient. You can listen to a station from another
 city without changing the featured game’s background.
-See [artwork notes](assets/README.md) for sources and scope.
+A native build converts the PNG masters once with Qt. The resulting files
+stay in the build directory. The app embeds only the selected versions,
+loads scenes as needed and keeps all artwork available offline.
+See [artwork notes](assets/README.md) for sources and the
+[package comparison](docs/artwork/phase8d.md) for sizes and timing.
 
 ## Check an installed build
 
@@ -485,4 +489,12 @@ python3 bin/check-package "$PWD/build/stage"
 ```
 
 The check clears SDK search paths, starts the installed app from a temporary
-directory, captures three views and tests local playback on silent output.
+directory, decodes every background and its glass sample, captures three
+views and tests local playback on silent output.
+
+On Linux, measure startup and cycle the artwork using the same build’s
+test driver and the installed Qt libraries. Add `--motion` for crossfades.
+
+```sh
+bin/benchmark-artwork build/stage --tests build/package/live_score_tests
+```
