@@ -99,6 +99,11 @@ bool valid(const QJsonObject &data) {
 }
 } // namespace
 
+bool Profile::validSettings(const QVariantMap &settings) {
+    const auto data = QJsonObject::fromVariantMap(settings);
+    return valid(data) && QJsonDocument(QJsonObject{{"version", version}, {"settings", data}}).toJson().size() <= limit;
+}
+
 Profile::Profile(const QString &directory)
     : path(QDir(directory).filePath("profile.json")), lock(path + ".lock") {
     lock.setStaleLockTime(0);

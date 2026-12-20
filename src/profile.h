@@ -12,6 +12,7 @@ class Profile final : public QObject {
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
   public:
     explicit Profile(const QString &directory);
+    static bool validSettings(const QVariantMap &settings);
     QString directory() const { return opened ? QFileInfo(path).absolutePath() : QString(); }
     bool isOpen() const { return opened; }
     QString error() const { return errorText; }

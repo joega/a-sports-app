@@ -17,7 +17,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 3 · First daily build (Linux verified) | Pair a station with a game and listen without spoilers | 2A + 2B |
 | 4 · Complete sports and radio views (Linux field checks) | Use the wider catalogs, schedules, standings, ticker and alerts | 3 |
 | 5 · Recording and library (Linux endurance test in progress) | Record from a matchup, schedule a show, resume, bookmark and clip | 3, plus schedules from 4 |
-| 6 · Personal migration and release | Bring over existing data, validate packaged builds and switch over safely | 4 + 5 |
+| 6 · Personal migration and release (in progress) | Bring over existing data, validate packaged builds and switch over safely | 4 + 5 |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -137,6 +137,8 @@ The four original demo captures still match the references pixel for pixel on Qt
 **Pass when** an eight-hour listening and recording run finishes without lost audio during normal operation, duplicate jobs, unbounded memory growth or leftover helpers. Separately test forced exit, low disk, disconnects, clock changes and recovery. Report gaps honestly and verify every saved export can be reopened.
 
 ## 6 · Move personal data safely
+
+**In progress** · Keep each desktop and widget source separate. Review the counts and choose precedence before creating a private, isolated copy. A preview may read the current indexes but must never open the original recording manager, acquire its lock or modify a legacy file. Switching profiles remains a separate decision.
 
 1. **Preview the import.** Inventory Sportray desktop and widget profiles separately, then Yakker desktop and legacy widget data. Show counts, duplicates, conflicting IDs, unavailable files and required disk space. Let the user choose which source wins.
 2. **Stage a copy.** Back up metadata and audio independently. Import into an isolated new profile. Preserve favorite ordering, custom stations, watches that still apply, settings, recordings, clip links, bookmarks, resume positions and schedules. Keep imported schedules paused and avoid replaying old alerts.

@@ -10,6 +10,7 @@ class Stations final : public QObject {
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
   public:
     explicit Stations(const QString &directory, QObject *parent = nullptr);
+    static bool validEntry(const QVariantMap &item);
     QVariantList entries() const { return catalog; }
     QString error() const { return problem; }
     Q_INVOKABLE QString store(const QString &id, QString name, QString city, QString url);

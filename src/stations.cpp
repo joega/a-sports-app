@@ -12,7 +12,9 @@
 
 namespace {
 constexpr int maximum = 64;
-bool valid(const QVariantMap &item) {
+} // namespace
+
+bool Stations::validEntry(const QVariantMap &item) {
     static const QRegularExpression id("^custom-[a-z0-9-]{1,64}$");
     static const QRegularExpression unsafe("[\\x00-\\x1f\\x7f]");
     const auto name = item.value("name").toString();
@@ -23,6 +25,8 @@ bool valid(const QVariantMap &item) {
         && !unsafe.match(name + city + address).hasMatch()
         && Audio::validStreamUrl(address);
 }
+
+namespace {
 QVariantList visibleEntries(const QVariantList &items) {
     QVariantList result;
     for (const auto &entry : items) {
@@ -53,7 +57,7 @@ Stations::Stations(const QString &directory, QObject *parent) : QObject(parent) 
         const auto entries = data.array().toVariantList();
         QSet<QString> ids;
         for (const auto &entry : entries) {
-            if (valid(entry.toMap()))
+            if (validEntry(entry.toMap()))
                 ids.insert(entry.toMap().value("id").toString());
         }
         if (!data.isArray() || !file.atEnd() || entries.size() > maximum || ids.size() != entries.size()) {
@@ -98,7 +102,7 @@ QString Stations::store(const QString &id, QString name, QString city, QString a
     const auto key = id.isEmpty() ? "custom-" + QUuid::createUuid().toString(QUuid::WithoutBraces) : id;
     const QVariantMap station{{"id", key}, {"name", name.trimmed()}, {"city", city.trimmed()},
                               {"url", address.trimmed()}};
-    if (!valid(station)) {
+    if (!validEntry(station)) {
         fail(tr("Enter a name and a direct HTTP or HTTPS stream without credentials or fragments."));
         return {};
     }
