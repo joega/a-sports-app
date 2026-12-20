@@ -20,6 +20,11 @@ QtObject {
     property string dateKey: "" // Local YYYYMMDD. An empty key follows midnight.
     property var leagues: ["nhl", "mlb"]
     property var transport: ScoreTransport
+    property var standingsFixtures: ({})
+    property var scheduleFixtures: ({})
+    readonly property BrowseQueue browse: BrowseQueue { scores: root }
+    readonly property StandingsService standings: StandingsService { scores: root }
+    readonly property ScheduleService schedule: ScheduleService { scores: root }
     readonly property var teamCatalog: Hockey.listTeams().concat(Teams.listTeamsForLeagues(
         Catalog.listLeagues().filter(item => item.provider === "espn").map(item => item.id)))
     readonly property string activeDate: dateKey || Dates.providerDateKey(today)
@@ -154,13 +159,13 @@ QtObject {
         if (!enabled || !Number.isFinite(time))
             return
         roll(time)
+        browse.advance(true)
         // Oldest deadlines first so a busy host cannot starve the last league.
         const order = selected.slice().sort((a, b) =>
             (cache[key(a)]?.dueAt ?? 0) - (cache[key(b)]?.dueAt ?? 0) || selected.indexOf(a) - selected.indexOf(b))
         for (const id of order) {
             const route = routeFor(id)
-            if (!route || pending[id] || Object.values(pending).some(p => p.host === route.host)
-                || nowMs < (hostReady[route.host] ?? 0)
+            if (!route || pending[id] || hostBusy(route.host)
                 || Outcome.remaining(cooldowns, route.url, nowMs) > 0
                 || (!manual && nowMs < (cache[key(id)]?.dueAt ?? 0)))
                 continue
@@ -168,6 +173,12 @@ QtObject {
             pending = Object.assign({}, pending, {[id]: request})
             transport.request(request, response => finish(request, response))
         }
+        browse.advance()
+    }
+
+    function hostBusy(host) {
+        return nowMs < (hostReady[host] ?? 0) || browse.active?.route.host === host
+            || Object.values(pending).some(request => request.host === host)
     }
 
     function clearPending(id) {
@@ -181,11 +192,8 @@ QtObject {
         if (pending[id]?.id !== request.id)
             return
         clearPending(id)
-        const outcome = Outcome.decode(response?.exitCode, response?.body)
-        const time = Number.isFinite(response?.completedAt) ? Math.max(nowMs, response.completedAt) : nowMs
-        hostReady = Object.assign({}, hostReady, {[request.host]: time + 3000})
-        cooldowns = Outcome.record({cooldowns: cooldowns.cooldowns}, request.url, outcome, time)
-        nowMs = time
+        const outcome = releaseHost(request, response)
+        const time = nowMs
         if (request.discard || !enabled || !selected.includes(id) || request.date !== day(id))
             return
         const parsed = outcome.code ? null : parse(request.provider, response.body, id)
@@ -194,6 +202,15 @@ QtObject {
                 ? Fallback.recordFailure(mlbHealth, request.provider, time)
                 : Fallback.recordSuccess(mlbHealth, request.provider)
         publish(id, parsed, outcome.code, request.provider)
+    }
+
+    function releaseHost(request, response) {
+        const outcome = Outcome.decode(response?.exitCode, response?.body)
+        const time = Number.isFinite(response?.completedAt) ? Math.max(nowMs, response.completedAt) : nowMs
+        hostReady = Object.assign({}, hostReady, {[request.host]: time + 3000})
+        cooldowns = Outcome.record({cooldowns: cooldowns.cooldowns}, request.url, outcome, time)
+        nowMs = time
+        return outcome
     }
 
     function parse(provider, body, league = "mlb") {

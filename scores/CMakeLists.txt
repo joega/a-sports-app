@@ -3,7 +3,8 @@ target_sources(sports_core PRIVATE HttpTransport.cpp HttpTransport.h ProviderGat
 target_include_directories(sports_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(sports_core PUBLIC Qt6::Network)
 file(GLOB models RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS model/*.js providers/*.js)
-qt_add_resources(sports_core "score_data" PREFIX "/scores" FILES LiveScores.qml ${models})
+qt_add_resources(sports_core "score_data" PREFIX "/scores" FILES
+    LiveScores.qml BrowseQueue.qml StandingsService.qml ScheduleService.qml ${models})
 
 if(APPLE)
     install(FILES Sportray-LICENSE.txt DESTINATION "a-sports-app.app/Contents/Resources/licenses")
