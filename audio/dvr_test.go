@@ -302,3 +302,25 @@ func TestDVRScheduleProtocolHidesPrivateStream(t *testing.T) {
 		id++
 	}
 }
+
+func TestDVRLoopUntilEndPreview(t *testing.T) {
+	d := testDVR(t, t.TempDir())
+	d.frozen = &FrozenAudio{frames: Rate, tail: make([]int16, 2*Rate)}
+	preview := libraryRequest{Action: "preview", FromMs: 123, ToMs: 160, Loop: true}
+	dvrCommand(t, d, preview, false)
+	// Observe the actual output clock crossing the 37 ms seam. The managed
+	// preview must stay active through ticks that retire a one-shot cut.
+	var previous int64
+	waitDVR(t, d, func(s reply) bool {
+		if !s.Previewing || s.PreviewMs < 0 || s.PreviewMs >= preview.ToMs-preview.FromMs {
+			t.Fatal("loop ended or escaped the selection", s.Previewing, s.PreviewMs)
+		}
+		wrapped := s.PreviewMs < previous
+		previous = s.PreviewMs
+		return wrapped
+	})
+	s := dvrCommand(t, d, libraryRequest{Action: "endPreview"}, false)
+	if s.Previewing || s.PreviewMs != 0 || d.frozen == nil {
+		t.Fatal("stop failed to release the loop or discarded the cut")
+	}
+}
