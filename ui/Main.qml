@@ -8,6 +8,7 @@ ApplicationWindow {
     property var audioService: null
     property var profile: null
     property bool liveMode: false
+    property bool demoCapture: false
     property bool scorePolling: true
     readonly property bool sampleMode: !liveMode && audioService !== null
     // Construct exactly one player before loading any of the screens.

@@ -3,14 +3,15 @@ import QtQuick
 Item {
     id: wave
     property int step: app.compact ? 4 : width > 700 ? 7 : 5
-    property int tick: 0
+    // The original hockey capture landed one animation tick earlier.
+    property int tick: app.demoCapture ? (app.initialView === "hockey" ? 4 : 5) : 0
     readonly property bool decoded: app.sampleMode || app.liveMode
     readonly property var peaks: decoded ? app.session.player.peaks : []
     readonly property real scalePeaks: 0.94 / Math.max(0.01, Math.max.apply(null, Array.from(peaks)))
     readonly property real head: app.session.player.progress
     Timer {
         interval: 115
-        running: !wave.decoded && wave.visible && app.session.playing && app.motion && app.visibility !== Window.Hidden && app.visibility !== Window.Minimized
+        running: !app.demoCapture && !wave.decoded && wave.visible && app.session.playing && app.motion && app.visibility !== Window.Hidden && app.visibility !== Window.Minimized
         repeat: true
         onTriggered: wave.tick++
     }

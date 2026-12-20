@@ -102,6 +102,8 @@ int main(int argc, char **argv) {
     std::unique_ptr<Profile> profile;
     std::unique_ptr<Audio> audio;
     QVariantMap properties;
+    if (capture && !sample && !live)
+        properties.insert("demoCapture", true);
     if (sample || live) {
         properties.insert("liveMode", live);
         // Captures and diagnostic runs have no access to personal preferences.
