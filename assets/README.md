@@ -12,6 +12,6 @@ rights and replace assets if needed before public distribution.
 - Boston hanging socks from [Wikimedia](https://upload.wikimedia.org/wikipedia/en/6/6d/RedSoxPrimary_HangingSocks.svg)
 - Yankees from [MLB](https://www.mlbstatic.com/team-logos/147.svg)
 - Other baseball marks from ESPN's MLB 500-dark CDN (chc, stl, sd, lad)
-- NHL, NBA and NFL sample badges from locally cached scoreboard artwork
+- NHL, NBA and NFL badges from locally cached scoreboard artwork. The NHL set uses the 32 current roster entries from Sportray’s NHL team catalog and matching ESPN team-logo cache entries. No logo downloads occur at runtime.
 - Station identification artwork from local Yakker assets, originally sourced
   from WEEI, 98.5 The Sports Hub, 104.3 The Score and 92.9 The Game

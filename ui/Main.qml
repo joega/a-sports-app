@@ -7,7 +7,9 @@ ApplicationWindow {
     required property string initialView
     property var audioService: null
     property var profile: null
-    readonly property bool sampleMode: audioService !== null
+    property bool liveMode: false
+    property bool scorePolling: true
+    readonly property bool sampleMode: !liveMode && audioService !== null
     // Construct exactly one player before loading any of the screens.
     Component {
         id: demoFactory
@@ -21,17 +23,37 @@ ApplicationWindow {
             service: app.audioService
         }
     }
+    Component {
+        id: liveFactory
+        LivePlayer {
+            service: app.audioService
+            selectedId: app.session.stationId
+        }
+    }
+    Component {
+        id: demoData
+        DemoCatalog {}
+    }
+    Component {
+        id: liveData
+        LiveCatalog {
+            profile: app.profile
+            polling: app.scorePolling
+            onMessage: text => app.notify(text)
+        }
+    }
     property bool compact: initialView === "compact"
     property int page: Math.max(0, ["following", "scores", "standings", "radio", "library"].indexOf(initialView))
     readonly property Session session: Session {
         initialView: app.initialView
-        catalog: DemoCatalog {}
-        profile: app.sampleMode ? app.profile : null
+        catalog: (app.liveMode ? liveData : demoData).createObject(this)
+        liveMode: app.liveMode
+        profile: app.profile
         sampleMode: app.sampleMode
-        player: (app.sampleMode ? sampleFactory : demoFactory).createObject(this)
+        player: (app.liveMode ? liveFactory : app.sampleMode ? sampleFactory : demoFactory).createObject(this)
         onMessage: text => app.notify(text)
     }
-    property string previewId: session.catalog.upcoming
+    property string previewId: liveMode ? "" : session.catalog.upcoming
     readonly property string scene: !compact && (page === 3 || page === 4) ? "boston" : session.game.scene
     readonly property string typeface: Qt.platform.os === "windows" ? "Segoe UI" : Qt.platform.os === "osx" ? Qt.application.font.family : "Adwaita Sans"
     readonly property color mint: "#7df4d2"
@@ -52,7 +74,7 @@ ApplicationWindow {
     minimumWidth: compact ? 360 : 760
     minimumHeight: compact ? 240 : 560
     color: "#132639"
-    title: sampleMode ? "A Sports App  ·  Local audio and demo scores" : "A Sports App  ·  Visual preview"
+    title: liveMode ? "A Sports App" : sampleMode ? "A Sports App  ·  Local audio and demo scores" : "A Sports App  ·  Visual preview"
     onClosing: session.flushVolume()
     visible: true
     flags: compact ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
@@ -65,7 +87,27 @@ ApplicationWindow {
         overlay = "";
         stage.forceActiveFocus();
     }
+    function leagueShortcut(league) {
+        if (!liveMode) {
+            chooseGame(league === "nhl" ? session.catalog.hockey : session.catalog.baseball);
+            return;
+        }
+        const id = session.following.concat(session.catalog.allGames).find(key => session.catalog.games[key].league.toLowerCase() === league);
+        if (id)
+            chooseGame(id);
+        else {
+            navigate(1);
+            notify("No " + league.toUpperCase() + " games on this slate.");
+        }
+    }
     function chooseGame(id) {
+        if (liveMode) {
+            if (session.catalog.games[id]) {
+                session.feature(id);
+                navigate(0);
+            }
+            return;
+        }
         // The study has scenery for two live fixtures. Other rows have
         // pregame details without implying a different venue is Fenway.
         if (!app.session.catalog.games[id].score) {
@@ -104,11 +146,11 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Ctrl+1"
-        onActivated: app.chooseGame(app.session.catalog.baseball)
+        onActivated: app.leagueShortcut("mlb")
     }
     Shortcut {
         sequence: "Ctrl+2"
-        onActivated: app.chooseGame(app.session.catalog.hockey)
+        onActivated: app.leagueShortcut("nhl")
     }
     Shortcut {
         sequence: "Ctrl+3"
@@ -144,6 +186,28 @@ ApplicationWindow {
         width: app.width / unit
         height: app.height / unit
         focus: true
+        Rectangle {
+            anchors.fill: parent
+            visible: app.scene === "neutral"
+            gradient: Gradient {
+                GradientStop {
+                    position: 0
+                    color: "#123654"
+                }
+                GradientStop {
+                    position: 0.34
+                    color: "#975970"
+                }
+                GradientStop {
+                    position: 0.62
+                    color: "#344661"
+                }
+                GradientStop {
+                    position: 1
+                    color: "#101e36"
+                }
+            }
+        }
         Repeater {
             model: ["fenway", "arena", "boston"]
             Image {
@@ -195,7 +259,7 @@ ApplicationWindow {
         Loader {
             anchors.fill: parent
             active: app.overlay !== ""
-            source: "Overlay.qml"
+            source: app.overlay === "Following" ? "Preferences.qml" : "Overlay.qml"
         }
         Rectangle {
             visible: app.notice !== ""

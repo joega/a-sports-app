@@ -8,19 +8,20 @@ QtObject {
     required property string initialView
     required property QtObject catalog
     required property QtObject player
+    required property bool liveMode
     required property bool sampleMode
     required property var profile
     signal message(string text)
     property bool highContrast: false
     property bool motion: true
 
-    property string gameId: initialView === "hockey" ? catalog.hockey : catalog.baseball
+    property string gameId: liveMode ? catalog.selected : initialView === "hockey" ? catalog.hockey : catalog.baseball
     property string stationId: catalog.startingStation(initialView)
-    readonly property var game: catalog.games[gameId]
+    readonly property var game: catalog.games[gameId] || catalog.empty
     readonly property var station: catalog.stations[stationId]
     readonly property bool hockey: game.league === "NHL"
-    readonly property string alternateGameId: hockey ? catalog.baseball : catalog.hockey
-    readonly property var following: hockey ? catalog.winter : catalog.summer
+    readonly property string alternateGameId: liveMode ? "" : hockey ? catalog.baseball : catalog.hockey
+    readonly property var following: liveMode ? catalog.following : hockey ? catalog.winter : catalog.summer
     property var hiddenGames: []
     readonly property bool hiddenScore: hiddenGames.includes(gameId)
     property var favorites: catalog.stationIds.slice()
@@ -37,7 +38,7 @@ QtObject {
     Component.onCompleted: {
         if (profile) {
             const prefs = profile.settings;
-            if (initialView !== "hockey" && [catalog.baseball, catalog.hockey].includes(prefs.gameId))
+            if (!liveMode && initialView !== "hockey" && [catalog.baseball, catalog.hockey].includes(prefs.gameId))
                 gameId = prefs.gameId;
             if (catalog.stationIds.includes(prefs.stationId))
                 stationId = prefs.stationId;
@@ -48,11 +49,11 @@ QtObject {
             preferredVolume = prefs.volume ?? 0.68;
         }
         loaded = true;
-        if (sampleMode && ready)
+        if ((liveMode || sampleMode) && ready)
             player.setVolume(preferredVolume);
     }
     onReadyChanged: {
-        if (loaded && sampleMode && ready)
+        if (loaded && (liveMode || sampleMode) && ready)
             player.setVolume(preferredVolume);
     }
 
@@ -97,6 +98,10 @@ QtObject {
         });
     }
     function feature(id) {
+        if (liveMode) {
+            catalog.feature(id);
+            return;
+        }
         if (id !== gameId) {
             gameId = id;
             save({
@@ -131,7 +136,9 @@ QtObject {
                 stationId: id
             });
         }
-        if (sampleMode)
+        if (liveMode)
+            player.tune(id);
+        else if (sampleMode)
             message(station.name + " selected for preview. Audio stays on the local sample.");
         else
             player.goLive();

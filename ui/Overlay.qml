@@ -40,10 +40,10 @@ Rectangle {
             }
             Column {
                 visible: app.overlay === "Upcoming"
-                readonly property var fixture: app.session.catalog.games[app.previewId]
+                readonly property var fixture: app.liveMode ? app.session.game : app.session.catalog.games[app.previewId]
                 spacing: 16
                 Repeater {
-                    model: [parent.fixture.a, parent.fixture.b]
+                    model: app.liveMode ? [] : [parent.fixture.a, parent.fixture.b]
                     Row {
                         required property string modelData
                         spacing: 16
@@ -117,7 +117,7 @@ Rectangle {
                 }
             }
             LabelText {
-                text: app.sampleMode ? "Local audio  ·  Scores and stations are examples." : "Offline preview  ·  Scores and audio are simulated."
+                text: app.liveMode ? "Live scores  ·  Boston sports radio" : app.sampleMode ? "Local audio  ·  Scores and stations are examples." : "Offline preview  ·  Scores and audio are simulated."
                 px: 20
                 color: "#c4d5e2"
             }

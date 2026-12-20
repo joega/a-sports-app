@@ -4,7 +4,44 @@ Item {
     id: following
     readonly property real h: stage.height
     readonly property real hero: h * 0.382 - 82
+    readonly property bool empty: app.liveMode && !app.session.gameId
+    Column {
+        visible: following.empty
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Math.max(8, (following.hero - height) / 2)
+        spacing: 20
+        LabelText {
+            objectName: "emptyTitle"
+            text: app.liveMode ? app.session.catalog.emptyTitle : ""
+            px: 48
+            shadow: true
+            bold: true
+            anchors.horizontalCenter: parent.horizontalCenter
+        }
+        LabelText {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: app.liveMode ? app.session.catalog.summary : ""
+            px: 22
+            shadow: true
+        }
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 18
+            ActionKey {
+                framed: true
+                text: "Browse scores"
+                onClicked: app.navigate(1)
+            }
+            ActionKey {
+                framed: true
+                glyph: "play"
+                text: "Open Radio"
+                onClicked: app.navigate(3)
+            }
+        }
+    }
     Item {
+        visible: !following.empty
         width: parent.width
         height: following.hero
         Row {
@@ -16,38 +53,37 @@ Item {
                 height: 16
                 radius: 8
                 color: app.mint
-                visible: !!app.session.game.score
+                visible: app.liveMode ? !!app.session.game.live && !app.session.game.stale : !!app.session.game.score
                 anchors.verticalCenter: parent.verticalCenter
             }
             LabelText {
-                text: app.sampleMode ? "DEMO" : app.session.game.score ? "LIVE" : "UPCOMING"
+                text: app.liveMode ? (app.session.game.stale ? "STALE" : app.session.game.live ? "LIVE" : app.session.game.league) : app.sampleMode ? "DEMO" : app.session.game.score ? "LIVE" : "UPCOMING"
                 bold: true
                 color: app.mint
                 shadow: true
                 px: 24
             }
             LabelText {
-                text: "·   " + (app.session.game.detail || app.session.game.time)
+                text: "·   " + (app.liveMode && app.session.game.stale ? app.session.catalog.status(app.session.game.league.toLowerCase()) : app.session.game.detail || app.session.game.time)
+                width: Math.min(implicitWidth, 650)
                 px: 24
                 shadow: true
             }
         }
         Repeater {
-            model: [app.session.game.a, app.session.game.b]
+            model: following.empty ? [] : [app.session.game.a, app.session.game.b]
             Item {
                 required property int index
                 required property string modelData
                 width: Math.min(parent.width * 0.31, 480)
                 height: parent.height
                 x: parent.width / 2 + (index ? 1 : -1) * Math.min(parent.width * 0.255, 390) - width / 2
-                Image {
+                TeamMark {
                     height: Math.min(220, parent.height * 0.455)
                     width: height
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: parent.height * 0.61 - height
-                    source: "image://badges/" + modelData
-                    mipmap: true
-                    sourceSize: Qt.size(Math.ceil(width * stage.unit), Math.ceil(width * stage.unit))
+                    teamId: modelData
                 }
                 LabelText {
                     y: parent.height * 0.61
@@ -56,7 +92,9 @@ Item {
                     px: 31
                     bold: true
                     shadow: true
-                    text: app.session.catalog.teams[modelData].name
+                    text: app.session.catalog.teams[modelData]?.name || ""
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 20
                 }
             }
         }
@@ -72,7 +110,9 @@ Item {
         LabelText {
             anchors.horizontalCenter: parent.horizontalCenter
             y: parent.height * 0.57
-            text: app.session.game.venue
+            width: app.liveMode ? parent.width * 0.38 : implicitWidth
+            horizontalAlignment: Text.AlignHCenter
+            text: app.liveMode ? [app.session.game.venue, app.session.game.tv ? "TV  " + app.session.game.tv : ""].filter(Boolean).join("   ·   ") : app.session.game.venue
             px: 22
             shadow: true
         }
@@ -89,7 +129,23 @@ Item {
                 onClicked: app.session.toggleScore()
             }
             ActionKey {
-                visible: !app.sampleMode
+                visible: app.liveMode
+                text: app.liveMode && app.session.catalog.watches[app.session.gameId] ? "Watching" : "Watch game"
+                glyph: app.liveMode && app.session.catalog.watches[app.session.gameId] ? "heart" : "plus"
+                framed: true
+                objectName: "watchGame"
+                onClicked: app.session.catalog.watch(app.session.gameId)
+            }
+            ActionKey {
+                visible: app.liveMode && app.session.catalog.pinned === app.session.gameId
+                text: "Auto-select"
+                hint: "Return to automatic game selection"
+                framed: true
+                objectName: "automatic"
+                onClicked: app.session.catalog.feature("")
+            }
+            ActionKey {
+                visible: !app.sampleMode && !app.liveMode
                 dot: true
                 framed: true
                 text: app.session.player.recordStart < 0 ? "Record" : "Stop  " + app.clock(app.session.player.elapsed - app.session.player.recordStart)
@@ -98,7 +154,8 @@ Item {
             }
         }
     }
-    GameList {
+    Loader {
+        source: app.liveMode ? "LiveList.qml" : "GameList.qml"
         x: 29
         width: parent.width - 58
         y: following.hero
@@ -134,7 +191,7 @@ Item {
                     required property int index
                     required property string modelData
                     property var info: app.session.catalog.stations[modelData]
-                    width: parent.width / 4
+                    width: parent.width / (app.liveMode ? 2 : 4)
                     height: parent.height
                     hint: (app.sampleMode ? "Select " : "Tune to ") + info.name
                     onClicked: app.session.tune(modelData)
@@ -184,7 +241,7 @@ Item {
                 }
             }
             ActionKey {
-                visible: !app.session.favorites.length
+                visible: !app.session.featuredStations.length
                 text: "Choose stations"
                 glyph: "heart"
                 onClicked: app.navigate(3)

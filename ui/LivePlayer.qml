@@ -1,0 +1,91 @@
+import QtQuick
+
+// Selecting a station on startup is silent. Only a user action requests a tune.
+QtObject {
+    id: radio
+    required property QtObject service
+    required property string selectedId
+    readonly property bool ready: service.ready
+    readonly property bool playing: service.playing
+    readonly property string stationId: service.stationId
+    readonly property string state: service.state
+    readonly property string error: service.error
+    readonly property real volume: service.volume
+    readonly property int positionMs: service.positionMs
+    readonly property int durationMs: service.durationMs
+    readonly property int buffered: Math.floor(durationMs / 1000)
+    readonly property int delay: Math.floor((durationMs - positionMs) / 1000)
+    readonly property real progress: durationMs > 0 ? positionMs / durationMs : 0
+    readonly property var peaks: service.peaks
+    readonly property bool silent: service.nullOutput
+    readonly property int recordStart: -1
+    readonly property var library: []
+    readonly property bool canSeek: ready && durationMs > 0 && state !== "error"
+    readonly property bool canToggle: ready && (playing || state === "paused" || state === "idle")
+    readonly property bool canStop: ready && state !== "idle"
+    readonly property string status: {
+        if (error)
+            return "Unavailable";
+        if (!ready)
+            return "Starting…";
+        switch (state) {
+        case "idle": return "Press play to listen";
+        case "connecting": return "Connecting…";
+        case "buffering": return "Buffering…";
+        case "interrupted": return "Interrupted · Reconnecting…";
+        case "paused": return "Paused";
+        default: return silent ? "Silent output" : "Playing";
+        }
+    }
+
+    property string pendingStation: ""
+    onReadyChanged: {
+        // Let the session restore volume before starting the stream.
+        if (ready && pendingStation)
+            Qt.callLater(function () {
+                if (radio.ready && radio.pendingStation)
+                    radio.tune(radio.pendingStation);
+            });
+    }
+    function tune(id) {
+        if (!ready) {
+            pendingStation = id;
+            service.retry();
+            return;
+        }
+        pendingStation = "";
+        service.tune(id);
+    }
+    function togglePlayback() {
+        if (!canToggle)
+            return;
+        if (state === "idle")
+            tune(selectedId);
+        else if (playing)
+            service.pause();
+        else
+            service.play();
+    }
+    function setVolume(value) {
+        service.setVolume(value);
+    }
+    function skip(seconds) {
+        if (canSeek)
+            service.seek(positionMs + seconds * 1000);
+    }
+    function scrub(fraction) {
+        if (canSeek)
+            service.seek(Math.round(fraction * durationMs));
+    }
+    function goLive() {
+        if (canSeek)
+            service.goLive();
+    }
+    function stop() {
+        pendingStation = "";
+        service.stop();
+    }
+    function retry() {
+        tune(selectedId);
+    }
+}

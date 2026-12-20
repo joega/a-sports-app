@@ -80,7 +80,7 @@ Profile::Profile(const QString &directory)
     }
     if (!lock.tryLock(0)) {
         setError(lock.error() == QLockFile::LockFailedError
-                     ? tr("A Sports App is already using this profile. Close the other sample window "
+                     ? tr("A Sports App is already using this profile. Close the other window "
                           "and try again.")
                      : tr("Could not lock the profile directory."));
         return;

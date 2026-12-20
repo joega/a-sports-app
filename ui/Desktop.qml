@@ -11,9 +11,9 @@ Item {
             framed: true
             width: 58
             height: 50
-            hint: "Choose a scene"
+            hint: app.liveMode ? "Manage teams and leagues" : "Choose a scene"
             objectName: "scenes"
-            onClicked: app.overlay = "Scenes"
+            onClicked: app.overlay = app.liveMode ? "Following" : "Scenes"
         }
         LabelText {
             text: "A Sports App"
@@ -61,8 +61,9 @@ Item {
             width: 56
             height: 50
             framed: true
-            hint: "Switch sample matchup"
-            onClicked: app.chooseGame(app.session.alternateGameId)
+            hint: app.liveMode ? "Refresh scores" : "Switch sample matchup"
+            objectName: "refresh"
+            onClicked: app.liveMode ? app.session.catalog.source.refresh() : app.chooseGame(app.session.alternateGameId)
         }
         ActionKey {
             glyph: "settings"
@@ -86,7 +87,7 @@ Item {
     Loader {
         anchors.fill: parent
         anchors.topMargin: 82
-        source: ["Following.qml", "Browse.qml", "Browse.qml", "Radio.qml", "Browse.qml"][app.page]
+        source: app.liveMode && ![0,3].includes(app.page) ? "LiveBrowse.qml" : ["Following.qml", "Browse.qml", "Browse.qml", "Radio.qml", "Browse.qml"][app.page]
     }
     Player {
         visible: app.page !== 3

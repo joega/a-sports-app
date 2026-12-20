@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=A Sports App
-Comment=Explore sample sports scores and a simulated radio player
-Exec=a-sports-app
+Comment=Follow NHL and MLB scores and listen to Boston sports radio
+Exec=a-sports-app --mode live
 Icon=a-sports-app
 Terminal=false
 Categories=AudioVideo;Sports;

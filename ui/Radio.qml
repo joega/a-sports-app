@@ -4,7 +4,7 @@ import QtQuick.Controls.Basic
 Item {
     id: radio
     readonly property real h: stage.height
-    property bool favoritesOnly: true
+    property bool favoritesOnly: !app.liveMode
     readonly property var matches: app.session.catalog.stationIds.filter(i => {
         const s = app.session.catalog.stations[i];
         return (!favoritesOnly || app.session.favorites.includes(i)) && (s.name + " " + s.call + " " + s.city).toLowerCase().includes(search.text.trim().toLowerCase());
@@ -140,7 +140,7 @@ Item {
                     property var info: app.session.catalog.stations[modelData]
                     property bool selected: app.session.stationId === modelData
                     width: parent.width
-                    height: parent.height / 4
+                    height: parent.height / (app.liveMode ? 2 : 4)
                     Rectangle {
                         width: parent.width
                         height: 1
@@ -173,7 +173,7 @@ Item {
                             px: 23
                         }
                         Glyph {
-                            visible: !app.sampleMode && selected && app.session.playing
+                            visible: !app.sampleMode && selected && app.session.playing && (!app.liveMode || app.session.player.stationId === modelData)
                             x: parent.width * 0.36
                             anchors.verticalCenter: parent.verticalCenter
                             name: "bars"

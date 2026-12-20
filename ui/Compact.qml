@@ -1,6 +1,7 @@
 import QtQuick
 
 Item {
+    readonly property bool empty: app.liveMode && !app.session.gameId
     MouseArea {
         anchors.fill: parent
         onPressed: app.startSystemMove()
@@ -41,25 +42,34 @@ Item {
         hint: "Close"
         onClicked: app.close()
     }
+    LabelText {
+        anchors.horizontalCenter: parent.horizontalCenter
+        visible: parent.empty
+        y: parent.height * 0.128
+        px: 23
+        bold: true
+        shadow: true
+        text: app.liveMode ? app.session.catalog.emptyTitle : ""
+    }
     Row {
+        visible: !parent.empty
         y: parent.height * 0.093
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 13
-        Image {
-            source: "image://badges/" + app.session.game.a
+        TeamMark {
+            teamId: app.session.game.a
             width: 51
             height: 51
-            mipmap: true
-            sourceSize: Qt.size(Math.ceil(width * stage.unit), Math.ceil(width * stage.unit))
         }
         LabelText {
-            text: app.session.catalog.teams[app.session.game.a].code
+            text: app.session.catalog.teams[app.session.game.a]?.code || ""
             px: 22
             bold: true
             shadow: true
             height: 51
         }
         LabelText {
+            objectName: "compactScore"
             text: app.session.game.score ? (app.session.hiddenScore ? "• – •" : app.session.game.score) : "vs"
             px: 40
             bold: true
@@ -67,18 +77,16 @@ Item {
             height: 51
         }
         LabelText {
-            text: app.session.catalog.teams[app.session.game.b].code
+            text: app.session.catalog.teams[app.session.game.b]?.code || ""
             px: 22
             bold: true
             shadow: true
             height: 51
         }
-        Image {
-            source: "image://badges/" + app.session.game.b
+        TeamMark {
+            teamId: app.session.game.b
             width: 51
             height: 51
-            mipmap: true
-            sourceSize: Qt.size(Math.ceil(width * stage.unit), Math.ceil(width * stage.unit))
         }
     }
     Row {
@@ -91,10 +99,12 @@ Item {
             radius: 5
             color: app.mint
             anchors.verticalCenter: parent.verticalCenter
-            visible: !!app.session.game.score
+            visible: app.liveMode ? !!app.session.game.live && !app.session.game.stale : !!app.session.game.score
         }
         LabelText {
-            text: app.session.game.detail || app.session.game.time
+            objectName: "compactStatus"
+            width: Math.min(implicitWidth, 430)
+            text: app.liveMode && !app.session.gameId ? app.session.catalog.dayLabel : app.liveMode && app.session.game.stale ? app.session.catalog.status(app.session.game.league.toLowerCase()) : app.liveMode ? app.session.catalog.dayLabel + "   ·   " + app.session.game.detail : app.session.game.detail || app.session.game.time
             px: 16
             bold: true
             shadow: true

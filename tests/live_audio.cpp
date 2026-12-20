@@ -1,0 +1,197 @@
+#include "audio.h"
+#include "backend.h"
+#include "profile.h"
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QtTest>
+#include <algorithm>
+
+class LiveAudioTests : public QObject {
+    Q_OBJECT
+    QQuickWindow *window = nullptr;
+    QStringList warnings;
+
+    QQuickItem *item(const QString &name, QQuickItem *parent = nullptr) {
+        if (!parent)
+            parent = window->contentItem();
+        if (!parent->isVisible())
+            return nullptr;
+        if (parent->objectName() == name)
+            return parent;
+        for (auto *child : parent->childItems())
+            if (auto *match = item(name, child))
+                return match;
+        return nullptr;
+    }
+
+    void click(const QString &name) {
+        QCoreApplication::processEvents();
+        auto *key = item(name);
+        QVERIFY2(key && key->isEnabled(), qPrintable(name));
+        const auto center = key->mapToScene(key->boundingRect().center()).toPoint();
+        QVERIFY2(QRect(QPoint(), window->size()).contains(center), qPrintable(name));
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center);
+        QCoreApplication::processEvents();
+    }
+  private slots:
+    void liveSession() {
+        QQuickStyle::setStyle("Basic");
+        const auto helper = qEnvironmentVariable("SPORTS_TEST_HELPER");
+        QVERIFY2(QFile::exists(helper), qPrintable(helper));
+        QFile file(QFINDTESTDATA("../audio/ballpark.mp3"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto track = file.readAll();
+        QVERIFY(track.size() > 400000);
+
+        QTcpServer server;
+        QVERIFY2(server.listen(QHostAddress::LocalHost), qPrintable(server.errorString()));
+        const auto base = "http://127.0.0.1:" + QByteArray::number(server.serverPort());
+        QVERIFY(qputenv("A_SPORTS_APP_WEEI_URL", base + "/weei"));
+        QVERIFY(qputenv("A_SPORTS_APP_WBZ_URL", base + "/wbz"));
+        int weei = 0, wbz = 0;
+        bool outage = false;
+        QPointer<QTcpSocket> first;
+        connect(&server, &QTcpServer::newConnection, &server, [&] {
+            auto *socket = server.nextPendingConnection();
+            connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            connect(socket, &QTcpSocket::readyRead, socket, [&, socket, served = false]() mutable {
+                if (served || !socket->canReadLine())
+                    return;
+                const auto request = socket->readLine();
+                served = true;
+                if (request.startsWith("GET /weei ")) {
+                    ++weei;
+                    if (outage) {
+                        socket->write("HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\n\r\n");
+                        socket->disconnectFromHost();
+                        return;
+                    }
+                    first = socket;
+                } else {
+                    QVERIFY(request.startsWith("GET /wbz "));
+                    ++wbz;
+                }
+                // Seed 40 seconds of history quickly, then keep the live edge
+                // moving at roughly the fixture's 80 kbps encoding rate.
+                socket->write("HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nConnection: close\r\n\r\n");
+                socket->write(track.constData(), 400000);
+                auto *timer = new QTimer(socket);
+                connect(timer, &QTimer::timeout, socket, [&, socket, offset = 400000]() mutable {
+                    socket->write(track.mid(offset, 1200));
+                    offset += 1200;
+                    if (offset >= track.size())
+                        offset = 0;
+                });
+                timer->start(100);
+            });
+        });
+
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"volume", 0.32}, {"stationId", "weei-fm"}}));
+        Audio audio(helper, {"--live", "--null-output"});
+        QQmlApplicationEngine engine;
+        connect(&engine, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
+            for (const auto &e : errors)
+                warnings << e.toString();
+        });
+        loadPrototype(engine, "radio", {{"liveMode", true}, {"scorePolling", false},
+                                        {"audioService", QVariant::fromValue(&audio)},
+                                        {"profile", QVariant::fromValue(&profile)}});
+        QVERIFY(!engine.rootObjects().isEmpty());
+        window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(1120, 896);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto *session = window->findChild<QObject *>("session");
+        QVERIFY(session);
+        audio.retry();
+        QTRY_VERIFY_WITH_TIMEOUT(audio.ready(), 10000);
+        QTRY_COMPARE(audio.volume(), 0.32);
+        QCOMPARE(audio.state(), "idle");
+        QVERIFY(!item("record"));
+        QVERIFY(!item("waveform"));
+        QCOMPARE(weei + wbz, 0);
+
+        click("play");
+        QTRY_VERIFY_WITH_TIMEOUT(audio.playing() && audio.durationMs() > 38000, 10000);
+        QCOMPARE(audio.stationId(), "weei-fm");
+        QVERIFY(item("waveform"));
+        const auto peaks = audio.peaks();
+        QVERIFY(std::any_of(peaks.cbegin(), peaks.cend(),
+                            [](const QVariant &n) { return n.toDouble() > 0; }));
+        click("play");
+        QTRY_COMPARE(audio.state(), "paused");
+        const int pausedAt = audio.positionMs();
+        const int buffered = audio.durationMs();
+        for (int i = 0; i < 5; ++i) {
+            click(QString("tab%1").arg(i));
+            QCOMPARE(window->property("page").toInt(), i);
+            QCOMPARE(audio.state(), "paused");
+            QVERIFY(!item("record"));
+        }
+        click("compactButton");
+        QTRY_COMPARE(window->size(), QSize(480, 320));
+        QCOMPARE(window->findChild<QObject *>("session"), session);
+        QTRY_VERIFY(audio.durationMs() > buffered);
+        QCOMPARE(audio.positionMs(), pausedAt);
+        QCOMPARE(weei, 1);
+        QCOMPARE(wbz, 0);
+        click("play");
+        QTRY_VERIFY(audio.playing() && audio.positionMs() > pausedAt);
+        QVERIFY(audio.positionMs() - pausedAt < 3000);
+        click("liveButton");
+        QTRY_VERIFY(audio.playing() && audio.durationMs() - audio.positionMs() < 1000);
+        click("play");
+        QTRY_COMPARE(audio.state(), "paused");
+        const int edge = audio.positionMs();
+        click("rewind");
+        QTRY_VERIFY(qAbs(audio.positionMs() - (edge - 30000)) < 2);
+        click("forward");
+        QTRY_VERIFY(qAbs(audio.positionMs() - edge) < 2);
+        click("waveform");
+        QTRY_VERIFY(qAbs(audio.positionMs() - audio.durationMs() / 2) < 1000);
+        click("mute");
+        QTRY_COMPARE(audio.volume(), 0.);
+        click("mute");
+        QTRY_COMPARE(audio.volume(), 0.32);
+        click("liveButton");
+        QTRY_VERIFY(audio.playing() && audio.durationMs() - audio.positionMs() < 1000);
+        click("restore");
+        QTRY_COMPARE(window->size(), QSize(1120, 896));
+        click("tab3");
+
+        QVERIFY(first);
+        outage = true;
+        first->abort();
+        QTRY_COMPARE(audio.state(), "interrupted");
+        QTRY_VERIFY(weei >= 2);
+        click("station-wbz-fm");
+        QTRY_VERIFY(audio.playing() && audio.stationId() == "wbz-fm");
+        QCOMPARE(wbz, 1);
+        QCOMPARE(profile.settings()["stationId"].toString(), "wbz-fm");
+        // A terminal failure leaves navigation and the helper available.
+        click("station-weei-fm");
+        click("tab1");
+        QTRY_COMPARE_WITH_TIMEOUT(audio.state(), "error", 15000);
+        QVERIFY(audio.ready());
+        QVERIFY(item("audioError"));
+        click("tab0");
+        outage = false;
+        click("retryAudio");
+        QTRY_VERIFY(audio.playing() && audio.stationId() == "weei-fm");
+        QVERIFY(audio.error().isEmpty());
+        click("stop");
+        QTRY_COMPARE(audio.state(), "idle");
+        QVERIFY(!audio.playing());
+        QVERIFY(!item("waveform"));
+        window->close();
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+};
+
+QTEST_MAIN(LiveAudioTests)
+#include "live_audio.moc"

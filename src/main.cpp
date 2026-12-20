@@ -75,23 +75,25 @@ int main(int argc, char **argv) {
     QQuickStyle::setStyle("Basic");
     QCommandLineParser options;
     options.addHelpOption();
-    options.addOption({"mode", "demo (offline simulation) or sample (local MP3)", "mode", "demo"});
+    options.addOption(
+        {"mode", "demo (offline), sample (local MP3) or live (scores and radio)", "mode", "demo"});
     options.addOption(
         {"view", "following, hockey, radio, compact, scores, standings or library", "name"});
     options.addOption({"capture", "Save an image of the rendered window and exit", "file"});
     options.addOption({"size", "Initial size, e.g. 1120x896", "WxH"});
-    options.addOption({"null-output", "Use a silent test device in sample mode"});
+    options.addOption({"null-output", "Use a silent test device for sample or live radio"});
     options.addOption({"audio-smoke-test", "Play briefly, pause and stop in sample mode, then exit"});
     options.process(app);
 
     const bool sample = options.value("mode") == "sample";
+    const bool live = options.value("mode") == "live";
     const bool smoke = options.isSet("audio-smoke-test");
     const bool capture = options.isSet("capture");
-    if (!sample && options.value("mode") != "demo")
-        return report("Unknown mode. Choose demo or sample.", 2);
-    if ((!sample && (smoke || options.isSet("null-output"))) || (smoke && capture))
-        return report("Audio options require --mode sample. Run capture and smoke checks separately.",
-                      2);
+    if (!sample && !live && options.value("mode") != "demo")
+        return report("Unknown mode. Choose demo, sample or live.", 2);
+    if ((smoke && (!sample || capture)) || (!live && !sample && options.isSet("null-output")))
+        return report(
+            "Use --audio-smoke-test only with --mode sample and no capture. Demo has no audio.", 2);
     const auto view = options.isSet("view") ? options.value("view") : sample ? "radio" : "following";
     if (!QStringList{"following", "hockey", "radio", "compact", "scores", "standings", "library"}
              .contains(view))
@@ -100,16 +102,21 @@ int main(int argc, char **argv) {
     std::unique_ptr<Profile> profile;
     std::unique_ptr<Audio> audio;
     QVariantMap properties;
-    if (sample) {
+    if (sample || live) {
+        properties.insert("liveMode", live);
         // Captures and diagnostic runs have no access to personal preferences.
         if (!smoke && !capture) {
-            profile = std::make_unique<Profile>(
-                QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation));
+            auto path = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+            if (live && !path.isEmpty())
+                path += "/live";
+            profile = std::make_unique<Profile>(path);
             if (!profile->isOpen())
                 return report(profile->error());
             properties.insert("profile", QVariant::fromValue(profile.get()));
         }
         QStringList arguments;
+        if (live)
+            arguments << "--live";
         if (options.isSet("null-output"))
             arguments << "--null-output";
         audio = std::make_unique<Audio>(Audio::bundledPath(), arguments);
@@ -144,7 +151,7 @@ int main(int argc, char **argv) {
         audio->retry();
     if (capture) {
         auto captureWindow = [&] {
-            QTimer::singleShot(650, &app, [&] {
+            QTimer::singleShot(live ? 5000 : 650, &app, [&] {
                 app.exit(window->grabWindow().save(options.value("capture")) ? 0 : 2);
             });
         };
