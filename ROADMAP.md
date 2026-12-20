@@ -22,7 +22,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 7B · Unattended recording (Linux verified in isolation) | Keep schedules running after quit, check recorder health and recover library metadata | 5 + 6 |
 | 7C · Scores and schedules (Linux verified) | Browse a combined agenda, open separate score windows, check the feeds and inspect pregame form | 4 + 7A |
 | 7D · Radio and Library (Linux verified) | Pick stations in compact mode, trim clips precisely and diagnose playback privately | 5 + 7B |
-| 8 · City and venue artwork (8B verified on Linux) | See local scenery for 16 stations and games across five markets | 7D |
+| 8 · City and venue artwork (skyline batch 2) | See local scenery for 22 stations and games across nine markets | 7D |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -233,8 +233,9 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 - [x] **8A · Linux checks** · `69c3267` shares the active photo with glass panels, caps the sample cache and handles failed loads. `41cef2f` checks scene changes during playback and recording. All 18 Linux groups and all 9 Qt-only groups passed. The scene checks passed three times at 150% scaling. Four original demo captures matched pixel for pixel.
 - [x] **8B · Artwork and matching** · Added Griffith Observatory and downtown Los Angeles, plus Tower Bridge and the Shard. `19af75d` carries venue addresses through the score feeds. `bddcc81` matches game sites and station cities independently across five markets. The three signature venues stay in place.
 - [x] **8B · Integration** · `296f415` adds [Los Angeles and London](docs/artwork/phase8b-radio.jpg) and sport fallbacks for missing skylines. `438acc6` checks all 16 covered stations out of 37 (43%), a custom Portland station, and location changes behind hidden scores. `ffb3fd1` covers London districts and Anaheim. All 18 Linux groups, 9 Qt-only groups and the 150% scene checks passed. Four demo images matched pixel for pixel. See [Following](docs/artwork/phase8b-games.jpg), [compact](docs/artwork/phase8b-compact.jpg) and [review notes](docs/artwork/phase8b-prompts.md).
+- [x] **Skyline batch 2** · Added Dallas–Fort Worth, Toronto, Atlanta and Philadelphia. `33ee716` checks six more stations and four matchups in Qt. `ceae4e3` maps verified venues, including suburban sites. Chose the Toronto framing that keeps the CN Tower clear of the visiting team logo. Nine markets cover 22 of 37 stations (59%).
 - [ ] **8C** · Decide which venues merit their own art. SoFi and Emirates remain candidates for football and soccer. Keep generic sport scenes for uncertain locations and test all eight leagues.
-- [ ] **8D** · Check compact framing, performance, packaging and offline operation. Publish the review sheet and coverage counts before moving to [batches 2–5](docs/artwork/venue-sprint.md#city-batches).
+- [ ] **8D** · Compare packaged formats and performance before scaling up the remaining [skyline batches](docs/artwork/venue-sprint.md#city-batches).
 
 ## Platform checks throughout
 

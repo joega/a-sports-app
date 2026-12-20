@@ -11,11 +11,9 @@ function photo(id, tint = "default", compactY = 0, fallback = "neutral", aspect 
 photo("neutral")
 // The same skyline serves Radio and several different sports. Its fallback
 // depends on the page and the current game, unlike a dedicated venue.
-photo("boston", "city", 0, "sport")
-photo("manhattan", "city", 0, "sport")
-photo("chicago", "city", 0, "sport")
-photo("los-angeles", "city", 0, "sport")
-photo("london", "city", 0, "sport")
+for (const city of ["boston", "manhattan", "chicago", "los-angeles", "london",
+                    "dallas", "toronto", "atlanta", "philadelphia"])
+    photo(city, "city", 0, "sport")
 photo("fenway", "fenway", 0, "baseball")
 photo("arena", "arena")
 photo("baseball", "default", 0.44)
