@@ -96,10 +96,10 @@ func TestPreviewExactRangeAndExport(t *testing.T) {
 	}
 	var d Deck
 	defer d.Close()
-	if err := d.Preview(a, 0, a.Frames()); err != nil {
+	if err := d.Preview(a, 0, a.Frames(), false); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.Preview(a, from, to); err != nil {
+	if err := d.Preview(a, from, to, false); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -129,5 +129,60 @@ func TestPreviewExactRangeAndExport(t *testing.T) {
 	defer s.Close()
 	if n, err := s.ReadPCM(want); err != nil || n != to-from || Peak(want) == 0 {
 		t.Fatal("exported selection", n, err)
+	}
+}
+
+func TestLoopPreviewSamplesClockAndCancellation(t *testing.T) {
+	p := newTestPlayer(t, 8)
+	feed(t, p, 8)
+	a, err := p.Freeze(Rate, 8*Rate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var d Deck
+	defer d.Close()
+	// Exercise a single frame, a sub-block cut and an unaligned transition
+	// from compressed history to the PCM tail.
+	for _, length := range []int64{1, 7 * Rate / 1000, 3528} {
+		from := int64(5*Rate - 1217)
+		want, err := a.Samples(t.Context(), from, from+length)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := d.Preview(a, from, from+length, true); err != nil {
+			t.Fatal(err)
+		}
+		q := d.queue
+		for deadline := time.Now().Add(2 * time.Second); len(q.blocks) < cap(q.blocks); {
+			if time.Now().After(deadline) {
+				t.Fatal("loop failed to fill read-ahead")
+			}
+			time.Sleep(time.Millisecond)
+		}
+		var position int64
+		for _, frames := range []int64{length, 37, 3*block + 17, 2*length + 33} {
+			out := make([]byte, frames*4)
+			d.Render(out, 100)
+			for i := range len(out) / 2 {
+				if int16(le.Uint16(out[2*i:])) != want[(position*2+int64(i))%(length*2)] {
+					t.Fatalf("loop of %d frames shifted at sample %d", length, i)
+				}
+			}
+			position = (position + frames) % length
+			head, ids, warnings := d.Drain()
+			if head.Frame != position || head.Completed || head.Paused || len(ids) != 0 || len(warnings) != 0 {
+				t.Fatal(position, head, ids, warnings)
+			}
+		}
+		// Cancellation must also unblock a producer waiting on a full queue.
+		go d.Close()
+		select {
+		case <-q.done:
+		case <-time.After(time.Second):
+			t.Fatal("loop worker leaked after close")
+		}
+		if d.Render(make([]byte, 4), 100) || d.Head().Length != 0 {
+			t.Fatal("preview still owns output after close")
+		}
 	}
 }

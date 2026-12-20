@@ -40,6 +40,7 @@ type queue struct {
 	blocks  chan audioBlock
 	current audioBlock
 	offset  int
+	loop    bool
 }
 
 // Deck owns one read-ahead worker. Commands are serialized by the caller.
@@ -70,39 +71,61 @@ func (d *Deck) Play(parts []Part, start int64, speed float64, paused bool) error
 
 // Preview streams a frozen selection with a selection-relative clock. Empty
 // IDs keep preview completion out of the library's resume and played state.
-func (d *Deck) Preview(a *FrozenAudio, from, to int64) error {
+func (d *Deck) Preview(a *FrozenAudio, from, to int64, loop bool) error {
 	if a == nil || from < 0 || to <= from || to > a.frames {
 		return errors.New("invalid preview range")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	q := &queue{cancel: cancel, done: make(chan struct{}), blocks: make(chan audioBlock, 50)}
-	go func() {
-		defer close(q.done)
-		defer close(q.blocks)
-		var pos int64
-		err := a.Walk(ctx, from, to, func(pcm []int16) {
-			for len(pcm) > 0 {
-				b := audioBlock{start: pos, length: to - from}
-				b.n = copy(b.pcm[:], pcm) / 2
-				pos += int64(b.n)
-				b.end = pos
+	q := &queue{cancel: cancel, done: make(chan struct{}), blocks: make(chan audioBlock, 50), loop: loop}
+	go q.fillPreview(ctx, a, from, to)
+	d.replace(q, Playhead{Length: to - from, Speed: 1})
+	return nil
+}
+
+func (q *queue) fillPreview(ctx context.Context, a *FrozenAudio, from, to int64) {
+	defer close(q.done)
+	defer close(q.blocks)
+	// Stream the first pass as it decodes. Cache at most one frozen selection
+	// (120 s) so even a tiny loop near the end never has to decode its preroll
+	// again. Pack across wraps to keep the same read-ahead for short loops.
+	length := to - from
+	var repeat []int16
+	if q.loop {
+		repeat = make([]int16, 0, length*2)
+	}
+	b := audioBlock{length: length}
+	emit := func(pcm []int16) {
+		for len(pcm) > 0 {
+			n := copy(b.pcm[b.n*2:], pcm)
+			b.n += n / 2
+			pcm = pcm[n:]
+			if b.n == block || (!q.loop && b.start+int64(b.n) == length) {
+				b.end = b.start + int64(b.n)
 				select {
 				case q.blocks <- b:
 				case <-ctx.Done():
 					return
 				}
-				pcm = pcm[b.n*2:]
-			}
-		})
-		if err != nil {
-			select {
-			case q.blocks <- audioBlock{err: err}:
-			case <-ctx.Done():
+				b.start, b.n = b.end%length, 0
 			}
 		}
-	}()
-	d.replace(q, Playhead{Length: to - from, Speed: 1})
-	return nil
+	}
+	err := a.Walk(ctx, from, to, func(pcm []int16) {
+		if q.loop {
+			repeat = append(repeat, pcm...)
+		}
+		emit(pcm)
+	})
+	if err != nil {
+		select {
+		case q.blocks <- audioBlock{err: err}:
+		case <-ctx.Done():
+		}
+		return
+	}
+	for q.loop && ctx.Err() == nil {
+		emit(repeat)
+	}
 }
 
 func (d *Deck) replace(q *queue, head Playhead) {
@@ -237,6 +260,9 @@ func (d *Deck) Render(out []byte, volume int) bool {
 		out = out[n*4:]
 		d.head.ID, d.head.Length = b.id, b.length
 		d.head.Frame = b.start + (b.end-b.start)*int64(q.offset)/int64(b.n)
+		if q.loop {
+			d.head.Frame %= b.length
+		}
 		d.head.Completed = d.head.Frame == b.length
 		if d.head.Completed && b.id != "" {
 			d.completed = append(d.completed, b.id)

@@ -21,6 +21,7 @@ type libraryRequest struct {
 	DurationMinutes                                        int
 	PositionMs                                             *int
 	FromMs, ToMs                                           int64
+	Loop                                                   bool
 	Speed                                                  float64
 	Schedule                                               recording.Schedule
 	Settings                                               recording.Settings

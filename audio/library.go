@@ -116,7 +116,7 @@ func (d *dvrSession) cut(c libraryRequest) error {
 	}
 	from, to := c.FromMs*Rate/1000, c.ToMs*Rate/1000
 	if c.Action == "preview" {
-		if err := d.preview.Preview(a, from, to); err != nil {
+		if err := d.preview.Preview(a, from, to, c.Loop); err != nil {
 			return err
 		}
 		if d.manager == nil {
