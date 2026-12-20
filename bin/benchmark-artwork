@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Measure a staged Linux Qt package without touching the live profile."""
+
+import argparse
+import datetime
+import os
+from pathlib import Path
+import shutil
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def first_frame(app, work, env):
+    # Timestamp the first real frame, excluding the capture timer and PNG write.
+    logging = dict(env, QT_LOGGING_RULES="qt.scenegraph.time.renderloop=true",
+                   QT_MESSAGE_PATTERN="%{time yyyy-MM-ddTHH:mm:ss.zzz}|%{category}|%{message}")
+    args = [app, "--mode", "demo", "--view", "radio", "--size", "1120x896",
+            "--capture", work / "radio.png"]
+    start = time.time()
+    result = subprocess.run(args, cwd=work, env=logging, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, timeout=30, check=True)
+    for line in result.stdout.splitlines():
+        if "|qt.scenegraph.time.renderloop|Frame rendered" in line:
+            stamp = datetime.datetime.fromisoformat(line.split("|", 1)[0])
+            return round((stamp.timestamp() - start) * 1000)
+    raise SystemExit("This Qt build did not log a rendered frame. Check Qt logging settings.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("prefix", type=Path, help="SPORTS_DEPLOY_QT install directory")
+    parser.add_argument("--runs", type=int, default=7, help="measured launches after one warm-up")
+    parser.add_argument("--tests", type=Path, help="matching live_score_tests binary for scene cycling")
+    parser.add_argument("--cycles", type=int, default=7)
+    parser.add_argument("--motion", action="store_true", help="wait for each crossfade")
+    args = parser.parse_args()
+    if not sys.platform.startswith("linux") or args.runs < 0 or args.cycles < 1:
+        parser.error("Use Linux with nonnegative runs and positive cycles.")
+    root = args.prefix.resolve()
+    if not (root / "bin/qt.conf").is_file() or not (root / "lib/libQt6Core.so.6").is_file():
+        parser.error("Expected a deployed Qt installation with bin/qt.conf and lib/.")
+    app = root / "bin/a-sports-app"
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
+               QT_FORCE_STDERR_LOGGING="1", PATH="/usr/bin:/bin")
+    for key in ("LD_LIBRARY_PATH", "QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH",
+                "QT_QPA_PLATFORMTHEME", "QML_IMPORT_PATH", "QML2_IMPORT_PATH"):
+        env.pop(key, None)
+    size = sum(f.stat().st_size for f in root.rglob("*") if not f.is_symlink() and f.is_file())
+    print(f"Installed files {size:,} bytes, executable {app.stat().st_size:,} bytes", flush=True)
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        subprocess.run([app, "--artwork-smoke-test"], cwd=work, env=env, check=True, timeout=30)
+        if args.runs:
+            first_frame(app, work, env)
+            launches = [first_frame(app, work, env) for _ in range(args.runs)]
+            print(f"Radio first frame (ms) {launches}, median {statistics.median(launches)}", flush=True)
+        if args.tests:
+            # Run the test driver against the installed libraries and plugins.
+            # The staged app and its measured size remain unchanged.
+            binary = shutil.copy2(args.tests, work / "live_score_tests")
+            (work / "qt.conf").write_text(f"[Paths]\nPrefix={root}\n", encoding="utf-8")
+            env.update(LD_LIBRARY_PATH=str(root / "lib"), SPORTS_SCENE_CYCLES=str(args.cycles),
+                       SPORTS_SCENE_ALL="1", SPORTS_SCENE_NO_MOTION=str(int(not args.motion)))
+            linked = subprocess.check_output(["ldd", binary], env=env, text=True)
+            for line in linked.splitlines():
+                if "libQt6" in line and str(root / "lib") + "/" not in line:
+                    raise SystemExit(f"Test driver used a Qt library outside the package: {line}")
+            subprocess.run([binary, "sceneSoak"], cwd=work, env=env, check=True,
+                           timeout=60 + args.cycles * 30)
+
+
+if __name__ == "__main__":
+    main()
