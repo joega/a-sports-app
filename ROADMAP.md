@@ -21,7 +21,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 7A · Live alerts and ticker (Linux verified) | Browse other dates without losing today’s games, customize alerts and review prior Sportray settings | 4 + 6 |
 | 7B · Unattended recording (Linux verified in isolation) | Keep schedules running after quit, check recorder health and recover library metadata | 5 + 6 |
 | 7C · Scores and schedules (Linux verified) | Browse a combined agenda, open separate score windows, check the feeds and inspect pregame form | 4 + 7A |
-| 7D · Radio and Library (in progress) | Pick stations in compact mode, trim clips precisely and diagnose playback privately | 5 + 7B |
+| 7D · Radio and Library (Linux verified) | Pick stations in compact mode, trim clips precisely and diagnose playback privately | 5 + 7B |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -203,13 +203,16 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 
 ### 7D · Restore radio and library shortcuts
 
-**Try it on Linux** · Open Radio, stop playback, press Ctrl+E and click the station name. Search for “Hub Boston”, press Down, F and Enter. The window stays compact and the selection waits for Play. In Library, trim a recording, export a clip and choose Play original.
+**Try it on Linux** · Open Radio, stop playback, press Ctrl+E and click the [station name](docs/phase7/compact-stations.png). Search for “Hub Boston”, press Down, F and Enter. The window stays compact and the selection waits for Play. In Library, [trim a recording](docs/phase7/clip.png), export a clip and choose Play original.
 
 - [x] `cad64b2` and `6f36964` restored compact selection, multiword search, keyboard favorites and the stopped queue. The loopback radio check verified zero stream requests until Play, and retuning during playback.
-- [x] `90cbccd` and `6f36964` added a 1–240 minute sleep timer and a 1–720 minute default for new recordings and schedules. Imports recognize Yakker’s desktop duration. Game windows keep the existing three hours and padding.
+- [x] `90cbccd` and `6f36964` added a [1–240 minute sleep timer](docs/phase7/listening.png) and a 1–720 minute default for new recordings and schedules. Imports recognize Yakker’s desktop duration. Game windows keep the existing three hours and padding.
 - [x] `f2ba8f9`, `95a4c5a` and `6f36964` added a zoomable waveform, I/O marks, 50 ms nudges, edge previews and Play original. `2fbadf4` verified the exact sample at 303 ms in a recovered second part after moving and relinking it.
 - [x] `b2d2193` and `edf01cb` added a local diagnostics preview and export, capture intervals and estimated gaps between parts. Desktop tests check redaction, owner-only Unix permissions and refusal to overwrite existing files.
-- [ ] Add shortcut help and verify saved playback and recording controls against Yakker’s keyboard workflows.
+- [x] `22adbee` added [F1 shortcut help](docs/phase7/shortcuts.png) and restored Yakker’s playback keys. Checks covered searching without triggering playback, playing a saved selection, pausing, adding a bookmark and opening a recording form without starting a capture.
+- [x] `8b691c9`, `9bae897` and `9db0725` added an optional loop with a sample-accurate clock and Yakker’s 30-second initial selection. The two-minute waveform stays available for adjustments.
+
+**Verification on December 20, 2026** · `c2ead09` includes the offscreen captures and live selection checks. All 18 Linux groups passed on Qt 6.12.1, along with all nine Qt-only groups. Three radio and Library workflows passed at 150% scale. The four original demo captures matched pixel for pixel. Go race tests and vet passed. Tests used temporary profiles, local streams, silent audio output and a simulated portal. Physical device, broadcast and native macOS and Windows checks remain open.
 
 ### Optional legacy surfaces and release checks
 
@@ -245,4 +248,4 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-Repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Continue the weekly trial on the active import. Field-test 7B with a real Linux login, notification delivery and sleep protection. Continue with 7D, radio and library shortcuts, using Yakker’s player and clip controls. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.
+Repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Continue the weekly trial on the active import. Field-test 7B with a real Linux login, notification delivery and sleep protection. Try the compact picker, loop preview and Play original during the trial. Decide which optional legacy controls still matter after daily use. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.
