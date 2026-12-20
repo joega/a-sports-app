@@ -111,6 +111,31 @@ class LiveAudioTests : public QObject {
         QVERIFY(audio.playing());
         QVERIFY(audio.durationMs() >= 38000);
         capture("recording");
+        // Changing the ballpark and the radio backdrop must leave both
+        // independent connections (listening and recording) untouched.
+        const auto head = audio.positionMs();
+        auto *scoreFeed = window->findChild<QObject *>("scoreSource");
+        QVERIFY(scoreFeed);
+        engine.globalObject().setProperty("scoreFeed", engine.newQObject(scoreFeed));
+        const auto switchView = engine.evaluate(R"JS(
+            const game = {id:"mlb:83", league:"mlb", providerGameId:"83", status:"live",
+                venue:"Yankee Stadium", startTime:new Date().toISOString(),
+                awayTeam:{id:"mlb:2"}, homeTeam:{id:"mlb:10"},
+                awayScore:4, homeScore:3, periodLabel:"Top 7th"};
+            scoreFeed.applyFixture("mlb", [game], Date.now(), "");
+            rootWindow.session.catalog.feature(game.id);
+            rootWindow.navigate(0);
+        )JS");
+        QVERIFY2(!switchView.isError(), qPrintable(switchView.toString()));
+        QTRY_COMPARE(window->property("displayedScene").toString(), "yankee");
+        click("tab3");
+        click("tab0");
+        click("tab4");
+        QTRY_COMPARE(window->property("displayedScene").toString(), "boston");
+        QTRY_VERIFY(audio.positionMs() > head);
+        QCOMPARE(audio.library()["activeCount"].toInt(), 1);
+        QCOMPARE(weei, 1);
+        QCOMPARE(wbz, 1);
         QVERIFY(!window->close());
         QTRY_VERIFY(item("keepRunning"));
         click("keepRunning");
