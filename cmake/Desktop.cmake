@@ -1,6 +1,7 @@
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
-add_library(sports_desktop STATIC src/desktop.h src/desktop.cpp src/pathchooser.cpp
+add_library(sports_desktop STATIC src/desktop.h src/desktop.cpp src/pathchooser.cpp src/diagnostics.cpp
     src/alertdelivery.cpp src/alertdelivery.h)
+target_compile_definitions(sports_desktop PRIVATE SPORTS_VERSION="${PROJECT_VERSION}")
 target_include_directories(sports_desktop PUBLIC src)
 target_link_libraries(sports_desktop PUBLIC Qt6::Widgets PRIVATE Qt6::Network)
 target_link_libraries(a-sports-app PRIVATE sports_desktop)

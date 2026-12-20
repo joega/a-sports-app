@@ -24,7 +24,16 @@ bool metadataPath(const QString &purpose) {
     return purpose == "metadataExport" || purpose == "metadataOpen";
 }
 
+bool savePath(const QString &purpose) {
+    return purpose == "export" || purpose == "metadataExport" || purpose == "diagnostics";
+}
+
 QString exportName(const QString &purpose, QString name) {
+    if (purpose == "diagnostics") {
+        if (name.isEmpty())
+            return "Sports diagnostics.txt";
+        return name.endsWith(".txt", Qt::CaseInsensitive) ? name : name + ".txt";
+    }
     if (metadataPath(purpose)) {
         if (name.isEmpty())
             return "Recording metadata.json";
@@ -47,7 +56,7 @@ void selected(Desktop *owner, const QString &purpose, QString path) {
         emit owner->pathError(Desktop::tr("Choose a regular local file or folder."));
         return;
     }
-    if (purpose == "export" || purpose == "metadataExport")
+    if (savePath(purpose))
         path = exportName(purpose, path);
     emit owner->pathChosen(purpose, QDir::toNativeSeparators(path));
 }
@@ -63,6 +72,8 @@ QVariant fileFilters(const QString &purpose, bool save) {
     qDBusRegisterMetaType<Pattern>();
     qDBusRegisterMetaType<Filter>();
     qDBusRegisterMetaType<QList<Filter>>();
+    if (purpose == "diagnostics")
+        return QVariant::fromValue(QList<Filter>{{Desktop::tr("Text reports"), {{0, "*.[tT][xX][tT]"}}}});
     if (metadataPath(purpose))
         return QVariant::fromValue(QList<Filter>{{Desktop::tr("Recording metadata"), {{0, "*.[jJ][sS][oO][nN]"}}}});
     QList<Pattern> patterns{{0, "*.[oO][pP][uU][sS]"}};
@@ -78,7 +89,7 @@ class PortalChooser final : public QObject {
         : QObject(owner), owner(owner), purpose(purpose) {}
 
     void open(const QString &title, const QString &folder, const QString &name) {
-        const bool save = purpose == "export" || purpose == "metadataExport";
+        const bool save = savePath(purpose);
         const QString token = "sports_" + QUuid::createUuid().toString(QUuid::Id128);
         QVariantMap options{{"handle_token", token}};
         if (!folder.isEmpty())
@@ -154,7 +165,7 @@ class PortalChooser final : public QObject {
 } // namespace
 
 void Desktop::choosePath(const QString &purpose, const QString &initialPath) {
-    if (!metadataPath(purpose) && purpose != "export" && purpose != "locate" && purpose != "folder") {
+    if (!savePath(purpose) && purpose != "metadataOpen" && purpose != "locate" && purpose != "folder") {
         emit pathError(tr("Unknown file picker action."));
         return;
     }
@@ -162,9 +173,10 @@ void Desktop::choosePath(const QString &purpose, const QString &initialPath) {
         emit pathError(tr("Finish the open file picker first."));
         return;
     }
-    const bool save = purpose == "export" || purpose == "metadataExport";
+    const bool save = savePath(purpose);
     const bool directory = purpose == "folder";
-    const QString title = metadataPath(purpose) ? (save ? tr("Export recording metadata") : tr("Preview recording metadata"))
+    const QString title = purpose == "diagnostics" ? tr("Save diagnostics report")
+        : metadataPath(purpose) ? (save ? tr("Export recording metadata") : tr("Preview recording metadata"))
         : directory ? tr("Choose recording folder")
         : save ? tr("Export Opus clip") : tr("Locate saved audio");
     const QFileInfo initial(initialPath);
@@ -185,8 +197,9 @@ void Desktop::choosePath(const QString &purpose, const QString &initialPath) {
         dialog->setOption(QFileDialog::ShowDirsOnly);
     } else if (save) {
         dialog->setAcceptMode(QFileDialog::AcceptSave);
-        dialog->setNameFilter(metadataPath(purpose) ? tr("Recording metadata (*.json)") : tr("Opus audio (*.opus)"));
-        dialog->setDefaultSuffix(metadataPath(purpose) ? "json" : "opus");
+        dialog->setNameFilter(purpose == "diagnostics" ? tr("Text reports (*.txt)")
+            : metadataPath(purpose) ? tr("Recording metadata (*.json)") : tr("Opus audio (*.opus)"));
+        dialog->setDefaultSuffix(purpose == "diagnostics" ? "txt" : metadataPath(purpose) ? "json" : "opus");
         dialog->selectFile(name);
     } else {
         dialog->setNameFilter(metadataPath(purpose) ? tr("Recording metadata (*.json)") : tr("Saved audio (*.opus *.partial)"));

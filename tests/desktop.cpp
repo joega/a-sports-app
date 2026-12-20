@@ -76,6 +76,49 @@ class UrlReceiver : public QObject {
 class DesktopTests : public QObject {
     Q_OBJECT
   private slots:
+    void privateDiagnostics() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        Desktop desktop;
+        const auto path = dir.filePath("report.txt");
+        QVERIFY(!desktop.saveDiagnostics(path, {}));
+        const QString secret = "PRIVATE station 5-1 /home/private https://user:password@example.org";
+        QVariantMap snapshot{{"revision", 4}, {"available", true}, {"loginEnabled", true},
+            {"schedulerReadiness", secret}, {"sleepProtection", secret}, {"error", secret},
+            {"settings", QVariantMap{{"folder", secret}, {"storageCapBytes", 100}}},
+            {"metadata", QVariantMap{{"writable", true}, {"error", secret}}},
+            {"recordings", QVariantList{secret}}, {"usedBytes", 105}};
+        const auto preview = desktop.previewDiagnostics(true, secret, false, snapshot);
+        QVERIFY(!preview.contains("PRIVATE"));
+        QVERIFY(!preview.contains("/home"));
+        QVERIFY(!preview.contains("password"));
+        QVERIFY(preview.contains("Playback: Unknown"));
+        QVERIFY(preview.contains("Scheduler: Unknown"));
+        QVERIFY(preview.contains("Sleep protection: Unknown"));
+        QVERIFY(preview.contains("Login service"));
+        QVERIFY(preview.contains("Cap reached"));
+        QVERIFY(preview.contains("Check backup"));
+        QVERIFY(!desktop.saveDiagnostics(path, preview + secret));
+        QVERIFY(!desktop.saveDiagnostics("relative.txt", preview));
+        QVERIFY(!desktop.saveDiagnostics(dir.filePath("report.json"), preview));
+        QVERIFY(!desktop.saveDiagnostics(path + QChar::Null + ".txt", preview));
+        QVERIFY(desktop.saveDiagnostics(path, preview));
+        const auto fresh = desktop.previewDiagnostics(false, "playing", false, snapshot);
+        QVERIFY(fresh.contains("Disconnected"));
+        QVERIFY(!fresh.contains("Playing"));
+        QVERIFY(!desktop.saveDiagnostics(dir.filePath("stale.txt"), preview));
+        QVERIFY(!desktop.saveDiagnostics(path, fresh));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), preview.toUtf8());
+#ifdef Q_OS_UNIX
+        QVERIFY(!(file.permissions() & (QFile::ReadGroup | QFile::WriteGroup | QFile::ReadOther | QFile::WriteOther)));
+        const auto link = dir.filePath("alias.txt");
+        QVERIFY(QFile::link(dir.filePath("missing.txt"), link));
+        QVERIFY(!desktop.saveDiagnostics(link, fresh));
+        QVERIFY(!QFile::exists(dir.filePath("missing.txt")));
+#endif
+    }
     void deliveryPolicy() {
         AlertQueue queue;
         auto &pending = queue.pending;
@@ -257,6 +300,10 @@ class DesktopTests : public QObject {
         expect("export", file, file, file + ".opus");
         QCOMPARE(portal.method, "SaveFile");
         QCOMPARE(portal.options.value("current_name").toString(), "Post game #2.opus");
+        QVERIFY(portal.options.contains("filters"));
+        expect("diagnostics", dir.path(), file, file + ".txt");
+        QCOMPARE(portal.method, "SaveFile");
+        QCOMPARE(portal.options.value("current_name").toString(), "Sports diagnostics.txt");
         QVERIFY(portal.options.contains("filters"));
         expect("metadataExport", dir.path(), file, file + ".json");
         QCOMPARE(portal.method, "SaveFile");

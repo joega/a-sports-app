@@ -20,6 +20,9 @@ class Desktop final : public QObject {
                                const QString &day, const QString &type, bool banner = false);
     Q_INVOKABLE void clearAlerts();
     Q_INVOKABLE void choosePath(const QString &purpose, const QString &initialPath);
+    Q_INVOKABLE QString previewDiagnostics(bool ready, const QString &playback, bool saved,
+                                           const QVariantMap &library);
+    Q_INVOKABLE bool saveDiagnostics(const QString &path, const QString &preview) const;
     Q_INVOKABLE bool reveal(const QString &absoluteFilePath);
   signals:
     void openGame(const QString &gameId, const QString &day);
@@ -41,6 +44,7 @@ class Desktop final : public QObject {
     class AlertDelivery *delivery;
     QAction *toggle;
     QAction *stop;
+    QString diagnosticPreview;
     QString currentStation;
     QString currentStatus;
     double currentVolume = -1;
