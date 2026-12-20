@@ -1,0 +1,161 @@
+import QtQuick
+import "GameIdentity.js" as Identity
+
+// One recorder per session, independent of the currently loaded page and player.
+QtObject {
+    id: dvr
+    required property var owner
+    readonly property var service: owner.liveMode ? owner.audioService : null
+    readonly property var state: service?.library ?? ({})
+    readonly property var settings: state.settings ?? ({})
+    readonly property var recordings: Array.from(state.recordings ?? [])
+    readonly property var schedules: Array.from(state.schedules ?? [])
+    readonly property var clips: Array.from(state.clips ?? [])
+    readonly property int activeCount: state.activeCount ?? 0
+    readonly property bool available: !!service?.ready && !!state.available
+    readonly property string savedId: service?.savedId ?? ""
+    readonly property bool saved: !!savedId
+    readonly property var playingRow: saved ? (service.savedType === "clip" ? clips : recordings).find(r => r.id === savedId) : null
+    readonly property real speed: service?.speed ?? 1
+    readonly property bool previewing: !!service?.previewing
+    readonly property bool busy: !!pending
+    readonly property bool working: activeCount > 0 || ["record", "export"].includes(pending)
+    readonly property bool masked: owner.liveMode && (owner.session.radio.spoilerMode || owner.session.radio.protectedGames.length > 0)
+    property string pending: ""
+    property string protection: ""
+    property string problem: ""
+    readonly property string error: problem || state.error || ""
+    property string tab: "Recordings"
+    property var draft: ({})
+    property var preview: ({})
+    property var cut: ({})
+    property var editState: ({})
+    signal libraryOpened()
+    signal completed(string action, bool success)
+    signal pathChosen(string purpose, string path)
+
+    function title(row) {
+        if (!row)
+            return "Saved audio";
+        if (masked)
+            return row.stationName || "Saved audio";
+        return row.label || row.title || row.sourceTitle || row.stationName || "Saved audio";
+    }
+    function showLibrary(section) {
+        if (owner.compact)
+            owner.switchSize();
+        tab = section;
+        owner.navigate(4);
+        libraryOpened();
+    }
+    function openRecord(mode, stationId, gameId) {
+        const catalog = owner.session.catalog;
+        const game = catalog.games[gameId];
+        const start = new Date(game?.start > Date.now() ? game.start : Date.now() + (game ? 60000 : 300000));
+        const end = new Date(start.getTime() + (game ? 180 : 60) * 60000);
+        const zone = state.localTimezone || "UTC";
+        const stamp = date => zone === "UTC" ? date.toISOString().slice(11, 16) : Qt.formatTime(date, "HH:mm");
+        const station = stationId || owner.session.radio.recommendedStation(gameId) || owner.session.stationId;
+        if (owner.overlay === "Record")
+            owner.overlay = "";
+        problem = "";
+        draft = {mode, stationId: station, gameId, originalStartMs: game?.start || 0,
+            label: game ? [game.a, game.b].map(id => catalog.teams[id]?.name || id).join(" at ") : "",
+            durationMinutes: game ? 180 : 60, timezone: zone,
+            date: zone === "UTC" ? start.toISOString().slice(0, 10) : Qt.formatDate(start, "yyyy-MM-dd"),
+            startTime: stamp(start), endTime: stamp(end),
+            weekdays: [zone === "UTC" ? start.getUTCDay() : start.getDay()],
+            preRollSeconds: 0, postRollSeconds: game ? 1800 : 0};
+        owner.overlay = "Record";
+    }
+    function changedStart(original) {
+        const start = owner.session.catalog.games[original.gameId]?.start;
+        return start && start !== original.originalStartMs ? start : 0;
+    }
+    function editSchedule(row) {
+        problem = "";
+        draft = Object.assign({}, row, {mode: row.kind});
+        owner.overlay = "Record";
+    }
+    function edit(action, kind, row) {
+        problem = "";
+        editState = {action, kind, row};
+        owner.overlay = "LibraryEdit";
+    }
+    function openClip(kind, id) {
+        const row = recordings.find(r => r.id === id);
+        const playhead = savedId === id && saved ? owner.session.player.positionMs : (row?.resumePosition || 0) * 1000;
+        send("freeze", {kind, id, stationName: owner.session.station.name, positionMs: Math.max(0, Math.round(playhead) - 30000)});
+    }
+    function choosePath(purpose, initialPath) {
+        problem = "";
+        if (owner.desktopService?.choosePath)
+            owner.desktopService.choosePath(purpose, initialPath);
+        else
+            problem = "File picker unavailable. Enter the full path.";
+    }
+    function send(action, fields = {}) {
+        if (busy)
+            return false;
+        const request = Object.assign({revision: state.revision ?? 0}, fields);
+        if (fields.schedule) {
+            const id = fields.schedule.stationId;
+            const station = owner.session.catalog.stations[id];
+            if (!station) {
+                problem = "Choose an available station.";
+                return false;
+            }
+            request.schedule = Object.assign({}, fields.schedule, {stationName: station.name,
+                streamUrl: station.custom ? owner.stationStore.url(id) : ""});
+        }
+        delete request.protectGame;
+        problem = "";
+        if (!service?.libraryCommand(action, request)) {
+            problem = "Could not reach the recorder. Try again.";
+            return false;
+        }
+        protection = fields.protectGame ? Identity.key(draft.gameId, owner.session.catalog.games) : "";
+        pending = action;
+        return true;
+    }
+    function finish(result) {
+        const action = result.action;
+        if (action === pending) {
+            pending = "";
+            if (!result.error && protection)
+                owner.session.radio.protect(protection);
+            protection = "";
+        }
+        if (result.error) {
+            problem = result.error;
+            if (owner.page !== 4 && !owner.overlay)
+                owner.notify(problem);
+        } else if (result.preview) {
+            preview = result.preview;
+        } else if (result.cut) {
+            cut = result.cut;
+            if (owner.compact)
+                owner.switchSize();
+            owner.overlay = "Clip";
+        } else if (action === "playSaved") {
+            owner.session.radio.linkedKey = "";
+        } else if (action === "reveal" && !owner.desktopService?.reveal(result.path)) {
+            problem = "Could not open the containing folder.";
+        }
+        completed(action, !result.error);
+    }
+    readonly property Connections audioEvents: Connections {
+        target: dvr.service
+        function onLibraryResult(result) { dvr.finish(result); }
+        function onReadyChanged() {
+            if (!dvr.service?.ready && dvr.pending)
+                dvr.finish({action: dvr.pending, error: "Recorder disconnected. Check the Library before retrying."});
+        }
+    }
+    readonly property Connections desktopEvents: Connections {
+        target: owner.desktopService
+        ignoreUnknownSignals: true
+        function onPathChosen(purpose, path) { dvr.pathChosen(purpose, path); }
+        function onPathError(reason) { dvr.problem = reason; }
+    }
+}

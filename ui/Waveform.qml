@@ -15,10 +15,24 @@ Item {
         repeat: true
         onTriggered: wave.tick++
     }
+    Rectangle {
+        visible: app.dvr.saved
+        width: parent.width
+        height: 5
+        radius: 3
+        anchors.verticalCenter: parent.verticalCenter
+        color: "#55ffffff"
+        Rectangle {
+            width: parent.width * wave.head
+            height: parent.height
+            color: app.mint
+            radius: 3
+        }
+    }
     // Demo bars scroll. Sample and radio bars follow decoded audio.
     Repeater {
         id: bars
-        model: Math.max(0, Math.floor(wave.width / wave.step))
+        model: app.dvr.saved ? 0 : Math.max(0, Math.floor(wave.width / wave.step))
         Rectangle {
             required property int index
             property real sample: index + wave.tick

@@ -16,7 +16,7 @@ QtObject {
     readonly property int positionMs: service.positionMs
     readonly property int durationMs: service.durationMs
     readonly property int buffered: Math.floor(durationMs / 1000)
-    readonly property int delay: Math.floor((durationMs - positionMs) / 1000)
+    readonly property int delay: service.savedId ? 0 : Math.floor((durationMs - positionMs) / 1000)
     readonly property real progress: durationMs > 0 ? positionMs / durationMs : 0
     readonly property var peaks: service.peaks
     readonly property bool silent: service.nullOutput
@@ -91,7 +91,9 @@ QtObject {
         }
     }
     function goLive() {
-        if (canSeek)
+        if (service.savedId)
+            tune(selectedId);
+        else if (canSeek)
             service.goLive();
     }
     function stop() {

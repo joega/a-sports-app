@@ -33,7 +33,7 @@ ApplicationWindow {
         LivePlayer {
             service: app.audioService
             selectedId: app.session.stationId
-            onDelaying: app.session.radio.protect(app.session.radio.linkedKey)
+            onDelaying: if (!app.dvr.saved) app.session.radio.protect(app.session.radio.linkedKey)
             onStopped: {
                 app.session.radio.linkedKey = "";
                 app.session.setSleep(0);
@@ -63,6 +63,7 @@ ApplicationWindow {
         player: (app.liveMode ? liveFactory : app.sampleMode ? sampleFactory : demoFactory).createObject(this)
         onMessage: text => app.notify(text)
     }
+    readonly property Dvr dvr: Dvr { owner: app }
     readonly property DailyTools daily: DailyTools { owner: app }
     readonly property GameAlerts gameAlerts: GameAlerts { owner: app }
     Loader {
@@ -86,6 +87,16 @@ ApplicationWindow {
         }
     }
     property string overlay: ""
+    property bool clipOpen: false
+    onOverlayChanged: {
+        if (overlay === "Clip")
+            clipOpen = true;
+        else if (clipOpen) {
+            // Release is independent of export, which holds its own frozen copy.
+            audioService.libraryCommand("release", {});
+            clipOpen = false;
+        }
+    }
     // Anchor the horizon when cropping wide windows. Compact mode zooms into
     // the upper part of the photograph to leave the field above the controls.
     readonly property real photoWidth: Math.max(stage.width, stage.height * (compact ? 1.58 : 1.25))
@@ -106,6 +117,9 @@ ApplicationWindow {
         if (!quitting && daily.background && daily.available) {
             event.accepted = false;
             hide();
+        } else if (liveMode && !quitting && dvr.working) {
+            event.accepted = false;
+            quitApp();
         } else if (liveMode && desktopService && !quitting) {
             // Auxiliary windows must never keep a closed session alive.
             quitApp();
@@ -119,7 +133,15 @@ ApplicationWindow {
         raise();
         requestActivate();
     }
-    function quitApp() {
+    function quitApp(force = false) {
+        if (!force && dvr.working) {
+            if (!visible || visibility === Window.Minimized)
+                restoreMain();
+            if (compact)
+                switchSize();
+            overlay = "Quit";
+            return;
+        }
         quitting = true;
         session.flushVolume();
         Qt.quit();
@@ -210,18 +232,22 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Ctrl+E"
+        enabled: !app.overlay
         onActivated: app.switchSize()
     }
     Shortcut {
         sequence: "Ctrl+1"
+        enabled: !app.overlay
         onActivated: app.leagueShortcut("mlb")
     }
     Shortcut {
         sequence: "Ctrl+2"
+        enabled: !app.overlay
         onActivated: app.leagueShortcut("nhl")
     }
     Shortcut {
         sequence: "Ctrl+3"
+        enabled: !app.overlay
         onActivated: app.navigate(3)
     }
     Shortcut {
@@ -330,7 +356,8 @@ ApplicationWindow {
         Loader {
             anchors.fill: parent
             active: app.overlay !== ""
-            source: ({"Following": "Preferences.qml", "Details": "GameDetails.qml",
+            source: ({"Record": "RecordDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",
+                      "LibraryEdit": "LibraryEdit.qml", "Clip": "ClipDialog.qml", "Following": "Preferences.qml", "Details": "GameDetails.qml",
                       "Schedule": "TeamSchedule.qml", "Calendar": "SportsCalendar.qml",
                       "Daily": "DailySettings.qml", "Station": "StationEditor.qml", "Playback": "PlaybackOptions.qml"})[app.overlay] || "Overlay.qml"
         }

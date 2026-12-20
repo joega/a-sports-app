@@ -36,6 +36,7 @@ Item {
                 y: 10
                 height: 60
                 width: implicitWidth + 24
+                dot: index === 4 && app.dvr.activeCount > 0
                 text: modelData
                 px: 25
                 onClicked: app.navigate(index)
@@ -87,7 +88,8 @@ Item {
     Loader {
         anchors.fill: parent
         anchors.topMargin: 82
-        source: app.liveMode && ![0,3].includes(app.page) ? "LiveBrowse.qml" : ["Following.qml", "Browse.qml", "Browse.qml", "Radio.qml", "Browse.qml"][app.page]
+        anchors.bottomMargin: app.liveMode && app.page === 4 ? stage.height * 0.17 : 0
+        source: app.liveMode && app.page === 4 ? "Library.qml" : app.liveMode && ![0,3].includes(app.page) ? "LiveBrowse.qml" : ["Following.qml", "Browse.qml", "Browse.qml", "Radio.qml", "Browse.qml"][app.page]
     }
     Player {
         visible: app.page !== 3

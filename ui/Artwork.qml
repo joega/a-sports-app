@@ -4,7 +4,7 @@ Rectangle {
     id: artwork
     property bool sample: false
     readonly property var info: app.session.catalog.stations[stationId] || ({})
-    property string stationId: app.session.stationId
+    property string stationId: app.dvr.saved ? app.dvr.playingRow?.stationId ?? "" : app.session.stationId
     radius: width * 0.19
     antialiasing: true
     border.pixelAligned: false

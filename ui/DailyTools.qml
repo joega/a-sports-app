@@ -48,7 +48,7 @@ QtObject {
         const session = owner.session;
         const player = session.player;
         // A metadata title can contain a result. Export only the station.
-        desktop.setPlayback(session.catalog.stations[player.stationId]?.name ?? session.station?.name ?? "",
+        desktop.setPlayback(owner.dvr.saved ? "Saved audio" : session.catalog.stations[player.stationId]?.name ?? session.station?.name ?? "",
                             player.state, player.volume);
         desktop.setTimeline(player.positionMs, player.durationMs);
     }

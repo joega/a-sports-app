@@ -6,6 +6,8 @@ GlassCard {
     required property string mode
     readonly property var source: app.session.player
     readonly property bool sample: app.sampleMode
+    readonly property bool saved: app.dvr.saved
+    readonly property string savedTime: saved ? app.clock(Math.floor(source.positionMs / 1000)) + " / " + app.clock(source.buffered) : ""
     readonly property bool radio: app.liveMode
     readonly property bool failed: (sample || radio) && source.error !== ""
     readonly property bool showWave: app.session.ready && (!radio || source.canSeek)
@@ -32,7 +34,7 @@ GlassCard {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 4
             LabelText {
-                text: player.sample ? (player.source.silent ? "Silent sample" : "Ballpark") : app.session.station.name
+                text: player.saved ? app.dvr.title(app.dvr.playingRow) : player.sample ? (player.source.silent ? "Silent sample" : "Ballpark") : app.session.station.name
                 bold: true
                 px: player.small ? 21 : 24
                 width: player.small ? 250 : Math.min(222, player.width * 0.344 - 234)
@@ -42,7 +44,7 @@ GlassCard {
             LabelText {
                 visible: player.strip
                 objectName: player.sample && player.strip ? "samplePosition" : ""
-                text: player.radio && player.showWave ? player.source.status : player.sample ? "Local audio   ·   " + player.elapsedLabel : app.session.station.call + "  ·  " + app.session.station.city.split(",")[0]
+                text: player.saved ? player.savedTime : player.radio && player.showWave ? player.source.status : player.sample ? "Local audio   ·   " + player.elapsedLabel : app.session.station.call + "  ·  " + app.session.station.city.split(",")[0]
                 px: 20
                 width: player.small ? 250 : Math.min(222, player.width * 0.344 - 234)
                 color: "#ccdeee"
@@ -95,7 +97,7 @@ GlassCard {
     }
     LabelText {
         visible: player.full && !player.sample && player.showWave
-        text: player.sample ? "" : app.clock(player.source.buffered) + " buffered" + (player.radio ? "   ·   " + player.source.status : "")
+        text: player.saved ? player.savedTime + "   ·   " + app.dvr.speed + "×" : player.sample ? "" : app.clock(player.source.buffered) + " buffered" + (player.radio ? "   ·   " + player.source.status : "")
         x: 34
         y: wave.y + wave.height + 4
         px: 20
@@ -110,6 +112,8 @@ GlassCard {
                 return "Retry";
             if (player.sample)
                 return "Stop";
+            if (player.saved)
+                return player.small ? player.savedTime : "Go live";
             if (player.radio && player.source.state === "recovering")
                 return player.strip ? "Audio…" : "Reopening…";
             if (player.radio && player.source.state === "interrupted")
@@ -260,6 +264,24 @@ GlassCard {
         anchors.rightMargin: player.small ? 14 : player.strip ? 12 : 31
         y: player.center - height / 2
         spacing: 19
+        ActionKey {
+            visible: player.full && app.dvr.available && player.showWave && !player.saved
+            enabled: !app.dvr.busy && player.source.positionMs >= 250
+            framed: true
+            objectName: "clipRadio"
+            glyph: "clip"
+            hint: "Clip the last two minutes at the playhead"
+            onClicked: app.dvr.openClip("live", "")
+        }
+        ActionKey {
+            visible: player.full && app.dvr.available && !player.saved
+            framed: true
+            dot: true
+            objectName: "recordRadio"
+            text: "Record"
+            px: 20
+            onClicked: app.dvr.openRecord("now", app.session.stationId, "")
+        }
         ActionKey {
             visible: player.full && !player.sample && !player.radio
             framed: true

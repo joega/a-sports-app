@@ -49,6 +49,157 @@ class LiveAudioTests : public QObject {
         }
     }
 
+    void libraryControls(Audio &audio, const QString &directory, const int &weei, const int &wbz,
+                         QQmlApplicationEngine &engine, TestDesktop &desktop, Profile &profile) {
+        auto rows = [&](const QString &key) { return audio.library().value(key).toList(); };
+        auto first = [&](const QString &key) { return rows(key).value(0).toMap(); };
+        auto enter = [this](const QString &name, const QString &text) {
+            auto *field = item(name);
+            QVERIFY2(field && field->setProperty("text", text), qPrintable(name));
+            QCoreApplication::processEvents();
+        };
+        QVERIFY(audio.library()["available"].toBool());
+        click("play");
+        QTRY_VERIFY_WITH_TIMEOUT(audio.playing() && audio.durationMs() > 38000, 10000);
+        QTRY_VERIFY(audio.positionMs() > 500);
+        click("clipRadio");
+        QTRY_VERIFY(item("clipRange"));
+        click("previewClip");
+        QTRY_VERIFY(audio.previewing());
+        click("closeSports");
+        QTRY_VERIFY(!audio.previewing());
+        capture("radio-dvr");
+        click("recordRadio");
+        QTRY_VERIFY(item("pairingStation1"));
+        click("pairingStation1");
+        enter("recordTitle", "Boston postgame");
+        capture("record");
+        click("submitRecording");
+        QTRY_VERIFY2_WITH_TIMEOUT(item("stopRecord"), qPrintable(label("recordWarning") + label("libraryStatus") + audio.error()), 8000);
+        QTRY_COMPARE(wbz, 1);
+        QCOMPARE(audio.stationId(), "weei-fm");
+        QCOMPARE(first("recordings")["stationId"].toString(), "wbz-fm");
+        QVERIFY(audio.playing());
+        QVERIFY(audio.durationMs() >= 38000);
+        capture("recording");
+        QVERIFY(!window->close());
+        QTRY_VERIFY(item("keepRunning"));
+        click("keepRunning");
+        QVERIFY(profile.save({{"background", true}}));
+        QVERIFY(!window->close());
+        QVERIFY(!window->isVisible());
+        QTest::qWait(250);
+        QCOMPARE(audio.library()["activeCount"].toInt(), 1);
+        QVERIFY(audio.playing());
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(profile.save({{"background", false}}));
+        click("tab3");
+        click("tab4");
+        QTest::qWait(1800);
+        click("stopRecord");
+        QTRY_VERIFY_WITH_TIMEOUT(item("playSaved"), 10000);
+        QCOMPARE(weei, 1);
+        QCOMPARE(wbz, 1);
+        QVERIFY(audio.playing());
+        const auto id = first("recordings")["id"].toString();
+        click("playSaved");
+        QTRY_COMPARE(audio.savedId(), id);
+        QTRY_VERIFY(audio.playing());
+        QCOMPARE(desktop.station, "Saved audio");
+        click("savedSpeed-1.25");
+        QTRY_COMPARE(audio.speed(), 1.25);
+        click("addBookmark");
+        enter("libraryEditTitle", "Second inning");
+        click("confirmLibraryEdit");
+        QTRY_COMPARE(first("recordings")["bookmarks"].toList().size(), 1);
+        capture("library");
+        click("stopSaved");
+        QTRY_VERIFY(audio.savedId().isEmpty());
+        click("makeClip");
+        QTRY_VERIFY(item("clipRange"));
+        const auto path = directory + "/Boston clip.opus";
+        capture("clip");
+        enter("clipPath", path);
+        enter("clipTitle", "Fenway highlights");
+        click("exportClip");
+        QTRY_VERIFY_WITH_TIMEOUT(first("clips")["playable"].toBool(), 10000);
+        QVERIFY(QFile::exists(path));
+        click("playSaved");
+        QTRY_COMPARE(audio.savedType(), "clip");
+        click("stopSaved");
+        QTRY_VERIFY(audio.savedId().isEmpty());
+        click("renameSaved");
+        enter("libraryEditTitle", "Game recap");
+        click("confirmLibraryEdit");
+        QTRY_COMPARE(first("clips")["title"].toString(), "Game recap");
+        click("deleteSaved");
+        QVERIFY(QFile::exists(path));
+        click("confirmLibraryEdit");
+        QTRY_VERIFY(rows("clips").isEmpty());
+        QVERIFY(!QFile::exists(path));
+        click("libraryRecordings");
+        const auto recording = first("recordings");
+        const auto file = QDir(recording["folder"].toString()).filePath(recording["filename"].toString());
+        QVERIFY(QFile::exists(file));
+        click("removeSaved");
+        click("confirmLibraryEdit");
+        QTRY_VERIFY(rows("recordings").isEmpty());
+        QVERIFY(QFile::exists(file));
+        click("newSchedule");
+        click("scheduleWeekly");
+        click("submitRecording");
+        QTRY_VERIFY2(label("submitRecording").startsWith("Save"), qPrintable(label("recordWarning")));
+        capture("schedule-review");
+        click("submitRecording");
+        QTRY_COMPARE(rows("schedules").size(), 1);
+        const auto rule = first("schedules");
+        QCOMPARE(rule["kind"].toString(), "weekly");
+        const auto remove = "removeSchedule-" + rule["id"].toString();
+        QTRY_VERIFY(item(remove));
+        click(remove);
+        click(remove);
+        QTRY_VERIFY(rows("schedules").isEmpty());
+        click("openStorage");
+        enter("storageSlots", "2");
+        click("saveStorage");
+        QTRY_COMPARE(audio.library()["settings"].toMap()["concurrency"].toInt(), 2);
+
+        // A changed game time invalidates the preflight, even with no edits.
+        auto *source = window->findChild<QObject *>("scoreSource");
+        QVERIFY(source);
+        engine.globalObject().setProperty("feed", engine.newQObject(source));
+        engine.globalObject().setProperty("rootWindow", engine.newQObject(window));
+        const auto script = engine.evaluate(R"JS(
+            var game = {id:"mlb:321", league:"mlb", providerGameId:"321",
+                awayTeam:{id:"mlb:2"}, homeTeam:{id:"mlb:10"}, status:"scheduled",
+                startTime:new Date(Date.now()+7200000).toISOString(), venue:"Fenway Park"};
+            function publishGame() { feed.applyFixture("mlb",[game],Date.now(),""); }
+            publishGame();
+            rootWindow.previewId = game.id;
+            rootWindow.overlay = "Details";
+        )JS");
+        QVERIFY2(!script.isError(), qPrintable(script.toString()));
+        QTRY_VERIFY(item("recordGame"));
+        click("recordGame");
+        QTRY_VERIFY(label("recordTitle").contains(" at "));
+        QCOMPARE(label("scheduleLate"), "1800");
+        click("submitRecording");
+        QTRY_COMPARE(label("submitRecording"), "Save schedule");
+        const auto update = engine.evaluate("game.startTime=new Date(Date.now()+10800000).toISOString(); publishGame()");
+        QVERIFY(!update.isError());
+        QTRY_VERIFY(item("gameTimeChange"));
+        QCOMPARE(label("submitRecording"), "Review recording");
+        click("submitRecording");
+        QTRY_COMPARE(label("submitRecording"), "Keep my times and save");
+        capture("matchup");
+        click("submitRecording");
+        QTRY_COMPARE(rows("schedules").size(), 1);
+        QCOMPARE(first("schedules")["kind"].toString(), "once");
+        QTRY_VERIFY(!profile.settings()["protectedGames"].toStringList().isEmpty());
+        QVERIFY(audio.ready());
+    }
+
     void radioControls(Audio &audio, Profile &profile, QObject *session, const QString &base,
                        const int &original, const int &edited) {
         auto *store = window->property("stationStore").value<Stations *>();
@@ -363,6 +514,7 @@ class LiveAudioTests : public QObject {
     void liveSession_data() {
         QTest::addColumn<QString>("league");
         QTest::addColumn<bool>("controls");
+        QTest::newRow("dvr") << QString("dvr") << false;
         QTest::newRow("radio") << QString() << false;
         QTest::newRow("controls") << QString() << true;
         QTest::newRow("hockey") << QString("nhl") << false;
@@ -434,7 +586,10 @@ class LiveAudioTests : public QObject {
         Profile profile(tmp.path());
         QVERIFY(profile.save({{"volume", 0.32}, {"stationId", "weei-fm"}}));
         TestDesktop desktop;
-        Audio audio(helper, {"--live", "--null-output"});
+        QStringList arguments{"--live", "--null-output"};
+        if (league == "dvr")
+            arguments << "--library" << tmp.filePath("DVR");
+        Audio audio(helper, arguments);
         QQmlApplicationEngine engine;
         connect(&engine, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
             for (const auto &e : errors)
@@ -461,7 +616,9 @@ class LiveAudioTests : public QObject {
         QVERIFY(!item("waveform"));
         QCOMPARE(weei + wbz, 0);
         if (controls || !league.isEmpty()) {
-            if (controls)
+            if (league == "dvr")
+                libraryControls(audio, tmp.path(), weei, wbz, engine, desktop, profile);
+            else if (controls)
                 radioControls(audio, profile, session, QString::fromLatin1(base), weei, wbz);
             else
                 gameNight(league, engine, audio, profile, first, outage, league == "nhl" ? wbz : weei);

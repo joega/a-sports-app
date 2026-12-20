@@ -105,6 +105,14 @@ SportsDialog {
                     onClicked: detail.catalog.save({showOdds: !detail.showOdds})
                 }
                 ActionKey {
+                    visible: app.dvr.available
+                    objectName: "recordGame"
+                    text: "Record game"
+                    framed: true
+                    dot: true
+                    onClicked: app.dvr.openRecord("once", "", detail.gameId)
+                }
+                ActionKey {
                     text: "Feature game"
                     framed: true
                     onClicked: app.chooseGame(detail.gameId)

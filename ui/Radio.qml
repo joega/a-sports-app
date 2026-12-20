@@ -36,7 +36,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 7
             LabelText {
-                text: app.sampleMode ? "Ballpark" : app.session.station.name
+                text: app.dvr.saved ? app.dvr.title(app.dvr.playingRow) : app.sampleMode ? "Ballpark" : app.session.station.name
                 width: app.liveMode ? Math.min(implicitWidth, 1040) : implicitWidth
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 26
@@ -46,7 +46,7 @@ Item {
             }
             ActionKey {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: !app.sampleMode
+                visible: !app.sampleMode && !app.dvr.saved
                 glyph: app.session.favorites.includes(app.session.stationId) ? "heart" : "outline"
                 iconSize: 37
                 ink: app.mint
@@ -82,7 +82,7 @@ Item {
             width: Math.min(implicitWidth, 1030)
             readonly property string program: app.liveMode && !app.session.radio.spoilerMode && !app.session.radio.protectedGames.length
                 && app.session.player.delay < 2 ? app.audioService.metadata : ""
-            text: program || (app.sampleMode ? (app.session.player.silent ? "Local sample   ·   Silent output" : "Local audio sample   ·   MP3 loop") : app.session.station.call + "   ·   " + app.session.station.city)
+            text: app.dvr.saved ? "Library   ·   " + app.dvr.speed + "×" : program || (app.sampleMode ? (app.session.player.silent ? "Local sample   ·   Silent output" : "Local audio sample   ·   MP3 loop") : app.session.station.call + "   ·   " + app.session.station.city)
             px: 24
             anchors.horizontalCenter: parent.horizontalCenter
             shadow: true
