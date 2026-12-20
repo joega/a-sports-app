@@ -41,10 +41,11 @@ Window {
     }
     Shortcut { sequence: "Ctrl+W"; onActivated: detached.close() }
     Shortcut { sequence: "Ctrl+Z"; enabled: !!detached.catalog.undoAction && !detached.activeFocusItem?.objectName.startsWith("search"); onActivated: detached.catalog.undoLast() }
-    Image {
+    SceneBackdrop {
+        id: boardPhotos
         anchors.fill: parent
-        fillMode: Image.PreserveAspectCrop
-        source: "../assets/scenes/" + list.scene + ".png"
+        motion: app.motion
+        requested: list.league ? Scenes.resolve(null, null, 1, false, list.league) : "boston"
     }
     Rectangle { anchors.fill: parent; color: "#58081527" }
     Item {
@@ -59,8 +60,7 @@ Window {
             allGames: true
             anchors.fill: parent
             anchors.margins: 22
-            scene: league ? Scenes.resolve(null, null, 1, false, league) : "boston"
-            region: Qt.rect(0, 0, 1, 1)
+            backdrop: boardPhotos
             radius: 21
             tint: app.highContrast ? "#ef112438" : "#cf102942"
         }

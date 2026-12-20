@@ -1,12 +1,33 @@
 #pragma once
+#include <QCache>
+#include <QImage>
+#include <QMutex>
 #include <QQmlApplicationEngine>
+#include <QQuickImageProvider>
 #include <QQuickPaintedItem>
+
+// The provider decodes each photograph and prepares its glass sample together.
+// Active layers hold implicitly shared copies even after cache eviction.
+class ScenePhotos : public QQuickImageProvider {
+    Q_OBJECT
+  public:
+    ScenePhotos();
+    QImage requestImage(const QString &id, QSize *size, const QSize &requested) override;
+    Q_INVOKABLE QImage sample(const QString &id);
+
+  private:
+    QMutex mutex;
+    QCache<QString, QImage> samples{8};
+};
 
 // A frosted pane samples its own portion of the photographic backdrop.
 // No screen capture or dependency on a particular scene graph renderer.
 class Frost : public QQuickPaintedItem {
     Q_OBJECT
-    Q_PROPERTY(QString scene MEMBER scene NOTIFY appearanceChanged)
+    Q_PROPERTY(QImage frostSample MEMBER sample NOTIFY appearanceChanged)
+    Q_PROPERTY(QImage incoming MEMBER incoming NOTIFY appearanceChanged)
+    Q_PROPERTY(QRectF incomingRegion MEMBER incomingRegion NOTIFY appearanceChanged)
+    Q_PROPERTY(qreal blend MEMBER blend NOTIFY appearanceChanged)
     Q_PROPERTY(QRectF region MEMBER region NOTIFY appearanceChanged)
     Q_PROPERTY(QColor tint MEMBER tint NOTIFY appearanceChanged)
     Q_PROPERTY(qreal radius MEMBER radius NOTIFY appearanceChanged)
@@ -17,7 +38,9 @@ class Frost : public QQuickPaintedItem {
     void appearanceChanged();
 
   private:
-    QString scene;
+    QImage sample, incoming;
+    QRectF incomingRegion;
+    qreal blend = 0;
     QRectF region;
     QColor tint;
     qreal radius = 20;

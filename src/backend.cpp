@@ -1,8 +1,8 @@
 #include "backend.h"
 #ifdef SPORTS_LAYER_SHELL
 #include "tickerplacement.h"
-#include <QQmlContext>
 #endif
+#include <QQmlContext>
 #include "profile.h"
 #include "stations.h"
 #include "HttpTransport.h"
@@ -14,21 +14,35 @@
 #include <cmath>
 #include <numbers>
 
-namespace {
-QImage frostedScene(const QString &scene) {
-    if (scene.isEmpty() || scene == "neutral")
-        return {};
-    // QQuickPaintedItem can paint on the render thread. Cache only small
-    // samples of scenes actually seen on this thread, across all its cards.
-    static thread_local QHash<QString, QImage> samples;
-    if (!samples.contains(scene)) {
-        QImage photo(":/assets/scenes/" + scene + ".png");
-        samples[scene] = photo.scaled(76, 61, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-                             .scaled(380, 305, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+ScenePhotos::ScenePhotos() : QQuickImageProvider(QQuickImageProvider::Image) {}
+
+QImage ScenePhotos::requestImage(const QString &id, QSize *size, const QSize &) {
+    static const QRegularExpression valid(QStringLiteral("^[a-z0-9-]+$"));
+    QImage photo;
+    if (valid.match(id).hasMatch())
+        photo.load(":/assets/scenes/" + id + ".png");
+    if (photo.isNull()) {
+        // A one-pixel result lets QML try a fallback without an Image warning.
+        photo = QImage(1, 1, QImage::Format_ARGB32_Premultiplied);
+        photo.fill(Qt::transparent);
+    } else {
+        auto blur = photo.scaled(76, 61, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                        .scaled(380, 305, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        QMutexLocker lock(&mutex);
+        samples.insert(id, new QImage(std::move(blur)));
     }
-    return samples.value(scene);
+    if (size)
+        *size = photo.size();
+    return photo;
 }
 
+QImage ScenePhotos::sample(const QString &id) {
+    QMutexLocker lock(&mutex);
+    const auto *blur = samples.object(id);
+    return blur ? *blur : QImage();
+}
+
+namespace {
 // The preview uses short names. Live IDs are league-qualified, including
 // opponents which appear only in schedules and never enter the team picker.
 QString markName(const QString &key) {
@@ -116,13 +130,17 @@ void Frost::paint(QPainter *p) {
     p->setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
     QPainterPath shape;
     shape.addRoundedRect(box, radius, radius);
-    const auto blur = frostedScene(scene);
-    if (!blur.isNull()) {
-        p->save();
-        p->setClipPath(shape);
-        p->drawImage(box, blur, QTransform::fromScale(blur.width(), blur.height()).mapRect(region));
-        p->restore();
-    }
+    p->save();
+    p->setClipPath(shape);
+    const auto draw = [&](const QImage &image, const QRectF &crop, qreal opacity) {
+        if (!image.isNull() && opacity > 0) {
+            p->setOpacity(opacity);
+            p->drawImage(box, image, QTransform::fromScale(image.width(), image.height()).mapRect(crop));
+        }
+    };
+    draw(sample, region, incoming.isNull() ? 1 - blend : 1);
+    draw(incoming, incomingRegion, blend);
+    p->restore();
     p->fillPath(shape, tint);
     p->setPen(QPen(QColor(255, 255, 255, 102), 1.5));
     p->drawPath(shape);
@@ -132,6 +150,9 @@ void loadPrototype(QQmlApplicationEngine &engine, QString view, QVariantMap prop
     registerScoreTransport();
     qmlRegisterType<Frost>("Sports", 1, 0, "Frost");
     engine.addImageProvider("badges", new Badges);
+    auto *photos = new ScenePhotos;
+    engine.addImageProvider("scenes", photos);
+    engine.rootContext()->setContextProperty("scenePhotos", photos);
 #ifdef SPORTS_LAYER_SHELL
     engine.rootContext()->setContextProperty("tickerPlacement", new TickerPlacement(&engine));
 #endif

@@ -1,4 +1,6 @@
 #include "backend.h"
+#include <QQmlComponent>
+#include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QtTest>
@@ -56,6 +58,56 @@ class PrototypeTests : public QObject {
         QCOMPARE(player, session->property("player").value<QObject *>());
         QCOMPARE(session, window->findChild<QObject *>("session"));
         QVERIFY2(warnings.empty(), qPrintable(warnings.join('\n')));
+    }
+    void sceneTransitions() {
+        // Exercise the real failure path without changing the shipped assets.
+        class MissingPhotos : public ScenePhotos {
+          public:
+            QImage requestImage(const QString &id, QSize *size, const QSize &requested) override {
+                const bool missing = id == "yankee" || id == "manhattan";
+                return ScenePhotos::requestImage(missing ? "missing" : id, size, requested);
+            }
+        };
+        QQmlEngine local;
+        connect(&local, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
+            for (const auto &e : errors)
+                warnings << e.toString();
+        });
+        auto *photos = new MissingPhotos;
+        local.addImageProvider("scenes", photos);
+        local.rootContext()->setContextProperty("scenePhotos", photos);
+        QQmlComponent component(&local, QUrl("qrc:/ui/SceneBackdrop.qml"));
+        QScopedPointer<QObject> deck(component.createWithInitialProperties({
+            {"width", 1400}, {"height", 1120}, {"requested", "yankee"},
+            {"synchronous", true}, {"motion", true}}));
+        QVERIFY2(deck, qPrintable(component.errorString()));
+        const auto displayed = [&] { return deck->property("displayed").toString(); };
+        const auto blend = [&] { return deck->property("blend").toDouble(); };
+        QCOMPARE(displayed(), "baseball");
+        QCOMPARE(photos->sample("baseball").size(), QSize(380, 305));
+        deck->setProperty("requested", "manhattan");
+        QCOMPARE(displayed(), "neutral");
+        deck->setProperty("requested", "arena");
+        QCOMPARE(displayed(), "arena");
+        deck->setProperty("synchronous", false);
+        deck->setProperty("requested", "yankee");
+        QCOMPARE(displayed(), "arena");
+        QTRY_VERIFY(blend() > 0);
+        QCOMPARE(displayed(), "baseball");
+        deck->setProperty("motion", false);
+        QCOMPARE(blend(), 0);
+        QCOMPARE(displayed(), "baseball");
+        for (const auto *key : {"arena", "soccer", "manhattan", "fenway", "football"})
+            deck->setProperty("requested", key);
+        QTRY_COMPARE(displayed(), "football");
+        QCOMPARE(blend(), 0);
+        auto *idle = deck->property("incoming").value<QObject *>();
+        QVERIFY(idle);
+        QCOMPARE(idle->property("key").toString(), "neutral");
+        auto *image = idle->property("photo").value<QObject *>();
+        QVERIFY(image && image->property("source").toUrl().isEmpty());
+        deck->setProperty("requested", "../teams/bru");
+        QCOMPARE(displayed(), "neutral");
     }
     void scenesAndSpoilers() {
         click("hideScore");

@@ -1,0 +1,129 @@
+import QtQuick
+import "SceneCatalog.js" as Catalog
+
+Item {
+    id: deck
+    required property string requested
+    required property bool motion
+    property bool compact: false
+    property bool synchronous: false
+
+    property Layer current: first
+    readonly property Layer incoming: current === first ? second : first
+    property real blend: 0
+    readonly property Layer displayedLayer: blend > 0 ? incoming : current
+    readonly property string displayed: displayedLayer.key
+    readonly property rect frame: displayedLayer.frame
+    readonly property rect currentFrame: current.frame
+    readonly property string tintPreset: displayedLayer.spec.tint
+    readonly property color overlayTint: tintPreset === "boston" ? "#11031725" : tintPreset === "basketball" ? "#69001523" : "#29001523"
+    readonly property color cardTint: tintPreset === "arena" ? "#a5265279" : tintPreset === "fenway" ? "#b41e3541" : "#b51d324b"
+    readonly property color playerTint: tintPreset === "arena" ? "#be103859" : "#bf132d40"
+    property bool initialized: false
+
+    function crop(spec) {
+        const w = Math.max(width, height * Math.max(compact ? 1.58 : 1.25, spec.aspect));
+        const h = w / spec.aspect;
+        return Qt.rect((width - w) / 2, (height - h) * (compact ? spec.compactY : spec.fullY), w, h);
+    }
+
+    function select(key) {
+        // Reuse the less visible slot on interruption. Clearing its source
+        // cancels any pending Qt image request before the slot is reused.
+        fade.stop();
+        if (blend >= 0.5)
+            current = incoming;
+        blend = 0;
+        incoming.clear();
+        if (key === current.key)
+            return;
+        incoming.key = key;
+        if (key === "neutral")
+            ready();
+        else
+            incoming.photo.source = "image://scenes/" + key;
+    }
+
+    function ready() {
+        if (initialized && motion && !synchronous)
+            fade.start();
+        else
+            finish();
+    }
+
+    function finish() {
+        current = incoming;
+        blend = 0;
+        incoming.clear();
+    }
+
+    Component.onCompleted: {
+        select(Catalog.get(requested).id);
+        initialized = true;
+    }
+    onRequestedChanged: if (initialized) select(Catalog.get(requested).id)
+    onMotionChanged: if (!motion && fade.running) {
+        fade.stop();
+        finish();
+    }
+    NumberAnimation {
+        id: fade
+        target: deck
+        property: "blend"
+        from: 0
+        to: 1
+        duration: 420
+        easing.type: Easing.InOutSine
+        onFinished: deck.finish()
+    }
+
+    component Layer: Item {
+        id: layer
+        property string key: "neutral"
+        readonly property var spec: Catalog.get(key)
+        readonly property rect frame: deck.crop(spec)
+        property alias photo: image
+        property var sample: scenePhotos.sample("")
+        anchors.fill: parent
+        z: deck.current === layer ? 0 : 1
+        opacity: deck.current === layer ? 1 : deck.blend
+
+        function clear() {
+            image.source = "";
+            key = "neutral";
+            sample = scenePhotos.sample("");
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            visible: layer.key === "neutral"
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#123654" }
+                GradientStop { position: 0.34; color: "#975970" }
+                GradientStop { position: 0.62; color: "#344661" }
+                GradientStop { position: 1; color: "#101e36" }
+            }
+        }
+        Image {
+            id: image
+            x: layer.frame.x
+            y: layer.frame.y
+            width: layer.frame.width
+            height: layer.frame.height
+            cache: false
+            asynchronous: !deck.synchronous
+            onStatusChanged: {
+                if (layer !== deck.incoming || (status !== Image.Ready && status !== Image.Error))
+                    return;
+                if (status === Image.Error || sourceSize.width <= 1 || sourceSize.height <= 1) {
+                    deck.select(Catalog.get(layer.spec.fallback).id);
+                    return;
+                }
+                layer.sample = scenePhotos.sample(layer.key);
+                deck.ready();
+            }
+        }
+    }
+    Layer { id: first }
+    Layer { id: second }
+}

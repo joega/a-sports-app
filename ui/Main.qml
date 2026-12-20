@@ -146,16 +146,9 @@ ApplicationWindow {
             clipOpen = false;
         }
     }
-    // Each photograph keeps its own crop during a crossfade. Glass panes
-    // sample the same rectangle as the incoming scene.
-    function frameFor(name) {
-        const aspect = name === "soccer" ? 1467 / 1072 : 1402 / 1122;
-        const width = Math.max(stage.width, stage.height * Math.max(compact ? 1.58 : 1.25, aspect));
-        const height = width / aspect;
-        const anchor = !compact ? 0.22 : ["football", "baseball", "soccer", "basketball"].includes(name) ? 0.44 : 0;
-        return Qt.rect((stage.width - width) / 2, (stage.height - height) * anchor, width, height);
-    }
-    readonly property rect photo: frameFor(scene)
+    readonly property alias backdrop: backgroundPhotos
+    readonly property string displayedScene: backdrop.displayed
+    readonly property rect photo: backdrop.frame
     property size fullSize: Qt.size(Math.min(1120, Screen.width * 0.92, Screen.height * 1.125), Math.min(896, Screen.height * 0.90, Screen.width * 0.736))
     property size smallSize: Qt.size(480, 320)
     width: compact ? 480 : fullSize.width
@@ -433,48 +426,15 @@ ApplicationWindow {
         width: app.width / unit
         height: app.height / unit
         focus: true
-        Rectangle {
-            anchors.fill: parent
-            visible: app.scene === "neutral"
-            gradient: Gradient {
-                GradientStop {
-                    position: 0
-                    color: "#123654"
-                }
-                GradientStop {
-                    position: 0.34
-                    color: "#975970"
-                }
-                GradientStop {
-                    position: 0.62
-                    color: "#344661"
-                }
-                GradientStop {
-                    position: 1
-                    color: "#101e36"
-                }
-            }
-        }
-        Repeater {
-            model: ["fenway", "arena", "boston", "baseball", "football", "basketball", "soccer"]
-            Image {
-                required property string modelData
-                readonly property rect frame: app.frameFor(modelData)
-                x: frame.x
-                y: frame.y
-                width: frame.width
-                height: frame.height
-                // Only the selected photo and its outgoing crossfade need textures.
-                source: visible ? "../assets/scenes/" + modelData + ".png" : ""
-                opacity: app.scene === modelData ? 1 : 0
-                visible: opacity > 0
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: app.motion ? 420 : 0
-                        easing.type: Easing.InOutSine
-                    }
-                }
-            }
+        SceneBackdrop {
+            id: backgroundPhotos
+            objectName: "sceneBackdrop"
+            width: stage.width
+            height: stage.height
+            requested: app.scene
+            motion: app.motion
+            compact: app.compact
+            synchronous: app.demoCapture
         }
         Rectangle {
             anchors.fill: parent
@@ -489,7 +449,7 @@ ApplicationWindow {
                 }
                 GradientStop {
                     position: 0.30
-                    color: app.scene === "boston" ? "#11031725" : app.scene === "basketball" ? "#69001523" : "#29001523"
+                    color: app.backdrop.overlayTint
                 }
                 GradientStop {
                     position: 0.70

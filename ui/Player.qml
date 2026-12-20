@@ -18,7 +18,7 @@ GlassCard {
     readonly property int center: full ? height * 0.74 : small ? height * 0.785 : height / 2
     readonly property int playSize: small ? 46 : full ? 80 : 68
     readonly property int labelSize: small ? 17 : 22
-    tint: app.highContrast ? "#f5102030" : app.scene === "arena" ? "#be103859" : "#bf132d40"
+    tint: app.highContrast ? "#f5102030" : backdrop.playerTint
     Row {
         id: identity
         visible: !player.full
