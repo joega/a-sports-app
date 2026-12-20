@@ -36,6 +36,66 @@ class LiveAudioTests : public QObject {
         QCoreApplication::processEvents();
     }
   private slots:
+    // Explicit manual check only. CI exercises the same controls on loopback.
+    void publicStations() {
+        if (qEnvironmentVariable("SPORTS_CHECK_STATIONS") != "1")
+            QSKIP("Opt in to the muted public station check with SPORTS_CHECK_STATIONS=1.");
+        QQuickStyle::setStyle("Basic");
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"volume", 0.0}}));
+        Audio audio(qEnvironmentVariable("SPORTS_TEST_HELPER"), {"--live"});
+        QQmlApplicationEngine engine;
+        connect(&engine, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
+            for (const auto &e : errors)
+                warnings << e.toString();
+        });
+        loadPrototype(engine, "radio",
+                      {{"liveMode", true},
+                       {"scorePolling", true},
+                       {"audioService", QVariant::fromValue(&audio)},
+                       {"profile", QVariant::fromValue(&profile)}});
+        QVERIFY(!engine.rootObjects().isEmpty());
+        window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(1120, 896);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        audio.retry();
+        QTRY_VERIFY(audio.ready() && audio.volume() == 0.);
+        click("play");
+        QTRY_VERIFY_WITH_TIMEOUT(audio.playing() && audio.positionMs() > 500, 25000);
+        QCOMPARE(audio.stationId(), "weei-fm");
+        click("play");
+        QTRY_COMPARE(audio.state(), "paused");
+        const int cursor = audio.positionMs();
+        const int end = audio.durationMs();
+        for (int i = 0; i < 5; ++i) {
+            click(QString("tab%1").arg(i));
+            QCOMPARE(window->property("page").toInt(), i);
+            QCOMPARE(audio.state(), "paused");
+        }
+        click("tab0");
+        click("compactButton");
+        QTRY_COMPARE(window->size(), QSize(480, 320));
+        QTRY_VERIFY_WITH_TIMEOUT(audio.durationMs() > end, 20000);
+        QCOMPARE(audio.positionMs(), cursor);
+        click("play");
+        QTRY_VERIFY(audio.playing() && audio.positionMs() > cursor);
+        click("liveButton");
+        QTRY_VERIFY_WITH_TIMEOUT(audio.playing() && audio.durationMs() - audio.positionMs() < 1500,
+                                 6000);
+        click("restore");
+        click("tab3");
+        click("station-wbz-fm");
+        QTRY_VERIFY_WITH_TIMEOUT(
+            audio.playing() && audio.stationId() == "wbz-fm" && audio.positionMs() > 500, 25000);
+        QCOMPARE(audio.volume(), 0.);
+        click("stop");
+        QTRY_COMPARE(audio.state(), "idle");
+        window->close();
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(QChar::LineFeed)));
+    }
     void liveSession() {
         QQuickStyle::setStyle("Basic");
         const auto helper = qEnvironmentVariable("SPORTS_TEST_HELPER");
@@ -75,7 +135,8 @@ class LiveAudioTests : public QObject {
                 }
                 // Seed 40 seconds of history quickly, then keep the live edge
                 // moving at roughly the fixture's 80 kbps encoding rate.
-                socket->write("HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nConnection: close\r\n\r\n");
+                socket->write(
+                    "HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nConnection: close\r\n\r\n");
                 socket->write(track.constData(), 400000);
                 auto *timer = new QTimer(socket);
                 connect(timer, &QTimer::timeout, socket, [&, socket, offset = 400000]() mutable {
@@ -98,9 +159,11 @@ class LiveAudioTests : public QObject {
             for (const auto &e : errors)
                 warnings << e.toString();
         });
-        loadPrototype(engine, "radio", {{"liveMode", true}, {"scorePolling", false},
-                                        {"audioService", QVariant::fromValue(&audio)},
-                                        {"profile", QVariant::fromValue(&profile)}});
+        loadPrototype(engine, "radio",
+                      {{"liveMode", true},
+                       {"scorePolling", false},
+                       {"audioService", QVariant::fromValue(&audio)},
+                       {"profile", QVariant::fromValue(&profile)}});
         QVERIFY(!engine.rootObjects().isEmpty());
         window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
         QVERIFY(window);
