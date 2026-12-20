@@ -220,6 +220,7 @@ class LiveScoreTests : public QObject {
         QVERIFY(engine.evaluate("win.daily.snoozed").toBool());
         click("snoozeAlerts");
         QVERIFY(!engine.evaluate("win.daily.snoozed").toBool());
+        evaluate(engine, "win.notify('')");
         settingsTab("dailyTeams");
         click("customTeam");
         QTRY_VERIFY2(profile.settings().contains("teamAlerts"), qPrintable(profile.error()));
@@ -288,6 +289,68 @@ class LiveScoreTests : public QObject {
         QVERIFY(saved["closeAlerts"].toBool());
         QVERIFY(!saved["alerts"].toBool());
         QVERIFY(!saved.contains("ticker"));
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+    void watchedFinalWhileBrowsing() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"alerts", true}, {"favoriteTeams", QStringList{}}}));
+        TestDesktop desktop;
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile, &desktop);
+        QVERIFY(!QTest::currentTestFailed());
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        evaluate(engine, R"JS(
+            var catalog = win.session.catalog;
+            hockey = Object.assign({}, hockey, {isValid:true});
+            hockeyUpdate();
+            catalog.watch(hockey.id);
+            catalog.moveDay(1);
+        )JS");
+        const auto policy = engine.evaluate("win.daily.generation").toInt();
+        evaluate(engine, R"JS(
+            hockey = Object.assign({}, hockey, {status:"final"});
+            feed.applyFixture("nhl",[hockey],fixtureTime,"",true);
+        )JS");
+        QTRY_COMPARE(desktop.types, QStringList{"game-final"});
+        QTRY_VERIFY(engine.evaluate("catalog.watches[hockey.id] <= Date.now() + 6 * 3600000").toBool());
+        QCOMPARE(engine.evaluate("win.daily.generation").toInt(), policy);
+        evaluate(engine, "feed.applyFixture('nhl',[],fixtureTime,'outage',true)");
+        emit desktop.fallback("nhl:123", desktop.days.first(), "stale score");
+        QVERIFY(window->property("noticeGame").toString().isEmpty());
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+    void openOlderNotification() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        TestDesktop desktop;
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile, &desktop);
+        QVERIFY(!QTest::currentTestFailed());
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        const auto yesterday = QDate::currentDate().addDays(-1).toString("yyyyMMdd");
+        emit desktop.openGame("nhl:456", yesterday);
+        QCOMPARE(engine.evaluate("feed.dateKey").toString(), yesterday);
+        QVERIFY(engine.evaluate("!!win.pendingMatch").toBool());
+        evaluate(engine, "hockeyUpdate()");
+        QTRY_COMPARE(engine.evaluate("win.session.gameId").toString(), "nhl:456");
+        QCOMPARE(window->property("page").toInt(), 0);
+        // A late response must never take the user back out of Radio.
+        emit desktop.openGame("nhl:123", QDate::currentDate().addDays(-2).toString("yyyyMMdd"));
+        QVERIFY(engine.evaluate("!!win.pendingMatch").toBool());
+        evaluate(engine, "win.navigate(3); hockeyUpdate()");
+        QTest::qWait(20);
+        QCOMPARE(window->property("page").toInt(), 3);
+        QVERIFY(!engine.evaluate("!!win.pendingMatch").toBool());
+        emit desktop.openGame("nhl:999", yesterday);
+        QCOMPARE(window->property("page").toInt(), 1);
+        QVERIFY(window->property("notice").toString().contains("unavailable"));
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 

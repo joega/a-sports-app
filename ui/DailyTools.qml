@@ -21,7 +21,7 @@ QtObject {
     readonly property bool snoozed: (prefs.snoozedUntilMs ?? 0) > clock
     property double clock: Date.now()
     readonly property Timer clockTimer: Timer {
-        running: daily.alerts || daily.snoozed
+        running: daily.alerts || daily.snoozed || daily.owner.overlay === "Daily"
         interval: 1000
         repeat: true
         onTriggered: daily.clock = Date.now()
@@ -30,10 +30,12 @@ QtObject {
     readonly property bool quietHours: prefs.quietHours ?? false
     readonly property int quietStart: prefs.quietStart ?? 1320
     readonly property int quietEnd: prefs.quietEnd ?? 420
+    // A final shortens a watch's expiry. That is still the same watch and
+    // must not retire the very notification that announced the result.
     readonly property string policy: [alerts, scoreAlerts, finalAlerts, reminders, reminderMinutes,
         quietHours, quietStart, quietEnd, quietNow, startAlerts, closeAlerts, desktopAlerts,
         prefs.snoozedUntilMs, JSON.stringify(prefs.teamAlerts), JSON.stringify(prefs.favoriteTeams),
-        JSON.stringify(prefs.watchedGames), JSON.stringify(prefs.enabledLeagues)].join("/")
+        JSON.stringify(Object.keys(prefs.watchedGames ?? {}).sort()), JSON.stringify(prefs.enabledLeagues)].join("/")
     property int generation: 0
     onPolicyChanged: {
         ++generation;
@@ -81,9 +83,15 @@ QtObject {
         target: daily.desktop
         function onOpenGame(id, day) { daily.owner.openLiveGame(id, day); }
         function onFallback(id, day, message) {
-            if (!id || (daily.alerts && !daily.quietNow && !daily.snoozed
-                    && daily.owner.session.radio.canAnnounce(id)
-                    && daily.owner.session.catalog.source.liveDay(id.split(":")[0]) === day))
+            if (!id) {
+                daily.owner.notify(message);
+                return;
+            }
+            const source = daily.owner.session.catalog.source;
+            const status = source.liveStatusByLeague[id.split(":")[0]];
+            if (daily.alerts && !daily.quietNow && !daily.snoozed
+                    && daily.owner.session.radio.canAnnounce(id) && status?.date === day
+                    && status.state === "fresh" && !status.errorCode)
                 daily.owner.notify(message, id, day);
         }
         function onAvailableChanged() {

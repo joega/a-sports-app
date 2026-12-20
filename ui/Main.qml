@@ -98,6 +98,8 @@ ApplicationWindow {
     property string overlay: ""
     property bool clipOpen: false
     onOverlayChanged: {
+        if (overlay)
+            pendingMatch = null;
         if (overlay === "Clip")
             clipOpen = true;
         else if (clipOpen) {
@@ -177,6 +179,37 @@ ApplicationWindow {
         notice = message;
         dismiss.restart();
     }
+    // An older notification may point to a slate evicted since delivery.
+    // Wait for the normal calendar request, unless the user navigates away.
+    property var pendingMatch: null
+    Timer {
+        id: matchTimeout
+        interval: 45000
+        onTriggered: app.resolveMatch(true)
+    }
+    Connections {
+        target: app.pendingMatch ? app.session.catalog.source : null
+        function onStatusByLeagueChanged() { Qt.callLater(app.resolveMatch); }
+        function onGamesChanged() { Qt.callLater(app.resolveMatch); }
+        function onDateKeyChanged() { app.pendingMatch = null; }
+    }
+    onPendingMatchChanged: if (!pendingMatch) matchTimeout.stop()
+    function resolveMatch(expired = false) {
+        const target = pendingMatch;
+        if (!target)
+            return;
+        const catalog = session.catalog;
+        const status = catalog.source.statusByLeague[target.league];
+        if (catalog.games[target.id]?.gameDay === target.day) {
+            chooseGame(target.id);
+        } else if (!expired && status?.date === target.day && status.state === "loading") {
+            if (!matchTimeout.running)
+                matchTimeout.start();
+        } else {
+            pendingMatch = null;
+            notify("That matchup is unavailable. Showing scores for the day.");
+        }
+    }
     function openLiveGame(id, day = "") {
         restoreMain();
         if (!liveMode || !id)
@@ -184,13 +217,10 @@ ApplicationWindow {
         const catalog = session.catalog;
         const league = id.split(":")[0];
         const live = catalog.source.liveDay(league);
+        navigate(1);
         catalog.dateKey = day && day !== live ? day : "";
-        if (catalog.games[id] && (!day || catalog.games[id].gameDay === day)) {
-            chooseGame(id);
-        } else {
-            navigate(1);
-            notify("That matchup is no longer available. Showing scores for the day.");
-        }
+        pendingMatch = {id, league, day: day || live};
+        resolveMatch();
         if (compact)
             switchSize();
     }
@@ -214,6 +244,7 @@ ApplicationWindow {
         });
     }
     function navigate(to) {
+        pendingMatch = null;
         page = to;
         overlay = "";
         stage.forceActiveFocus();

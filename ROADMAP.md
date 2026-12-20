@@ -18,6 +18,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 4 · Complete sports and radio views (Linux field checks) | Use the wider catalogs, schedules, standings, ticker and alerts | 3 |
 | 5 · Recording and library (Linux endurance test in progress) | Record from a matchup, schedule a show, resume, bookmark and clip | 3, plus schedules from 4 |
 | 6 · Personal migration and release (Linux profile active, weekly trial pending) | Bring over existing data, validate packaged builds and switch over safely | 4 + 5 |
+| 7A · Live alerts and ticker (Linux verified) | Browse other dates without losing today’s games, customize alerts and review prior Sportray settings | 4 + 6 |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -161,7 +162,11 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 - [x] Sportray’s [notification targeting](scores/model/NotificationModel.js) and [close-game rules](scores/model/CloseGamePolicy.js) now cover favorites, watches, overlapping teams, starts, scores, close games, finals and reminders. Each favorite can override all five event types. Reminders use 5, 15, 30 or 60 minutes. Quiet hours, one-hour snooze and early resume persist. Tests cover overlap, protection, overnight quiet hours, suppressed events and restart.
 - [x] The [desktop queue](src/alertdelivery.cpp) prioritizes finals, replaces obsolete scores and drops stale alerts. Clicks identify the matchup and day on Linux D-Bus. Qt tray clicks expose only the latest message. The [ticker](ui/SportsTicker.qml) supports edge placement, scrolling, speed and pause controls. Switch between desktop notifications and in-app banners and send a test from [Desktop and alerts](docs/phase7/desktop.png). The [Sportray tab](docs/phase7/review.png) checks the original backup on demand and offers missing settings without activating alerts or replacing edits. New imports merge team rules and start muted.
 
-**Verification** · Three consecutive live score UI runs passed. A private Linux notification service exercised click routing and cancellation. A headless Sway session confirmed top and bottom anchors with the live binary and isolated profiles. The Qt fallback build passed all nine tests without the audio helper, layer shell or application D-Bus integrations. Native Windows and macOS behavior still needs confirmation on those systems.
+**Try it on Linux** · Open **Settings → Desktop and alerts → Sportray** to review your active backup. Under **Alerts**, use **Send test** with alerts off. Try [team overrides](docs/phase7/teams.png) and [ticker controls](docs/phase7/ticker-options.png). If you turn on real alerts, disable matching alerts in Sportray first.
+
+**Implementation** · `ade4c25` split the live and visible dates. `9f5b5d7` adapted the Sportray policies. `2524c4a` connected delivery and ticker actions. `f83b8c8` added the controls and import review. A notification can also reopen a date after its cache entry expires. Choosing another screen cancels that pending jump. Shortening a watch after the final keeps its notification valid.
+
+**Verification** · All 17 Linux suites passed on Qt 6.12.1. All four demo captures matched the original images pixel for pixel. Three consecutive live score UI runs passed. A private Linux notification service exercised click routing and cancellation. A headless Sway session confirmed top and bottom anchors with the live binary and isolated profiles. The Qt fallback build passed all nine tests without the audio helper, layer shell or application D-Bus integrations. Native Windows and macOS behavior still needs confirmation on those systems.
 
 ### 7B · Make unattended recording dependable
 
@@ -215,4 +220,4 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-Review the eight-hour DVR log and repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Continue the weekly trial on the active import. Start functional parity with the live feed and alert checks in 7A. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.
+Review the eight-hour DVR log and repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Continue the weekly trial on the active import. Continue with 7B, unattended recording and reliable handoff between the app and recorder. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.
