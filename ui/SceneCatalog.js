@@ -13,7 +13,8 @@ photo("neutral")
 // depends on the page and the current game, unlike a dedicated venue.
 for (const city of ["boston", "manhattan", "chicago", "los-angeles", "london",
                     "dallas", "toronto", "atlanta", "philadelphia",
-                    "montreal", "detroit", "seattle", "minneapolis"])
+                    "montreal", "detroit", "seattle", "minneapolis",
+                    "san-diego", "denver", "pittsburgh"])
     photo(city, "city", 0, "sport")
 photo("fenway", "fenway", 0, "baseball")
 photo("arena", "arena")
