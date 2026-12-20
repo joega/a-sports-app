@@ -19,7 +19,7 @@ var fixture []byte
 
 // go-mp3 always supplies stereo, signed 16-bit, little endian audio.
 // The entire local fixture fits in 8 MiB. This is intentionally separate
-// from the streaming / bounded rewind implementation planned for live radio.
+// from the streaming and rewind implementation for live radio.
 const (
 	frameSize = 4
 	peakCount = 192
@@ -113,6 +113,9 @@ func (p *player) play() error {
 	return p.open(p.render)
 }
 func (p *player) open(render malgo.DataProc) error {
+	return p.openCallbacks(malgo.DeviceCallbacks{Data: render})
+}
+func (p *player) openCallbacks(cb malgo.DeviceCallbacks) error {
 	if p.device != nil && p.device.IsStarted() {
 		return nil
 	}
@@ -126,7 +129,7 @@ func (p *player) open(render malgo.DataProc) error {
 	config.Playback.Format = malgo.FormatS16
 	config.Playback.Channels = 2
 	config.SampleRate = uint32(p.rate)
-	p.device, err = malgo.InitDevice(ctx.Context, config, malgo.DeviceCallbacks{Data: render})
+	p.device, err = malgo.InitDevice(ctx.Context, config, cb)
 	if err != nil || p.device.Start() != nil {
 		p.pause()
 		return errors.New("could not start audio device")
@@ -136,6 +139,8 @@ func (p *player) open(render malgo.DataProc) error {
 
 func (p *player) pause() {
 	if p.device != nil {
+		// Wake the Pulse main loop before joining its worker if the server vanished.
+		_ = p.device.Stop()
 		p.device.Uninit()
 		p.device = nil
 	}

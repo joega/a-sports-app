@@ -198,7 +198,7 @@ void Audio::accept(const QJsonObject &frame) {
     const auto oldError = streamError;
     if (live) {
         static const QStringList states{"idle", "connecting", "buffering", "playing",
-                                        "paused", "interrupted", "error"};
+                                        "paused", "interrupted", "recovering", "error"};
         transport = frame["state"].toString();
         station = frame["stationId"].toString();
         const bool sound = frame["playing"].toBool();

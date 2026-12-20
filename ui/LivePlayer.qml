@@ -32,7 +32,8 @@ QtObject {
         case "idle": return "Press play to listen";
         case "connecting": return "Connecting…";
         case "buffering": return "Buffering…";
-        case "interrupted": return "Interrupted · Reconnecting…";
+        case "interrupted": return "Reconnecting…";
+        case "recovering": return "Reopening audio…";
         case "paused": return "Paused";
         default: return silent ? "Silent output" : "Playing";
         }

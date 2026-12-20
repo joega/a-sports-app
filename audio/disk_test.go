@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -193,7 +194,8 @@ func TestDiskRejectsRecycledSlot(t *testing.T) {
 // exercise. Encode the same varying PCM twice so one ring cannot affect
 // the oracle. Include the extra slots in the disk ring in every revolution.
 func TestDiskFullRingSoak(t *testing.T) {
-	if os.Getenv("A_SPORTS_APP_DISK_SOAK") != "1" {
+	turns, err := strconv.Atoi(os.Getenv("A_SPORTS_APP_DISK_SOAK"))
+	if err != nil || turns < 1 {
 		t.Skip("set A_SPORTS_APP_DISK_SOAK=1 to encode 30 minutes of stereo twice")
 	}
 	ram, disk := newTestPlayer(t, Seconds), diskPlayer(t, Seconds)
@@ -206,57 +208,92 @@ func TestDiskFullRingSoak(t *testing.T) {
 	start := time.Now()
 
 	// Drift across page boundaries, including over an entire extra page.
-	target := slots*stride + 23*block
-	for pos, _, _ := ram.Stats(); pos < target; pos += block {
-		step := uint32(173+pos/block%1081) * uint32((1<<32)/Rate)
-		for i := range block {
-			phase += step
-			v := int16(phase>>16) / 2
-			pcm[2*i], pcm[2*i+1] = v, -v
+	for turn := int64(1); turn <= int64(turns); turn++ {
+		target := turn * (slots*stride + 23*block)
+		for pos, _, _ := ram.Stats(); pos < target; pos += block {
+			step := uint32(173+pos/block%1081) * uint32((1<<32)/Rate)
+			for i := range block {
+				phase += step
+				v := int16(phase>>16) / 2
+				pcm[2*i], pcm[2*i+1] = v, -v
+			}
+			if err := ram.Append(pcm[:]); err != nil {
+				t.Fatal(err)
+			}
+			if err := disk.Append(pcm[:]); err != nil {
+				t.Fatal(err)
+			}
 		}
-		if err := ram.Append(pcm[:]); err != nil {
+		size, err := disk.disk.file.Stat()
+		if err != nil {
 			t.Fatal(err)
 		}
-		if err := disk.Append(pcm[:]); err != nil {
-			t.Fatal(err)
+		if size.Size() != slots*int64(pageBytes) {
+			t.Fatal("cache size", size.Size())
 		}
+		disk.mu.Lock()
+		failed := disk.disk.failed
+		resident := 0
+		for _, p := range disk.packets.pages {
+			if p != nil {
+				resident++
+			}
+		}
+		disk.mu.Unlock()
+		if failed || resident > 1 || disk.HistoryFloor() != 0 {
+			t.Fatal("unexpected fallback", failed, resident)
+		}
+		var a, b [311]uint16
+		ram.waveform(a[:])
+		disk.waveform(b[:])
+		if a != b {
+			t.Fatal("waveform changed")
+		}
+		first := target - Seconds*Rate
+		if disk.first() != first {
+			t.Fatal("retained window", disk.first(), first)
+		}
+		compareStoredWindow(t, ram, disk, first, target)
+		// Cover the oldest available frame, a cold unaligned page boundary
+		// and the exact handoff to the uncompressed tail.
+		mid := (first + Seconds*Rate/2) / stride * stride
+		for _, pos := range []int64{first, mid - 117, target - recent - 503} {
+			compareDiskPlayback(t, ram, disk, pos, Rate)
+		}
+		t.Logf("audio_seconds=%.2f bytes=%d elapsed=%s", float64(target)/Rate, size.Size(), time.Since(start).Round(time.Millisecond))
 	}
-	size, err := disk.disk.file.Stat()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if size.Size() != slots*int64(pageBytes) {
-		t.Fatal("cache size", size.Size())
-	}
+}
+
+// Compare every retained packet, including decoder preroll, without
+// materializing a second copy of either ring or using the playback cache.
+func compareStoredWindow(t *testing.T, ram, disk *Player, first, end int64) {
+	t.Helper()
 	disk.mu.Lock()
-	failed := disk.disk.failed
-	resident := 0
-	for _, p := range disk.packets.pages {
-		if p != nil {
-			resident++
+	defer disk.mu.Unlock()
+	if ram.tail != disk.tail {
+		t.Fatal("live PCM differs")
+	}
+	var raw [pageBytes]byte
+	for i := max(int64(0), first/block-preroll); i < end/block; {
+		page := i / pageSize
+		data := disk.packets.pages[page%int64(len(disk.packets.pages))]
+		if data == nil {
+			if err := disk.readPage(page, raw[:]); err != nil {
+				t.Fatal("reading retained page", page, err)
+			}
+		}
+		for ; i < end/block && i/pageSize == page; i++ {
+			offset := i % pageSize
+			start := offset * int64(len(packet{}))
+			got := raw[start : start+int64(len(packet{}))]
+			if data != nil {
+				got = data[offset][:]
+			}
+			if !bytes.Equal(got, ram.packets.at(i)[:]) {
+				t.Fatal("packet differs", i)
+			}
 		}
 	}
-	disk.mu.Unlock()
-	if failed || resident > 1 || disk.HistoryFloor() != 0 {
-		t.Fatal("unexpected fallback", failed, resident)
-	}
-	var a, b [311]uint16
-	ram.waveform(a[:])
-	disk.waveform(b[:])
-	if a != b {
-		t.Fatal("waveform changed")
-	}
-	first := target - Seconds*Rate
-	if disk.first() != first {
-		t.Fatal("retained window", disk.first(), first)
-	}
-	// Cover the oldest available frame, a cold unaligned page boundary
-	// and the exact handoff to the uncompressed tail.
-	mid := (first + Seconds*Rate/2) / stride * stride
-	for _, pos := range []int64{first, mid - 117, target - recent - 503} {
-		compareDiskPlayback(t, ram, disk, pos, Rate)
-	}
-	t.Logf("audio_seconds=%.2f bytes=%d elapsed=%s", float64(target)/Rate, size.Size(), time.Since(start).Round(time.Millisecond))
 }
 
 // Compare only rendered frames. A cold callback can return silence while

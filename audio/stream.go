@@ -312,8 +312,9 @@ func (p *Player) attempt(ctx context.Context, receive receiver, timeout time.Dur
 	}
 }
 
-// Reuse the same cursor and history across outages. End repeated failures
-// with a user-visible Retry instead of polling a dead station indefinitely.
+// Like Yakker, reconnect established stations indefinitely, without adding
+// silence to history. Only a tune that never decodes enough audio to start
+// needs an explicit Retry after four failed connection attempts.
 func (p *Player) stream(ctx context.Context, addr string, initial time.Duration) {
 	h := playlistCursor{connected: func() { p.mu.Lock(); p.connected = true; p.mu.Unlock() }}
 	receive := func(ctx context.Context, sink sampleSink) error { return h.receive(ctx, addr, sink) }
@@ -333,9 +334,10 @@ func (p *Player) stream(ctx context.Context, addr string, initial time.Duration)
 			failures++
 		}
 		p.interrupted = true
-		p.failed = failures >= 4
+		p.failed = failures >= 4 && p.end < Rate/4
+		failed := p.failed
 		p.mu.Unlock()
-		if failures >= 4 {
+		if failed {
 			return
 		}
 		select {

@@ -82,7 +82,7 @@ func awaitSnapshot(t *testing.T, r *radio, match func(reply) bool) reply {
 	}
 }
 
-func TestLiveControlsAndDeviceLoss(t *testing.T) {
+func TestLiveControlsAndDeviceReopen(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if req.URL.Path == "/down" {
 			http.Error(w, "offline", 503)
@@ -135,13 +135,15 @@ func TestLiveControlsAndDeviceLoss(t *testing.T) {
 	if got := apply(request{Op: "live"}); got.Duration-got.Position > 130 {
 		t.Fatal("live edge")
 	}
-	if err := r.output.device.Stop(); err != nil {
-		t.Fatal(err)
+	apply(request{Op: "pause"})
+	before := r.snapshot(0, nil)
+	r.manager.refresh()
+	time.Sleep(100 * time.Millisecond)
+	if s := r.snapshot(0, nil); s.Position != before.Position || s.State != "paused" || s.Generation != before.Generation {
+		t.Fatal("device restart lost paused timeline", s.Position, s.State)
 	}
-	got := awaitSnapshot(t, r, func(s reply) bool { return s.State == "error" })
-	if got.Playing || got.Error == "" || r.history != nil {
-		t.Fatal("device failure not retired")
-	}
+	apply(request{Op: "play"})
+	awaitSnapshot(t, r, func(s reply) bool { return s.Playing && s.Generation == before.Generation })
 	if got := apply(request{Op: "stop"}); got.State != "idle" || got.Generation != 2 || got.Duration != 0 {
 		t.Fatal("stop")
 	}
@@ -149,10 +151,14 @@ func TestLiveControlsAndDeviceLoss(t *testing.T) {
 
 func TestReconnectPreservesPause(t *testing.T) {
 	var tries atomic.Int32
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		switch tries.Add(1) {
-		case 1, 3:
+		case 1, 7:
 			w.Write(fixture[:10000])
+		case 8:
+			cancel()
 		default:
 			http.Error(w, "down", 503)
 		}
@@ -160,10 +166,8 @@ func TestReconnectPreservesPause(t *testing.T) {
 	defer srv.Close()
 	p := newTestPlayer(t, 10)
 	p.paused = true
-	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
-	defer cancel()
 	p.stream(ctx, srv.URL, time.Millisecond)
-	if tries.Load() != 4 || !p.failed || !p.paused || p.cursor != 0 || p.end < Rate*17/10 {
+	if tries.Load() != 8 || p.failed || !p.paused || p.cursor != 0 || p.end < Rate*17/10 {
 		t.Fatal(tries.Load(), p.failed, p.cursor, p.end)
 	}
 }

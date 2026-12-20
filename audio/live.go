@@ -7,8 +7,10 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"sync/atomic"
+
 	"time"
+
+	"github.com/gen2brain/malgo"
 )
 
 type LiveFields struct {
@@ -42,15 +44,14 @@ func stationURL(id string) (string, error) {
 }
 
 type radio struct {
-	output       *player
-	station      string
-	generation   uint64
-	failure      string
-	history      *Player
-	cancel       context.CancelFunc
-	done         chan struct{}
-	active       atomic.Bool
-	lastCallback time.Time
+	output     *player
+	station    string
+	generation uint64
+	failure    string
+	history    *Player
+	cancel     context.CancelFunc
+	done       chan struct{}
+	manager    *outputManager
 }
 
 func newRadio(silent bool) (*radio, error) {
@@ -67,11 +68,13 @@ func (r *radio) close() {
 		return
 	}
 	r.cancel()
-	r.output.pause()
+	if r.manager != nil {
+		r.manager.close()
+		r.manager = nil
+	}
 	<-r.done
 	r.history.Close()
 	r.history = nil
-	r.active.Store(false)
 }
 
 func (r *radio) apply(c request) error {
@@ -148,36 +151,27 @@ func (r *radio) apply(c request) error {
 	return nil
 }
 
-// Adapt Yakker's callback watchdog. A stopped driver may still report itself
-// as started. Retire the generation and expose Retry without blocking the UI.
+// Device generations are independent of the station generation. Reopening an
+// output must preserve the stream, cursor, volume and any pause in progress.
 func (r *radio) tick() (bool, error) {
 	h := r.history
 	if h == nil {
 		return false, nil
 	}
 	h.mu.Lock()
-	ready := (h.end >= Rate/4 || h.failed && h.end > h.cursor) && !h.paused
-	failed := h.failed && h.cursor == h.end
+	ready := h.end >= Rate/4 && !h.paused
+	failed := h.failed
 	h.mu.Unlock()
-	switch {
-	case failed:
+	if failed {
 		r.failure = "Station unavailable. Try again."
-	case r.output.device != nil:
-		if r.active.Swap(false) {
-			r.lastCallback = time.Now()
-		}
-		if !r.output.device.IsStarted() || time.Since(r.lastCallback) > 3*time.Second {
-			r.failure = "Audio device stopped. Check output and retry."
-		}
-	case ready:
-		err := r.output.open(func(out, _ []byte, _ uint32) { r.active.Store(true); h.Render(out) })
-		if err != nil {
-			r.failure = "Could not open audio output. Check device and retry."
-		}
-		r.lastCallback = time.Now()
-	}
-	if r.failure != "" {
 		r.close()
+	} else if ready && r.manager == nil {
+		r.manager = superviseOutput(context.Background(), h.Render, func(cb malgo.DeviceCallbacks) (func(), error) {
+			if err := r.output.openCallbacks(cb); err != nil {
+				return nil, err
+			}
+			return r.output.pause, nil
+		}, time.Second)
 	}
 	return true, nil
 }
@@ -203,10 +197,13 @@ func (r *radio) snapshot(id uint64, err error) reply {
 	defer h.mu.Unlock()
 	s.Position = int((h.cursor - h.first()) * 1000 / Rate)
 	s.Duration = int((h.end - h.first()) * 1000 / Rate)
-	s.Playing = r.output.device != nil && !h.paused && h.cursor < h.end
+	s.Playing = r.manager != nil && r.manager.ready.Load() && !h.paused && h.cursor < h.end
 	switch {
 	case h.paused:
 		s.State = "paused"
+	case r.manager != nil && r.manager.recovering.Load():
+		s.State = "recovering"
+		s.Playing = false
 	case h.interrupted:
 		s.State = "interrupted"
 	case s.Playing:

@@ -97,12 +97,12 @@ fresh receiver. Discard older snapshots while a retune is pending.
 - `playing` means the device has audio to consume. Muting sets volume to
   zero. `paused` holds the cursor while the station continues to buffer.
 - `interrupted` indicates a connection gap. Buffered audio can continue
-  playing. A paused cursor stays paused across a reconnect. After four
-  consecutive attempts with less than five seconds of audio each, the
-  helper lets buffered audio finish and reports `error`. A stopped or
-  stalled output device also produces `error`. These snapshots carry
-  a user-facing message in `error` and keep the pipe open. The `ok` field
-  reports protocol command success independently of station availability.
+  playing. Established stations keep reconnecting with Yakker’s backoff,
+  preserving a paused cursor. A new tune that cannot start after four
+  attempts reports `error` with a message and keeps the pipe open for Retry.
+- `recovering` indicates that the device supervisor is reopening a stopped
+  or stalled output. The station, rewind history and volume survive driver
+  changes. The `ok` field reports command success independently of playback.
 
 Duration covers at most 30 minutes of stereo 48 kHz audio. Position and
 seek targets are relative to the oldest retained frame. Pause can only
@@ -138,11 +138,15 @@ The tests need no internet access once Go modules are available.
 
 For an accelerated test of the full 30-minute ring, use the same standalone
 cgo settings above and run the following command. It encodes a generated
-stereo signal twice, wraps the physical file and compares playback with
-the in-memory copy at the oldest frame, a page boundary and the PCM tail.
+stereo signal twice, wraps the physical file and compares every retained
+packet, the PCM tail, waveform and selected playback samples with the
+independent in-memory copy. Set `A_SPORTS_APP_DISK_SOAK=12` for Yakker’s
+six-hour equivalent. The second command measures allocations for waveform
+aggregation and the live render callback.
 
 ```sh
 A_SPORTS_APP_DISK_SOAK=1 go test -mod=readonly -count=1 -v -run TestDiskFullRingSoak .
+go test -mod=readonly -run '^$' -bench 'Benchmark(FullWaveform|RenderLive)' -benchmem .
 ```
 
 The short synthetic tone fixtures can be regenerated with FFmpeg.

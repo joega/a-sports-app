@@ -110,6 +110,8 @@ GlassCard {
                 return "Retry";
             if (player.sample)
                 return "Stop";
+            if (player.radio && player.source.state === "recovering")
+                return player.strip ? "Audio…" : "Reopening…";
             if (player.radio && player.source.state === "interrupted")
                 return player.strip ? "Offline" : "Interrupted";
             if (player.radio && !app.session.playing && player.source.state !== "paused")
