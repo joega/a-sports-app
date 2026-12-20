@@ -219,6 +219,19 @@ jobs, checks all Ogg pages and reopens the recording through the end.
 Linux additionally samples resident memory and CPU. CTest runs a short
 version and a separate forced-exit and restart check when Python is present.
 
+On Linux, CTest also runs the installed recorder binary with temporary
+replacements for `systemctl`, `systemd-inhibit` and `notify-send`. For the
+longer check, schedule the loopback station at a real minute boundary and
+close the client before it starts. Run from the repository root.
+
+```sh
+python3 -B tests/login_recorder.py build/a-sports-audio audio/ballpark.mp3 --after-quit
+```
+
+The test waits for a connection and a private start notice before launching
+another client. It checks sleep lock release, the outcome notice and the
+saved recording after returning to local ownership. No desktop service or
+real station is needed.
 
 The Go suite uses loopback HTTP servers and silent output. It exercises
 direct MP3, ADTS AAC, HLS master and media playlists with packed audio and

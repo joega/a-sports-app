@@ -180,6 +180,10 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 
 **Try it on Linux** · Open **Library → Recorder**. Back up now and inspect a preview before trying a restore. To record with the app closed, check for matching Yakker schedules, choose [Start recorder at login](docs/phase7/login-confirm.png) and confirm while idle. Schedule a short show, quit the app, stay signed in and awake, then reopen it and check the capture. Switch to local recording before switching profiles.
 
+**Implementation** · `9342676` added Keep if busy. `700165c` adapted the Yakker recording engine. `68bdc5f` and `4dacc93` connected the login recorder and protected ownership across failures. `17c75ec` added the Qt controls and restore workflow.
+
+**Verification** · All 18 Linux test groups passed on Qt 6.12.1 and all nine passed with audio, desktop D-Bus and LayerShellQt disabled. The full Go race suite and vet passed. The four original demo captures matched pixel for pixel. The expanded login test passed three consecutive runs. In the [longer check](tests/login_recorder.py) with `--after-quit`, the client quit before a real minute boundary. The recorder connected once with no client running, acquired the simulated sleep lock and issued a generic start notice. Reopening, stopping and returning to local mode released the lock, produced one private outcome and left playable audio. The test replaced the desktop tools. A real Linux login, notification delivery, physical sleep protection and native Windows and macOS runs remain field checks.
+
 ### 7C · Restore score browsing and game details
 
 - [ ] Restore the calendar agenda, combined favorites schedule, 35-day paging, range coverage, persistent schedule cache and return to the same row. The current [team schedule](ui/TeamSchedule.qml) offers one team over a fixed range. Reuse Sportray’s CalendarService, calendar cache policies and team schedule policy.

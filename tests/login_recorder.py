@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -82,6 +83,16 @@ def mock_systemd(root, library):
     shim = root / "systemctl"
     shim.write_text(f"#!{sys.executable}\n" + SHIM)
     shim.chmod(0o700)
+    for name, script in {
+        "notify-send": 'printf "%s\\n" "$*" >> "$HOME/notices"\n',
+        "systemd-inhibit": 'touch_lock="$HOME/sleep-lock"\n'
+                           'echo "$*" > "$touch_lock"\n'
+                           '/usr/bin/cat\n'
+                           'echo released >> "$touch_lock"\n',
+    }.items():
+        tool = root / name
+        tool.write_text("#!/bin/sh\n" + script)
+        tool.chmod(0o700)
     # This script runs as its own test process. Never fall through to host
     # tools, the desktop session bus or real user configuration.
     os.environ.update(PATH=str(root), HOME=str(root), XDG_RUNTIME_DIR=str(root),
@@ -99,7 +110,17 @@ def mock_systemd(root, library):
                 units.service.wait(timeout=5)
 
 
-def exercise(executable, library, units, url, connections):
+def wait_for(predicate, timeout=6):
+    deadline = time.monotonic() + timeout
+    while not predicate():
+        if time.monotonic() >= deadline:
+            raise AssertionError("Recorder did not reach expected state")
+        time.sleep(0.1)
+
+
+def exercise(executable, library, units, url, connections, after_quit):
+    notices = library.parent / "notices"
+    lock = library.parent / "sleep-lock"
     with helper(executable, library) as first:
         assert first.library["available"] and not first.library.get("loginEnabled")
         assert units.unit is None
@@ -124,21 +145,38 @@ def exercise(executable, library, units, url, connections):
         first.dvr("enableLogin")
         assert first.library["loginEnabled"] and first.library["available"]
         first.dvr("metadataBackup")
+        first.dvr("recorderOptions", options=dict(
+            sleepProtection=True, notifyStarts=True, notifyOutcomes=True))
+        assert first.library["sleepProtection"] == "standby"
         now = dt.datetime.now(dt.timezone.utc)
+        if after_quit:
+            now = (now + dt.timedelta(seconds=6, minutes=1)).replace(second=0, microsecond=0)
         end = now + dt.timedelta(minutes=4)
         first.dvr("schedule", schedule=dict(
             kind="once", date=now.strftime("%Y-%m-%d"), timezone="UTC", enabled=True,
             startTime=now.strftime("%H:%M"), endTime=end.strftime("%H:%M"),
             stationId="custom-login", stationName="Loopback", streamUrl=url,
             label="Login test"))
-        first.wait(recording_ready)
-        original, = first.library["recordings"]
+        if not after_quit:
+            first.wait(recording_ready)
+            original, = first.library["recordings"]
 
     assert units.service.poll() is None
+    if after_quit:
+        assert not connections and not lock.exists() and not notices.exists()
+        assert dt.datetime.now(dt.timezone.utc) < now
+        wait_for(lambda: connections, 75)
+    wait_for(lambda: notices.exists() and "Recording started" in notices.read_text())
+    wait_for(lambda: lock.exists() and "--what=sleep" in lock.read_text())
+    assert "released" not in lock.read_text()
     with helper(executable, library) as second:
         assert second.library["loginEnabled"] and second.library["activeCount"] == 1
+        if not recording_ready({"library": second.library}):
+            second.wait(recording_ready)
+        assert second.library["sleepProtection"] == "active"
         active, = second.library["recordings"]
-        assert active["id"] == original["id"]
+        if not after_quit:
+            assert active["id"] == original["id"]
         try:
             second.dvr("disableLogin")
         except AssertionError as error:
@@ -150,6 +188,11 @@ def exercise(executable, library, units, url, connections):
         assert units.starts == 2
         second.dvr("stopRecord", id=active["id"])
         second.wait(lambda reply: reply.get("library", {}).get("activeCount") == 0)
+        wait_for(lambda: "released" in lock.read_text())
+        wait_for(lambda: len(notices.read_text().splitlines()) >= 2)
+        messages = notices.read_text()
+        assert len(messages.splitlines()) == 2 and "Partial recording saved" in messages, messages
+        assert all(private not in messages for private in ("Loopback", "Login test", url)), messages
         assert connections == ["/radio.mp3"], connections
 
     # Fail between sessions. The marker must prevent a silent local takeover.
@@ -167,7 +210,8 @@ def exercise(executable, library, units, url, connections):
     with helper(executable, library) as local:
         assert local.library["available"] and not local.library.get("loginEnabled")
         row, = local.library["recordings"]
-        assert row["id"] == original["id"] and row["playable"], row
+        assert row["id"] == active["id"] and row["playable"], row
+        assert notices.read_text() == messages
         assert connections == ["/radio.mp3"], connections
 
 
@@ -175,10 +219,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("helper", type=Path)
     parser.add_argument("mp3", type=Path)
+    parser.add_argument("--after-quit", action="store_true",
+                        help="Wait for a real minute boundary with no client running")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp, stream(args.mp3.read_bytes()) as fixture:
         root = Path(tmp).resolve()
         library = root / "DVR 100% $test"
         with mock_systemd(root, library) as units:
-            exercise(args.helper.resolve(), library, units, *fixture)
+            exercise(args.helper.resolve(), library, units, *fixture, args.after_quit)
     print("Verified opt-in, one capture across clients, retry after failure and idle disable.")
