@@ -149,6 +149,13 @@ QVariantMap RadioImport::convert(const QByteArray &data, bool widget, QStringLis
         auto row = root["Listening"].toObject();
         row.insert("Buffer", root["Buffer"]);
         listening(row, false, settings, warnings);
+        if (root.contains("Minutes")) {
+            const int minutes = root["Minutes"].toInt();
+            if (minutes >= 1 && minutes <= 720)
+                settings["recordMinutes"] = minutes;
+            else
+                warnings << "Ignored an invalid default recording duration.";
+        }
         if (root["CloseToTray"].isBool())
             settings["background"] = root["CloseToTray"].toBool();
         if (root["Background"] == "always" || root["Background"] == "")

@@ -38,6 +38,9 @@ bool valid(const QJsonObject &data) {
                    || key == "reminders" || key == "quietHours" || key == "tickerPaused") {
             if (!v.isBool())
                 return false;
+        } else if (key == "recordMinutes") {
+            if (v.toInt() < 1 || v.toInt() > 720)
+                return false;
         } else if (key == "rewindMinutes" || key == "reminderMinutes") {
             const auto minutes = v.toInt(-1);
             if (minutes != 0 && minutes != 5 && minutes != 15 && minutes != 30

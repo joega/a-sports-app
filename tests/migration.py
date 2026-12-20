@@ -56,7 +56,7 @@ def profiles(root):
         transitionDedupe={"fingerprint": "old-alert"}))
     station = "user-" + "a" * 32
     write(legacy / "yakker-desktop/desktop.json", dict(
-        Listening=dict(Volume=33, Station="wbz-fm"), Buffer=5,
+        Listening=dict(Volume=33, Station="wbz-fm"), Buffer=5, Minutes=93,
         Favorites={"wbz-fm": True, "weei-fm": True},
         Custom=[dict(ID=station, Name="Desktop", StreamURL="https://private.invalid/desktop")]))
     write(legacy / "yakker-widget/shell.json", dict(bar={"right": [
@@ -101,6 +101,7 @@ def verify_files(target, station, original, originals):
     flags = dict(startAlerts=True, scoreAlerts=False, finalAlerts=True, closeAlerts=False, reminders=True)
     assert settings["teamAlerts"] == {"mlb:3": flags, "nhl:4": flags}
     assert set(settings["watchedGames"]) == {"nhl:123"}
+    assert settings["recordMinutes"] == 93
     assert settings["volume"] == 0.81 and settings["rewindMinutes"] == 15
     assert settings["stationId"] == station and "private.invalid" not in json.dumps(settings)
     for key, preferred, rest in [

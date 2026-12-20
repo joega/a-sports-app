@@ -15,7 +15,7 @@ void RadioImportTests::desktop() {
     const auto data = R"({
         "Listening":{"Station":"custom-a","Volume":37,"Muted":false,"Theme":2},
         "Favorites":{"custom-a":true,"weei-fm":true,"wbz-fm":true,"wscr":false,"custom-b":true},
-        "Buffer":-1,"Background":"always","AnnounceStarts":true,
+        "Buffer":-1,"Minutes":85,"Background":"always","AnnounceStarts":true,
         "Custom":[{"ID":"custom-b","Name":"B","StreamURL":"https://example.org/b"},
                   {"ID":"custom-a","Name":"A","StreamURL":"https://example.org/a?secret=123"}],
         "Details":{"custom-a":{"City":"Boston","Country":"US","Website":"https://example.org"}}
@@ -33,6 +33,15 @@ void RadioImportTests::desktop() {
     QCOMPARE(settings["volume"].toDouble(), .37);
     QCOMPARE(settings["rewindMinutes"].toInt(), 0);
     QCOMPARE(settings["background"], true);
+    QCOMPARE(settings["recordMinutes"].toInt(), 85);
+    for (int minutes : {1, 720})
+        QVERIFY(Profile::validSettings({{"recordMinutes", minutes}}));
+    for (double minutes : {0., 2.5, 721.})
+        QVERIFY(!Profile::validSettings({{"recordMinutes", minutes}}));
+    QStringList invalidWarnings;
+    const auto invalid = RadioImport::convert(R"({"Buffer":5,"Minutes":721})", false, invalidWarnings, error);
+    QVERIFY(!invalid["settings"].toMap().contains("recordMinutes"));
+    QVERIFY(!invalidWarnings.isEmpty());
     const auto busy = RadioImport::convert(QByteArray(data).replace("always", "busy"), false, warnings, error);
     QCOMPARE(busy["settings"].toMap()["background"].toString(), "busy");
     QVERIFY(Profile::validSettings(busy["settings"].toMap()));

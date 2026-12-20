@@ -175,6 +175,7 @@ QString settingDetail(const QString &key, const QVariant &value) {
                                               {"motion", "Motion"},
                                               {"spoilerMode", "Spoiler protection"},
                                               {"rewindMinutes", "Rewind minutes"},
+                                              {"recordMinutes", "Default recording minutes"},
                                               {"reminderMinutes", "Reminder minutes"},
                                               {"volume", "Volume"},
                                               {"stationId", "Selected station"},
@@ -312,7 +313,7 @@ struct Plan {
                 const auto key = it.key();
                 const auto value = it.value();
                 const bool station =
-                    QStringList{"stationId", "favoriteStations", "rewindMinutes", "volume"}.contains(key);
+                    QStringList{"stationId", "favoriteStations", "rewindMinutes", "recordMinutes", "volume"}.contains(key);
                 if (station != radio && key != "background")
                     continue;
                 if (key == "background" && radio && id == "current" && settings.contains(key))
