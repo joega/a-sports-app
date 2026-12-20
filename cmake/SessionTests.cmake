@@ -1,6 +1,21 @@
-target_sources(sports_core PRIVATE src/profile.cpp src/profile.h)
+target_sources(sports_core PRIVATE src/profile.cpp src/profile.h src/audio.cpp src/audio.h)
 if(BUILD_TESTING)
     add_executable(profile_tests tests/profile.cpp)
     target_link_libraries(profile_tests PRIVATE sports_core Qt6::Test)
     add_test(NAME profile COMMAND profile_tests)
+
+    add_executable(audio_tests tests/audio.cpp)
+    target_link_libraries(audio_tests PRIVATE sports_core Qt6::Test)
+    add_test(NAME audio_protocol COMMAND audio_tests)
+    if(SPORTS_BUILD_AUDIO)
+        add_executable(sample_tests tests/sample.cpp)
+        target_link_libraries(sample_tests PRIVATE sports_core Qt6::Test)
+        add_dependencies(sample_tests sports_audio)
+        add_test(NAME sample_ui COMMAND sample_tests)
+        set_tests_properties(sample_ui PROPERTIES TIMEOUT 45
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;SPORTS_TEST_HELPER=${SPORTS_AUDIO_HELPER}")
+        add_test(NAME audio_smoke COMMAND a-sports-app --mode sample --null-output --audio-smoke-test)
+        set_tests_properties(audio_smoke PROPERTIES TIMEOUT 30
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+    endif()
 endif()

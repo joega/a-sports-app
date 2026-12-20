@@ -20,7 +20,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
             }
             LabelText {
-                text: app.session.game.score ? "LIVE" : "UPCOMING"
+                text: app.sampleMode ? "DEMO" : app.session.game.score ? "LIVE" : "UPCOMING"
                 bold: true
                 color: app.mint
                 shadow: true
@@ -89,6 +89,7 @@ Item {
                 onClicked: app.session.toggleScore()
             }
             ActionKey {
+                visible: !app.sampleMode
                 dot: true
                 framed: true
                 text: app.session.player.recordStart < 0 ? "Record" : "Stop  " + app.clock(app.session.player.elapsed - app.session.player.recordStart)
@@ -113,7 +114,7 @@ Item {
             height: parent.height * 0.37
             px: 31
             bold: true
-            text: "Favorite stations"
+            text: app.sampleMode ? "Favorite stations   ·   Preview only" : "Favorite stations"
         }
         Rectangle {
             x: 28
@@ -135,7 +136,7 @@ Item {
                     property var info: app.session.catalog.stations[modelData]
                     width: parent.width / 4
                     height: parent.height
-                    hint: "Tune to " + info.name
+                    hint: (app.sampleMode ? "Select " : "Tune to ") + info.name
                     onClicked: app.session.tune(modelData)
                     Rectangle {
                         visible: index > 0
@@ -154,7 +155,7 @@ Item {
                     }
                     Column {
                         x: art.x + art.width + 14
-                        width: parent.width - x - (modelData === app.session.stationId ? 38 : 6)
+                        width: parent.width - x - (!app.sampleMode && modelData === app.session.stationId ? 38 : 6)
                         spacing: 6
                         anchors.verticalCenter: parent.verticalCenter
                         LabelText {
@@ -172,7 +173,7 @@ Item {
                         }
                     }
                     Glyph {
-                        visible: modelData === app.session.stationId && app.session.playing
+                        visible: !app.sampleMode && modelData === app.session.stationId && app.session.playing
                         name: "bars"
                         ink: app.mint
                         width: 24

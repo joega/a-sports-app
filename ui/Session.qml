@@ -8,6 +8,11 @@ QtObject {
     required property string initialView
     required property QtObject catalog
     required property QtObject player
+    required property bool sampleMode
+    required property var profile
+    signal message(string text)
+    property bool highContrast: false
+    property bool motion: true
 
     property string gameId: initialView === "hockey" ? catalog.hockey : catalog.baseball
     property string stationId: catalog.startingStation(initialView)
@@ -24,27 +29,112 @@ QtObject {
     readonly property bool playing: player.playing
     readonly property real volume: player.volume
     property real lastVolume: 0.68
-    readonly property int delay: player.delay
+    readonly property int delay: sampleMode ? 0 : player.delay
+    readonly property bool ready: player.ready
+    property real preferredVolume: 0.68
+    property bool loaded: false
+
+    Component.onCompleted: {
+        if (profile) {
+            const prefs = profile.settings;
+            if (initialView !== "hockey" && [catalog.baseball, catalog.hockey].includes(prefs.gameId))
+                gameId = prefs.gameId;
+            if (catalog.stationIds.includes(prefs.stationId))
+                stationId = prefs.stationId;
+            if (prefs.favoriteStations !== undefined)
+                favorites = Array.from(prefs.favoriteStations);
+            highContrast = prefs.highContrast ?? false;
+            motion = prefs.motion ?? true;
+            preferredVolume = prefs.volume ?? 0.68;
+        }
+        loaded = true;
+        if (sampleMode && ready)
+            player.setVolume(preferredVolume);
+    }
+    onReadyChanged: {
+        if (loaded && sampleMode && ready)
+            player.setVolume(preferredVolume);
+    }
+
+    // Save only the changed field so IDs absent from this small catalog
+    // survive a round trip. Volume drags commit once after input settles.
+    function save(changes) {
+        if (profile && !profile.save(changes))
+            message(profile.error);
+    }
+    readonly property Timer volumeSave: Timer {
+        interval: 300
+        onTriggered: session.save({
+            volume: session.preferredVolume
+        })
+    }
+    function flushVolume() {
+        if (volumeSave.running) {
+            volumeSave.stop();
+            save({
+                volume: preferredVolume
+            });
+        }
+    }
+    function setVolume(value) {
+        if (!ready || value === preferredVolume)
+            return;
+        preferredVolume = value;
+        player.setVolume(value);
+        if (profile)
+            volumeSave.restart();
+    }
+    function toggleContrast() {
+        highContrast = !highContrast;
+        save({
+            highContrast: highContrast
+        });
+    }
+    function toggleMotion() {
+        motion = !motion;
+        save({
+            motion: motion
+        });
+    }
+    function feature(id) {
+        if (id !== gameId) {
+            gameId = id;
+            save({
+                gameId: id
+            });
+        }
+    }
 
     function toggleScore() {
         hiddenGames = hiddenScore ? hiddenGames.filter(id => id !== gameId) : hiddenGames.concat([gameId]);
     }
     function toggleFavorite(id) {
         favorites = favorites.includes(id) ? favorites.filter(v => v !== id) : favorites.concat([id]);
+        save({
+            favoriteStations: favorites
+        });
     }
     function toggleMute() {
         if (volume > 0) {
             lastVolume = volume;
-            player.setVolume(0);
+            setVolume(0);
         } else {
-            player.setVolume(lastVolume);
+            setVolume(lastVolume);
         }
     }
     function tune(id) {
         if (!catalog.stationIds.includes(id))
             return;
-        stationId = id;
-        player.goLive();
+        if (stationId !== id) {
+            stationId = id;
+            save({
+                stationId: id
+            });
+        }
+        if (sampleMode)
+            message(station.name + " selected for preview. Audio stays on the local sample.");
+        else
+            player.goLive();
     }
     function stepStation(step) {
         const choices = catalog.stationIds;

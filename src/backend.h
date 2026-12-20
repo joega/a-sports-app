@@ -23,4 +23,4 @@ class Frost : public QQuickPaintedItem {
     qreal radius = 20;
 };
 
-void loadPrototype(QQmlApplicationEngine &engine, QString view);
+void loadPrototype(QQmlApplicationEngine &engine, QString view, QVariantMap properties = {});

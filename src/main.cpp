@@ -1,10 +1,70 @@
+#include "audio.h"
 #include "backend.h"
+#include "profile.h"
 #include <QCommandLineParser>
+#include <QFontInfo>
+#include <QFontMetrics>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QImageReader>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QStandardPaths>
 #include <QTimer>
+#include <cstdio>
+#include <memory>
+
+namespace {
+int report(const QString &message, int code = 1) {
+    std::fprintf(stderr, "%s\n", qPrintable(message));
+    return code;
+}
+
+// Exercise the actual packaged helper and its device callback. A successful
+// handshake alone does not prove the audio clock or controls work.
+void exerciseAudio(Audio &audio) {
+    enum Step { Waiting, Running, Pausing, Stopping };
+    auto *timer = new QTimer(&audio);
+    QObject::connect(timer, &QTimer::timeout, &audio, [&audio, step = Waiting]() mutable {
+        if (!audio.error().isEmpty()) {
+            QCoreApplication::exit(report(audio.error()));
+            return;
+        }
+        switch (step) {
+        case Waiting:
+            if (audio.ready() && !audio.peaks().isEmpty() && audio.durationMs() > 0) {
+                step = Running;
+                // Exercise a native device without broadcasting a surprise test tone.
+                if (!audio.nullOutput())
+                    audio.setVolume(0);
+                audio.play();
+            }
+            break;
+        case Running:
+            if (audio.playing() && audio.positionMs() >= 200) {
+                step = Pausing;
+                audio.pause();
+            }
+            break;
+        case Pausing:
+            if (!audio.playing() && audio.positionMs() > 0) {
+                step = Stopping;
+                audio.stop();
+            }
+            break;
+        case Stopping:
+            if (!audio.playing() && audio.positionMs() == 0) {
+                std::fprintf(stdout, "Sample decoded, played, paused and stopped (%s).\n",
+                             audio.nullOutput() ? "null output" : "muted native device");
+                QCoreApplication::exit(0);
+            }
+        }
+    });
+    timer->start(25);
+    QTimer::singleShot(15000, &audio,
+                       [] { QCoreApplication::exit(report("Audio smoke test timed out.")); });
+}
+} // namespace
 
 int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
@@ -15,22 +75,85 @@ int main(int argc, char **argv) {
     QQuickStyle::setStyle("Basic");
     QCommandLineParser options;
     options.addHelpOption();
-    options.addOption({"view", "following, hockey, radio, compact, scores, standings or library", "name",
-                       "following"});
+    options.addOption({"mode", "demo (offline simulation) or sample (local MP3)", "mode", "demo"});
+    options.addOption(
+        {"view", "following, hockey, radio, compact, scores, standings or library", "name"});
     options.addOption({"capture", "Save an image of the rendered window and exit", "file"});
     options.addOption({"size", "Initial size, e.g. 1120x896", "WxH"});
+    options.addOption({"null-output", "Use a silent test device in sample mode"});
+    options.addOption({"audio-smoke-test", "Play briefly, pause and stop in sample mode, then exit"});
     options.process(app);
+
+    const bool sample = options.value("mode") == "sample";
+    const bool smoke = options.isSet("audio-smoke-test");
+    const bool capture = options.isSet("capture");
+    if (!sample && options.value("mode") != "demo")
+        return report("Unknown mode. Choose demo or sample.", 2);
+    if ((!sample && (smoke || options.isSet("null-output"))) || (smoke && capture))
+        return report("Audio options require --mode sample. Run capture and smoke checks separately.",
+                      2);
+    const auto view = options.isSet("view") ? options.value("view") : sample ? "radio" : "following";
+    if (!QStringList{"following", "hockey", "radio", "compact", "scores", "standings", "library"}
+             .contains(view))
+        return report("Unknown view.", 2);
+
+    std::unique_ptr<Profile> profile;
+    std::unique_ptr<Audio> audio;
+    QVariantMap properties;
+    if (sample) {
+        // Captures and diagnostic runs have no access to personal preferences.
+        if (!smoke && !capture) {
+            profile = std::make_unique<Profile>(
+                QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation));
+            if (!profile->isOpen())
+                return report(profile->error());
+            properties.insert("profile", QVariant::fromValue(profile.get()));
+        }
+        QStringList arguments;
+        if (options.isSet("null-output"))
+            arguments << "--null-output";
+        audio = std::make_unique<Audio>(Audio::bundledPath(), arguments);
+        properties.insert("audioService", QVariant::fromValue(audio.get()));
+    }
+
+    bool qmlFailed = false;
     QQmlApplicationEngine engine;
-    loadPrototype(engine, options.value("view"));
+    if (capture || smoke)
+        QObject::connect(&engine, &QQmlEngine::warnings, &engine, [&qmlFailed] { qmlFailed = true; });
+    loadPrototype(engine, view, properties);
     if (engine.rootObjects().isEmpty())
         return 1;
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
     const auto dimensions = options.value("size").split('x');
-    if (dimensions.size() == 2)
+    if (options.isSet("size")) {
+        if (dimensions.size() != 2 || dimensions[0].toInt() < 1 || dimensions[1].toInt() < 1)
+            return report("Size must be positive WIDTHxHEIGHT.", 2);
         window->resize(dimensions[0].toInt(), dimensions[1].toInt());
-    if (options.isSet("capture")) {
-        QTimer::singleShot(
-            650, &app, [&] { app.exit(window->grabWindow().save(options.value("capture")) ? 0 : 2); });
     }
-    return app.exec();
+    if (smoke) {
+        const QFont face(window->property("typeface").toString());
+        const QFontMetrics metrics(face);
+        if (!window->property("sampleMode").toBool() || QFontInfo(face).family().isEmpty() ||
+            !metrics.inFont('A') || !metrics.inFont(QChar(0x2013)) ||
+            !QImageReader(":/assets/stations/wscr.webp").canRead() ||
+            !QImageReader(":/assets/teams/bos.svg").canRead())
+            return report("Check sample mode, font fallback and WebP/SVG deployment.");
+        exerciseAudio(*audio);
+    }
+    if (audio)
+        audio->retry();
+    if (capture) {
+        auto captureWindow = [&] {
+            QTimer::singleShot(650, &app, [&] {
+                app.exit(window->grabWindow().save(options.value("capture")) ? 0 : 2);
+            });
+        };
+        if (!audio || audio->ready() || !audio->error().isEmpty())
+            captureWindow();
+        else
+            QObject::connect(audio.get(), &Audio::readyChanged, &app, captureWindow,
+                             Qt::SingleShotConnection);
+    }
+    const int result = app.exec();
+    return qmlFailed ? report("QML warnings during diagnostic run.", 3) : result;
 }

@@ -1,0 +1,186 @@
+#include "audio.h"
+#include <QCoreApplication>
+#include <QDir>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <algorithm>
+#include <cmath>
+
+namespace {
+constexpr int maxFrame = 64 * 1024;
+constexpr int maxCommands = 32;
+bool normalized(QJsonValue n) { return n.isDouble() && n.toDouble() >= 0 && n.toDouble() <= 1; }
+} // namespace
+
+QString Audio::bundledPath() {
+    QString name = "a-sports-audio";
+#ifdef Q_OS_WIN
+    name += ".exe";
+#endif
+    return QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(name);
+}
+
+Audio::Audio(QString program, QStringList arguments, int timeoutMs) {
+    child.setProgram(program);
+    child.setArguments(arguments);
+    child.setStandardErrorFile(QProcess::nullDevice());
+    watchdog.setInterval(timeoutMs);
+    watchdog.setSingleShot(true);
+    connect(&watchdog, &QTimer::timeout, this, [this] { fail(tr("Audio helper timed out.")); });
+    connect(&child, &QProcess::started, this, [this] {
+        queue.enqueue({{"op", "hello"}});
+        dispatch();
+    });
+    connect(&child, &QProcess::readyReadStandardOutput, this, &Audio::readFrames);
+    connect(&child, &QProcess::errorOccurred, this, [this](QProcess::ProcessError code) {
+        fail(code == QProcess::FailedToStart ? tr("Cannot start the bundled audio helper.")
+                                             : tr("Audio helper interrupted."));
+    });
+    connect(&child, &QProcess::finished, this, [this] { fail(tr("Audio helper exited.")); });
+}
+
+Audio::~Audio() {
+    child.disconnect(this);
+    shutdown();
+}
+
+void Audio::shutdown() {
+    watchdog.stop();
+    if (child.state() != QProcess::NotRunning) {
+        // EOF also closes the Go audio device when Qt exits mid-command.
+        child.closeWriteChannel();
+        if (!child.waitForFinished(450)) {
+            child.kill();
+            child.waitForFinished(1000);
+        }
+    }
+}
+
+void Audio::retry() {
+    if (connected || (failure.isEmpty() && child.state() != QProcess::NotRunning))
+        return;
+    shutdown();
+    if (child.state() != QProcess::NotRunning)
+        return;
+    buffer.clear();
+    queue.clear();
+    pending = 0;
+    failure.clear();
+    emit errorChanged();
+    watchdog.start();
+    child.start();
+}
+
+void Audio::fail(const QString &message) {
+    if (!failure.isEmpty())
+        return;
+    failure = message;
+    watchdog.stop();
+    if (child.state() != QProcess::NotRunning)
+        child.kill();
+    connected = active = false;
+    position = duration = 0;
+    waveform.clear();
+    emit readyChanged();
+    emit errorChanged();
+    emit stateChanged();
+    emit peaksChanged();
+}
+
+void Audio::seek(int absoluteMs) {
+    enqueue({{"op", "seek"}, {"positionMs", qBound(0, absoluteMs, duration)}});
+}
+
+void Audio::setVolume(double value) {
+    if (std::isfinite(value))
+        enqueue({{"op", "volume"}, {"volume", qBound(0.0, value, 1.0)}});
+}
+
+void Audio::enqueue(QJsonObject command) {
+    if (!connected)
+        return;
+    // A drag can generate hundreds of changes while a device is opening.
+    // Keep only the latest adjacent seek or volume request, preserving order.
+    const auto op = command["op"].toString();
+    if (!queue.isEmpty() && (op == "volume" || op == "seek") && queue.last()["op"] == op)
+        queue.last() = command;
+    else if (queue.size() < maxCommands)
+        queue.enqueue(command);
+    else
+        return fail(tr("Too many pending audio commands."));
+    dispatch();
+}
+
+void Audio::dispatch() {
+    if (pending || queue.isEmpty() || !failure.isEmpty())
+        return;
+    auto request = queue.dequeue();
+    pending = ++nextId;
+    request.insert("v", 1);
+    request.insert("id", pending);
+    const auto bytes = QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n';
+    if (child.write(bytes) != bytes.size())
+        return fail(tr("Cannot send an audio command."));
+    watchdog.start();
+}
+
+void Audio::readFrames() {
+    while (failure.isEmpty() && child.bytesAvailable() > 0) {
+        const auto piece = child.readLine(maxFrame + 1 - buffer.size());
+        if (piece.isEmpty())
+            return;
+        buffer.append(piece);
+        if (buffer.endsWith('\n')) {
+            const auto message = QJsonDocument::fromJson(buffer).object();
+            buffer.clear();
+            accept(message);
+        } else if (buffer.size() >= maxFrame) {
+            fail(tr("Oversized audio message."));
+        }
+    }
+}
+
+void Audio::accept(const QJsonObject &frame) {
+    const int id = frame["id"].toInt(-1);
+    if (frame["v"].toInt() != 1 || !frame["ok"].isBool() || id < 0 ||
+        (id == 0 ? !connected : id != pending))
+        return fail(tr("Invalid or incompatible audio reply."));
+    if (!frame["ok"].toBool())
+        return fail(tr("Audio unavailable. Check your output device."));
+    const auto samples = frame["peaks"].toArray();
+    const int end = frame["durationMs"].toInt(-1);
+    const int cursor = frame["positionMs"].toInt(-1);
+    if (!frame["playing"].isBool() || !normalized(frame["volume"]) || end <= 0 || cursor < 0 ||
+        cursor > end || samples.isEmpty() || samples.size() > 256 ||
+        !std::all_of(samples.constBegin(), samples.constEnd(), normalized))
+        return fail(tr("Invalid audio state."));
+
+    if (id > 0)
+        pending = 0;
+    active = frame["playing"].toBool();
+    position = cursor;
+    duration = end;
+    const auto newVolume = frame["volume"].toDouble();
+    const auto newPeaks = samples.toVariantList();
+    const bool first = !connected;
+    connected = true;
+    if (level != newVolume) {
+        level = newVolume;
+        emit volumeChanged();
+    }
+    if (waveform != newPeaks) {
+        waveform = newPeaks;
+        emit peaksChanged();
+    }
+    if (first)
+        emit readyChanged();
+    emit stateChanged();
+    // Unsolicited progress must never extend a pending command deadline.
+    if (!pending) {
+        if (active)
+            watchdog.start();
+        else
+            watchdog.stop();
+    }
+    dispatch();
+}

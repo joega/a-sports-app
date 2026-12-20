@@ -74,7 +74,7 @@ void Frost::paint(QPainter *p) {
     p->drawPath(shape);
 }
 
-void loadPrototype(QQmlApplicationEngine &engine, QString view) {
+void loadPrototype(QQmlApplicationEngine &engine, QString view, QVariantMap properties) {
     qmlRegisterType<Frost>("Sports", 1, 0, "Frost");
     engine.addImageProvider("badges", new Badges);
     for (const QString &name : {QString("fenway"), QString("boston"), QString("arena")}) {
@@ -83,6 +83,7 @@ void loadPrototype(QQmlApplicationEngine &engine, QString view) {
         frosted[name] = photo.scaled(76, 61, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
                             .scaled(380, 305, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     }
-    engine.setInitialProperties({{"initialView", view}});
+    properties.insert("initialView", view);
+    engine.setInitialProperties(properties);
     engine.load(QUrl("qrc:/ui/Main.qml"));
 }

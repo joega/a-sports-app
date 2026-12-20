@@ -1,0 +1,66 @@
+#pragma once
+#include <QJsonObject>
+#include <QProcess>
+#include <QQueue>
+#include <QTimer>
+#include <QVariantList>
+
+// A single child process owns the decoder and device. All state exposed to
+// the screen is acknowledged by that child, including pause and seek.
+class Audio final : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool nullOutput READ nullOutput CONSTANT)
+    Q_PROPERTY(bool ready READ ready NOTIFY readyChanged)
+    Q_PROPERTY(bool playing READ playing NOTIFY stateChanged)
+    Q_PROPERTY(int positionMs READ positionMs NOTIFY stateChanged)
+    Q_PROPERTY(int durationMs READ durationMs NOTIFY stateChanged)
+    Q_PROPERTY(double volume READ volume NOTIFY volumeChanged)
+    Q_PROPERTY(QVariantList peaks READ peaks NOTIFY peaksChanged)
+    Q_PROPERTY(QString error READ error NOTIFY errorChanged)
+  public:
+    explicit Audio(QString program, QStringList arguments = {}, int timeoutMs = 5000);
+    ~Audio() override;
+    static QString bundledPath();
+    bool nullOutput() const { return child.arguments().contains("--null-output"); }
+    bool ready() const { return connected; }
+    bool playing() const { return active; }
+    int positionMs() const { return position; }
+    int durationMs() const { return duration; }
+    double volume() const { return level; }
+    QVariantList peaks() const { return waveform; }
+    QString error() const { return failure; }
+    Q_INVOKABLE void retry();
+    Q_INVOKABLE void play() { enqueue({{"op", "play"}}); }
+    Q_INVOKABLE void pause() { enqueue({{"op", "pause"}}); }
+    Q_INVOKABLE void stop() { enqueue({{"op", "stop"}}); }
+    Q_INVOKABLE void seek(int absoluteMs);
+    Q_INVOKABLE void setVolume(double value);
+  signals:
+    void readyChanged();
+    void stateChanged();
+    void volumeChanged();
+    void peaksChanged();
+    void errorChanged();
+
+  private:
+    void enqueue(QJsonObject command);
+    void dispatch();
+    void readFrames();
+    void accept(const QJsonObject &frame);
+    void fail(const QString &message);
+    void shutdown();
+
+    QProcess child;
+    QTimer watchdog;
+    QQueue<QJsonObject> queue;
+    QByteArray buffer;
+    int nextId = 0;
+    int pending = 0;
+    bool connected = false;
+    bool active = false;
+    int position = 0;
+    int duration = 0;
+    double level = 0.68;
+    QVariantList waveform;
+    QString failure;
+};

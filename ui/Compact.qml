@@ -18,7 +18,7 @@ Item {
         x: 39
         y: 5
         px: 15
-        text: "A Sports App"
+        text: app.sampleMode ? "A Sports App   ·   Demo scores" : "A Sports App"
         bold: true
         shadow: true
     }

@@ -86,9 +86,9 @@ Rectangle {
                             else
                                 app.chooseGame(index === 0 ? app.session.catalog.baseball : app.session.catalog.hockey);
                         } else if (index === 0)
-                            app.highContrast = !app.highContrast;
+                            app.session.toggleContrast();
                         else
-                            app.motion = !app.motion;
+                            app.session.toggleMotion();
                     }
                     Image {
                         visible: app.overlay === "Scenes"
@@ -117,7 +117,7 @@ Rectangle {
                 }
             }
             LabelText {
-                text: "Offline preview  ·  Scores and audio are simulated."
+                text: app.sampleMode ? "Local audio  ·  Scores and stations are examples." : "Offline preview  ·  Scores and audio are simulated."
                 px: 20
                 color: "#c4d5e2"
             }

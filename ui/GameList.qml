@@ -22,7 +22,7 @@ GlassCard {
             onClicked: app.chooseGame(app.session.alternateGameId)
         }
         LabelText {
-            text: "Today"
+            text: app.sampleMode ? "Sample games" : "Today"
             height: 48
             bold: true
         }

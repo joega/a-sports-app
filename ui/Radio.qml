@@ -14,6 +14,7 @@ Item {
         y: Math.max(4, radio.h * 0.08 - 82)
         spacing: 7
         Artwork {
+            sample: app.sampleMode
             width: Math.min(150, radio.h * 0.135)
             height: width
             anchors.horizontalCenter: parent.horizontalCenter
@@ -22,13 +23,14 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 7
             LabelText {
-                text: app.session.station.name
+                text: app.sampleMode ? "Ballpark" : app.session.station.name
                 px: 46
                 bold: true
                 shadow: true
             }
             ActionKey {
                 anchors.verticalCenter: parent.verticalCenter
+                visible: !app.sampleMode
                 glyph: app.session.favorites.includes(app.session.stationId) ? "heart" : "outline"
                 iconSize: 37
                 ink: app.mint
@@ -37,7 +39,7 @@ Item {
             }
         }
         LabelText {
-            text: app.session.station.call + "   ·   " + app.session.station.city
+            text: app.sampleMode ? (app.session.player.silent ? "Local sample   ·   Silent output" : "Local audio sample   ·   MP3 loop") : app.session.station.call + "   ·   " + app.session.station.city
             px: 24
             anchors.horizontalCenter: parent.horizontalCenter
             shadow: true
@@ -60,7 +62,7 @@ Item {
             y: 11
             spacing: 26
             LabelText {
-                text: "Stations"
+                text: app.sampleMode ? "Station preview" : "Stations"
                 px: 31
                 bold: true
                 height: 48
@@ -154,7 +156,7 @@ Item {
                         objectName: "station-" + modelData
                         width: parent.width - 82
                         height: parent.height
-                        hint: "Listen to " + info.name
+                        hint: (app.sampleMode ? "Select " : "Listen to ") + info.name
                         onClicked: app.session.tune(modelData)
                         Artwork {
                             stationId: modelData
@@ -171,7 +173,7 @@ Item {
                             px: 23
                         }
                         Glyph {
-                            visible: selected && app.session.playing
+                            visible: !app.sampleMode && selected && app.session.playing
                             x: parent.width * 0.36
                             anchors.verticalCenter: parent.verticalCenter
                             name: "bars"

@@ -4,6 +4,10 @@ import QtQuick.Controls.Basic
 GlassCard {
     id: player
     required property string mode
+    readonly property var source: app.session.player
+    readonly property bool sample: app.sampleMode
+    readonly property bool failed: sample && source.error !== ""
+    readonly property string elapsedLabel: sample ? app.clock(Math.floor(source.positionMs / 1000)) : ""
     readonly property bool small: mode === "compact"
     readonly property bool strip: mode === "strip"
     readonly property bool full: mode === "full"
@@ -18,6 +22,7 @@ GlassCard {
         y: player.small ? 6 : (parent.height - height) / 2
         spacing: player.small ? 12 : 18
         Artwork {
+            sample: player.sample
             width: player.small ? 41 : 73
             height: width
         }
@@ -25,7 +30,7 @@ GlassCard {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 4
             LabelText {
-                text: app.session.station.name
+                text: player.sample ? (player.source.silent ? "Silent sample" : "Ballpark") : app.session.station.name
                 bold: true
                 px: player.small ? 21 : 24
                 width: player.small ? 250 : Math.min(222, player.width * 0.344 - 234)
@@ -34,7 +39,8 @@ GlassCard {
             }
             LabelText {
                 visible: player.strip
-                text: app.session.station.call + "  ·  " + app.session.station.city.split(",")[0]
+                objectName: player.sample && player.strip ? "samplePosition" : ""
+                text: player.sample ? "Local audio   ·   " + player.elapsedLabel : app.session.station.call + "  ·  " + app.session.station.city.split(",")[0]
                 px: 20
                 width: player.small ? 250 : Math.min(222, player.width * 0.344 - 234)
                 color: "#ccdeee"
@@ -57,37 +63,70 @@ GlassCard {
     }
     Waveform {
         id: wave
+        objectName: "waveform"
+        visible: app.session.ready
         x: player.small ? 16 : player.strip ? parent.width * 0.465 : 34
         y: player.small ? parent.height * 0.365 : player.strip ? (parent.height - height) / 2 : 22
         width: player.strip ? parent.width * 0.245 : parent.width - 2 * x
         height: player.small ? 26 : player.strip ? 64 : parent.height * 0.29
     }
     LabelText {
-        visible: player.full
-        text: app.clock(app.session.player.buffered) + " buffered"
+        objectName: "audioError"
+        visible: player.sample && !app.session.ready
+        text: player.failed ? player.source.error : "Connecting to audio helper…"
+        x: wave.x
+        width: wave.width
+        y: wave.y + (wave.height - height) / 2
+        px: player.small ? 15 : 20
+        maximumLineCount: 2
+        wrapMode: Text.Wrap
+        horizontalAlignment: Text.AlignHCenter
+        color: player.failed ? "#ffd0c9" : "white"
+    }
+    LabelText {
+        objectName: player.sample && !player.strip ? "samplePosition" : ""
+        visible: !player.strip && player.sample && app.session.ready
+        text: player.sample && player.full ? player.elapsedLabel + "  /  " + app.clock(Math.floor(player.source.durationMs / 1000)) : player.elapsedLabel
+        x: player.small ? parent.width - width - 20 : 34
+        y: player.small ? 14 : wave.y + wave.height + 4
+        px: player.small ? 17 : 20
+    }
+    LabelText {
+        visible: player.full && !player.sample
+        text: player.sample ? "" : app.clock(player.source.buffered) + " buffered"
         x: 34
         y: wave.y + wave.height + 4
         px: 20
     }
     ActionKey {
         id: live
-        hint: "Return to live"
-        objectName: "liveButton"
-        text: app.session.delay > 0 ? "−" + app.clock(app.session.delay) : app.session.playing ? "●  LIVE" : "Paused"
+        visible: !player.sample || player.failed || (player.strip && app.session.ready)
+        hint: player.sample ? (player.failed ? "Retry audio helper" : "Stop sample") : "Return to live"
+        objectName: player.sample ? (player.failed ? "retryAudio" : player.strip ? "stop" : "") : "liveButton"
+        text: player.sample ? (player.failed ? "Retry" : "Stop") : app.session.delay > 0 ? "−" + app.clock(app.session.delay) : app.session.playing ? "●  LIVE" : "Paused"
         ink: app.mint
         px: player.labelSize
         height: player.small ? 36 : 44
         x: player.strip ? parent.width * 0.754 - width / 2 : parent.width - width - (player.small ? 13 : 27)
         y: player.small ? 9 : player.full ? wave.y + wave.height - 6 : (parent.height - height) / 2
-        onClicked: app.session.player.goLive()
+        onClicked: {
+            if (!player.sample)
+                player.source.goLive();
+            else if (player.failed)
+                player.source.retry();
+            else
+                player.source.stop();
+        }
     }
     Row {
         id: transport
+        enabled: app.session.ready
+        opacity: enabled ? 1 : 0.50
         x: player.strip ? parent.width * 0.344 - width / 2 : (parent.width - width) / 2
         y: player.center - height / 2
         spacing: player.small ? 14 : player.full ? 31 : 18
         ActionKey {
-            visible: player.full
+            visible: player.full && !player.sample
             anchors.verticalCenter: parent.verticalCenter
             glyph: "prev"
             iconSize: 36
@@ -118,6 +157,7 @@ GlassCard {
         }
         ActionKey {
             anchors.verticalCenter: parent.verticalCenter
+            objectName: "forward"
             glyph: "forward"
             iconSize: player.small ? 26 : player.full ? 44 : 36
             width: iconSize + 8
@@ -126,7 +166,7 @@ GlassCard {
             onClicked: app.session.player.skip(30)
         }
         ActionKey {
-            visible: player.full
+            visible: player.full && !player.sample
             anchors.verticalCenter: parent.verticalCenter
             glyph: "next"
             iconSize: 36
@@ -135,10 +175,13 @@ GlassCard {
         }
     }
     Row {
+        enabled: app.session.ready
+        opacity: enabled ? 1 : 0.50
         x: player.strip ? parent.width * 0.812 : player.small ? 10 : 28
         y: player.center - height / 2
         spacing: player.small ? 0 : 12
         ActionKey {
+            objectName: "mute"
             glyph: app.session.volume > 0 ? "volume" : "mute"
             iconSize: player.small ? 22 : 30
             width: player.small ? 38 : 46
@@ -148,13 +191,14 @@ GlassCard {
         }
         Slider {
             id: volume
+            objectName: "volume"
             Accessible.name: "Volume"
             anchors.verticalCenter: parent.verticalCenter
             width: player.small ? 80 : player.strip ? player.width * 0.087 : 220
             height: player.small ? 32 : 44
             padding: 0
             value: app.session.volume
-            onMoved: app.session.player.setVolume(value)
+            onMoved: app.session.setVolume(value)
             background: Rectangle {
                 y: (parent.height - height) / 2
                 height: player.small ? 3 : 5
@@ -195,13 +239,14 @@ GlassCard {
         y: player.center - height / 2
         spacing: 19
         ActionKey {
-            visible: player.full
+            visible: player.full && !player.sample
             framed: true
             glyph: "clip"
             text: "Clip"
             onClicked: app.session.player.saveEntry(app.session.stationId, "Clip", 30)
         }
         ActionKey {
+            visible: !player.sample
             framed: true
             dot: true
             objectName: "record"
@@ -209,6 +254,15 @@ GlassCard {
             height: player.small ? 36 : 49
             text: app.session.player.recordStart >= 0 ? "Stop" : player.small ? "Rec" : "Record"
             onClicked: app.session.player.record(app.session.stationId)
+        }
+        ActionKey {
+            visible: player.sample && app.session.ready
+            objectName: player.sample && !player.strip ? "stop" : ""
+            text: "Stop"
+            framed: true
+            px: player.small ? 16 : 23
+            height: player.small ? 36 : 49
+            onClicked: player.source.stop()
         }
     }
 }

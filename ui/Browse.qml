@@ -15,7 +15,13 @@ Item {
         y: stage.height * 0.097 + 72
         px: 24
         shadow: true
-        text: app.page === 1 ? "Select a live game or preview an upcoming matchup" : app.page === 2 ? "Sample season   ·   Teams you follow" : "Simulated recordings and clips   ·   This session"
+        text: {
+            if (app.page === 1)
+                return app.sampleMode ? "Demo scores   ·   Select a matchup to preview" : "Select a live game or preview an upcoming matchup";
+            if (app.page === 2)
+                return "Sample season   ·   Teams you follow";
+            return app.sampleMode ? "Local audio sample" : "Simulated recordings and clips   ·   This session";
+        }
     }
     GameList {
         visible: app.page === 1
@@ -125,7 +131,7 @@ Item {
             spacing: 25
             visible: !app.session.player.library.length
             LabelText {
-                text: app.session.player.recordStart >= 0 ? "Recording " + app.session.catalog.stations[app.session.player.recordStation].name : "No saved audio yet"
+                text: app.sampleMode ? "Recording is unavailable in sample mode" : app.session.player.recordStart >= 0 ? "Recording " + app.session.catalog.stations[app.session.player.recordStation].name : "No saved audio yet"
                 px: 32
                 bold: true
                 anchors.horizontalCenter: parent.horizontalCenter

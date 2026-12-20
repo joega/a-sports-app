@@ -5,21 +5,38 @@ ApplicationWindow {
     id: app
     // The design grid is 1400 x 1120 for full view and 480 x 320 for compact.
     required property string initialView
+    property var audioService: null
+    property var profile: null
+    readonly property bool sampleMode: audioService !== null
+    // Construct exactly one player before loading any of the screens.
+    Component {
+        id: demoFactory
+        DemoPlayer {
+            onMessage: text => app.notify(text)
+        }
+    }
+    Component {
+        id: sampleFactory
+        SamplePlayer {
+            service: app.audioService
+        }
+    }
     property bool compact: initialView === "compact"
     property int page: Math.max(0, ["following", "scores", "standings", "radio", "library"].indexOf(initialView))
     readonly property Session session: Session {
         initialView: app.initialView
         catalog: DemoCatalog {}
-        player: DemoPlayer {
-            onMessage: text => app.notify(text)
-        }
+        profile: app.sampleMode ? app.profile : null
+        sampleMode: app.sampleMode
+        player: (app.sampleMode ? sampleFactory : demoFactory).createObject(this)
+        onMessage: text => app.notify(text)
     }
     property string previewId: session.catalog.upcoming
     readonly property string scene: !compact && (page === 3 || page === 4) ? "boston" : session.game.scene
     readonly property string typeface: Qt.platform.os === "windows" ? "Segoe UI" : Qt.platform.os === "osx" ? Qt.application.font.family : "Adwaita Sans"
     readonly property color mint: "#7df4d2"
-    property bool highContrast: false
-    property bool motion: true
+    readonly property bool highContrast: session.highContrast
+    readonly property bool motion: session.motion
     property string notice: ""
     property string overlay: ""
     // Anchor the horizon when cropping wide windows. Compact mode zooms into
@@ -35,7 +52,8 @@ ApplicationWindow {
     minimumWidth: compact ? 360 : 760
     minimumHeight: compact ? 240 : 560
     color: "#132639"
-    title: "A Sports App  ·  Visual preview"
+    title: sampleMode ? "A Sports App  ·  Local audio and demo scores" : "A Sports App  ·  Visual preview"
+    onClosing: session.flushVolume()
     visible: true
     flags: compact ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
     function notify(message) {
@@ -55,7 +73,7 @@ ApplicationWindow {
             overlay = "Upcoming";
             return;
         }
-        session.gameId = id;
+        session.feature(id);
         navigate(0);
     }
     function switchSize() {
@@ -183,12 +201,15 @@ ApplicationWindow {
             visible: app.notice !== ""
             anchors.horizontalCenter: parent.horizontalCenter
             y: app.compact ? parent.height * 0.4 : parent.height * 0.32
-            width: message.implicitWidth + 44
-            height: message.implicitHeight + 22
+            width: Math.min(parent.width - 24, message.implicitWidth + 44)
+            height: message.height + 22
             radius: height / 2
             color: "#f2112639"
             LabelText {
                 id: message
+                width: parent.width - 44
+                wrapMode: Text.Wrap
+                horizontalAlignment: Text.AlignHCenter
                 anchors.centerIn: parent
                 text: app.notice
                 px: app.compact ? 15 : 22
