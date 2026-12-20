@@ -12,13 +12,17 @@ const sportScene = {
 const us = ["us", "usa", "united states", "united states of america"]
 const markets = [
     {scene: "boston", countries: us, cities: ["boston", "boston ma", "boston massachusetts"]},
+    {scene: "chicago", countries: us, cities: ["chicago", "chicago il", "chicago illinois"]},
     {scene: "manhattan", countries: us, cities: ["new york", "new york ny", "new york city",
         "new york city ny", "new york new york", "nyc", "manhattan", "manhattan ny"]}
 ]
 
 // IDs come from the MLB StatsAPI daily-mlb and mlb-nyy-march-window fixtures.
 // An ID only has meaning inside its own provider's namespace.
+const unitedCenter = {names: ["united center"], ids: {}, locations: ["chicago", "chicago il", "chicago illinois"]}
 const venues = [
+    Object.assign({scene: "united-ice", league: "NHL"}, unitedCenter),
+    Object.assign({scene: "united-court", league: "NBA"}, unitedCenter),
     {scene: "fenway", league: "MLB", names: ["fenway park"], ids: {"mlb-stats": "3"},
         locations: ["boston", "boston ma", "boston massachusetts"]},
     {scene: "yankee", league: "MLB", names: ["yankee stadium"], ids: {"mlb-stats": "3313"},

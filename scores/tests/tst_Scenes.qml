@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import "../providers/NhlProvider.js" as Nhl
 import "../providers/EspnProvider.js" as Espn
 import "../providers/MlbStatsProvider.js" as Stats
 import "../model/SpoilerPresentation.js" as Spoilers
@@ -22,10 +23,10 @@ TestCase {
         const hockey = Data.games["nhl-bru-tor"]
         compare(Scenes.resolve(baseball, chicago, 0, false), "fenway")
         compare(Scenes.resolve(hockey, boston, 3, false), "boston")
-        compare(Scenes.resolve(baseball, chicago, 3, false), "neutral")
+        compare(Scenes.resolve(baseball, chicago, 3, false), "chicago")
         compare(Scenes.resolve(hockey, chicago, 3, true), "arena")
         compare(Scenes.resolve({}, boston, 0, false), "boston")
-        compare(Scenes.resolve({}, chicago, 0, false), "neutral")
+        compare(Scenes.resolve({}, chicago, 0, false), "chicago")
         compare(Scenes.resolve({}, null, 3, false), "neutral")
     }
 
@@ -88,6 +89,36 @@ TestCase {
             compare(Scenes.resolve(Object.assign({}, game, {venue}), boston, 0, false), "baseball")
         compare(Scenes.resolve(Object.assign({}, game, {league: "usa.1", venue: "Yankee Stadium"}), boston, 0, false), "soccer")
         compare(Scenes.resolve(Object.assign({}, game, {league: "mlb"}), boston, 0, false), "baseball")
+    }
+
+    function test_sharedArena() {
+        const event = JSON.parse(localServer.fixture("nhl/live")).games[0]
+        event.venue.default = "United Center · Chicago, IL"
+        event.venueId = "fixture-ice"
+        event.neutralSite = false
+        const ice = Spoilers.matchup(Nhl.parseGame(event))
+        compare(ice.venueProvider, "nhl")
+        compare(ice.venueId, "fixture-ice")
+        compare(ice.neutralSite, false)
+        const nba = JSON.parse(localServer.fixture("espn/nba-final")).events[0]
+        const court = Espn.parseGame(nba, "nba")
+        for (const compact of [true, false]) {
+            compare(Scenes.resolve(ice, boston, 0, compact), "united-ice")
+            compare(Scenes.resolve(court, boston, 0, compact), "united-court")
+        }
+        compare(Scenes.resolve(ice, chicago, 1, false, "nhl"), "arena")
+        compare(Scenes.resolve(court, chicago, 2, false, "nba"), "basketball")
+        event.neutralSite = true
+        compare(Scenes.resolve(Nhl.parseGame(event), chicago, 0, false), "arena")
+        court.venue = "United Center, London"
+        compare(Scenes.resolve(court, chicago, 0, false), "basketball")
+        court.venue = "United Center"
+        court.league = "mens-college-basketball"
+        compare(Scenes.resolve(court, chicago, 0, false), "basketball")
+        for (const city of ["Chicago", "Chicago, IL", "Chicago, Illinois"]) {
+            compare(Scenes.resolve(ice, {city, country: "US"}, 4, false), "chicago")
+            compare(Scenes.resolve(ice, {city, country: "CA"}, 3, false), "neutral")
+        }
     }
 
     function test_providerIdentity() {
