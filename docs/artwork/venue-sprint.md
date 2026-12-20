@@ -1,9 +1,10 @@
 # Phase 8 · City and venue artwork
 
-**Phase 8B is complete on Linux.** Five markets cover 16 of 37 bundled stations (43%). Game views reuse the same local art across sports. Three buildings keep four signature sport configurations. Boston and Fenway remain the visual references.
+**Skyline batch 2 is complete on Linux.** Nine markets cover 22 of 37 bundled stations (59%). Game views reuse the same local art across sports. Three buildings keep four signature sport configurations. Boston and Fenway remain the visual references.
 
 - **New York and Chicago** · [Skylines](phase8-cities.jpg) · [Following](phase8-venues.jpg) · [Compact](phase8-compact.jpg) · [Production prompts](phase8-prompts.md)
 - **Los Angeles and London** · [Skylines](phase8b-radio.jpg) · [Following](phase8b-games.jpg) · [Compact](phase8b-compact.jpg) · [Production prompts and locations](phase8b-prompts.md)
+- **Dallas–Fort Worth, Toronto, Atlanta and Philadelphia** · [Skylines](batch2-radio.jpg) · [Following](batch2-games.jpg) · [Compact](batch2-compact.jpg) · [Production prompts and locations](batch2-prompts.md)
 
 ## City-first selection
 
@@ -22,8 +23,8 @@ One skyline serves every station in a market. The [bundled directory](../../audi
 | Batch | New markets and station counts | New stations | Total with a skyline |
 | --- | --- | ---: | ---: |
 | Existing | Boston (4) | 4 | 4/37 · 11% |
-| 1 | New York (4), Los Angeles (3), Chicago (2), London (3) | 12 | 16/37 · 43% |
-| 2 | Dallas–Fort Worth (1), Toronto (2), Atlanta (1), Philadelphia (2) | 6 | 22/37 · 59% |
+| 1 ✓ | New York (4), Los Angeles (3), Chicago (2), London (3) | 12 | 16/37 · 43% |
+| 2 ✓ | Dallas–Fort Worth (1), Toronto (2), Atlanta (1), Philadelphia (2) | 6 | 22/37 · 59% |
 | 3 | Montréal (1), Detroit (2), Seattle (2), Minneapolis (2) | 7 | 29/37 · 78% |
 | 4 | San Diego (2), Denver (2), Pittsburgh (1) | 5 | 34/37 · 92% |
 | 5 | Columbus (1), Cleveland (1), Dublin (1) | 3 | 37/37 · 100% |
@@ -31,6 +32,12 @@ One skyline serves every station in a market. The [bundled directory](../../audi
 These are broad population tiers among markets with bundled stations. The percentages measure catalog coverage. We have no listening-share data. Use favorite stations and actual feedback to break ties. Recount when the station directory changes. Include custom stations with an unambiguous city match without counting them in the denominator.
 
 Population references use different regional boundaries, so avoid precision rankings across countries. See the [US Census metro estimates](https://www.census.gov/data/datasets/time-series/demo/popest/2020s-total-metro-and-micro-statistical-areas.html), [Statistics Canada metro estimates](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1710014801), [ONS London profile](https://www.ons.gov.uk/visualisations/areas/E12000007) and [Ireland CSO regional estimates](https://www.cso.ie/en/releasesandpublications/ep/p-pme/populationandmigrationestimatesapril2026/keyfindings/).
+
+## Skyline batch 2
+
+- [x] Added six stations across four new markets, including both Toronto sports stations. Matched the game site independently of the selected station and checked ambiguous addresses with the [scene tests](../../scores/tests/tst_Scenes.qml).
+- [x] Reviewed the four skylines in Qt. Reframed Toronto to keep the CN Tower visible next to the away crest. Cycled all nine cities twice while listening and recording. See [measurements and review notes](batch2-prompts.md#linux-review).
+- [ ] Next up are Montréal, Detroit, Seattle and Minneapolis. The seven additional stations would raise coverage to 29 of 37.
 
 ## First sprint
 
@@ -59,11 +66,11 @@ The picker has 269 entries. Track stations, teams with verified home mappings, d
 | NHL | 32 | United Center ice, then shared-building checks at [TD Garden](https://www.tdgarden.com/about-td-garden). |
 | NBA | 30 | Match the NHL architecture at those arenas and switch to hardwood. |
 | Premier League | 20 | Emirates first. Verify which London ground hosts the game. Include Manchester City in the venue queue independently of London radio. |
-| MLS | 30 | Include a Toronto soccer view in batch 2. Test a soccer layout at [Gillette](https://www.gillettestadium.com/overview/) separately from football when the feed identifies it. |
+| MLS | 30 | Reviewed Toronto FC at BMO Field in [batch 2](batch2-games.jpg). Test a soccer layout at [Gillette](https://www.gillettestadium.com/overview/) separately from football when the feed identifies it. |
 | College football | 45 | Use [Boston College’s Alumni Stadium](https://bceagles.com/facilities/alumni-stadium/2) as a campus reference. Test bowl games and ambiguous stadium names. |
 | Men’s college basketball | 50 | Test [UConn’s split home schedule](https://uconnhuskies.com/news/2026/9/30/mens-basketball-uconn-announces-mbb-venue-splits-for-2026-27) in Storrs and Hartford. Keep tournaments and unknown opponents on the sport fallback. |
 
-Include fixtures for all eight leagues in the first sprint, even where custom artwork is still queued. Give MLS and both college sports a first visual review in the next venue set. Track college coverage against the pinned picker, since the feed can include more schools.
+Include fixtures for all eight leagues in the first sprint, even where custom artwork is still queued. Give both college sports a first visual review in the next venue set. Track college coverage against the pinned picker, since the feed can include more schools.
 
 ## Art direction and review
 
@@ -94,7 +101,7 @@ The [market tests](../../tests/live_scores.cpp) use isolated profiles, ten stati
 
 ## Batch acceptance checklist
 
-- [ ] Render a comparison sheet with the same fixture, logos and UI state for each candidate. Check Following, Radio, Library and compact as applicable at 1400 × 1120, 1120 × 896, 760 × 560, 480 × 320 and 360 × 240, plus 150% scaling. Review long names, high contrast, hidden scores and reduced motion.
+- [x] Render a comparison sheet with the same fixture, logos and UI state for each candidate. Check Following, Radio, Library and compact as applicable at 1400 × 1120, 1120 × 896, 760 × 560, 480 × 320 and 360 × 240, plus 150% scaling. Review long names, high contrast, hidden scores and reduced motion.
 - [x] Extend [scene tests](../../scores/tests/tst_Scenes.qml) for all eight leagues, shared buildings, alternate names, neutral sites, moved games, missing fields, unknown cities and corrupt artwork. Ensure original demo captures remain unchanged.
 - [ ] Cycle the scenes repeatedly while playing and recording a local stream. Check for stalls, unbounded memory growth, flashes and mismatched glass. Compare package size and peak memory with the prior batch. Verify offline operation and list native OS checks still pending.
-- [ ] Publish only approved images. Commit the updated catalog, reference notes, captures and coverage counts. Leave rejected images out of the bundle and keep the fallback active.
+- [x] Publish only approved images. Commit the updated catalog, reference notes, captures and coverage counts. Leave rejected images out of the bundle and keep the fallback active.

@@ -191,14 +191,14 @@ teams outside the picker. All 269 picker entries have bundled logos. The
 college set also covers opponents outside the picker. A team without a local
 mark gets an abbreviation badge. The app makes no network requests for art.
 
-[Following](docs/artwork/phase8b-games.jpg) and [compact mode](docs/artwork/phase8b-compact.jpg)
-use the game’s location. Boston, New York, Chicago, Los Angeles and London
-have local skylines. [Fenway Park, Yankee Stadium and the United Center](docs/artwork/phase8-venues.jpg)
+[Following](docs/artwork/batch2-games.jpg) and [compact mode](docs/artwork/batch2-compact.jpg)
+use the game’s location. Nine markets have local skylines. For example,
+a Cowboys game in Arlington shows Dallas even if you’re listening to WEEI.
+[Fenway Park, Yankee Stadium and the United Center](docs/artwork/phase8-venues.jpg)
 keep their own artwork for supported games. Chicago gets ice for NHL games
 and hardwood for NBA games. Neutral sites, unknown markets and conflicting
 locations use a [sport-specific scene](docs/artwork/sport-scenes.jpg).
-Selecting a league in
-Scores or Standings changes the scenery without changing your featured game.
+Selecting a league in Scores or Standings changes the scenery without changing your featured game.
 The screenshots use sample scores.
 
 In [Scores](docs/phase7/filtered-scores.png), filter by league, search by team
@@ -457,8 +457,11 @@ Available views are `following`, `hockey`, `radio`, `compact`, `scores`,
 `standings` and `library`. The screenshots above were captured from Qt.
 Each scene uses a single still image with a horizon-aware crop, a softened
 copy sampled under each glass panel and a separate layer of native controls.
-Radio and Library show skylines for 16 stations in [Boston, New York, Chicago](docs/artwork/phase8-cities.jpg),
-[Los Angeles and London](docs/artwork/phase8b-radio.jpg). For a custom station,
+Radio and Library show skylines for 22 stations across nine markets.
+See [Boston, New York and Chicago](docs/artwork/phase8-cities.jpg),
+[Los Angeles and London](docs/artwork/phase8b-radio.jpg) and
+[Dallas–Fort Worth, Toronto, Atlanta and Philadelphia](docs/artwork/batch2-radio.jpg).
+For a custom station,
 enter `London, UK` or `Los Angeles, CA` to identify the city unambiguously.
 Other markets keep the gradient. You can listen to a station from another
 city without changing the featured game’s background.
