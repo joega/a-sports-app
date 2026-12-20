@@ -1,8 +1,9 @@
 # Artwork
 
-Twelve AI-generated scenes cover three skylines, two ballparks, two United
+Fourteen AI-generated scenes cover five skylines, two ballparks, two United
 Center configurations and five sport backgrounds. See the [New York and Chicago
-prompts and reference images](../docs/artwork/phase8-prompts.md) and the
+prompts and reference images](../docs/artwork/phase8-prompts.md), the
+[Los Angeles and London review](../docs/artwork/phase8b-prompts.md) and the
 [generic venue prompts](../docs/artwork/scene-prompts.md). Qt draws
 the interface and team marks separately. City and venue artwork can take
 priority over the generic scenes without changing team identities.

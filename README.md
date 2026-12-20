@@ -191,11 +191,13 @@ teams outside the picker. All 269 picker entries have bundled logos. The
 college set also covers opponents outside the picker. A team without a local
 mark gets an abbreviation badge. The app makes no network requests for art.
 
-[Following](docs/artwork/phase8-venues.jpg) and [compact mode](docs/artwork/phase8-compact.jpg)
-show Fenway Park, Yankee Stadium or the United Center when the feed identifies
-the venue. Chicago gets ice for NHL games and hardwood for NBA games.
-Other games use a [sport-specific scene](docs/artwork/sport-scenes.jpg)
-for baseball, football, basketball, soccer or hockey. Selecting a league in
+[Following](docs/artwork/phase8b-games.jpg) and [compact mode](docs/artwork/phase8b-compact.jpg)
+use the game’s location. Boston, New York, Chicago, Los Angeles and London
+have local skylines. [Fenway Park, Yankee Stadium and the United Center](docs/artwork/phase8-venues.jpg)
+keep their own artwork for supported games. Chicago gets ice for NHL games
+and hardwood for NBA games. Neutral sites, unknown markets and conflicting
+locations use a [sport-specific scene](docs/artwork/sport-scenes.jpg).
+Selecting a league in
 Scores or Standings changes the scenery without changing your featured game.
 The screenshots use sample scores.
 
@@ -455,7 +457,9 @@ Available views are `following`, `hockey`, `radio`, `compact`, `scores`,
 `standings` and `library`. The screenshots above were captured from Qt.
 Each scene uses a single still image with a horizon-aware crop, a softened
 copy sampled under each glass panel and a separate layer of native controls.
-Radio and Library use the station’s [Boston, New York or Chicago skyline](docs/artwork/phase8-cities.jpg).
+Radio and Library show skylines for 16 stations in [Boston, New York, Chicago](docs/artwork/phase8-cities.jpg),
+[Los Angeles and London](docs/artwork/phase8b-radio.jpg). For a custom station,
+enter `London, UK` or `Los Angeles, CA` to identify the city unambiguously.
 Other markets keep the gradient. You can listen to a station from another
 city without changing the featured game’s background.
 See [artwork notes](assets/README.md) for sources and scope.

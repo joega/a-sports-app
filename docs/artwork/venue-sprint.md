@@ -1,16 +1,19 @@
 # Phase 8 · City and venue artwork
 
-**Phase 8A is complete on Linux.** Boston, New York and Chicago now cover 10 of 37 bundled stations (27%). The app has venue art for three buildings across four sport configurations. Boston and Fenway remain the visual references. Los Angeles and London are next for Radio.
+**Phase 8B is complete on Linux.** Five markets cover 16 of 37 bundled stations (43%). Game views reuse the same local art across sports. Three buildings keep four signature sport configurations. Boston and Fenway remain the visual references.
 
-[Skylines](phase8-cities.jpg) · [Following](phase8-venues.jpg) · [Compact](phase8-compact.jpg) · [Production prompts and framing](phase8-prompts.md)
+- **New York and Chicago** · [Skylines](phase8-cities.jpg) · [Following](phase8-venues.jpg) · [Compact](phase8-compact.jpg) · [Production prompts](phase8-prompts.md)
+- **Los Angeles and London** · [Skylines](phase8b-radio.jpg) · [Following](phase8b-games.jpg) · [Compact](phase8b-compact.jpg) · [Production prompts and locations](phase8b-prompts.md)
 
-## Should games use city art?
+## City-first selection
 
-Compare [Following](phase8-options-full.jpg) and [compact mode](phase8-options-compact.jpg). Each row shows the same Qt fixture twice. The left column uses the current venue rules. The right column uses a temporary backdrop override for the comparison. The app has no override setting.
+Radio and Library follow the selected station. Following and compact use the featured game’s actual site, even when listening to another city. The [resolver](../../ui/Scenes.js) considers provider-specific venue IDs, names and address fields. It never infers a building from the home team.
 
-**Recommendation for 8B** · Reuse one skyline or local landmark for games with a verified market. Keep a venue override when it adds a distinctive feature that survives the small crop, such as the white rim at Yankee Stadium. Chicago illustrates the savings. Its river scene can serve two stations and both arena sports. The two arena PNGs alone add 5.5 MiB. Keep the pilot art while deciding which exceptions to retain.
+1. Keep Fenway Park and Yankee Stadium for baseball and the United Center for hockey and basketball.
+2. Otherwise use the verified game market. One skyline can serve many different leagues and nearby venues.
+3. Use the generic sport background for an unknown market, conflicting location or neutral site. If the skyline file fails to decode, the game gets its sport and the station gets the gradient.
 
-The proposed order for a game is a selected signature venue, then the verified game market, then the generic sport. Map the actual site, including suburban venues, independently from the selected station. Leave unknown, conflicting and neutral-site records on sport art. A city-only release would still need to identify game locations outside the 19 radio markets.
+The original [full](phase8-options-full.jpg) and [compact](phase8-options-compact.jpg) comparisons show why a few signature venues remain. The right column used a temporary city override. The app has no manual scenery setting.
 
 ## City batches
 
@@ -32,7 +35,7 @@ Population references use different regional boundaries, so avoid precision rank
 ## First sprint
 
 - [x] **8A · New York and Chicago.** Compared two candidates each for Manhattan and Yankee Stadium against Boston and Fenway. Repeated the style in Chicago and matched the United Center bowl across ice and hardwood. The [scene catalog](../../ui/SceneCatalog.js) stores framing, fallback and tint. The [resolver](../../ui/Scenes.js) owns market aliases and venue matching.
-- [ ] **8B · Complete the four new skylines.** Los Angeles and London add six more stations. Check all 12 new stations, WEEI and an unknown custom city. Evaluate the game-market lookup separately.
+- [x] **8B · Complete the four new skylines.** Los Angeles and London added six stations. Verified all 12 new stations and four Boston stations in both Radio and Library. The city-first game rules cover all eight leagues. See [review notes](phase8b-prompts.md).
 - [ ] **8C · Review the venue shortlist.** The original five-sport pilot has three new game views. Decide whether SoFi and Emirates warrant the remaining two images after testing skyline reuse.
 - [ ] **8D · Verify and record.** Commit the fixtures, contact sheet, asset sources, measured package size and performance results. Update the [roadmap](../../ROADMAP.md#artwork-coverage) with the exact shipped coverage and remaining exceptions. Repeat in small commits for subsequent batches.
 
@@ -43,7 +46,7 @@ Population references use different regional boundaries, so avoid precision rank
 | Chicago | River bridges and lit towers at blue hour | [United Center](https://www.unitedcenter.com/venue/introduction-history/) · NHL and NBA. Match the bowl, roof and camera, then render separate ice and hardwood views. |
 | London | Thames bend and a recognizable bridge in warm dusk light | [Emirates Stadium](https://www.arsenal.com/meetings-and-events/pitch-events) · Premier League. Check the roofline and seating geometry. Other London clubs keep their own venue rules. |
 
-**Keep the queues separate.** After the pilot, ship three or four skylines per batch and review venue art in sets of up to five views. A complicated arena should never delay the next radio cities. Sort venue work by the largest remaining sports markets, including teams outside the radio directory. Use the number of covered teams and followed matchups to break ties. Assign suburban venues to a market for planning and keep their actual location for matching.
+**Keep the queues separate.** After the pilot, ship three or four skylines per batch. Review only standout venues that add recognizable detail in compact mode. A complicated arena should never delay the next radio cities. Sort venue work by the largest remaining sports markets, including teams outside the radio directory. Use the number of covered teams and followed matchups to break ties. Assign suburban venues to a market for planning and keep their actual location for matching.
 
 ## Cover all eight leagues
 
@@ -85,7 +88,7 @@ The [market tests](../../tests/live_scores.cpp) use isolated profiles, ten stati
 
 1. **Catalog.** Use reviewed, stable keys for cities and venue configurations. Store country and city aliases, provider-specific venue IDs where available, explicit name aliases, sport, resource path, dimensions, full and compact focal points and an optional tint preset. Support accented names, punctuation, sponsor changes and suffixes such as “· Boston, MA”. Never construct paths from feed text.
 2. **Resolution.** Preserve provider IDs and neutral-site flags when available through normalization, [LiveCatalog](../../ui/LiveCatalog.qml) and spoiler masking. Prefer an exact provider ID plus sport, then an unambiguous normalized alias in context. Use a team only to disambiguate verified candidates. Never guess the building from the home team. Keep a known venue on a partial refresh of the same game, clear it on game change, and honor explicit venue changes or neutral status immediately.
-3. **Views.** Following and compact use the featured game’s verified venue or its sport background. Neutral sites and incomplete or conflicting data keep the sport fallback. League browsing and detached scoreboards remain sport-based. Radio and Library use the selected station’s city, with the existing gradient for unknown markets. Keep city and game identity independent when listening to one market during another city’s game. Preserve the original demo scenes.
+3. **Views.** Following and compact use the featured game’s signature venue, verified market or sport background. Neutral sites and conflicting data keep the sport fallback. League browsing and detached scoreboards remain sport-based. Radio and Library use the selected station’s city, with the existing gradient for unknown markets. Keep city and game identity independent when listening to one market during another city’s game. Preserve the original demo scenes.
 4. **Rendering.** Keep aspect ratios and anchors in the catalog and tints in [SceneBackdrop.qml](../../ui/SceneBackdrop.qml). Share one crop calculation with [glass cards](../../ui/GlassCard.qml) and their [C++ background samples](../../src/backend.cpp). Load only the current and incoming scenes. Wait for successful decode before fading, cancel stale requests, honor reduced motion and cap the per-thread blur cache. Missing or corrupt files must fall back without a blank frame.
 5. **Delivery.** Keep every pilot scene available offline. The original seven total about 16.5 MiB. At their mean PNG size another 100 would add roughly 235 MiB. Compare optimized JPEG and WebP against PNG in a packaged build before choosing a format. Test the actual Qt image plugins, original color, sharpness, glass sampling, startup, switching and memory after cycling the catalog. Bundle the pilot locally. Decide on optional offline packs from measured growth before mass production.
 
