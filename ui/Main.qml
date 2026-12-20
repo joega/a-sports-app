@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import "Scenes.js" as Scenes
 
 ApplicationWindow {
     id: app
@@ -55,7 +56,7 @@ ApplicationWindow {
         onMessage: text => app.notify(text)
     }
     property string previewId: liveMode ? "" : session.catalog.upcoming
-    readonly property string scene: !compact && (page === 3 || page === 4) ? "boston" : session.game.scene
+    readonly property string scene: Scenes.resolve(session.game, session.station, page, compact)
     readonly property string typeface: Qt.platform.os === "windows" ? "Segoe UI" : Qt.platform.os === "osx" ? Qt.application.font.family : "Adwaita Sans"
     readonly property color mint: "#7df4d2"
     readonly property bool highContrast: session.highContrast

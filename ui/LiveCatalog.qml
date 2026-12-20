@@ -192,6 +192,8 @@ QtObject {
         const a = g.awayTeam.id, b = g.homeTeam.id;
         return {
             id: g.id,
+            providerId: g.league + ":" + g.providerGameId,
+            gameDay: source.day(g.league),
             a,
             b,
             start,
@@ -204,8 +206,7 @@ QtObject {
             status: g.status,
             state: stale ? "Stale" : detail,
             venue: g.venue || "",
-            tv: (g.broadcasts || []).join(", "),
-            scene: g.league === "nhl" ? "arena" : /fenway park/i.test(g.venue || "") ? "fenway" : "neutral"
+            tv: (g.broadcasts || []).join(", ")
         };
     }
     readonly property var games: {
@@ -240,7 +241,6 @@ QtObject {
             a: "",
             b: "",
             league: "",
-            scene: "boston",
             score: "",
             detail: "",
             time: "",
