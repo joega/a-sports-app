@@ -17,6 +17,8 @@ class Profile final : public QObject {
     bool isOpen() const { return opened; }
     QString error() const { return errorText; }
     QVariantMap settings() const { return preferences; }
+    Q_INVOKABLE QString readScheduleCache() const;
+    Q_INVOKABLE bool writeScheduleCache(const QString &json) const;
     Q_INVOKABLE bool save(const QVariantMap &changes);
 
   signals:

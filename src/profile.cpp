@@ -9,6 +9,7 @@
 #include <QSet>
 
 namespace {
+constexpr int cacheLimit = 4 * 1024 * 1024;
 constexpr int limit = 64 * 1024;
 constexpr int version = 1;
 
@@ -195,4 +196,34 @@ bool Profile::save(const QVariantMap &changes) {
     setError({});
     emit settingsChanged();
     return true;
+}
+
+// Disposable provider data is separate from preferences and migration backups.
+// Only the current owner can replace this file. Failures leave the old cache
+// intact and must never prevent a profile from opening.
+QString Profile::readScheduleCache() const {
+    if (!opened)
+        return {};
+    const QFileInfo info(QDir(directory()), "schedule-cache.json");
+    if (info.isSymLink() || !info.isFile() || info.size() > cacheLimit)
+        return {};
+    QFile file(info.filePath());
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    const auto data = file.read(cacheLimit + 1);
+    if (file.error() != QFile::NoError || data.size() > cacheLimit)
+        return {};
+    return QString::fromUtf8(data);
+}
+
+bool Profile::writeScheduleCache(const QString &json) const {
+    if (!opened || json.isEmpty() || json.size() > cacheLimit)
+        return false;
+    const QFileInfo info(QDir(directory()), "schedule-cache.json");
+    const auto bytes = json.toUtf8();
+    if (info.isSymLink() || (info.exists() && !info.isFile()) || bytes.size() > cacheLimit)
+        return false;
+    QSaveFile file(info.filePath());
+    file.setDirectWriteFallback(false);
+    return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit();
 }

@@ -5,6 +5,29 @@
 class ProfileTests : public QObject {
     Q_OBJECT
   private slots:
+    void scheduleCache() {
+        QTemporaryDir dir;
+        const QString data = R"({"version":1,"entries":[]})";
+        {
+            Profile owner(dir.path());
+            QVERIFY(owner.readScheduleCache().isEmpty());
+            QVERIFY(owner.writeScheduleCache(data));
+            Profile other(dir.path());
+            QVERIFY(!other.writeScheduleCache("{}"));
+            QVERIFY(other.readScheduleCache().isEmpty());
+            QVERIFY(!owner.writeScheduleCache(QString(2200000, QChar(0x00e9))));
+            QCOMPARE(owner.readScheduleCache(), data);
+            QVERIFY(owner.settings().isEmpty());
+        }
+        Profile next(dir.path());
+        QCOMPARE(next.readScheduleCache(), data);
+        QFile file(dir.filePath("schedule-cache.json"));
+        QVERIFY(file.resize(4 * 1024 * 1024 + 1));
+        QVERIFY(next.readScheduleCache().isEmpty());
+        QVERIFY(next.writeScheduleCache("{}"));
+        QCOMPARE(next.readScheduleCache(), "{}");
+    }
+
     void customStations() {
         QTemporaryDir dir;
         Stations stations(dir.path());
