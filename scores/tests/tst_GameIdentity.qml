@@ -50,6 +50,19 @@ TestCase {
         }
     }
 
+    function test_unknownOrConflictingStart() {
+        const first = game("mlb:111", 0)
+        const next = game("mlb:222", 0)
+        const saved = Identity.key(first.id, slate(first))
+        compare(Identity.matchingKeys(next.id, slate(next), [saved]), [])
+        compare(Identity.matchingKeys(next.id, slate(next), [saved], true), [saved])
+
+        const current = game("mlb:333")
+        const candidates = ["mlb:444", "mlb:555"].map(id => Identity.key(id, slate(game(id))))
+        compare(Identity.matchingKeys(current.id, slate(current), candidates), [])
+        compare(Identity.matchingKeys(current.id, slate(current), candidates, true), candidates)
+    }
+
     function test_doubleheader() {
         const first = game("mlb:111")
         const second = game("mlb:112", first.start + 14400000)

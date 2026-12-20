@@ -222,12 +222,15 @@ QtObject {
     // prioritizes live games and then the earliest scheduled favorite.
     readonly property var following: Following.select(source.games, favoriteTeams,
         Object.keys(watches).map(gameId => ({gameId})), followedLeagues).map(game => game.id).filter(id => games[id])
-    readonly property string selected: {
+    function selectGame(rows) {
         if (games[pinned])
             return pinned;
         const available = following.filter(id => !!games[id]);
         const favorites = available.filter(id => favoriteTeams.includes(games[id].a) || favoriteTeams.includes(games[id].b));
         for (const ids of [favorites, available]) {
+            // A protected game's status must not influence which game is featured.
+            if (ids.some(id => rows[id]?.masked))
+                return ids[0];
             const active = ids.find(id => games[id].live);
             if (active)
                 return active;

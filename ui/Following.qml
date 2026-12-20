@@ -64,6 +64,7 @@ Item {
                 px: 24
             }
             LabelText {
+                objectName: "heroDetail"
                 text: "·   " + (app.liveMode && app.session.game.stale ? app.session.catalog.status(app.session.game.league.toLowerCase(), false) : app.session.game.detail || app.session.game.time)
                 width: Math.min(implicitWidth, 650)
                 px: 24
@@ -121,15 +122,29 @@ Item {
             spacing: 18
             y: parent.height * 0.755
             ActionKey {
-                visible: !!app.session.game.score
+                visible: app.liveMode
+                objectName: "listenGame"
+                readonly property string recommended: app.liveMode ? app.session.radio.recommendedStation(app.session.gameId) : ""
+                glyph: "play"
+                fill: app.mint
+                ink: "#10263c"
+                framed: true
+                text: !recommended ? "Choose station" : "Listen to " + (recommended === "weei-fm" ? "WEEI" : "98.5")
+                onClicked: {
+                    app.session.radio.pairingId = app.session.gameId;
+                    app.overlay = "Pairing";
+                }
+            }
+            ActionKey {
+                visible: app.liveMode || !!app.session.game.score
                 framed: true
                 glyph: app.session.hiddenScore ? "eye" : "hide"
                 objectName: "hideScore"
-                text: app.session.hiddenScore ? "Show score" : "Hide score"
+                text: app.session.hiddenScore ? (app.liveMode ? "Reveal score" : "Show score") : "Hide score"
                 onClicked: app.session.toggleScore()
             }
             ActionKey {
-                visible: app.liveMode && app.session.catalog.canWatch(app.session.gameId)
+                visible: app.liveMode && !app.session.hiddenScore && app.session.catalog.canWatch(app.session.gameId)
                 text: app.liveMode && app.session.catalog.watches[app.session.gameId] ? "Watching" : "Watch game"
                 glyph: app.liveMode && app.session.catalog.watches[app.session.gameId] ? "heart" : "plus"
                 framed: true

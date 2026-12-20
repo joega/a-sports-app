@@ -15,15 +15,16 @@ QtObject {
     property bool highContrast: false
     property bool motion: true
 
-    property string gameId: liveMode ? catalog.selected : initialView === "hockey" ? catalog.hockey : catalog.baseball
+    readonly property GameRadio radio: GameRadio { owner: session }
+    property string gameId: liveMode ? catalog.selectGame(radio.rows) : initialView === "hockey" ? catalog.hockey : catalog.baseball
     property string stationId: catalog.startingStation(initialView)
-    readonly property var game: catalog.games[gameId] || catalog.empty
+    readonly property var game: (liveMode ? radio.rows : catalog.games)[gameId] || catalog.empty
     readonly property var station: catalog.stations[stationId]
     readonly property bool hockey: game.league === "NHL"
     readonly property string alternateGameId: liveMode ? "" : hockey ? catalog.baseball : catalog.hockey
     readonly property var following: liveMode ? catalog.following : hockey ? catalog.winter : catalog.summer
     property var hiddenGames: []
-    readonly property bool hiddenScore: hiddenGames.includes(gameId)
+    readonly property bool hiddenScore: liveMode ? !!game.masked : hiddenGames.includes(gameId)
     property var favorites: catalog.stationIds.slice()
     readonly property var featuredStations: catalog.featuredStations.filter(id => favorites.includes(id))
 
@@ -38,6 +39,8 @@ QtObject {
     Component.onCompleted: {
         if (profile) {
             const prefs = profile.settings;
+            if (liveMode)
+                radio.restore(prefs);
             if (!liveMode && initialView !== "hockey" && [catalog.baseball, catalog.hockey].includes(prefs.gameId))
                 gameId = prefs.gameId;
             if (catalog.stationIds.includes(prefs.stationId))
@@ -60,8 +63,11 @@ QtObject {
     // Save only the changed field so IDs absent from this small catalog
     // survive a round trip. Volume drags commit once after input settles.
     function save(changes) {
-        if (profile && !profile.save(changes))
+        if (profile && !profile.save(changes)) {
             message(profile.error);
+            return false;
+        }
+        return true;
     }
     readonly property Timer volumeSave: Timer {
         interval: 300
@@ -111,6 +117,10 @@ QtObject {
     }
 
     function toggleScore() {
+        if (liveMode) {
+            radio.toggleScore(gameId);
+            return;
+        }
         hiddenGames = hiddenScore ? hiddenGames.filter(id => id !== gameId) : hiddenGames.concat([gameId]);
     }
     function toggleFavorite(id) {
@@ -130,6 +140,7 @@ QtObject {
     function tune(id) {
         if (!catalog.stationIds.includes(id))
             return;
+        radio.linkedKey = "";
         if (stationId !== id) {
             stationId = id;
             save({

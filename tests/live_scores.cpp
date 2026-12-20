@@ -44,30 +44,65 @@ class LiveScoreTests : public QObject {
         }
     }
 
+    void openUi(QQmlApplicationEngine &engine, Audio &audio, Profile &profile) {
+        QVERIFY(profile.isOpen());
+        connect(&engine, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
+            for (const auto &e : errors)
+                warnings << e.toString();
+        });
+        loadPrototype(engine, "following",
+                      {{"liveMode", true},
+                       {"scorePolling", false},
+                       {"audioService", QVariant::fromValue(&audio)},
+                       {"profile", QVariant::fromValue(&profile)}});
+        QVERIFY(!engine.rootObjects().isEmpty());
+        window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(1120, 896);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto *source = window->findChild<QObject *>("scoreSource");
+        QVERIFY(source);
+        engine.globalObject().setProperty("feed", engine.newQObject(source));
+    }
+    void evaluate(QQmlApplicationEngine &engine, const QString &script) {
+        const auto value = engine.evaluate(script);
+        QVERIFY2(!value.isError(), qPrintable(value.toString()));
+        QCoreApplication::processEvents();
+    }
+    void fixtures(QQmlApplicationEngine &engine, qint64 time, bool afterRestart = false) {
+        engine.globalObject().setProperty("afterRestart", afterRestart);
+        engine.globalObject().setProperty("fixtureTime", double(time));
+        evaluate(engine, R"JS(
+            const now = fixtureTime;
+            function game(id, away, home, venue, status, a, b) {
+                const league = id.split(":")[0];
+                return {id, league, providerGameId:id.split(":")[1], status, venue,
+                  broadcasts:["NESN","Sportsnet"], startTime:new Date(now+3600000).toISOString(),
+                  awayTeam:{id:league+":"+away},homeTeam:{id:league+":"+home},
+                  awayScore:a,homeScore:b,periodLabel:"2nd",clock:"06:48"};
+            }
+            var hockey = game("nhl:123",10,6,"TD Garden","live",1,2);
+            var other = game("nhl:456",24,1,"Prudential Center","postponed",null,null);
+            var baseball = afterRestart ? game("mlb:999",10,2,"Fenway Park","final",3,4)
+                                        : game("mlb:789",10,2,"Fenway Park","scheduled",null,null);
+            function hockeyUpdate() {feed.applyFixture("nhl",[hockey,other],fixtureTime,"");}
+            function baseballUpdate() {feed.applyFixture("mlb",[baseball],fixtureTime,"");}
+            hockeyUpdate(); baseballUpdate();
+        )JS");
+    }
+
   private slots:
+    void initTestCase() { QQuickStyle::setStyle("Basic"); }
+
     void liveScores() {
-        QQuickStyle::setStyle("Basic");
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
         {
             Profile profile(tmp.path());
-            QVERIFY(profile.isOpen());
             Audio audio(tmp.filePath("missing"), {"--live"});
             QQmlApplicationEngine engine;
-            connect(&engine, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
-                for (const auto &e : errors)
-                    warnings << e.toString();
-            });
-            loadPrototype(engine, "following",
-                          {{"liveMode", true},
-                           {"scorePolling", false},
-                           {"audioService", QVariant::fromValue(&audio)},
-                           {"profile", QVariant::fromValue(&profile)}});
-            QVERIFY(!engine.rootObjects().isEmpty());
-            window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
-            QVERIFY(window);
-            window->resize(1120, 896);
-            QVERIFY(QTest::qWaitForWindowExposed(window));
+            openUi(engine, audio, profile);
+            QVERIFY(!QTest::currentTestFailed());
             auto *session = window->findChild<QObject *>("session");
             auto *source = window->findChild<QObject *>("scoreSource");
             auto *catalog = window->findChild<QObject *>("liveCatalog");
@@ -76,28 +111,7 @@ class LiveScoreTests : public QObject {
             QTRY_VERIFY(!audio.error().isEmpty());
             QVERIFY(item("retryAudio"));
             QVERIFY(item("emptyTitle"));
-            engine.globalObject().setProperty("feed", engine.newQObject(source));
-            auto evaluate = [&](const QString &script) {
-                const auto value = engine.evaluate(script);
-                QVERIFY2(!value.isError(), qPrintable(value.toString()));
-                QCoreApplication::processEvents();
-            };
-            evaluate(R"JS(
-                const now = Date.now();
-                function game(id, away, home, venue, status, a, b) {
-                    const league = id.split(":")[0];
-                    return {id, league, providerGameId:id.split(":")[1], status, venue,
-                      broadcasts:["NESN","Sportsnet"], startTime:new Date(now+3600000).toISOString(),
-                      awayTeam:{id:league+":"+away},homeTeam:{id:league+":"+home},
-                      awayScore:a,homeScore:b,periodLabel:"2nd",clock:"06:48"};
-                }
-                var hockey = game("nhl:123",10,6,"TD Garden","live",1,2);
-                var other = game("nhl:456",24,1,"Prudential Center","postponed",null,null);
-                var baseball = game("mlb:789",10,2,"Fenway Park","scheduled",null,null);
-                function hockeyUpdate() {feed.applyFixture("nhl",[hockey,other],Date.now(),"");}
-                function baseballUpdate() {feed.applyFixture("mlb",[baseball],Date.now(),"");}
-                hockeyUpdate(); baseballUpdate();
-            )JS");
+            fixtures(engine, QDateTime::currentMSecsSinceEpoch());
             QTRY_COMPARE(label("heroScore"), "1 – 2");
             QCOMPARE(session->property("gameId").toString(), "nhl:123");
             QCOMPARE(window->property("scene").toString(), "arena");
@@ -109,16 +123,16 @@ class LiveScoreTests : public QObject {
             click("game-mlb:789");
             QCOMPARE(label("heroScore"), "vs");
             QCOMPARE(window->property("scene").toString(), "fenway");
-            evaluate("hockey.homeScore=3; hockeyUpdate()");
+            evaluate(engine, "hockey.homeScore=3; hockeyUpdate()");
             QCOMPARE(session->property("gameId").toString(), "mlb:789");
             click("automatic");
             QTRY_COMPARE(label("heroScore"), "1 – 3");
             click("compactButton");
             QTRY_COMPARE(window->size(), QSize(480, 320));
             QCOMPARE(label("compactScore"), "1 – 3");
-            evaluate("hockey.homeScore=2; hockeyUpdate()");
+            evaluate(engine, "hockey.homeScore=2; hockeyUpdate()");
             QCOMPARE(label("compactScore"), "1 – 2");
-            evaluate("feed.applyFixture('nhl',[],Date.now(),'unavailable')");
+            evaluate(engine, "feed.applyFixture('nhl',[],Date.now(),'unavailable')");
             QVERIFY(label("compactStatus").contains("Stale"));
             QCOMPARE(label("compactScore"), "1 – 2");
             click("restore");
@@ -131,7 +145,7 @@ class LiveScoreTests : public QObject {
             QVERIFY(rows);
             QSignalSpy replacements(rows, SIGNAL(modelChanged()));
             QVERIFY(replacements.isValid());
-            evaluate("hockey.homeScore=4; hockeyUpdate()");
+            evaluate(engine, "hockey.homeScore=4; hockeyUpdate()");
             QTRY_COMPARE(label("score-nhl:123"), "1 – 4");
             QCOMPARE(replacements.count(), 0);
             QVERIFY(!label("leagueStatus").contains("Stale"));
@@ -169,6 +183,99 @@ class LiveScoreTests : public QObject {
         QCOMPARE(saved["followedLeagues"].toStringList(), QStringList{"mlb"});
         QCOMPARE(saved["gameId"].toString(), "nhl:123");
         QVERIFY(saved["watchedGames"].toMap().contains("nhl:456"));
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+    void protectionAndPairing() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto time = QDateTime::currentMSecsSinceEpoch();
+        {
+            Profile profile(tmp.path());
+            Audio audio(tmp.filePath("missing"), {"--live"});
+            QQmlApplicationEngine engine;
+            openUi(engine, audio, profile);
+            QVERIFY(!QTest::currentTestFailed());
+            fixtures(engine, time);
+            click("tab1");
+            click("game-mlb:789");
+            QCOMPARE(label("heroScore"), "vs");
+            QCOMPARE(label("listenGame"), "Choose station");
+            click("listenGame");
+            click("pairingStation0");
+            click("pairingTeam1");
+            click("pairingListen");
+            QCOMPARE(label("listenGame"), "Listen to WEEI");
+            QCOMPARE(label("heroScore"), "• – •");
+            QCOMPARE(label("heroDetail"), "·   Score protected");
+            QVERIFY(!item("watchGame"));
+            click("listenGame");
+            click("pairingStation1");
+            click("pairingGame");
+            click("pairingListen");
+            QCOMPARE(label("listenGame"), "Listen to 98.5");
+            evaluate(engine, "baseball.status='live'; baseball.awayScore=3; baseball.homeScore=4; baseballUpdate()");
+            QCOMPARE(label("heroScore"), "• – •");
+            QCOMPARE(label("heroDetail"), "·   Score protected");
+            click("tab1");
+            QCOMPARE(label("score-nhl:123"), "1 – 2");
+            QCOMPARE(label("status-mlb:789"), "Protected");
+            QVERIFY(!item("watch-mlb:789"));
+            window->close();
+        }
+        {
+            // Start with an empty cache and a different provider's baseball id.
+            Profile profile(tmp.path());
+            Audio audio(tmp.filePath("missing"), {"--live"});
+            QQmlApplicationEngine engine;
+            openUi(engine, audio, profile);
+            QVERIFY(!QTest::currentTestFailed());
+            fixtures(engine, time, true);
+            click("tab1");
+            QCOMPARE(label("score-mlb:999"), "• – •");
+            QCOMPARE(label("status-mlb:999"), "Protected");
+            click("game-mlb:999");
+            QCOMPARE(label("listenGame"), "Listen to 98.5");
+            QCOMPARE(label("heroDetail"), "·   Score protected");
+            click("listenGame");
+            click("pairingClearGame");
+            QCOMPARE(label("listenGame"), "Listen to WEEI");
+            click("pairingClearTeam1");
+            QCOMPARE(label("listenGame"), "Choose station");
+            QTest::keyClick(window, Qt::Key_Escape);
+            click("compactButton");
+            QTRY_COMPARE(window->size(), QSize(480, 320));
+            QCOMPARE(label("compactScore"), "• – •");
+            QCOMPARE(label("compactStatus"), "Today   ·   Score protected");
+            click("compactProtection");
+            QCOMPARE(label("compactScore"), "3 – 4");
+            QVERIFY(label("compactStatus").contains("Final"));
+            QVERIFY(profile.settings()["protectedGames"].toStringList().isEmpty());
+            click("restore");
+            QTRY_COMPARE(window->size(), QSize(1120, 896));
+            click("settings");
+            click("spoilerMode");
+            QTest::keyClick(window, Qt::Key_Escape);
+            QCOMPARE(label("heroScore"), "• – •");
+            click("hideScore");
+            QCOMPARE(label("heroScore"), "3 – 4");
+            click("tab1");
+            QCOMPARE(label("score-mlb:999"), "3 – 4");
+            QCOMPARE(label("score-nhl:123"), "• – •");
+            window->close();
+        }
+        // Global protection persists, while individual reveals are session-only.
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        QVERIFY(!QTest::currentTestFailed());
+        fixtures(engine, time, true);
+        QCOMPARE(label("heroScore"), "• – •");
+        QCOMPARE(label("listenGame"), "Choose station");
+        click("tab1");
+        QCOMPARE(label("score-mlb:999"), "• – •");
+        QCOMPARE(label("score-nhl:123"), "• – •");
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 };

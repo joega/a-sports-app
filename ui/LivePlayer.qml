@@ -3,6 +3,8 @@ import QtQuick
 // Selecting a station on startup is silent. Only a user action requests a tune.
 QtObject {
     id: radio
+    signal delaying()
+    signal stopped()
     required property QtObject service
     required property string selectedId
     readonly property bool ready: service.ready
@@ -62,27 +64,35 @@ QtObject {
             return;
         if (state === "idle")
             tune(selectedId);
-        else if (playing)
+        else if (playing) {
+            delaying();
             service.pause();
-        else
+        } else
             service.play();
     }
     function setVolume(value) {
         service.setVolume(value);
     }
     function skip(seconds) {
-        if (canSeek)
+        if (canSeek) {
+            if (seconds < 0)
+                delaying();
             service.seek(positionMs + seconds * 1000);
+        }
     }
     function scrub(fraction) {
-        if (canSeek)
+        if (canSeek) {
+            if (fraction < progress)
+                delaying();
             service.seek(Math.round(fraction * durationMs));
+        }
     }
     function goLive() {
         if (canSeek)
             service.goLive();
     }
     function stop() {
+        stopped();
         pendingStation = "";
         service.stop();
     }

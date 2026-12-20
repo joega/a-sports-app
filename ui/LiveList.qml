@@ -93,7 +93,7 @@ GlassCard {
             id: row
             required property string modelData
             required property int index
-            readonly property var game: panel.dataSource.games[modelData] || panel.dataSource.empty
+            readonly property var game: app.session.radio.rows[modelData] || panel.dataSource.empty
             width: games.width - 12
             height: panel.allGames ? 82 : Math.max(54, Math.min(76, games.height / Math.min(3, Math.max(1, games.count))))
             ActionKey {
@@ -143,7 +143,7 @@ GlassCard {
                     height: parent.height
                     bold: !!row.game.score
                     px: 25
-                    text: row.game.score ? (app.session.hiddenGames.includes(row.modelData) ? "• – •" : row.game.score) : "vs"
+                    text: row.game.score || "vs"
                 }
                 LabelText {
                     x: parent.width * 0.77
@@ -151,6 +151,7 @@ GlassCard {
                     height: parent.height
                     px: 21
                     color: row.game.stale ? "#ffcf9a" : row.game.live ? app.mint : "white"
+                    objectName: "status-" + row.modelData
                     text: row.game.state || ""
                 }
             }
@@ -159,7 +160,7 @@ GlassCard {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 139
                 height: 42
-                visible: panel.dataSource.canWatch(row.modelData)
+                visible: !row.game.masked && panel.dataSource.canWatch(row.modelData)
                 objectName: "watch-" + row.modelData
                 readonly property bool watched: !!panel.dataSource.watches[row.modelData]
                 ink: watched ? app.mint : "#deeaf8"

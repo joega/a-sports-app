@@ -30,6 +30,8 @@ ApplicationWindow {
         LivePlayer {
             service: app.audioService
             selectedId: app.session.stationId
+            onDelaying: app.session.radio.protect(app.session.radio.linkedKey)
+            onStopped: app.session.radio.linkedKey = ""
         }
     }
     Component {

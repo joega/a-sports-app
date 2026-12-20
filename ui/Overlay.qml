@@ -2,6 +2,7 @@ import QtQuick
 
 Rectangle {
     id: overlayLayer
+    readonly property bool pairing: app.liveMode && app.overlay === "Pairing"
     color: "#88061020"
     MouseArea {
         anchors.fill: parent
@@ -10,7 +11,7 @@ Rectangle {
     Rectangle {
         x: 30
         y: 82
-        width: 540
+        width: overlayLayer.pairing ? 740 : 540
         height: body.height + 56
         radius: 24
         color: "#f613293e"
@@ -28,7 +29,7 @@ Rectangle {
                 LabelText {
                     width: body.width - 50
                     height: 48
-                    text: app.overlay
+                    text: overlayLayer.pairing ? "Choose station" : app.overlay
                     px: 32
                     bold: true
                 }
@@ -37,6 +38,12 @@ Rectangle {
                     hint: "Dismiss"
                     onClicked: app.overlay = ""
                 }
+            }
+            Loader {
+                width: body.width
+                visible: active
+                active: overlayLayer.pairing
+                source: "Pairing.qml"
             }
             Column {
                 visible: app.overlay === "Upcoming"
@@ -71,13 +78,13 @@ Rectangle {
                 }
             }
             Repeater {
-                model: app.overlay === "Upcoming" ? [] : app.overlay === "Scenes" ? ["Fenway Park", "Hockey arena", "Boston radio"] : ["High contrast", "Motion"]
+                model: overlayLayer.pairing || app.overlay === "Upcoming" ? [] : app.overlay === "Scenes" ? ["Fenway Park", "Hockey arena", "Boston radio"] : app.liveMode ? ["High contrast", "Motion", "Spoiler mode for all games"] : ["High contrast", "Motion"]
                 ActionKey {
                     required property int index
                     required property string modelData
                     width: body.width
                     height: app.overlay === "Scenes" ? 98 : 66
-                    objectName: "option" + index
+                    objectName: app.overlay === "Settings" && index === 2 ? "spoilerMode" : "option" + index
                     hint: modelData
                     onClicked: {
                         if (app.overlay === "Scenes") {
@@ -87,8 +94,10 @@ Rectangle {
                                 app.chooseGame(index === 0 ? app.session.catalog.baseball : app.session.catalog.hockey);
                         } else if (index === 0)
                             app.session.toggleContrast();
-                        else
+                        else if (index === 1)
                             app.session.toggleMotion();
+                        else
+                            app.session.radio.toggleSpoilerMode();
                     }
                     Image {
                         visible: app.overlay === "Scenes"
@@ -111,12 +120,13 @@ Rectangle {
                         anchors.right: parent.right
                         anchors.rightMargin: 8
                         height: parent.height
-                        text: (index === 0 ? app.highContrast : app.motion) ? "On" : "Off"
+                        text: (index === 0 ? app.highContrast : index === 1 || !app.liveMode ? app.motion : app.session.radio.spoilerMode) ? "On" : "Off"
                         color: app.mint
                     }
                 }
             }
             LabelText {
+                visible: !overlayLayer.pairing
                 text: app.liveMode ? "Live scores  ·  Boston sports radio" : app.sampleMode ? "Local audio  ·  Scores and stations are examples." : "Offline preview  ·  Scores and audio are simulated."
                 px: 20
                 color: "#c4d5e2"

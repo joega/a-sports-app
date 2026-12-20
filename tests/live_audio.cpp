@@ -35,12 +35,136 @@ class LiveAudioTests : public QObject {
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center);
         QCoreApplication::processEvents();
     }
+    QString label(const QString &name) {
+        auto *target = item(name);
+        return target ? target->property("text").toString() : QString();
+    }
+    void capture(const QString &name) {
+        const auto dir = qEnvironmentVariable("SPORTS_GAME_CAPTURES");
+        if (!dir.isEmpty()) {
+            QTest::qWait(500);
+            QVERIFY(window->grabWindow().save(QDir(dir).filePath(name + ".png")));
+        }
+    }
+
+    void gameNight(const QString &league, QQmlApplicationEngine &engine, Audio &audio,
+                   Profile &profile, QPointer<QTcpSocket> &stream, bool &outage, int &requests) {
+        const bool hockey = league == "nhl";
+        const auto station = hockey ? "wbz-fm" : "weei-fm";
+        auto *source = window->findChild<QObject *>("scoreSource");
+        QVERIFY(source);
+        engine.globalObject().setProperty("feed", engine.newQObject(source));
+        engine.globalObject().setProperty("league", league);
+        auto evaluate = [&](const QString &script) {
+            const auto value = engine.evaluate(script);
+            QVERIFY2(!value.isError(), qPrintable(value.toString()));
+            QCoreApplication::processEvents();
+        };
+        evaluate(R"JS(
+            var hockey = league === "nhl";
+            var match = {id: league+":321", league, providerGameId:"321",
+                awayTeam:{id:hockey?"nhl:6":"mlb:2"}, homeTeam:{id:hockey?"nhl:10":"mlb:10"},
+                awayScore:hockey?3:4,homeScore:hockey?2:3,status:"live",
+                startTime:new Date(Date.now()-3600000).toISOString(),
+                venue:hockey?"TD Garden":"Fenway Park",broadcasts:["NESN"],
+                periodLabel:hockey?"3rd":"Bot 7th",clock:hockey?"08:42":"1 out"};
+            function publish() {feed.applyFixture(league,[match],Date.now(),"");}
+            publish();
+            feed.applyFixture(hockey ? "mlb" : "nhl", [], Date.now(), "");
+        )JS");
+        click("tab0");
+        QTRY_COMPARE(label("heroScore"), hockey ? "3 – 2" : "4 – 3");
+        QCOMPARE(label("listenGame"), "Choose station");
+        click("listenGame");
+        click(hockey ? "pairingStation1" : "pairingStation0");
+        click("pairingTeam0");
+        if (!hockey)
+            click("pairingProtect"); // Delay should still re-arm protection.
+        capture(league + "-choose");
+        click("pairingListen");
+        QTRY_VERIFY_WITH_TIMEOUT(audio.playing() && audio.durationMs() > 38000, 10000);
+        QCOMPARE(audio.stationId(), station);
+        QCOMPARE(profile.settings()["teamStations"].toMap()[hockey ? "nhl:6" : "mlb:2"].toString(), station);
+        QCOMPARE(label("heroScore"), hockey ? "• – •" : "4 – 3");
+        QCOMPARE(label("listenGame"), hockey ? "Listen to 98.5" : "Listen to WEEI");
+        click("liveButton");
+        QTRY_VERIFY(audio.durationMs() - audio.positionMs() < 1000);
+        click("play");
+        QTRY_COMPARE(audio.state(), "paused");
+        const int cursor = audio.positionMs();
+        QCOMPARE(label("heroScore"), "• – •");
+        QVERIFY(!profile.settings()["protectedGames"].toStringList().isEmpty());
+        evaluate("match.homeScore++; match.clock='00:01'; publish()");
+        QCOMPARE(label("heroScore"), "• – •");
+        QVERIFY(label("heroDetail").contains("protected"));
+        QVERIFY(!item("watchGame"));
+        click("rewind");
+        QTRY_VERIFY(qAbs(audio.positionMs() - (cursor - 30000)) < 2);
+        capture(league + "-protected");
+        click("compactButton");
+        QTRY_COMPARE(window->size(), QSize(480, 320));
+        QCOMPARE(label("compactScore"), "• – •");
+        QVERIFY(label("compactStatus").contains("protected"));
+        capture(league + "-compact");
+
+        // Interrupt both services while paused. Returning to the live edge
+        // does not imply that the broadcast has caught up with a result.
+        QVERIFY(stream);
+        outage = true;
+        stream->abort();
+        evaluate("feed.applyFixture(league,[],Date.now(),'unavailable')");
+        QTRY_VERIFY_WITH_TIMEOUT(requests >= 2, 5000);
+        QCOMPARE(label("compactScore"), "• – •");
+        QVERIFY(qAbs(audio.positionMs() - (cursor - 30000)) < 2);
+        outage = false;
+        QTRY_VERIFY_WITH_TIMEOUT(requests >= 3 && audio.durationMs() > 70000, 10000);
+        evaluate("match.status='final'; publish()");
+        QCOMPARE(label("compactStatus"), "Today   ·   Score protected");
+        click("liveButton");
+        QTRY_VERIFY(audio.playing() && audio.durationMs() - audio.positionMs() < 1000);
+        QCOMPARE(label("compactScore"), "• – •");
+        click("restore");
+        QTRY_COMPARE(window->size(), QSize(1120, 896));
+        click("tab1");
+        QCOMPARE(label("score-" + league + ":321"), "• – •");
+        QCOMPARE(label("status-" + league + ":321"), "Protected");
+        click("tab0");
+        click("hideScore");
+        QCOMPARE(label("heroScore"), hockey ? "3 – 3" : "4 – 4");
+        QVERIFY(profile.settings()["protectedGames"].toStringList().isEmpty());
+        click("tab1");
+        QCOMPARE(label("status-" + league + ":321"), "Final");
+        click("tab0");
+        // Pair again at the same station without discarding the rewind ring.
+        const int before = requests;
+        click("listenGame");
+        click("pairingListen");
+        QVERIFY(audio.durationMs() > 70000);
+        QCOMPARE(requests, before);
+        QCOMPARE(label("heroScore"), "• – •");
+        click("hideScore");
+        click("waveform");
+        QTRY_COMPARE(label("heroScore"), "• – •");
+        click("tab3");
+        click(hockey ? "station-weei-fm" : "station-wbz-fm");
+        QTRY_VERIFY(audio.playing() && audio.stationId() != station);
+        click("tab0");
+        QCOMPARE(label("heroScore"), "• – •");
+        click("hideScore");
+        click("play");
+        QTRY_COMPARE(audio.state(), "paused");
+        QCOMPARE(label("heroScore"), hockey ? "3 – 3" : "4 – 4");
+        click("stop");
+        QTRY_COMPARE(audio.state(), "idle");
+        QVERIFY(window->property("notice").toString().isEmpty());
+    }
+
   private slots:
+    void initTestCase() { QQuickStyle::setStyle("Basic"); }
     // Explicit manual check only. CI exercises the same controls on loopback.
     void publicStations() {
         if (qEnvironmentVariable("SPORTS_CHECK_STATIONS") != "1")
             QSKIP("Opt in to the muted public station check with SPORTS_CHECK_STATIONS=1.");
-        QQuickStyle::setStyle("Basic");
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
         Profile profile(tmp.path());
@@ -96,8 +220,15 @@ class LiveAudioTests : public QObject {
         window->close();
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(QChar::LineFeed)));
     }
+    void liveSession_data() {
+        QTest::addColumn<QString>("league");
+        QTest::newRow("radio") << QString();
+        QTest::newRow("hockey") << QString("nhl");
+        QTest::newRow("baseball") << QString("mlb");
+    }
     void liveSession() {
-        QQuickStyle::setStyle("Basic");
+        QFETCH(QString, league);
+        warnings.clear();
         const auto helper = qEnvironmentVariable("SPORTS_TEST_HELPER");
         QVERIFY2(QFile::exists(helper), qPrintable(helper));
         QFile file(QFINDTESTDATA("../audio/ballpark.mp3"));
@@ -123,16 +254,16 @@ class LiveAudioTests : public QObject {
                 served = true;
                 if (request.startsWith("GET /weei ")) {
                     ++weei;
-                    if (outage) {
-                        socket->write("HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\n\r\n");
-                        socket->disconnectFromHost();
-                        return;
-                    }
-                    first = socket;
                 } else {
                     QVERIFY(request.startsWith("GET /wbz "));
                     ++wbz;
                 }
+                if (outage && (!league.isEmpty() || request.startsWith("GET /weei "))) {
+                    socket->write("HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\n\r\n");
+                    socket->disconnectFromHost();
+                    return;
+                }
+                first = socket;
                 // Seed 40 seconds of history quickly, then keep the live edge
                 // moving at roughly the fixture's 80 kbps encoding rate.
                 socket->write(
@@ -140,6 +271,8 @@ class LiveAudioTests : public QObject {
                 socket->write(track.constData(), 400000);
                 auto *timer = new QTimer(socket);
                 connect(timer, &QTimer::timeout, socket, [&, socket, offset = 400000]() mutable {
+                    if (socket->state() != QAbstractSocket::ConnectedState)
+                        return;
                     socket->write(track.mid(offset, 1200));
                     offset += 1200;
                     if (offset >= track.size())
@@ -178,6 +311,12 @@ class LiveAudioTests : public QObject {
         QVERIFY(!item("record"));
         QVERIFY(!item("waveform"));
         QCOMPARE(weei + wbz, 0);
+        if (!league.isEmpty()) {
+            gameNight(league, engine, audio, profile, first, outage, league == "nhl" ? wbz : weei);
+            window->close();
+            QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+            return;
+        }
 
         click("play");
         QTRY_VERIFY_WITH_TIMEOUT(audio.playing() && audio.durationMs() > 38000, 10000);

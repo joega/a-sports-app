@@ -110,6 +110,19 @@ Item {
             shadow: true
         }
     }
+    ActionKey {
+        visible: app.liveMode && !parent.empty
+        objectName: "compactProtection"
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: parent.height * 0.35
+        height: 33
+        px: 15
+        iconSize: 17
+        framed: true
+        glyph: app.session.hiddenScore ? "eye" : "hide"
+        text: app.session.hiddenScore ? "Reveal score" : "Hide score"
+        onClicked: app.session.toggleScore()
+    }
     Player {
         mode: "compact"
         x: 6
