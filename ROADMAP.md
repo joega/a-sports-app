@@ -15,7 +15,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 2A · Real radio (Linux playback verified) | Listen, retune, pause and rewind from any view | 1 |
 | 2B · Real scores (Linux verified) | Follow a team, open a matchup and browse live results | 1, independent of 2A |
 | 3 · First daily build (Linux verified) | Pair a station with a game and listen without spoilers | 2A + 2B |
-| 4 · Complete sports and radio views | Use the wider catalogs, schedules, standings, ticker and alerts | 3 |
+| 4 · Complete sports and radio views (Linux field checks) | Use the wider catalogs, schedules, standings, ticker and alerts | 3 |
 | 5 · Recording and library | Record from a matchup, schedule a show, resume, bookmark and clip | 3, plus schedules from 4 |
 | 6 · Personal migration and release | Bring over existing data, validate packaged builds and switch over safely | 4 + 5 |
 
@@ -80,7 +80,7 @@ All ten suites passed on Linux with Qt 6.12.1 and 6.8.3. The separate Qt-only bu
 - [x] Pausing, rewinding or scrubbing backward protects the linked game, even if initial protection was off. A change to the featured game never retunes audio. Go live, Stop, retuning, reconnecting and reopening the app never reveal a protected result. Only **Reveal score** does. The app never estimates the score at the audio playhead.
 - [x] `1c16e51` keeps the featured matchup stable when masking, clears visible and pending game notices, and retries failed protection writes. An unsaved setting stays visible with a warning. `d2ea013` added the return link from Radio and the paired station label.
 - [x] `e63a76b` centralized [scene selection](ui/Scenes.js) and [game identity](ui/GameIdentity.js). Radio uses the station city. Following and compact prioritize the featured venue or sport. A missing venue on a refresh preserves the current scene. Unmatched venues and cities use neutral scenery. The original three scenes remain the art set.
-- [ ] Recheck native Windows and macOS builds on those hosts. Exercise real desktop notifications and ticker redaction with Phase 4, then library titles and delayed recording playback with Phase 5. Those features have no live producers yet.
+- [ ] Recheck native Windows and macOS builds on those hosts. Phase 4 covers ticker and alert redaction. Extend these checks to recording titles and delayed playback in Phase 5.
 
 **Game-night check passed on Linux** · [Player tests](tests/live_audio.cpp) replayed Bruins–Leafs with 98.5 and Red Sox–Yankees with WEEI. Both used controlled score changes and local streams through the real helper. They paused, rewound 30 seconds, visited Radio and compact, interrupted both feeds, returned to live, revealed a final, switched stations and verified the same-station rewind history. [Score tests](tests/live_scores.cpp) covered three launches, MLB provider changes, global exceptions, failed writes and cancellation of queued in-app results. The separate public station check passed at zero volume on a native device. All ten suites passed on Linux Qt 6.12.1 and 6.8.3, including a separate staged package check on 6.8.3.
 
@@ -95,15 +95,19 @@ The four original demo captures still match the references pixel for pixel on Qt
 
 ## 4 · Restore the rest of the daily tools
 
-**In progress on Linux** · `eefe737` added validated league, odds, rewind and desktop preferences. `0312f0a` brought over Sportray’s eight league providers, game detail parsing and 269 catalog teams. The provider gate and 47 Qt score checks passed. NHL and MLB remain the default selection.
+**Linux field checks** · `eefe737` added validated league, odds, rewind and desktop preferences. `0312f0a` brought over Sportray’s eight league providers, game detail parsing and 269 catalog teams. NHL and MLB remain the default selection. Open Teams to enable more leagues.
 
 - [x] **Sportray.** Add NBA, NFL, NCAA football, NCAA men's basketball, Premier League and MLS. Restore game details, period or inning summaries, available stats, optional odds, standings where supported, calendar, recent results and upcoming schedules. Keep coverage and freshness visible when results are partial.
   - `b81d450`, `eb2c854`, `10e9800` connect the calendar, team schedules, six leagues with standings, matchup details and manual refresh. The integrated live-score, profile, sample and preview tests passed on Linux.
-- [ ] **Yakker.** Restore the 37-station catalog, search, filters, favorites, custom streams, metadata, sleep timer and live-only or 5/15/30-minute rewind. Preserve news and talk stations alongside sports.
-  - `c1758c0`, `f89469c`, `eb2c854` bring in Yakker’s station catalog and artwork, an editable local directory, filters, ICY titles, sleep timer and adjustable history. Integrated playback checks are in progress.
-- [ ] **Desktop.** Add one tray or menu-bar presence, media keys, optional ticker, quiet hours, pregame reminders, score and final alerts with deduplication. Reuse the existing session and score snapshot. Provide in-app controls where a desktop integration is unavailable. Offer a thin Omarchy companion after the standalone paths work.
+- [x] **Yakker.** Restore the 37-station catalog, search, filters, favorites, custom streams, metadata, sleep timer and live-only or 5/15/30-minute rewind. Preserve news and talk stations alongside sports.
+  - `c1758c0`, `f89469c`, `eb2c854` bring in Yakker’s station catalog and artwork, an editable local directory, filters, ICY titles, sleep timer and adjustable history. `b865c31` tested keyboard tuning, create/edit/remove, program title suppression, all history lengths and sleep expiry with a local stream. WEEI and 98.5 also played on a muted native device.
+- [x] **Desktop.** Add one tray or menu-bar presence, media keys, optional ticker, quiet hours, pregame reminders, score and final alerts with deduplication. Reuse the existing session and score snapshot. Provide in-app controls where a desktop integration is unavailable. Offer a thin Omarchy companion after the standalone paths work.
 
-**Pass when** the same favorites, watches, audio and alerts survive closing and reopening the main window according to the chosen background policy. Test reduced motion, keyboard-only operation, restart, sleep and wake. Avoid duplicate notifications while the original apps are active.
+  - `9a211ce`, `0b823ad` and `4e7881d` connect tray actions, focused media keys, optional Linux MPRIS, local profile activation, protected ticker rows and deduplicated Following alerts. Tests cover quiet windows across midnight, reduced motion, close/reopen, tray loss, profile restart, suppression after stale data and failed saves. `8c615dd` adds a separate [Omarchy companion](integrations/omarchy/README.md), checked offscreen and on a private bus.
+- [x] **Public provider check.** On December 19, 2026, all eight scoreboards reported fresh data, including two empty slates. The live Bruins schedule contained 17 games. NHL, MLB, NFL, NBA, Premier League and MLS standings returned 32, 30, 32, 30, 20 and 30 teams respectively. The [opt-in test](scores/checks/tst_PublicProviders.qml) uses the same shared request limits as the app.
+- [ ] **Field checks.** Confirm tray activation, native notification delivery, hardware media keys and suspend/resume during a listening session. Check the optional widget on a live bar if desired. Repeat the desktop checks on Windows and macOS. Background mode, alerts and the ticker start off. Enable notifications in only one app while testing alongside Sportray. Separate profiles do not share delivery history.
+
+**Pass when** closing and reopening keeps favorites, watches, playback and alert state according to the selected background policy. A full quit should restore selections silently on the next launch.
 
 ## 5 · Bring back the DVR
 
@@ -143,4 +147,4 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-Start Phase 4 with Yakker’s full station catalog and Sportray’s additional league adapters. Extend the shared protection rules to standings, ticker content and desktop notifications before enabling those surfaces. Verify physical output changes on Linux and run native Windows and macOS jobs as hosts become available. Keep both offline modes and the original apps available throughout.
+Finish the Phase 4 host checks alongside the first Phase 5 work. Start with Yakker’s manual recorder, interrupted-part recovery and library tests before adding scheduled jobs. Verify physical output changes on Linux and run native Windows and macOS jobs as hosts become available. Keep both offline modes and the original apps available throughout.
