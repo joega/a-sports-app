@@ -143,7 +143,8 @@ class LiveAudioTests : public QObject {
             {"London Stadium", "london"}, {"Globe Life Field", "dallas"},
             {"Rogers Centre", "toronto"}, {"Truist Park", "atlanta"},
             {"Citizens Bank Park", "philadelphia"}, {"Exhibition Park, Montréal, QC", "montreal"},
-            {"Comerica Park", "detroit"}, {"T-Mobile Park", "seattle"}, {"Target Field", "minneapolis"}};
+            {"Comerica Park", "detroit"}, {"T-Mobile Park", "seattle"}, {"Target Field", "minneapolis"},
+            {"Petco Park", "san-diego"}, {"Coors Field", "denver"}, {"PNC Park", "pittsburgh"}};
         QHash<QString, QImage> samples;
         for (int pass = 0; pass < 2; ++pass) {
             for (const auto &[venue, city] : sites) {
