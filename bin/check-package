@@ -55,6 +55,10 @@ def check(root):
             if png.stat().st_size < 20000 or not png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
                 raise SystemExit(f"Empty or invalid window capture for {view}")
         run("--mode", "sample", "--null-output", "--audio-smoke-test")
+        # Exercise the staged codec linkage and helper with no SDK on PATH.
+        soak = Path(__file__).resolve().with_name("soak-dvr")
+        subprocess.run([sys.executable, soak, "--helper", audio, "--seconds", "8"],
+                       cwd=work, env=env, check=True, timeout=60)
 
 
 if __name__ == "__main__":

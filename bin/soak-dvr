@@ -65,7 +65,7 @@ class Session:
         self.inbox = queue.Queue(maxsize=128)
         self.child = subprocess.Popen(
             [helper, "--live", "--library", folder, "--null-output"],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
             env={**os.environ, "XDG_CACHE_HOME": folder, "NO_PROXY": "127.0.0.1"},
             start_new_session=True)
         threading.Thread(target=self.read, daemon=True).start()
@@ -165,6 +165,9 @@ def check_pages(path, duration):
 def exercise(s, server, seconds):
     base = f"http://127.0.0.1:{server.server_port}"
     s.command("hello")
+    # Do not require a gigabyte of spare space on a small CI temp volume.
+    if seconds <= 60:
+        s.dvr("settings", settings=dict(s.library["settings"], freeSpaceReserveBytes=0))
     s.command("tune", stationId="custom-a", generation=1, streamUrl=base+"/a")
     s.wait(lambda r: r["playing"] and r["positionMs"] > 300)
     start = CLOCK()
