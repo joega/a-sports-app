@@ -7,7 +7,7 @@ Item {
     readonly property real head: 1 - app.delay / Math.min(app.elapsed, 1800)
     Timer {
         interval: 115
-        running: wave.visible && app.playing && app.motion && app.visibility !== Window.Hidden
+        running: wave.visible && app.playing && app.motion && app.visibility !== Window.Hidden && app.visibility !== Window.Minimized
         repeat: true
         onTriggered: wave.tick++
     }

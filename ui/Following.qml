@@ -42,10 +42,10 @@ Item {
                 height: parent.height
                 x: parent.width / 2 + (index ? 1 : -1) * Math.min(parent.width * 0.255, 390) - width / 2
                 Image {
-                    height: parent.height * 0.455
+                    height: Math.min(220, parent.height * 0.455)
                     width: height
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: parent.height * 0.16
+                    y: parent.height * 0.61 - height
                     source: "image://badges/" + modelData
                     mipmap: true
                     sourceSize: Qt.size(Math.ceil(width * stage.unit), Math.ceil(width * stage.unit))
@@ -149,7 +149,7 @@ Item {
                         id: art
                         stationId: modelData
                         x: index ? 22 : 10
-                        width: Math.min(78, parent.height * 0.73)
+                        width: Math.min(78, parent.height * 0.73, parent.width * 0.215)
                         height: width
                         anchors.verticalCenter: parent.verticalCenter
                     }

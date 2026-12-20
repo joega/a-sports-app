@@ -48,7 +48,7 @@ GlassCard {
                 width: parent.width
                 height: parent.height / list.games.length
                 objectName: "game" + modelData
-                hint: "Feature " + Data.teams[matchup.a][0] + " and " + Data.teams[matchup.b][0]
+                hint: (matchup.score ? "Feature " : "Preview ") + Data.teams[matchup.a][0] + " and " + Data.teams[matchup.b][0]
                 onClicked: app.chooseGame(modelData)
                 Rectangle {
                     width: parent.width

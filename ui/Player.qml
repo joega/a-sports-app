@@ -29,7 +29,7 @@ GlassCard {
                 text: app.station.name
                 bold: true
                 px: player.small ? 21 : 24
-                width: player.small ? 250 : 222
+                width: player.small ? 250 : Math.min(222, player.width * 0.344 - 234)
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 17
             }
@@ -37,6 +37,7 @@ GlassCard {
                 visible: player.strip
                 text: app.station.call + "  ·  " + app.station.city.split(",")[0]
                 px: 20
+                width: player.small ? 250 : Math.min(222, player.width * 0.344 - 234)
                 color: "#ccdeee"
             }
         }

@@ -9,11 +9,12 @@ ApplicationWindow {
     property bool compact: initialView === "compact"
     property int page: Math.max(0, ["following", "scores", "standings", "radio", "library"].indexOf(initialView))
     property int gameId: initialView === "hockey" ? 3 : 0
+    property int previewId: 1
     property int stationId: initialView === "hockey" ? 1 : 0
     readonly property var game: Data.games[gameId]
     readonly property var station: Data.stations[stationId]
-    readonly property bool hockey: gameId >= 3
-    readonly property string scene: page === 3 || page === 4 ? "boston" : hockey ? "arena" : "fenway"
+    readonly property bool hockey: gameId === 3
+    readonly property string scene: !compact && (page === 3 || page === 4) ? "boston" : hockey ? "arena" : "fenway"
     readonly property string typeface: Qt.platform.os === "windows" ? "Segoe UI" : Qt.platform.os === "osx" ? Qt.application.font.family : "Adwaita Sans"
     readonly property color mint: "#7df4d2"
     property bool highContrast: false
@@ -31,7 +32,12 @@ ApplicationWindow {
     property var library: []
     property string notice: ""
     property string overlay: ""
-    readonly property real photoHeight: stage.height * (compact ? 1.39 : 1)
+    // Anchor the horizon when cropping wide windows. Compact mode zooms into
+    // the upper part of the photograph to leave the field above the controls.
+    readonly property real photoWidth: Math.max(stage.width, stage.height * (compact ? 1.58 : 1.25))
+    readonly property real photoHeight: photoWidth * 1122 / 1402
+    readonly property real photoX: (stage.width - photoWidth) / 2
+    readonly property real photoY: (stage.height - photoHeight) * (compact ? 0 : 0.22)
     property size fullSize: Qt.size(Math.min(1120, Screen.width * 0.92, Screen.height * 1.125), Math.min(896, Screen.height * 0.90, Screen.width * 0.736))
     property size smallSize: Qt.size(480, 320)
     width: compact ? 480 : fullSize.width
@@ -52,6 +58,13 @@ ApplicationWindow {
         stage.forceActiveFocus();
     }
     function chooseGame(id) {
+        // The study has scenery for two live fixtures. Other rows have
+        // pregame details without implying a different venue is Fenway.
+        if (!Data.games[id].score) {
+            previewId = id;
+            overlay = "Upcoming";
+            return;
+        }
         gameId = id;
         navigate(0);
     }
@@ -160,7 +173,8 @@ ApplicationWindow {
 
     Item {
         id: stage
-        readonly property real unit: app.compact ? Math.min(app.width / 480, app.height / 320) : Math.min(app.width / 1240, app.height / 990, Math.sqrt(app.width * app.height / 1568000))
+        clip: true
+        readonly property real unit: app.compact ? Math.min(app.width / 480, app.height / 320) : Math.min(app.width / 1310, app.height / 990, Math.sqrt(app.width * app.height / 1568000))
         transformOrigin: Item.TopLeft
         scale: unit
         width: app.width / unit
@@ -170,7 +184,9 @@ ApplicationWindow {
             model: ["fenway", "arena", "boston"]
             Image {
                 required property string modelData
-                width: stage.width
+                x: app.photoX
+                y: app.photoY
+                width: app.photoWidth
                 height: app.photoHeight
                 source: "../assets/scenes/" + modelData + ".png"
                 opacity: app.scene === modelData ? 1 : 0
@@ -200,7 +216,7 @@ ApplicationWindow {
                 }
                 GradientStop {
                     position: 0.70
-                    color: "#190a1824"
+                    color: "#370a1824"
                 }
                 GradientStop {
                     position: 1

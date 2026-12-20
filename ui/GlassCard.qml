@@ -9,6 +9,6 @@ Frost {
     region: {
         // Recalculate on resize, including a change of aspect ratio.
         const point = card.mapToItem(stage, 0, 0);
-        return Qt.rect(point.x / stage.width, point.y / app.photoHeight, width / stage.width, height / app.photoHeight);
+        return Qt.rect((point.x - app.photoX) / app.photoWidth, (point.y - app.photoY) / app.photoHeight, width / app.photoWidth, height / app.photoHeight);
     }
 }

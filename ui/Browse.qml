@@ -16,7 +16,7 @@ Item {
         y: stage.height * 0.097 + 72
         px: 24
         shadow: true
-        text: app.page === 1 ? "Select a matchup to feature it" : app.page === 2 ? "Sample season   ·   Teams you follow" : "Simulated recordings and clips   ·   This session"
+        text: app.page === 1 ? "Select a live game or preview an upcoming matchup" : app.page === 2 ? "Sample season   ·   Teams you follow" : "Simulated recordings and clips   ·   This session"
     }
     GameList {
         visible: app.page === 1

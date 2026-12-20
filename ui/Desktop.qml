@@ -3,7 +3,6 @@ import "Fixtures.js" as Data
 
 Item {
     id: desktop
-    readonly property real pad: 29
     Row {
         x: 30
         y: 18
@@ -28,7 +27,7 @@ Item {
     Row {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.horizontalCenterOffset: 28
-        spacing: 18
+        spacing: stage.width < 1370 ? 10 : 18
         Repeater {
             model: ["Following", "Scores", "Standings", "Radio", "Library"]
             ActionKey {
@@ -71,6 +70,7 @@ Item {
             width: 56
             height: 50
             framed: true
+            objectName: "settings"
             hint: "Display settings"
             onClicked: app.overlay = "Settings"
         }

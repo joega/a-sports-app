@@ -1,4 +1,5 @@
 import QtQuick
+import "Fixtures.js" as Data
 
 Rectangle {
     id: overlayLayer
@@ -38,13 +39,46 @@ Rectangle {
                     onClicked: app.overlay = ""
                 }
             }
+            Column {
+                visible: app.overlay === "Upcoming"
+                readonly property var fixture: Data.games[app.previewId]
+                spacing: 16
+                Repeater {
+                    model: [parent.fixture.a, parent.fixture.b]
+                    Row {
+                        required property string modelData
+                        spacing: 16
+                        Image {
+                            width: 56
+                            height: width
+                            source: "image://badges/" + modelData
+                            sourceSize: Qt.size(64, 64)
+                        }
+                        LabelText {
+                            text: Data.teams[modelData][0]
+                            height: 56
+                            px: 27
+                            bold: true
+                        }
+                    }
+                }
+                LabelText {
+                    text: parent.fixture.league + "   ·   " + parent.fixture.time
+                    color: app.mint
+                }
+                LabelText {
+                    text: parent.fixture.venue
+                    px: 22
+                }
+            }
             Repeater {
-                model: app.overlay === "Scenes" ? ["Fenway Park", "Hockey arena", "Boston radio"] : ["High contrast", "Motion"]
+                model: app.overlay === "Upcoming" ? [] : app.overlay === "Scenes" ? ["Fenway Park", "Hockey arena", "Boston radio"] : ["High contrast", "Motion"]
                 ActionKey {
                     required property int index
                     required property string modelData
                     width: body.width
                     height: app.overlay === "Scenes" ? 98 : 66
+                    objectName: "option" + index
                     hint: modelData
                     onClicked: {
                         if (app.overlay === "Scenes") {

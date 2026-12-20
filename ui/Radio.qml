@@ -5,7 +5,7 @@ import "Fixtures.js" as Data
 Item {
     id: radio
     readonly property real h: stage.height
-    property bool favoritesOnly: false
+    property bool favoritesOnly: true
     readonly property var matches: [0, 1, 2, 3].filter(i => {
         const s = Data.stations[i];
         return (!favoritesOnly || app.favorites.includes(i)) && (s.name + " " + s.call + " " + s.city).toLowerCase().includes(search.text.trim().toLowerCase());
@@ -200,6 +200,7 @@ Item {
                         glyph: app.favorites.includes(modelData) ? "heart" : "outline"
                         iconSize: 32
                         ink: app.mint
+                        objectName: "heart" + modelData
                         hint: "Toggle favorite " + info.name
                         onClicked: app.toggleFavorite(modelData)
                     }
