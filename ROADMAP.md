@@ -196,6 +196,10 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 
 **Baseball navigation** · When a schedule uses an MLB StatsAPI ID and the scoreboard uses ESPN, the app checks both teams and the exact start time. An ambiguous doubleheader leaves the day open. The Qt suite verifies both cases and restores keyboard focus and scroll offset on a 24-game agenda. The combined schedule follows Sportray’s 32-team limit and names the limit when it applies.
 
+**Try it** · In [Scores](docs/phase7/filtered-scores.png), choose [Calendar](docs/phase7/calendar.png) → [Favorites schedule](docs/phase7/favorites-agenda.png). Open a matchup, return to the same row and try a different 35-day range. Open a [second window](docs/phase7/detached.png) with Ctrl+N and filter it to another league. [Pregame details](docs/phase7/pregame.png) use cached data. [Provider status](docs/phase7/providers.png) explains stale data and retry timing. These examples use local fixtures.
+
+**Verification on December 20, 2026** · `50e0414` connected agenda navigation and reversible edits. `f6b3e07` added filters, keyboard controls and independent windows. `e36a557` and `3066243` covered baseball IDs, league-specific requests and agenda position. All 18 Linux test groups passed, as did all nine without audio, desktop D-Bus or LayerShellQt. Five targeted workflows passed at 150% scale. The four original preview images matched pixel for pixel. The live feed check returned fresh data for all eight scoreboards, all six supported standings tables and 17 Bruins schedule entries. Provider failures, fallback, protection and recent form were tested with fixtures. Native macOS and Windows runs remain open.
+
 ### 7D · Restore radio and library shortcuts
 
 - [ ] Restore a compact station picker without expanding, multiword search, keyboard favorite and selection controls, queue-while-stopped behavior, custom 1–240 minute sleep timer, configurable default recording duration and shortcut help.
@@ -236,4 +240,4 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-Repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Continue the weekly trial on the active import. Field-test 7B with a real Linux login, notification delivery and sleep protection. Continue with 7C, score browsing and game details. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.
+Repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Continue the weekly trial on the active import. Field-test 7B with a real Linux login, notification delivery and sleep protection. Continue with 7D, radio and library shortcuts, using Yakker’s player and clip controls. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.

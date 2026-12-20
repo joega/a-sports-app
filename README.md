@@ -189,17 +189,38 @@ for baseball, football, basketball, soccer or hockey. Selecting a league in
 Scores or Standings changes the scenery without changing your featured game.
 The screenshots use sample scores.
 
-**Scores → Calendar** opens another date.
-**Details** shows available period or inning summaries, statistics and
-league-specific information. Odds are off by default.
+In [Scores](docs/phase7/filtered-scores.png), filter by league, search by team
+name or abbreviation, or turn on **Live only**. A changed score briefly
+highlights its row when Motion is on. Final results show W and L when there
+is a clear winner. Protected games hide those cues and disable Live only.
 
-**Standings** covers the six non-college leagues. Choose a team there,
-in **Teams** or in matchup details to see recent results and upcoming games.
-The schedule spans the previous 14 days, today and the next 20 days.
-Partial and stale data are labeled. While a game is protected, its league’s
-standings and schedules are hidden to avoid revealing the result.
-
-[League picker](docs/phase4/leagues.png) · [Matchup details](docs/phase4/details.png) · [Standings](docs/phase4/standings.png) · [Team schedule](docs/phase4/schedule.png) · [Calendar](docs/phase4/calendar.png)
+- **Teams → Order leagues** sets the priority of followed leagues beneath
+  favorite teams and individually watched games. Use **Undo** within eight
+  seconds to reverse the last favorite edit or watch change.
+- **[Calendar](docs/phase7/calendar.png)** previews the selected day. Pick a
+  matchup to feature it or choose **Open scores** for the day. **Back to
+  agenda** restores the selected row and scroll position.
+- **[Favorites schedule](docs/phase7/favorites-agenda.png)** combines the
+  first 32 eligible favorites and lists a matchup once when you follow both
+  teams. The first page covers 14 days back through 20 days ahead. Page by
+  35 days in either direction or choose **Today** to reset. The coverage
+  strip distinguishes confirmed, partial and unknown days. Missing games
+  on a partial day can still appear on a later refresh.
+- **[Details](docs/phase7/pregame.png)** offers favorite and watch actions,
+  provider links, period or inning summaries and available statistics.
+  Pregame NHL and NBA records and the last five verified results use data
+  already available to the app. Odds start off.
+- **[Standings](docs/phase4/standings.png)** covers the six non-college
+  leagues. Choose a team here, in **Teams** or in Details to browse its
+  schedule. Protected leagues are excluded from standings and agendas.
+- **[Provider status](docs/phase7/providers.png)** on Scores and Standings
+  shows the last success, next check, failures, shared pauses and MLB
+  fallback. While browsing another date, switch between that day and
+  **Live today** without refreshing the feed.
+- **[New scores window](docs/phase7/detached.png)** opens up to three extra
+  windows. Each has its own date and filters. Selecting a matchup opens it
+  in the main window. All windows share the player, provider queue, watches
+  and spoiler settings.
 
 ## Radio
 
@@ -341,6 +362,13 @@ cmake --build build/demo --config Release --parallel 4
 | Ctrl+1 | Feature an MLB game, preferring followed games (Red Sox in the preview) |
 | Ctrl+2 | Feature an NHL game, preferring followed games (Bruins in the preview) |
 | Ctrl+3 | Open Radio with the Boston skyline |
+| Ctrl+N / Ctrl+W | Open a scores window from the main window / close the extra window |
+| Ctrl+F | Focus the team filter on Scores |
+| Down | Move from the filter to the score list |
+| Up / Down, Page Up / Down, Home / End | Move between score rows |
+| Left / Right | Change day from a focused score row |
+| Enter / W | Open Details / toggle Watch from a focused score row |
+| Ctrl+Z | Undo the last favorite or watch change outside text fields |
 | Ctrl+E | Toggle between the full window and compact player |
 | Space | Pause or resume playback |
 | Escape | Dismiss an overlay, expand the player or return to Following |
