@@ -43,13 +43,17 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 
 ## 2A · Give the player real sound
 
-- [ ] Start with WEEI and 98.5 The Sports Hub, plus local streams for repeatable tests. Reuse Yakker's streaming, decoding, device output, reconnect handling and disk-backed rewind. Exercise MP3, AAC and HLS separately. A failed station should leave browsing available.
+**Linux progress** · `255be15` adapted Yakker's [audio engine](audio/README.md). WEEI and 98.5 both delivered decoded audio on silent output. Loopback tests cover MP3, AAC, HLS, reconnect, a stopped output device and the private five-minute rewind buffer. Go tests passed three times, including a separate race detector run. `4ab2c53` added Qt command acknowledgments and rejected stale replies after retuning.
+
+- [x] Start with WEEI and 98.5 The Sports Hub, plus local streams for repeatable tests. Reuse Yakker's streaming, decoding, device output, reconnect handling and disk-backed rewind. Exercise MP3, AAC and HLS separately. A failed station should leave browsing available.
 - [ ] Drive the [player](ui/Player.qml) and [waveform](ui/Waveform.qml) from actual engine state. Wire volume, mute, pause, resume, 30-second skips, scrubbing, buffered time, delay and Go live. Share one session across the radio page, footer and compact window. Switching pages must never tune a station.
 - [ ] Show connecting, buffering, interrupted and retry states. Discard late events after retuning. Make controls reflect acknowledged state. Hide unfinished recording actions in live mode until they work.
 
 **Pass when** you can pause a real stream, switch between all five tabs, shrink the window, resume at the same point and return to live. Test retuning during reconnect and unplugging an output device. An audio failure must leave scores usable.
 
 ## 2B · Make Following trustworthy
+
+**Linux progress** · `06a27c8` added storage and validation for ordered team favorites, enabled and followed leagues, and expiring game watches. [Profile tests](tests/profile.cpp) cover reopening, invalid values and watch limits.
 
 - [ ] Start with NHL and MLB to cover both featured scenes and both provider paths. Bring over Sportray's desktop score service, normalized game models, league catalog, transport, request pacing, freshness rules, MLB fallback and their tests. Keep one poller for all views. Preserve the Linux shared request limits during coexistence.
 - [ ] Make team selection, favorite order, league enablement, league following and temporary watches persistent. Feed Following, Scores and compact mode from the same snapshot. Replace the sample slate arrows with actual date navigation. Support scheduled, live, final, postponed, empty and stale states.
