@@ -3,14 +3,15 @@ import QtQuick.Controls.Basic
 
 SportsDialog {
     id: editor
+    objectName: "clipEditor"
     panelWidth: 980
-    panelHeight: 830
+    panelHeight: 904
     title: cut.kind === "live" ? "Clip live history" : "Clip a recording"
     readonly property var dvr: app.dvr
     readonly property var cut: dvr.cut
     readonly property int fromMs: Math.round(range.first.value)
     readonly property int toMs: Math.round(range.second.value)
-    readonly property int offset: Math.round(cut.sourceStart * 1000)
+    readonly property double offset: Math.round(cut.sourceStart * 1000)
     readonly property bool valid: fromMs < toMs && toMs <= cut.durationMs
     readonly property bool previewing: dvr.previewing
     readonly property string sourceName: dvr.title({label: cut.sourceTitle, id: cut.id})
@@ -19,6 +20,93 @@ SportsDialog {
         : !clipTitle.text.trim() ? "Enter a title."
         : !/\.opus$/i.test(path.text.trim()) ? "Enter a new filename ending in .opus." : ""
     property bool exporting: false
+    property string markError: ""
+
+    readonly property int duration: cut.durationMs
+    readonly property var peaks: Array.from(cut.detail || cut.peaks)
+    property int previewFromMs: 0
+    property int previewToMs: 0
+    property int positionMs: Math.min(duration, cut.playheadMs ?? duration)
+    readonly property int cursorMs: previewing
+        ? Math.min(previewToMs, previewFromMs + (dvr.service?.previewMs ?? 0)) : positionMs
+    property int spanMs: duration
+    property int leftMs: 0
+    readonly property bool editable: !exporting && !dvr.busy
+
+    onCursorMsChanged: {
+        if (previewing && (cursorMs < leftMs || cursorMs > leftMs + spanMs))
+            leftMs = Math.max(0, Math.min(duration - spanMs, cursorMs - Math.floor(spanMs / 2)));
+    }
+
+    function locate(ms, center = false) {
+        markError = "";
+        positionMs = Math.max(0, Math.min(duration, Math.round(ms)));
+        if (center || positionMs < leftMs || positionMs > leftMs + spanMs)
+            leftMs = Math.max(0, Math.min(duration - spanMs, positionMs - Math.floor(spanMs / 2)));
+    }
+    function zoom() {
+        const closeUp = Math.min(2000, Math.round(duration / 4));
+        spanMs = spanMs > 10000 ? 10000 : spanMs > closeUp ? closeUp : duration;
+        locate(cursorMs, true);
+        detail.forceActiveFocus();
+    }
+    function setEdge(start, ms) {
+        if (!editable)
+            return;
+        if (start)
+            range.first.value = Math.max(0, Math.min(toMs - 1, ms));
+        else
+            range.second.value = Math.min(duration, Math.max(fromMs + 1, ms));
+        locate(start ? fromMs : toMs);
+    }
+    function mark(start) {
+        if (start ? cursorMs >= toMs : cursorMs <= fromMs) {
+            markError = start ? "Set the start before the end." : "Set the end after the start.";
+            return;
+        }
+        setEdge(start, cursorMs);
+    }
+    function preview(first, last) {
+        if (!editable || first >= last)
+            return;
+        detail.forceActiveFocus();
+        if (dvr.send("preview", {fromMs: first, toMs: last})) {
+            previewFromMs = first;
+            previewToMs = last;
+            locate(first, true);
+        }
+    }
+    function previewEdge(ms) {
+        preview(Math.max(0, ms - 2000), Math.min(duration, ms + 2000));
+        locate(ms, true);
+    }
+    function togglePreview() {
+        if (previewing) {
+            locate(cursorMs);
+            detail.forceActiveFocus();
+            dvr.send("endPreview", {});
+        } else {
+            preview(fromMs, toMs);
+        }
+    }
+    function nudge(event) {
+        if (event.key !== Qt.Key_Right && event.key !== Qt.Key_Left)
+            return 0;
+        event.accepted = true;
+        return (event.key === Qt.Key_Right ? 1 : -1) * (event.modifiers & Qt.ShiftModifier ? 1000 : 50);
+    }
+    Keys.onPressed: event => {
+        if (!editable || event.modifiers !== Qt.NoModifier || event.isAutoRepeat
+                || ["clipTitle", "clipPath"].includes(app.activeFocusItem?.objectName))
+            return;
+        if (event.key === Qt.Key_I || event.key === Qt.Key_O)
+            mark(event.key === Qt.Key_I);
+        else if (event.key === Qt.Key_P)
+            togglePreview();
+        else
+            return;
+        event.accepted = true;
+    }
 
     function timeLabel(ms) {
         const seconds = Math.floor(ms / 1000);
@@ -50,6 +138,9 @@ SportsDialog {
     }
     component Grip: Rectangle {
         required property var handle
+        required property bool start
+        objectName: start ? "clipStart" : "clipEnd"
+        onActiveFocusChanged: if (activeFocus) editor.locate(handle.value, true)
         width: 20
         height: range.height
         y: 0
@@ -59,17 +150,21 @@ SportsDialog {
         border.width: activeFocus ? 3 : 0
         border.color: "white"
         Keys.onPressed: event => {
-            if (event.key !== Qt.Key_Right && event.key !== Qt.Key_Left)
-                return;
-            const step = event.modifiers & Qt.ShiftModifier ? 1000 : 100;
-            handle.value += event.key === Qt.Key_Right ? step : -step;
-            event.accepted = true;
+            const delta = editor.nudge(event);
+            if (delta)
+                editor.setEdge(start, handle.value + delta);
         }
         Rectangle { anchors.centerIn: parent; width: 3; height: 35; radius: 2; color: "#11243a" }
     }
+    component ClipButton: ActionKey {
+        px: 19
+        framed: true
+        enabled: editor.editable
+        opacity: enabled ? 1 : .5
+    }
     Column {
         width: parent.width
-        spacing: 16
+        spacing: 11
         LabelText {
             width: parent.width
             px: 25
@@ -81,54 +176,37 @@ SportsDialog {
             wrapMode: Text.Wrap
             px: 19
             color: "#c4d5e2"
-            text: (editor.cut.kind === "live" ? "This selection is fixed as live audio continues." : "The waveform includes up to 30 seconds before the playback position.")
-                + " Drag a handle or use Tab and the arrow keys. Hold Shift to move by one second."
+            text: (editor.cut.kind === "live" ? "Live history is frozen." : "Times are relative to the recording.")
+                + " Drag the handles or click the lower waveform.\nUse ← or → to move a handle or the cursor by 50 ms. Hold Shift to move by one second."
         }
         RangeSlider {
             id: range
             objectName: "clipRange"
             width: parent.width
-            height: 128
+            height: 78
             padding: 0
             from: 0
-            to: editor.cut.durationMs
+            to: editor.duration
             stepSize: 1
             snapMode: RangeSlider.SnapAlways
             first.value: 0
             second.value: to
-            enabled: !editor.exporting && !editor.previewing && !editor.dvr.busy
-            first.handle: Grip { handle: range.first; Accessible.name: "Clip start" }
-            second.handle: Grip { handle: range.second; Accessible.name: "Clip end" }
-            background: Rectangle {
-                color: "#66102133"
-                radius: 10
-                Item {
-                    id: wave
-                    anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 10
-                    readonly property var peaks: editor.cut.peaks || []
-                    readonly property real gain: 0.85 / Math.max(0.01, Math.max.apply(null, Array.from(peaks)))
-                    Rectangle {
-                        x: range.first.position * parent.width
-                        width: (range.second.position - range.first.position) * parent.width
-                        height: parent.height
-                        color: "#207df4d2"
-                    }
-                    Repeater {
-                        model: wave.peaks.length
-                        Rectangle {
-                            required property int index
-                            readonly property real pos: (index + 0.5) / wave.peaks.length
-                            x: wave.width * pos - width / 2
-                            width: wave.width / wave.peaks.length * 0.58
-                            height: Math.max(2, wave.height * wave.peaks[index] * wave.gain)
-                            anchors.verticalCenter: parent.verticalCenter
-                            color: pos >= range.first.position && pos <= range.second.position ? app.mint : "#7793ae"
-                            radius: 2
-                        }
-                    }
-                }
+            enabled: editor.editable && !editor.previewing
+            first.handle: Grip { handle: range.first; start: true; Accessible.name: "Clip start" }
+            second.handle: Grip { handle: range.second; start: false; Accessible.name: "Clip end" }
+            first.onMoved: editor.setEdge(true, range.first.value)
+            second.onMoved: editor.setEdge(false, range.second.value)
+            background: ClipWave {
+                x: 10
+                width: range.width - 20
+                height: range.height
+                peaks: Array.from(editor.cut.peaks)
+                duration: editor.duration
+                firstMs: 0
+                lastMs: duration
+                fromMs: editor.fromMs
+                toMs: editor.toMs
+                cursorMs: editor.cursorMs
             }
         }
         Row {
@@ -150,24 +228,104 @@ SportsDialog {
             }
         }
         Row {
-            spacing: 18
-            ActionKey {
-                objectName: "previewClip"
-                text: editor.previewing ? "Stop preview" : "Preview selection"
-                glyph: editor.previewing ? "" : "play"
-                framed: true
+            spacing: 12
+            LabelText {
+                width: 258
+                height: 48
                 px: 20
-                enabled: !editor.dvr.busy && (editor.previewing || editor.valid)
-                opacity: enabled ? 1 : 0.5
-                onClicked: editor.previewing ? editor.dvr.send("endPreview", {})
-                    : editor.dvr.send("preview", {fromMs: editor.fromMs, toMs: editor.toMs})
+                color: "#ffcc88"
+                text: "Cursor   " + editor.timeLabel(editor.offset + editor.cursorMs)
             }
-            ActionKey {
+            ClipButton {
+                objectName: "markStart"
+                text: "Set start · I"
+                onClicked: editor.mark(true)
+            }
+            ClipButton {
+                objectName: "markEnd"
+                text: "Set end · O"
+                onClicked: editor.mark(false)
+            }
+            ClipButton {
+                objectName: "clipZoom"
+                text: editor.spanMs === editor.duration ? "Zoom in" : editor.spanMs > 2000 ? "Zoom closer" : "Full view"
+                onClicked: editor.zoom()
+            }
+            ClipButton {
+                objectName: "selectAllClip"
+                framed: false
                 text: "Select all"
-                px: 20
-                enabled: range.enabled
-                opacity: enabled ? 1 : 0.5
-                onClicked: range.setValues(0, editor.cut.durationMs)
+                onClicked: {
+                    editor.markError = "";
+                    range.setValues(0, editor.duration);
+                }
+            }
+        }
+        ClipWave {
+            id: detail
+            objectName: "clipCursor"
+            width: parent.width
+            height: 90
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Slider
+            Accessible.name: "Clip cursor"
+            Accessible.description: editor.timeLabel(editor.offset + editor.cursorMs)
+            Accessible.onIncreaseAction: if (scrub.enabled) editor.locate(editor.cursorMs + 50)
+            Accessible.onDecreaseAction: if (scrub.enabled) editor.locate(editor.cursorMs - 50)
+            peaks: editor.peaks
+            duration: editor.duration
+            firstMs: editor.leftMs
+            lastMs: firstMs + editor.spanMs
+            fromMs: editor.fromMs
+            toMs: editor.toMs
+            cursorMs: editor.cursorMs
+            Keys.onPressed: event => {
+                const delta = editor.nudge(event);
+                if (delta && scrub.enabled)
+                    editor.locate(cursorMs + delta);
+            }
+            MouseArea {
+                id: scrub
+                anchors.fill: parent
+                enabled: editor.editable && !editor.previewing
+                cursorShape: Qt.SizeHorCursor
+                function seek(x) {
+                    editor.locate(detail.firstMs + Math.max(0, Math.min(1, x / width)) * detail.span);
+                }
+                onPressed: mouse => { detail.forceActiveFocus(); seek(mouse.x); }
+                onPositionChanged: mouse => { if (pressed) seek(mouse.x); }
+            }
+        }
+        Row {
+            width: parent.width
+            LabelText { width: parent.width / 2; px: 18; text: editor.timeLabel(editor.offset + detail.firstMs) }
+            LabelText {
+                width: parent.width / 2
+                horizontalAlignment: Text.AlignRight
+                px: 18
+                text: editor.timeLabel(editor.offset + detail.lastMs)
+            }
+        }
+        Row {
+            spacing: 14
+            ClipButton {
+                objectName: "previewClip"
+                text: editor.previewing ? "Stop preview · P" : "Preview selection · P"
+                glyph: editor.previewing ? "" : "play"
+                enabled: editor.editable && (editor.previewing || editor.valid)
+                onClicked: editor.togglePreview()
+            }
+            ClipButton {
+                objectName: "previewStart"
+                text: "Preview start"
+                hint: "Hear up to two seconds on either side of the start"
+                onClicked: editor.previewEdge(editor.fromMs)
+            }
+            ClipButton {
+                objectName: "previewEnd"
+                text: "Preview end"
+                hint: "Hear up to two seconds on either side of the end"
+                onClicked: editor.previewEdge(editor.toMs)
             }
         }
         RecordField {
@@ -200,7 +358,7 @@ SportsDialog {
             wrapMode: Text.Wrap
             maximumLineCount: 3
             visible: !!text
-            text: editor.problem || editor.dvr.error
+            text: editor.markError || editor.problem || editor.dvr.error
             color: "#ffccaa"
             px: 19
         }
