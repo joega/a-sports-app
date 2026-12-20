@@ -2,11 +2,11 @@
 
 ![The native Following screen showing the Red Sox at Fenway](docs/following.png)
 
-A Qt Quick and C++20 sports dashboard for NHL and MLB scores, WEEI 93.7
-and 98.5 The Sports Hub. Following, Scores and the compact window share
-one [score service](scores/README.md) adapted from Sportray. One
-[audio helper](audio/README.md) keeps Yakker’s 30-minute rewind history
-across all views. Neither original app needs to be installed.
+A Qt Quick and C++20 dashboard for eight leagues and 37 radio stations,
+including WEEI 93.7 and 98.5 The Sports Hub. One [score service](scores/README.md)
+adapted from Sportray supplies the main window, compact view, ticker and alerts.
+One [audio helper](audio/README.md) keeps Yakker’s rewind history across all
+views. Neither original app needs to be installed.
 
 [Roadmap](ROADMAP.md) · [Live Scores](docs/live-scores.png) · [Hockey](docs/hockey.png) · [Boston radio](docs/radio.png) · [Compact player](docs/compact.png) · [Local audio](docs/sample.png)
 
@@ -27,10 +27,10 @@ selection.
 Press **Play** for the selected station, initially WEEI, or click a station
 to tune in. Switch tabs or press **Ctrl+E** for compact mode. Pause, skip
 30 seconds, drag the waveform or click the delay to return to live.
-Pause holds your place until it ages out of the rolling 30-minute history.
+Pause holds your place until it ages out of the selected history window.
 Stop and retuning clear that history. Changing games leaves the radio alone.
 Online programming depends on the broadcaster and can differ from the
-local game broadcast. Live standings and recording are still on the roadmap.
+local game broadcast. Recording and the saved library are planned for Phase 5.
 
 The Linux desktop entry starts live mode. A direct launch without arguments
 opens the offline preview. Live mode stores preferences in `live/profile.json`
@@ -38,10 +38,72 @@ under Qt’s application configuration directory. Sample mode uses a separate
 `profile.json`. Each profile supports one writer. Captures, diagnostics and
 demo sessions leave both profiles alone. No legacy preferences are imported.
 
+## Scores and standings
+
+Open **Teams** to enable the NBA, NFL, NCAA football, NCAA men’s basketball,
+Premier League or MLS alongside the default NHL and MLB. The team picker
+includes 269 teams, with selected colleges. A scoreboard can also show
+teams outside the picker. **Scores → Calendar** opens another date.
+**Details** shows available period or inning summaries, statistics and
+league-specific information. Odds are off by default.
+
+**Standings** covers the six non-college leagues. Choose a team there,
+in **Teams** or in matchup details to see recent results and upcoming games.
+The schedule spans the previous 14 days, today and the next 20 days.
+Partial and stale data are labeled. While a game is protected, its league’s
+standings and schedules are hidden to avoid revealing the result.
+
+[League picker](docs/phase4/leagues.png) · [Matchup details](docs/phase4/details.png) · [Standings](docs/phase4/standings.png) · [Team schedule](docs/phase4/schedule.png) · [Calendar](docs/phase4/calendar.png)
+
+## Radio
+
+Search by station, city or country. Use the arrow keys and Enter to tune a
+search result. Filter by Favorites, Sports, News or Custom. **Add** saves
+a direct MP3, AAC or HLS address and favorites the new station. Custom
+addresses are stored in plain text in `live/stations.json`. Use public
+URLs without credentials or access tokens. Editing a station leaves the
+current connection alone until you tune it again.
+
+**Listening options** sets 5, 15 or 30 minutes of history or **Live only**.
+Reducing history can discard earlier audio. Pausing in live-only mode opens
+a temporary buffer until you return to live. A 15, 30, 45 or 60 minute sleep
+timer stops playback even if you switch stations. A full quit clears the timer.
+Where available, stream titles appear near the live edge. Pairing, delayed
+playback and score protection can hide them to avoid spoilers.
+
+[Station directory](docs/phase4/directory.png) · [Listening options](docs/phase4/listening.png)
+
+## Desktop and alerts
+
+Open **Settings → Desktop and alerts** in live mode. All three features
+start off.
+
+- **Floating ticker** shows Following. Select a matchup to reopen it.
+  Use the arrows or pause rotation. Turning off Motion stops rotation.
+- **Keep running** hides the main window on close, preserving the player,
+  watches and ticker. Reopen from the tray or launch live mode again.
+  Without a tray, closing quits. **Ctrl+Q** always quits. A fresh launch
+  restores selections and waits for Play.
+- **Alerts** covers games in Following. Choose score changes, finals and
+  a 5, 15 or 30 minute pregame reminder. Quiet hours use local time and
+  can span midnight. Protected games, old snapshots and historical slates
+  stay silent. The app remembers delivered and suppressed events across
+  restarts. Use one alert source while Sportray is running. The two apps
+  have separate histories.
+
+Notifications appear in the app and go to the system tray when supported.
+Media keys control the focused app. Linux builds with Qt D-Bus also publish
+an MPRIS player named `ASportsApp` with the station name. The optional
+[Omarchy widget](integrations/omarchy/README.md) uses that same player.
+The standalone app works without Quickshell.
+
+[Desktop settings](docs/phase4/desktop.png) · [Example ticker](docs/phase4/ticker.png)
+The screenshots use test games and example settings.
+
 ## Listen alongside a game
 
 1. Feature a matchup in Following or Scores. Click **Choose station** or
-   the suggested **Listen to** button. Choose WEEI or 98.5, then select
+   the suggested **Listen to** button. Search for a station, then select
    **This game only** or either team. Press **Listen** to confirm.
 2. The app prefers a game-specific choice, then your highest-ranked favorite
    with a saved station, then the home team and finally the away team.
@@ -79,7 +141,7 @@ global protection in advance.
 ## Build
 
 Use a C++20 compiler, CMake 3.21 or newer and Qt 6 with Quick, Quick
-Controls, Network, SVG, WebP and a working TLS backend. Tests use Qt Test,
+Controls, Widgets, Network, SVG, WebP and a working TLS backend. Tests use Qt Test,
 Qt Quick Test and, on Linux, Python 3 for the shared provider gate check.
 The helper uses Go 1.24 or newer and a C compiler for cgo. Use Make on
 Linux and macOS. On Windows use the MSVC Qt kit, MinGW-w64 GCC for cgo
@@ -124,7 +186,7 @@ arrow requests a refresh subject to provider limits. In the offline modes
 these buttons open the scene chooser and switch sample slates.
 
 In Radio, switch between Favorites and All stations, search, or click a
-heart. The sliders button opens high-contrast and motion settings.
+heart. The sliders button opens display settings and live desktop preferences.
 
 The compact player requests 480 × 320. Drag the scene to move it and the
 bottom-right corner to resize it. A tiling compositor can override the
@@ -141,7 +203,7 @@ at zero volume with the local MP3, run
 ./build/a-sports-app --mode sample --audio-smoke-test
 ```
 
-For an optional Linux check of both public stations through a muted
+For an optional Linux check of WEEI and 98.5 through a muted
 native device, use a temporary test profile with the following command.
 
 ```sh
@@ -150,7 +212,11 @@ SPORTS_CHECK_STATIONS=1 SPORTS_TEST_HELPER="$PWD/build/a-sports-audio" \
   ./build/live_audio_tests publicStations
 ```
 
-The game-night tests replay both sports in live mode with synthetic scores
+To check public scoreboards, standings and a Bruins schedule, run
+`QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software ./build/scores/score_tests -input scores/checks`.
+This uses the production request limits and may take several minutes.
+
+The game-night tests replay hockey and baseball in live mode with synthetic scores
 and local MP3 streams. Set `SPORTS_GAME_CAPTURES` to an existing absolute
 directory when running `bin/test -R '^live_audio$'` to save the pairing,
 protected matchup, radio and compact views for each sport.
