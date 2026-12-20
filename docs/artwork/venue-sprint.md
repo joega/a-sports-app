@@ -1,12 +1,13 @@
 # Phase 8 · City and venue artwork
 
-**Skyline batch 4 is complete on Linux.** Sixteen markets cover 34 of 37 bundled stations (92%). Game views reuse the same local art across sports. Three buildings keep four signature sport configurations. Boston and Fenway remain the visual references.
+**All 37 bundled stations have local artwork on Linux.** [Compare all 19 markets in Radio](station-skylines.jpg). Game views reuse the same local art across sports. Three buildings keep four signature sport configurations. Boston and Fenway remain the visual references.
 
 - **New York and Chicago** · [Skylines](phase8-cities.jpg) · [Following](phase8-venues.jpg) · [Compact](phase8-compact.jpg) · [Production prompts](phase8-prompts.md)
 - **Los Angeles and London** · [Skylines](phase8b-radio.jpg) · [Following](phase8b-games.jpg) · [Compact](phase8b-compact.jpg) · [Production prompts and locations](phase8b-prompts.md)
 - **Dallas–Fort Worth, Toronto, Atlanta and Philadelphia** · [Skylines](batch2-radio.jpg) · [Following](batch2-games.jpg) · [Compact](batch2-compact.jpg) · [Production prompts and locations](batch2-prompts.md)
 - **Montréal, Detroit, Seattle and Minneapolis** · [Skylines](batch3-radio.jpg) · [Following](batch3-games.jpg) · [Compact](batch3-compact.jpg) · [Production prompts and locations](batch3-prompts.md)
 - **San Diego, Denver and Pittsburgh** · [Skylines](batch4-radio.jpg) · [Following](batch4-games.jpg) · [Compact](batch4-compact.jpg) · [Production prompts and locations](batch4-prompts.md)
+- **Columbus, Cleveland and Dublin** · [Skylines](batch5-radio.jpg) · [Following](batch5-games.jpg) · [Compact](batch5-compact.jpg) · [Production prompts and locations](batch5-prompts.md)
 
 ## City-first selection
 
@@ -20,7 +21,7 @@ The original [full](phase8-options-full.jpg) and [compact](phase8-options-compac
 
 ## City batches
 
-One skyline serves every station in a market. The [bundled directory](../../audio/stations.json) contains 37 stations in 19 markets. Boston already has artwork for four. Count a station as covered when Radio and Library can display its approved local scene offline.
+One skyline serves every station in a market. The [bundled directory](../../audio/stations.json) contains 37 stations in 19 markets. The [Qt market tests](../../tests/live_scores.cpp) compare the station IDs in the test cases against the bundled directory and check each station’s offline skyline in both Radio and Library.
 
 | Batch | New markets and station counts | New stations | Total with a skyline |
 | --- | --- | ---: | ---: |
@@ -29,7 +30,7 @@ One skyline serves every station in a market. The [bundled directory](../../audi
 | 2 ✓ | Dallas–Fort Worth (1), Toronto (2), Atlanta (1), Philadelphia (2) | 6 | 22/37 · 59% |
 | 3 ✓ | Montréal (1), Detroit (2), Seattle (2), Minneapolis (2) | 7 | 29/37 · 78% |
 | 4 ✓ | San Diego (2), Denver (2), Pittsburgh (1) | 5 | 34/37 · 92% |
-| 5 | Columbus (1), Cleveland (1), Dublin (1) | 3 | 37/37 · 100% |
+| 5 ✓ | Columbus (1), Cleveland (1), Dublin (1) | 3 | 37/37 · 100% |
 
 These are broad population tiers among markets with bundled stations. The percentages measure catalog coverage. We have no listening-share data. Use favorite stations and actual feedback to break ties. Recount when the station directory changes. Include custom stations with an unambiguous city match without counting them in the denominator.
 
@@ -49,7 +50,11 @@ Population references use different regional boundaries, so avoid precision rank
 
 - [x] Added five stations. For games, San Diego covers La Jolla and Denver covers Commerce City and Boulder. Pittsburgh’s PNC Park and Raleigh’s PNC Arena stay distinct.
 - [x] Checked 30 Qt captures and compared two Pittsburgh views. The river-level view keeps the yellow arch in frame above the player at 360 × 240. Cycled all 16 cities twice during playback and recording. See [measurements and review notes](batch4-prompts.md#linux-review).
-- [ ] Finish the bundled station directory with Columbus, Cleveland and Dublin. Those three stations would bring coverage to 37 of 37.
+
+## Skyline batch 5
+
+- [x] Completed the directory with WBNS-FM, WKRK-FM and Off The Ball. Qualified names distinguish Dublin, Ireland from US cities. The game resolver keeps the sport fallback for conflicting addresses and neutral sites.
+- [x] Compared two views of Columbus and chose the one with LeVeque Tower clear of the home crest. Checked [all 19 Radio headers](station-skylines.jpg) together and cycled through every skyline twice during playback and recording. See [measurements and review notes](batch5-prompts.md#linux-review).
 
 ## First sprint
 
@@ -65,7 +70,7 @@ Population references use different regional boundaries, so avoid precision rank
 | Chicago | River bridges and lit towers at blue hour | [United Center](https://www.unitedcenter.com/venue/introduction-history/) · NHL and NBA. Match the bowl, roof and camera, then render separate ice and hardwood views. |
 | London | Thames bend and a recognizable bridge in warm dusk light | [Emirates Stadium](https://www.arsenal.com/meetings-and-events/pitch-events) · Premier League. Check the roofline and seating geometry. Other London clubs keep their own venue rules. |
 
-**Keep the queues separate.** After the pilot, ship three or four skylines per batch. Review only standout venues that add recognizable detail in compact mode. A complicated arena should never delay the next radio cities. Sort venue work by the largest remaining sports markets, including teams outside the radio directory. Use the number of covered teams and followed matchups to break ties. Assign suburban venues to a market for planning and keep their actual location for matching.
+**Keep the queues separate.** Keep new station markets independent of venue work. Review only standout venues that add recognizable detail in compact mode. Sort venue work by the largest remaining sports markets, including teams outside the radio directory. Use the number of covered teams and followed matchups to break ties. Assign suburban venues to a market for planning and keep their actual location for matching.
 
 ## Cover all eight leagues
 
@@ -115,5 +120,6 @@ The [market tests](../../tests/live_scores.cpp) use isolated profiles, ten stati
 
 - [x] Render a comparison sheet with the same fixture, logos and UI state for each candidate. Check Following, Radio, Library and compact as applicable at 1400 × 1120, 1120 × 896, 760 × 560, 480 × 320 and 360 × 240, plus 150% scaling. Review long names, high contrast, hidden scores and reduced motion.
 - [x] Extend [scene tests](../../scores/tests/tst_Scenes.qml) for all eight leagues, shared buildings, alternate names, neutral sites, moved games, missing fields, unknown cities and corrupt artwork. Ensure original demo captures remain unchanged.
-- [ ] Cycle the scenes repeatedly while playing and recording a local stream. Check for stalls, unbounded memory growth, flashes and mismatched glass. Compare package size and peak memory with the prior batch. Verify offline operation and list native OS checks still pending.
+- [x] Cycle all 19 cities twice while playing and recording local streams, verify glass samples after eviction, and compare executable size and peak test memory with the prior batch. Verify offline artwork and record native OS checks still pending.
+- [ ] Compare installed package formats and run a long session to check for memory growth, stalls and flashes on native graphics backends.
 - [x] Publish only approved images. Commit the updated catalog, reference notes, captures and coverage counts. Leave rejected images out of the bundle and keep the fallback active.
