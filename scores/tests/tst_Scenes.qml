@@ -24,7 +24,11 @@ TestCase {
         compare(Scenes.resolve(baseball, chicago, 0, false), "fenway")
         compare(Scenes.resolve(hockey, boston, 3, false), "boston")
         compare(Scenes.resolve(baseball, chicago, 3, false), "chicago")
-        compare(Scenes.resolve(hockey, chicago, 3, true), "arena")
+        compare(Scenes.resolve(hockey, chicago, 3, true), "boston")
+        compare(Scenes.resolveDemo(hockey, chicago, 3, true), "arena")
+        compare(Scenes.resolveDemo(baseball, chicago, 0, false), "fenway")
+        compare(Scenes.resolveDemo(Data.games["mlb-chc-stl"], chicago, 0, false), "baseball")
+        compare(Scenes.resolveDemo(hockey, chicago, 3, false), "chicago")
         compare(Scenes.resolve({}, boston, 0, false), "boston")
         compare(Scenes.resolve({}, chicago, 0, false), "chicago")
         compare(Scenes.resolve({}, null, 3, false), "neutral")
@@ -55,6 +59,8 @@ TestCase {
         game.venue = "Yankee Stadium"
         compare(Scenes.resolve(game, boston, 0, false), "yankee")
         game.venue = "Citi Field"
+        compare(Scenes.resolve(game, boston, 0, false), "manhattan")
+        game.venue = "Unknown park"
         compare(Scenes.resolve(game, boston, 0, false), "baseball")
         game.venue = ""
         compare(Scenes.resolve(game, boston, 0, false), "baseball")
@@ -80,14 +86,91 @@ TestCase {
             compare(Scenes.resolve(null, station, 4, false), "neutral")
     }
 
+    function test_stationCountries() {
+        const game = {id: "nfl:1", league: "NFL", venue: "SoFi Stadium"}
+        for (const station of [{city: "Los Angeles", country: "US"}, {city: "L.A.", country: "USA"},
+                              {city: "Los Ángeles, CA"}, {city: "Los Angeles, California"}])
+            compare(Scenes.resolve(game, station, 3, false), "los-angeles")
+        for (const station of [{city: "London", country: "GB"}, {city: "London, England"},
+                              {city: "Greater London", country: "United Kingdom"}, {city: "London, U.K."}]) {
+            compare(Scenes.resolve(game, station, 4, false), "london")
+            compare(Scenes.resolve(game, station, 4, true), "los-angeles")
+        }
+        for (const station of [{city: "London"}, {city: "London", country: "Canada"},
+                              {city: "London, ON", country: "GB"}, {city: "LA"},
+                              {city: "Los Angeles", country: "MX"}, {city: "Los Angeles, TX"}])
+            compare(Scenes.resolve(game, station, 3, false), "neutral")
+    }
+
+    function test_gameMarkets_data() {
+        return [
+            ["NFL", "SoFi Stadium · Inglewood, CA", "los-angeles"],
+            ["NFL", "So-Fi Stadium", "los-angeles"],
+            ["NFL", "Gillette Stadium, Foxboro, Massachusetts", "boston"],
+            ["NFL", "MetLife Stadium · East Rutherford, NJ", "manhattan"],
+            ["ENG.1", "Emirates Stadium, London, England", "london"],
+            ["ENG.1", "Stamford Bridge", "london"],
+            ["USA.1", "BMO Stadium", "los-angeles"],
+            ["USA.1", "Dignity Health Sports Park · Carson, CA", "los-angeles"],
+            ["MLB", "Citi Field, Flushing, NY", "manhattan"],
+            ["MLB", "Wrigley Field", "chicago"],
+            ["MLB", "Guaranteed Rate Field", "chicago"],
+            ["MLB", "UNIQLO Field at Dodger Stadium", "los-angeles"],
+            ["NBA", "Intuit Dome", "los-angeles"],
+            ["NHL", "Crypto.com Arena", "los-angeles"],
+            ["NHL", "TD Garden", "boston"],
+            ["COLLEGE-FOOTBALL", "Rose Bowl · Pasadena, CA", "los-angeles"],
+            ["MENS-COLLEGE-BASKETBALL", "Madison Square Garden", "manhattan"],
+            ["MLB", "Citi Field, Bronx, NY", "baseball"],
+            ["NFL", "SoFi Stadium, Pasadena, CA", "football"],
+            ["ENG.1", "Emirates Stadium · London, ON", "soccer"],
+            ["NFL", "MetLife Stadium, New York, NY", "football"],
+            ["NBA", "United Center Annex", "basketball"]
+        ].map(row => ({tag: row[1], league: row[0], venue: row[1], expected: row[2]}))
+    }
+
+    function test_gameMarkets(data) {
+        const game = {id: "1", league: data.league, venue: data.venue}
+        compare(Scenes.resolve(game, boston, 0, false), data.expected)
+        compare(Scenes.resolve(game, chicago, 3, true), data.expected)
+        game.neutralSite = true
+        compare(Scenes.resolve(game, chicago, 0, true), Scenes.sportFor(game.league))
+    }
+
+    function test_addressContext() {
+        const game = {id: "1", league: "NFL", venueCity: "Inglewood", venueState: "CA", venueCountry: "USA"}
+        compare(Scenes.resolve(game, boston, 0, false), "los-angeles")
+        compare(Scenes.resolve({id: "1", league: "NFL"}, chicago, 0, true), "los-angeles")
+        game.venue = "SoFi Stadium"
+        game.venueState = "IL"
+        compare(Scenes.resolve(game, boston, 0, false), "football")
+        game.venueState = "CA"
+        game.venueCountry = "Canada"
+        compare(Scenes.resolve(game, boston, 0, false), "football")
+        game.venueCountry = "USA"
+        game.venueCity = "Chicago"
+        compare(Scenes.resolve(game, boston, 0, false), "football")
+        game.venueCity = "Los Angeles, California"
+        game.venue = "New stadium"
+        compare(Scenes.resolve(game, boston, 0, false), "los-angeles")
+        game.venueCity = "London"
+        game.venueCountry = ""
+        game.venueState = null
+        compare(Scenes.resolve(game, boston, 0, false), "football")
+        game.venueCountry = "GB"
+        compare(Scenes.resolve(game, boston, 0, false), "london")
+        game.venue = "Gillette Stadium"
+        compare(Scenes.resolve(game, boston, 0, false), "football")
+    }
+
     function test_aliasesAndConflicts() {
         const game = {id: "mlb:27", league: "mlb", b: "mlb:10"}
         for (const venue of ["Yankee Stadium · Bronx, NY", "YÁNKEE-STADIUM", "Yankee Stadium, New York, NY"])
             compare(Scenes.resolve(Object.assign({}, game, {venue}), boston, 0, false), "yankee")
         for (const venue of ["Yankee Stadium · Boston, MA", "Yankee Stadium Annex", "Stadium",
-                            "Citi Field", "Fenway Park, London", "Yankee Stadium, Fenway Park"])
+                            "Fenway Park, London", "Yankee Stadium, Fenway Park"])
             compare(Scenes.resolve(Object.assign({}, game, {venue}), boston, 0, false), "baseball")
-        compare(Scenes.resolve(Object.assign({}, game, {league: "usa.1", venue: "Yankee Stadium"}), boston, 0, false), "soccer")
+        compare(Scenes.resolve(Object.assign({}, game, {league: "usa.1", venue: "Yankee Stadium"}), boston, 0, false), "manhattan")
         compare(Scenes.resolve(Object.assign({}, game, {league: "mlb"}), boston, 0, false), "baseball")
     }
 
@@ -114,7 +197,7 @@ TestCase {
         compare(Scenes.resolve(court, chicago, 0, false), "basketball")
         court.venue = "United Center"
         court.league = "mens-college-basketball"
-        compare(Scenes.resolve(court, chicago, 0, false), "basketball")
+        compare(Scenes.resolve(court, chicago, 0, false), "chicago")
         for (const city of ["Chicago", "Chicago, IL", "Chicago, Illinois"]) {
             compare(Scenes.resolve(ice, {city, country: "US"}, 4, false), "chicago")
             compare(Scenes.resolve(ice, {city, country: "CA"}, 3, false), "neutral")
@@ -130,6 +213,29 @@ TestCase {
         compare(Scenes.resolve(Object.assign({}, game, {venueProvider: "espn"}), boston, 0, false), "baseball")
         compare(Scenes.resolve(Object.assign({}, game, {venueProvider: "espn", venue: "Fenway Park"}), boston, 0, false), "fenway")
         compare(Scenes.resolve(Object.assign({}, game, {venueId: "unknown"}), boston, 0, false), "baseball")
+    }
+
+    function test_marketIds() {
+        const game = {id: "mlb:72", league: "MLB", venueProvider: "mlb-stats"}
+        for (const [venueId, scene] of [["4", "chicago"], ["17", "chicago"], ["22", "los-angeles"], ["3289", "manhattan"]]) {
+            game.venueId = venueId
+            compare(Scenes.resolve(game, boston, 0, false), scene)
+        }
+        game.venueCity = "Bronx"
+        compare(Scenes.resolve(game, boston, 0, false), "baseball")
+        game.venueCity = "Flushing"
+        game.venue = "Yankee Stadium"
+        compare(Scenes.resolve(game, boston, 0, false), "baseball")
+    }
+
+    function test_protectedMarket() {
+        const event = JSON.parse(localServer.fixture("espn/epl-scheduled")).events[0]
+        const venue = event.competitions[0].venue
+        venue.address = {city: "London", country: "England"}
+        const masked = Spoilers.matchup(Espn.parseGame(event, "eng.1"))
+        compare(Scenes.resolve(masked, boston, 0, true), "london")
+        venue.address.country = "Canada"
+        compare(Scenes.resolve(Spoilers.matchup(Espn.parseGame(event, "eng.1")), boston, 0, true), "soccer")
     }
 
     function test_neutralRefresh() {
