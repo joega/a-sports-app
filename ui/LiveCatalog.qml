@@ -162,16 +162,16 @@ QtObject {
             updatedAt: 0
         };
     }
-    function status(id) {
+    function status(id, includeLeague = true) {
         const h = health(id);
-        const name = id.toUpperCase();
+        const prefix = includeLeague ? id.toUpperCase() + "  ·  " : "";
         const time = h.updatedAt ? Qt.formatDateTime(new Date(h.updatedAt), "MMM d h:mm AP") : "";
         if (h.state === "fresh")
-            return name + "  ·  " + time;
+            return prefix + time;
         if (h.state === "loading")
-            return name + "  ·  Loading…";
+            return prefix + "Loading…";
         const state = h.state === "paused" ? "Paused" : time ? "Stale" : "Unavailable";
-        return name + "  ·  " + state + (time ? "  " + time : "");
+        return prefix + state + (time ? "  " + time : "");
     }
     readonly property string summary: enabledLeagues.map(id => status(id)).join("     /     ") || "No leagues enabled"
     readonly property bool waiting: enabledLeagues.some(id => health(id).state === "loading")

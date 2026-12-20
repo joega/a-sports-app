@@ -57,14 +57,14 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
             }
             LabelText {
-                text: app.liveMode ? (app.session.game.stale ? "STALE" : app.session.game.live ? "LIVE" : app.session.game.league) : app.sampleMode ? "DEMO" : app.session.game.score ? "LIVE" : "UPCOMING"
+                text: app.liveMode ? (app.session.game.live && !app.session.game.stale ? "LIVE" : app.session.game.league) : app.sampleMode ? "DEMO" : app.session.game.score ? "LIVE" : "UPCOMING"
                 bold: true
-                color: app.mint
+                color: app.liveMode && app.session.game.stale ? "#ffcf9a" : app.mint
                 shadow: true
                 px: 24
             }
             LabelText {
-                text: "·   " + (app.liveMode && app.session.game.stale ? app.session.catalog.status(app.session.game.league.toLowerCase()) : app.session.game.detail || app.session.game.time)
+                text: "·   " + (app.liveMode && app.session.game.stale ? app.session.catalog.status(app.session.game.league.toLowerCase(), false) : app.session.game.detail || app.session.game.time)
                 width: Math.min(implicitWidth, 650)
                 px: 24
                 shadow: true

@@ -125,8 +125,15 @@ class LiveScoreTests : public QObject {
             QTRY_COMPARE(window->size(), QSize(1120, 896));
             QVERIFY(label("leagueStatus").contains("Stale"));
             click("tab1");
+            // A score correction should update the delegate in place. Replacing
+            // the model here would send a scrolled scoreboard back to the top.
+            auto *rows = item("scoreRows");
+            QVERIFY(rows);
+            QSignalSpy replacements(rows, SIGNAL(modelChanged()));
+            QVERIFY(replacements.isValid());
             evaluate("hockey.homeScore=4; hockeyUpdate()");
             QTRY_COMPARE(label("score-nhl:123"), "1 – 4");
+            QCOMPARE(replacements.count(), 0);
             QVERIFY(!label("leagueStatus").contains("Stale"));
             click("nextDay");
             QTRY_VERIFY(!item("game-nhl:123"));
