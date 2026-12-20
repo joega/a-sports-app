@@ -1,4 +1,5 @@
 .import "../model/GameModel.js" as GameModel
+.import "../model/GameDetailModel.js" as Details
 .import "../model/ResponsePolicy.js" as ResponsePolicy
 
 var MLB_STATS_BASE_URL = "https://statsapi.mlb.com";
@@ -161,7 +162,36 @@ function boundaryGame(game) {
 function parseGame(game) {
   var candidate = boundaryGame(game);
   if (!candidate) return null;
-  return GameModel.normalizeGame(candidate);
+  var result = GameModel.normalizeGame(candidate);
+  var box = game.linescore;
+  if (!isRecord(box) || (result.status !== "live" && result.status !== "final")) return result;
+
+  // Omit an unplayed half-inning instead of inventing a zero for the home team.
+  var lines = {away: [], home: []};
+  if (Array.isArray(box.innings) && box.innings.length <= Details.MAX_LINE_PERIODS) {
+    for (var i = 0; i < box.innings.length; i++) {
+      var inning = box.innings[i];
+      if (!isRecord(inning) || inning.num !== i + 1) break;
+      var away = integerOrNull(inning.away?.runs);
+      var home = integerOrNull(inning.home?.runs);
+      if (away === null || home === null) break;
+      lines.away.push({period: inning.num, value: away});
+      lines.home.push({period: inning.num, value: home});
+    }
+    if (lines.away.length === box.innings.length || lines.away.length === box.innings.length - 1)
+      result.lines = Details.normalizeLines({lines: lines});
+  }
+  var stats = {away: [], home: []};
+  ["hits", "errors"].forEach(function(key) {
+    var away = integerOrNull(box.teams?.away?.[key]);
+    var home = integerOrNull(box.teams?.home?.[key]);
+    if (away === null || home === null) return;
+    var label = key === "hits" ? "Hits" : "Errors";
+    stats.away.push({key: key, label: label, value: away});
+    stats.home.push({key: key, label: label, value: home});
+  });
+  result.stats = Details.normalizeStats({stats: stats});
+  return result;
 }
 
 function parseScoreResponse(payload) {

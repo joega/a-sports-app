@@ -29,7 +29,7 @@ QtObject {
         Catalog.listLeagues().filter(item => item.provider === "espn").map(item => item.id)))
     readonly property string activeDate: dateKey || Dates.providerDateKey(today)
     readonly property var selected: Array.from(new Set(Array.from(leagues)))
-        .filter(id => Catalog.getLeague(id)?.id === id)
+        .filter(id => typeof id === "string" && Catalog.getLeague(id)?.id === id)
     readonly property var games: selected.reduce((rows, id) =>
         rows.concat(cache[key(id)]?.games ?? []), [])
     // Compare a small value snapshot before notifying views. A clock tick alone
@@ -42,6 +42,7 @@ QtObject {
     property var overnight: ({})
     property var cache: ({})
     property var pending: ({})
+    property var manualKeys: []
     property var hostReady: ({})
     property var cooldowns: Outcome.createState()
     property var mlbHealth: ({})
@@ -78,6 +79,7 @@ QtObject {
     function reconcile() {
         if (!ready)
             return
+        manualKeys = []
         for (const request of Object.values(pending)) {
             if (enabled && selected.includes(request.league) && request.date === day(request.league))
                 continue
@@ -159,6 +161,10 @@ QtObject {
         if (!enabled || !Number.isFinite(time))
             return
         roll(time)
+        // A refresh covers every league on this date, including those that
+        // must wait behind another league on the same host.
+        if (manual)
+            manualKeys = selected.filter(id => !pending[id]).map(id => key(id))
         browse.advance(true)
         // Oldest deadlines first so a busy host cannot starve the last league.
         const order = selected.slice().sort((a, b) =>
@@ -167,8 +173,10 @@ QtObject {
             const route = routeFor(id)
             if (!route || pending[id] || hostBusy(route.host)
                 || Outcome.remaining(cooldowns, route.url, nowMs) > 0
-                || (!manual && nowMs < (cache[key(id)]?.dueAt ?? 0)))
+                || (!manualKeys.includes(key(id)) && nowMs < (cache[key(id)]?.dueAt ?? 0)))
                 continue
+            if (manualKeys.includes(key(id)))
+                manualKeys = manualKeys.filter(slot => slot !== key(id))
             const request = Object.assign(route, {id: ++sequence, startedAt: nowMs})
             pending = Object.assign({}, pending, {[id]: request})
             transport.request(request, response => finish(request, response))

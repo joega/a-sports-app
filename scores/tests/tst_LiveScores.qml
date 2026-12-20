@@ -113,6 +113,31 @@ TestCase {
         compare(scores.games[1].league, "nfl")
     }
 
+    function test_refreshQueuesAllLeagues() {
+        const scores = make(["nba", "nfl", "mlb"])
+        scores.dateKey = "20260929"
+        for (let i = 0; i < 6; ++i) {
+            scores.poll(start + i * 3000, i === 3)
+            compare(scores.calls.length, i + 1)
+            compare(scores.calls[i].route.league, scores.selected[i % 3])
+            scores.reply(i, '{"events":[]}')
+        }
+        scores.poll(start + 20000)
+        compare(scores.calls.length, 6)
+    }
+
+    function test_fallbackDetails() {
+        const raw = JSON.parse(localServer.fixture("stats/live"))
+        const box = raw.dates[0].games[0].linescore
+        box.innings = [{num: 1, away: {runs: 1}, home: {runs: 2}}, {num: 2, away: {runs: 0}}]
+        box.teams = {away: {hits: 6, errors: 0}, home: {hits: 4, errors: 1}}
+        const game = Stats.parseScoreResponse(raw).games[0]
+        compare(game.lines.home, [{period: 1, value: 2}])
+        compare(game.stats.away[1], {key: "errors", label: "Errors", value: 0})
+        box.innings = Array(257).fill(box.innings[0])
+        verify(!Stats.parseScoreResponse(raw).games[0].lines)
+    }
+
     function test_gameDetails() {
         const scores = createTemporaryObject(service, this)
         function sample(key, league) {
@@ -124,6 +149,7 @@ TestCase {
         compare(sample("odds", "nfl").odds.overUnder, 48.5)
         verify(sample("situation", "mlb").situation !== null)
         const final = scores.parse("espn", localServer.fixture("espn/nba-points-leaders"), "nba").games[0]
+        compare(final.stats.home[0].value, 35)
         verify(final.pointsLeaders.length > 0)
         verify(final.assistsLeaders.length > 0)
         const hockey = scores.parse("nhl", localServer.fixture("nhl/goal-summary")).games[0]

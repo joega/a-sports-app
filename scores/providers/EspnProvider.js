@@ -485,7 +485,8 @@ function parseGameDetailResponse(payload, leagueId) {
 }
 
 function competitionLineSide(competitor) {
-  if (!isRecord(competitor) || !Array.isArray(competitor.linescores)) return null;
+  if (!isRecord(competitor) || !Array.isArray(competitor.linescores)
+      || competitor.linescores.length > GameDetailModel.MAX_LINE_PERIODS) return null;
   var entries = [];
   for (var i = 0; i < competitor.linescores.length; i++) {
     var raw = competitor.linescores[i];
@@ -622,6 +623,13 @@ function competitionStatSide(competitor) {
     if (value === null) return;
     entries.push({key: key, label: DETAIL_STAT_KEYS[key], value: value});
   });
+  // Team totals are optional and vary between sports and game phases.
+  var labels = {rebounds: "Rebounds", assists: "Assists", steals: "Steals",
+    blocks: "Blocks", turnovers: "Turnovers", sacks: "Sacks"};
+  Object.keys(labels).forEach(function(key) {
+    var value = teamStatisticTotal(competitor, key);
+    if (value !== null) entries.push({key: key, label: labels[key], value: value});
+  });
   return entries.length > 0 ? entries : null;
 }
 
@@ -648,7 +656,12 @@ function detailStatsByGameId(payload) {
 
     var providerGameId = providerId(event.id || competition.id);
     if (!providerGameId) continue;
-    result[providerGameId] = {away: away, home: home};
+    var both = away.filter(function(entry) {
+      return home.some(function(other) { return entry.key === other.key; });
+    });
+    if (both.length) result[providerGameId] = {away: both, home: home.filter(function(entry) {
+      return both.some(function(other) { return entry.key === other.key; });
+    })};
   }
   return result;
 }
