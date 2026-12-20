@@ -33,6 +33,13 @@ Stop and retuning clear that history. Changing games leaves the radio alone.
 Online programming depends on the broadcaster and can differ from the
 local game broadcast.
 
+Open **Settings → Background** to [compare treatments](docs/artwork/background-picker.png)
+on the current scene. **Soft dusk** is the default. Choose **Original** for the
+full sunset colors, or try **Dimmed**, **Warm sepia**, **Blue hour** or **Black & white**.
+Click a treatment or use the left and right arrow keys to switch immediately.
+Live and sample profiles remember the choice across restarts. It also applies
+to compact mode and detached score windows. Logos and controls keep their colors.
+
 The Linux desktop entry starts live mode. A direct launch without arguments
 opens the offline preview. The original live profile stores preferences in `live/profile.json`
 under Qt’s application configuration directory. Sample mode uses a separate
