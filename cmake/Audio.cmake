@@ -18,7 +18,7 @@ add_custom_target(sports_audio
     COMMENT "Building the local audio helper"
     VERBATIM
 )
-add_dependencies(sports_audio sports_opus)
+add_dependencies(sports_audio sports_opusenc)
 add_dependencies(a-sports-app sports_audio)
 
 # install(TARGETS ... BUNDLE) already copies the complete Mac app directory.

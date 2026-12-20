@@ -31,3 +31,24 @@ ExternalProject_Add(sports_opus
     INSTALL_COMMAND "${CMAKE_COMMAND}" --install <BINARY_DIR>
     LOG_CONFIGURE ON LOG_BUILD ON LOG_INSTALL ON LOG_OUTPUT_ON_FAILURE ON
 )
+
+# libopusenc 0.2.1 ships only autotools. Use its six library translation
+# units with the same cgo compiler, even for MSVC Qt and Apple Silicon.
+set(SPORTS_OPUSENC_ARCHIVE "https://downloads.xiph.org/releases/opus/libopusenc-0.2.1.tar.gz"
+    CACHE STRING "URL or local path to the verified libopusenc 0.2.1 archive")
+ExternalProject_Add(sports_opusenc
+    DEPENDS sports_opus
+    PREFIX "${CMAKE_CURRENT_BINARY_DIR}/native/opusenc"
+    URL "${SPORTS_OPUSENC_ARCHIVE}"
+    URL_HASH SHA256=8298db61a8d3d63e41c1a80705baa8ce9ff3f50452ea7ec1c19a564fe106cbb9
+    TLS_VERIFY ON
+    PATCH_COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+        "${CMAKE_CURRENT_LIST_DIR}/OpusEncoder.cmake" <SOURCE_DIR>/CMakeLists.txt
+    CONFIGURE_COMMAND "${CMAKE_COMMAND}" -S <SOURCE_DIR> -B <BINARY_DIR>
+        -G "${codec_generator}" "-DCMAKE_C_COMPILER=${cgo_cc}"
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+        "-DCMAKE_INSTALL_PREFIX=${opus_root}"
+    BUILD_COMMAND "${CMAKE_COMMAND}" --build <BINARY_DIR> --parallel 4
+    INSTALL_COMMAND "${CMAKE_COMMAND}" --install <BINARY_DIR>
+    LOG_CONFIGURE ON LOG_BUILD ON LOG_INSTALL ON LOG_OUTPUT_ON_FAILURE ON
+)
