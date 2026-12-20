@@ -1,0 +1,8 @@
+target_sources(sports_core PRIVATE src/sportimport.cpp src/sportimport.h src/radioimport.cpp src/radioimport.h)
+if(BUILD_TESTING)
+    foreach(adapter sportimport radioimport)
+        add_executable(${adapter}_tests tests/${adapter}.cpp)
+        target_link_libraries(${adapter}_tests PRIVATE sports_core Qt6::Test)
+        add_test(NAME ${adapter} COMMAND ${adapter}_tests)
+    endforeach()
+endif()

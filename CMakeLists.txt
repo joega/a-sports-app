@@ -74,3 +74,4 @@ endif()
 
 include(cmake/SessionTests.cmake)
 include(cmake/Desktop.cmake)
+include(cmake/Migration.cmake)
