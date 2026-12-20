@@ -9,6 +9,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QtTest>
+#include <algorithm>
 
 // Feed normalized provider snapshots to the real session. The separate score
 // suite tests the HTTP boundary, raw provider fixtures and backoff clocks.
@@ -100,6 +101,114 @@ class LiveScoreTests : public QObject {
   private slots:
     void initTestCase() { QQuickStyle::setStyle("Basic"); }
     void init() { warnings.clear(); }
+
+    void sceneSoak() {
+        if (!qEnvironmentVariableIsSet("SPORTS_SCENE_CYCLES"))
+            QSKIP("Set SPORTS_SCENE_CYCLES to benchmark scene switching");
+        const int cycles = qEnvironmentVariableIntValue("SPORTS_SCENE_CYCLES");
+        QVERIFY(cycles > 0);
+        const bool motion = !qEnvironmentVariableIntValue("SPORTS_SCENE_NO_MOTION");
+        QList<QPair<QString, QString>> route{
+            {"manhattan", "wfan"}, {"chicago", "wscr"}, {"los-angeles", "klac"},
+            {"london", "talksport"}, {"dallas", "krld-fm"}, {"toronto", "tsn-1050"},
+            {"atlanta", "wzgc-fm"}, {"philadelphia", "wip-fm"}, {"montreal", "tsn-690"},
+            {"detroit", "wxyt-fm"}, {"seattle", "kiro-am"}, {"minneapolis", "kfan"},
+            {"san-diego", "kpbs"}, {"denver", "kkfn-fm"}, {"pittsburgh", "kdka-fm"},
+            {"columbus", "wbns-fm"}, {"cleveland", "wkrk-fm"}, {"dublin", "off-the-ball"},
+            {"boston", "weei-fm"}};
+        // Exercise the other photographs directly, without synthesizing games.
+        if (qEnvironmentVariableIntValue("SPORTS_SCENE_ALL"))
+            for (const auto *id : {"fenway", "arena", "baseball", "football", "basketball",
+                                   "soccer", "yankee", "united-ice", "united-court"})
+                route.append({id, QString()});
+
+        const auto memory = [] {
+            QFile status("/proc/self/status");
+            if (!status.open(QIODevice::ReadOnly))
+                return QString("RSS unavailable");
+            QStringList fields;
+            for (const auto &line : status.readAll().split('\n'))
+                if (line.startsWith("VmRSS:") || line.startsWith("VmHWM:"))
+                    fields << QString::fromLatin1(line.simplified());
+            return fields.join(' ');
+        };
+        const auto distribution = [](QList<qint64> times) {
+            std::sort(times.begin(), times.end());
+            return QString("%1/%2/%3").arg(times[(times.size() - 1) / 2])
+                .arg(times[(95 * times.size() - 1) / 100]).arg(times.last());
+        };
+        // Wait on the actual QML property notifications. A polling interval
+        // would dominate the time to load a cached or small photograph.
+        const auto awaitChange = [](QObject *object, const char *name, auto done) {
+            const auto *meta = object->metaObject();
+            QSignalSpy spy(object, meta->property(meta->indexOfProperty(name)).notifySignal());
+            QDeadlineTimer deadline(5000);
+            while (!done())
+                if (deadline.hasExpired() || !spy.wait(int(deadline.remainingTime())))
+                    return false;
+            return true;
+        };
+
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"stationId", "weei-fm"}, {"motion", motion}}));
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        QElapsedTimer timer;
+        timer.start();
+        openUi(engine, audio, profile);
+        QVERIFY(!QTest::currentTestFailed());
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        evaluate(engine, "win.navigate(3)");
+        const auto displayedScene = [&](const QString &id) {
+            return awaitChange(window, "displayedScene", [&] {
+                return window->property("displayedScene").toString() == id;
+            });
+        };
+        QVERIFY(displayedScene("boston"));
+        qInfo().noquote() << "open through Boston displayed (ms)" << timer.elapsed()
+                          << "motion" << motion << memory();
+        auto *deck = item("sceneBackdrop");
+        QVERIFY(deck);
+        auto *photos = static_cast<ScenePhotos *>(engine.imageProvider("scenes"));
+        QVERIFY(photos);
+        const auto layer = [deck](const char *name) { return deck->property(name).value<QObject *>(); };
+        QVERIFY(awaitChange(deck, "current", [&] { return layer("current") == layer("displayedLayer"); }));
+        for (int pass = 1; pass <= cycles; ++pass) {
+            QList<qint64> ready, displayed, settled;
+            for (const auto &[id, station] : route) {
+                auto *next = layer("incoming");
+                QVERIFY(next);
+                auto *photo = next->property("photo").value<QObject *>();
+                QVERIFY(photo);
+                const auto action = station.isEmpty() ? QString("win.backdrop.select('%1')").arg(id)
+                                                      : QString("win.session.tune('%1')").arg(station);
+                timer.restart();
+                const auto result = engine.evaluate(action);
+                QVERIFY2(!result.isError(), qPrintable(result.toString()));
+                QVERIFY2(awaitChange(photo, "status", [&] {
+                    return photo->property("status").toInt() == 1; // Image.Ready
+                }), qPrintable(id));
+                ready << timer.elapsed();
+                QVERIFY2(displayedScene(id), qPrintable(id));
+                displayed << timer.elapsed();
+                if (motion)
+                    QVERIFY(deck->property("blend").toDouble() > 0);
+                QVERIFY2(awaitChange(deck, "current", [&] { return layer("current") == next; }), qPrintable(id));
+                settled << timer.elapsed();
+                QCOMPARE(deck->property("blend").toDouble(), 0.);
+                QCOMPARE(layer("displayedLayer"), next);
+                const auto sample = next->property("sample").value<QImage>();
+                QVERIFY(!sample.isNull());
+                QCOMPARE(sample, photos->sample(id));
+            }
+            qInfo().noquote() << "cycle" << pass << "n" << route.size() << "ms p50/p95/max"
+                              << "ready" << distribution(ready) << "displayed" << distribution(displayed)
+                              << "settled" << distribution(settled) << memory();
+            QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        }
+    }
 
     void bundledLogos() {
         QTemporaryDir tmp;
