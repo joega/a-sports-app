@@ -4,6 +4,26 @@
 class ProfileTests : public QObject {
     Q_OBJECT
   private slots:
+    void listeningPreferences() {
+        QTemporaryDir dir;
+        const QVariantMap prefs{
+            {"spoilerMode", true},
+            {"protectedGames", QStringList{"nhl:123", "mlb:789"}},
+            {"teamStations", QVariantMap{{"nhl:6", "wbz-fm"}}},
+            {"gameStations", QVariantMap{{"nhl:123", "weei-fm"}}}};
+        {
+            Profile profile(dir.path());
+            QVERIFY(profile.save(prefs));
+            QVERIFY(!profile.save({{"spoilerMode", 1}}));
+            QVERIFY(!profile.save({{"protectedGames", QStringList{"nhl:1", "nhl:1"}}}));
+            QVERIFY(!profile.save({{"protectedGames", QStringList{"bad id"}}}));
+            QVERIFY(!profile.save({{"teamStations", QVariantMap{{"nhl:6", "https://example.org"}}}}));
+            QVERIFY(!profile.save({{"teamStations", true}, {"spoilerMode", false}}));
+        }
+        Profile restored(dir.path());
+        QCOMPARE(QJsonObject::fromVariantMap(restored.settings()), QJsonObject::fromVariantMap(prefs));
+        QVERIFY(restored.save({{"protectedGames", QStringList{}}, {"teamStations", QVariantMap{}}}));
+    }
     void ownershipAndRestart() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());

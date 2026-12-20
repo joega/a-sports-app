@@ -26,14 +26,14 @@ bool valid(const QJsonObject &data) {
         if (key == "volume") {
             if (!v.isDouble() || v.toDouble() < 0 || v.toDouble() > 1)
                 return false;
-        } else if (key == "highContrast" || key == "motion") {
+        } else if (key == "highContrast" || key == "motion" || key == "spoilerMode") {
             if (!v.isBool())
                 return false;
         } else if (key == "gameId" || key == "stationId") {
             if (!identifier(v.toString()))
                 return false;
         } else if (key == "favoriteStations" || key == "favoriteTeams" ||
-                   key == "enabledLeagues" || key == "followedLeagues") {
+                   key == "enabledLeagues" || key == "followedLeagues" || key == "protectedGames") {
             if (!v.isArray() || v.toArray().size() > 512)
                 return false;
             QSet<QString> ids;
@@ -56,7 +56,7 @@ bool valid(const QJsonObject &data) {
                 if (!identifier(watch.key()) || expiry <= 0 || expiry > 253402300799999LL)
                     return false;
             }
-        } else if (key == "gameStations") {
+        } else if (key == "gameStations" || key == "teamStations") {
             const auto links = v.toObject();
             if (!v.isObject() || links.size() > 512)
                 return false;
