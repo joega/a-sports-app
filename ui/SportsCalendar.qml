@@ -196,7 +196,7 @@ SportsDialog {
                 : !calendar.leagues.length ? qsTr("Agenda hidden to protect scores.")
                 : [calendar.leagues.length < calendar.catalog.enabledLeagues.length ? qsTr("Protected leagues hidden") : "",
                     calendar.table?.message, calendar.table?.lastSuccessAt ? qsTr("Updated %1").arg(
-                        Qt.formatDateTime(new Date(calendar.table.lastSuccessAt), "MMM d h:mm AP")) : ""].filter(Boolean).join("   ·   ")
+                        Qt.formatDateTime(new Date(calendar.table.lastSuccessAt), "MMM d h:mm AP")) : ""].filter(Boolean).join("\n")
         }
         AgendaList {
             id: list

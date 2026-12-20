@@ -65,7 +65,8 @@ ListView {
             }
             if (game.status === "scheduled")
                 return game.timeKnown && game.startTime ? Qt.formatTime(new Date(game.startTime), "h:mm AP") : qsTr("Time TBD");
-            return game.statusDetail || game.status || qsTr("Pending");
+            const status = game.statusDetail || game.status || qsTr("Pending");
+            return status.charAt(0).toUpperCase() + status.slice(1);
         }
         function name(side) {
             return list.catalog.teams[side.id]?.name || side.name || side.abbreviation || side.id;
@@ -91,6 +92,7 @@ ListView {
             height: parent.height
             width: list.singleDay ? 83 : 140
             text: list.singleDay ? row.league : Dates.shortDateLabel(row.game.dateKey)
+                + (list.team ? "" : "\n" + row.league)
             color: "#ccdeef"
             px: list.singleDay ? 17 : 20
             bold: true
