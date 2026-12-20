@@ -16,7 +16,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 2B · Real scores (Linux verified) | Follow a team, open a matchup and browse live results | 1, independent of 2A |
 | 3 · First daily build (Linux verified) | Pair a station with a game and listen without spoilers | 2A + 2B |
 | 4 · Complete sports and radio views (Linux field checks) | Use the wider catalogs, schedules, standings, ticker and alerts | 3 |
-| 5 · Recording and library (Linux endurance test in progress) | Record from a matchup, schedule a show, resume, bookmark and clip | 3, plus schedules from 4 |
+| 5 · Recording and library (Linux endurance verified) | Record from a matchup, schedule a show, resume, bookmark and clip | 3, plus schedules from 4 |
 | 6 · Personal migration and release (Linux profile active, weekly trial pending) | Bring over existing data, validate packaged builds and switch over safely | 4 + 5 |
 | 7A · Live alerts and ticker (Linux verified) | Browse other dates without losing today’s games, customize alerts and review prior Sportray settings | 4 + 6 |
 | 7B · Unattended recording (Linux verified in isolation) | Keep schedules running after quit, check recorder health and recover library metadata | 5 + 6 |
@@ -134,7 +134,7 @@ The four original demo captures still match the references pixel for pixel on Qt
 
 **Build checks** · All 13 test groups passed on Linux with Qt 6.12.1 and 6.8.3. The 6.8.3 Qt-only build passed seven groups. The staged package rendered the preview, played the offline sample and recorded and reopened a local stream. The original Following, hockey, Radio and compact previews were pixel-identical on the current Qt build. Go vet and the race suite passed.
 
-**Endurance gate still open** · A short manual run and a one-minute timed run passed on Linux. The first [eight-hour run](bin/soak-dvr) started December 19, 2026 at 21:21 Eastern with an isolated copy of the recorder and a disposable library. Check `build/phase5/soak.log` for the final duration, page continuity, memory and cleanup before marking this milestone complete. Silent local streams exercise the recorder independently of broadcaster availability. Native Windows and macOS runs remain outstanding.
+**Linux endurance verified** · The [eight-hour run](bin/soak-dvr) started December 19, 2026 at 21:21 Eastern with an isolated recorder and disposable library. The recording completed with 28,799.236 seconds of audio, passed page checks and reopened through EOF. Peak resident memory was 20.7 MiB and the maximum live gap was 0.124 s. The helper exited and removed the test library. The run used paced local streams and silent output. A real broadcast and native Windows and macOS runs remain field checks.
 
 **Pass when** an eight-hour listening and recording run finishes without lost audio during normal operation, duplicate jobs, unbounded memory growth or leftover helpers. Separately test forced exit, low disk, disconnects, clock changes and recovery. Report gaps honestly and verify every saved export can be reopened.
 
@@ -200,7 +200,7 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 
 - [ ] Decide separately on full Omarchy popup controls, score bar, station selection, scroll volume, rewind, library, schedules and capture count. The current [companion](integrations/omarchy/README.md) covers show, play/pause and station name. Keep desktop operation independent of the shell.
 - [ ] Track Yakker’s terminal player, widget updater, theme choices and Sportray’s interactive fixture replay separately from daily desktop use. Confirm which are needed before declaring literal parity across every legacy surface.
-- [ ] Complete the weekly trial and the existing Phase 4–6 hardware, endurance, packaging and native OS checks. Passing automated tests does not establish those results.
+- [ ] Complete the weekly trial and the existing Phase 4–6 hardware, native endurance, packaging and native OS checks. Passing automated tests does not establish those results.
 
 ## Artwork coverage
 
@@ -230,4 +230,4 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-Review the eight-hour DVR log and repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Continue the weekly trial on the active import. Field-test 7B with a real Linux login, notification delivery and sleep protection. Continue with 7C, score browsing and game details. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.
+Repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Continue the weekly trial on the active import. Field-test 7B with a real Linux login, notification delivery and sleep protection. Continue with 7C, score browsing and game details. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.
