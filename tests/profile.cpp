@@ -31,6 +31,30 @@ class ProfileTests : public QObject {
         QVERIFY(!prefs["motion"].toBool());
         QVERIFY(prefs["highContrast"].toBool());
     }
+    void followingPreferences() {
+        QTemporaryDir dir;
+        const QVariantMap following{
+            {"enabledLeagues", QStringList{"nhl", "mlb"}},
+            {"followedLeagues", QStringList{"nhl"}},
+            {"favoriteTeams", QStringList{"mlb:2", "nhl:6"}},
+            {"watchedGames", QVariantMap{{"nhl:123", 1800000000000LL}}}};
+        {
+            Profile profile(dir.path());
+            QVERIFY(profile.save(following));
+            QVERIFY(!profile.save({{"enabledLeagues", QStringList{"nhl", "nhl"}}}));
+            QVERIFY(!profile.save({{"followedLeagues", QStringList{"bad"}}}));
+            QVERIFY(!profile.save({{"watchedGames", QVariantMap{{"nhl:123", -1}}}}));
+            QVERIFY(!profile.save({{"watchedGames", QVariantMap{{"mlb:1", "never"}}}}));
+            QVariantMap tooMany;
+            for (int i = 0; i < 33; ++i)
+                tooMany.insert(QString::number(i), 1800000000000LL);
+            QVERIFY(!profile.save({{"watchedGames", tooMany}}));
+        }
+        Profile reopened(dir.path());
+        QVERIFY(reopened.isOpen());
+        QCOMPARE(QJsonObject::fromVariantMap(reopened.settings()), QJsonObject::fromVariantMap(following));
+        QVERIFY(reopened.save({{"enabledLeagues", QStringList{}}, {"watchedGames", QVariantMap{}}}));
+    }
     void invalidInputsLeaveFileAlone() {
         QTemporaryDir dir;
         Profile p(dir.path());

@@ -32,7 +32,8 @@ bool valid(const QJsonObject &data) {
         } else if (key == "gameId" || key == "stationId") {
             if (!identifier(v.toString()))
                 return false;
-        } else if (key == "favoriteStations" || key == "favoriteTeams") {
+        } else if (key == "favoriteStations" || key == "favoriteTeams" ||
+                   key == "enabledLeagues" || key == "followedLeagues") {
             if (!v.isArray() || v.toArray().size() > 512)
                 return false;
             QSet<QString> ids;
@@ -40,7 +41,20 @@ bool valid(const QJsonObject &data) {
                 const auto id = entry.toString();
                 if (!identifier(id) || ids.contains(id))
                     return false;
+                if ((key == "enabledLeagues" || key == "followedLeagues") &&
+                    id != "nhl" && id != "mlb")
+                    return false;
                 ids.insert(id);
+            }
+        } else if (key == "watchedGames") {
+            // Store only a stable game ID and its UTC expiry in milliseconds.
+            const auto watches = v.toObject();
+            if (!v.isObject() || watches.size() > 32)
+                return false;
+            for (auto watch = watches.begin(); watch != watches.end(); ++watch) {
+                const auto expiry = watch.value().toInteger(-1);
+                if (!identifier(watch.key()) || expiry <= 0 || expiry > 253402300799999LL)
+                    return false;
             }
         } else if (key == "gameStations") {
             const auto links = v.toObject();
