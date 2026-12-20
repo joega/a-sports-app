@@ -140,6 +140,8 @@ The four original demo captures still match the references pixel for pixel on Qt
 
 **In progress** · Keep each desktop and widget source separate. Review the counts and choose precedence before creating a private, isolated copy. A preview may read the current indexes but must never open the original recording manager, acquire its lock or modify a legacy file. Switching profiles remains a separate decision.
 
+**Adapters** · `25af86b` reads both Sportray schemas and Yakker’s desktop preferences, widget settings and custom station list. Only Yakker’s entries are retained from the desktop shell. `af83a6b` reads split and combined DVR indexes without starting a scheduler. Fixture tests cover missing files, conflicting IDs, multipart shows, independent backups, active jobs and a changed source. Go race tests and vet passed on Linux. Manager tests also cross-compiled for Windows x64 and macOS arm64.
+
 1. **Preview the import.** Inventory Sportray desktop and widget profiles separately, then Yakker desktop and legacy widget data. Show counts, duplicates, conflicting IDs, unavailable files and required disk space. Let the user choose which source wins.
 2. **Stage a copy.** Back up metadata and audio independently. Import into an isolated new profile. Preserve favorite ordering, custom stations, watches that still apply, settings, recordings, clip links, bookmarks, resume positions and schedules. Keep imported schedules paused and avoid replaying old alerts.
 3. **Verify and repeat.** Re-importing the same source must not duplicate entries. Compare counts and sample original versus imported playback, including a multipart recording. Handle moved paths explicitly. Referenced originals stay read-only until copied and verified.

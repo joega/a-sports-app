@@ -1,4 +1,5 @@
 #include "audio.h"
+#include "migration.h"
 #include "backend.h"
 #include "profile.h"
 #include "desktop.h"
@@ -68,6 +69,11 @@ void exerciseAudio(Audio &audio) {
 } // namespace
 
 int main(int argc, char **argv) {
+    if (argc>1 && QByteArray(argv[1]) == "--migration") {
+        QCoreApplication command(argc,argv);
+        command.setApplicationName("a-sports-app");
+        return Migration::command(command.arguments());
+    }
     QApplication app(argc, argv);
     app.setApplicationName("a-sports-app");
     app.setApplicationDisplayName("A Sports App");

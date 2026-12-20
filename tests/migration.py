@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Migrate isolated legacy profiles and a real two-part loopback recording."""
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+from recorder_recovery import exercise, helper, stream
+
+
+def write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data), encoding="utf-8")
+    path.chmod(0o600)
+
+
+def read(path):
+    return json.loads(path.read_bytes())
+
+
+def snapshot(path):
+    return {p: p.read_bytes() for p in path.rglob("*") if p.is_file()}
+
+
+def profiles(root):
+    legacy = root / "legacy"
+    write(root / "config/live/profile.json", dict(version=1, settings=dict(
+        favoriteTeams=["nfl:2"], favoriteStations=["wscr"], highContrast=True)))
+    write(root / "config/live/stations.json", [dict(
+        id="custom-local", name="Local", city="", url="https://private.invalid/current")])
+    now = dt.datetime.now(dt.timezone.utc)
+
+    def watch(key, days):
+        return dict(gameId="nhl:" + key, league="nhl", providerGameId=key,
+                    startTime=now.isoformat(), createdAt=(now - dt.timedelta(days=2)).isoformat(),
+                    expiresAt=(now + dt.timedelta(days=days)).isoformat())
+
+    write(legacy / "sportray-desktop/profile.json", dict(
+        schemaVersion=1, favoriteTeamIds=["nba:19", "mlb:3"], alertsEnabled=True,
+        tickerEnabled=True, liveMode=True, watchedGames=[watch("123", 1), watch("456", -1)],
+        dedupe={"fingerprint": "old-alert"}))
+    write(legacy / "sportray-widget/sportray.json", dict(
+        schemaVersion=3, favoriteTeamIds=["mlb:3", "nhl:4"], notifications={"enabled": True},
+        ticker={"enabled": False}, transitionDedupe={"fingerprint": "old-alert"}))
+    station = "user-" + "a" * 32
+    write(legacy / "yakker-desktop/desktop.json", dict(
+        Listening=dict(Volume=33, Station="wbz-fm"), Buffer=5,
+        Favorites={"wbz-fm": True, "weei-fm": True},
+        Custom=[dict(ID=station, Name="Desktop", StreamURL="https://private.invalid/desktop")]))
+    write(legacy / "yakker-widget/shell.json", dict(bar={"right": [
+        dict(id="unrelated", accessToken="unrelated-access-token"),
+        dict(id="io.github.joega.yakker", stationId=station, volume=81, bufferMinutes=15,
+             favorites=[station, "weei-fm"])]}))
+    write(legacy / "yakker-widget/stations.json", [dict(
+        id=station, name="Widget", city="Boston", streamUrl="https://private.invalid/widget")])
+    return "custom-" + station
+
+
+def recordings(folder, executable, mp3):
+    # Exercise verifies original playback before the split-index conversion.
+    with stream(mp3.read_bytes()) as fixture:
+        exercise(executable, folder, *fixture)
+    index = read(folder / "recordings.json")
+    index["version"] = 1
+    second, = [r for r in index["recordings"] if r.get("parentId")]
+    second["resumePosition"] = 0.25
+    write(folder / "recordings.json", index)
+    clip = folder / "highlight.opus"
+    clip.write_bytes((Path(second["folder"]) / second["filename"]).read_bytes())
+    clip.chmod(0o600)
+    os.utime(clip, (1700000000, 1700000000))
+    stamp = dt.datetime.fromtimestamp(clip.stat().st_mtime, dt.timezone.utc).isoformat()
+    write(folder / "library.json", dict(
+        version=1, bookmarks={second["id"]: [dict(id="mark", name="Opening", position=0.1)]},
+        clips=[dict(id="highlight", title="Highlight", path=str(clip), createdAt=stamp,
+                    modifiedAt=stamp, bytes=clip.stat().st_size, stationName="Loopback",
+                    durationSeconds=second["durationSeconds"], sourceRecordingId=second["id"],
+                    sourceStart=0)]))
+    return index
+
+
+def verify_files(target, station, original, originals):
+    settings = read(target / "profile/profile.json")["settings"]
+    assert settings["highContrast"] and settings["ticker"]
+    assert settings["alerts"] is False and "old-alert" not in json.dumps(settings)
+    assert set(settings["watchedGames"]) == {"nhl:123"}
+    assert settings["volume"] == 0.81 and settings["rewindMinutes"] == 15
+    assert settings["stationId"] == station and "private.invalid" not in json.dumps(settings)
+    for key, preferred, rest in [
+        ("favoriteTeams", ["nba:19", "mlb:3"], ["nhl:4", "nfl:2"]),
+        ("favoriteStations", [station, "weei-fm"], ["wscr", "wbz-fm"]),
+    ]:
+        ids = settings[key]
+        assert ids[:2] == preferred and sorted(ids[2:]) == sorted(rest), ids
+    stations = read(target / "profile/stations.json")
+    assert len(stations) == 2 and {s["id"] for s in stations} == {station, "custom-local"}
+    winner, = [s for s in stations if s["id"] == station]
+    assert winner["name"] == "Widget" and winner["url"] == "https://private.invalid/widget"
+
+    metadata = snapshot(target / "backup/metadata")
+    assert metadata and not any(b"unrelated-access-token" in data for data in metadata.values())
+    for source, data in originals.items():
+        if source.suffix == ".json" and source.name != "shell.json":
+            assert data in metadata.values(), source
+    assert any(b"io.github.joega.yakker" in data for data in metadata.values())
+    index = read(target / "dvr/recordings.json")
+    schedule, = index["schedules"]
+    assert not schedule["enabled"] and original["schedules"][0]["enabled"]
+    parts = index["recordings"]
+    assert len(parts) == 2 and {r["id"] for r in parts} == {r["id"] for r in original["recordings"]}
+    second, = [r for r in parts if r.get("parentId")]
+    assert second["parentId"] == next(r["id"] for r in parts if r != second)
+    assert second["resumePosition"] == 0.25 and second["bookmarks"][0]["name"] == "Opening"
+    clip, = index["clips"]
+    assert clip["sourceRecordingId"] == second["id"]
+    for row in parts + [clip]:
+        path = Path(row["path"]) if row is clip else Path(row["folder"]) / row["filename"]
+        assert target / "dvr" in path.parents
+        source, = [p for p in originals if p.name == path.name]
+        backup, = (target / "backup/audio").rglob(path.name)
+        assert path.read_bytes() == backup.read_bytes() == originals[source]
+        assert not (path.samefile(source) or backup.samefile(source) or backup.samefile(path))
+    assert (target / "ready.json").is_file()
+    return parts
+
+
+def run(app, executable, mp3, root):
+    def cli(action, token=None, *, fail=False, radio="widget"):
+        command = [app, "--migration", action, "--workspace", root,
+                   "--sports", "desktop", "--radio", radio]
+        if token is not None:
+            command += ["--token", token]
+        result = subprocess.run(command, capture_output=True, timeout=30,
+                                env=dict(os.environ, QT_QPA_PLATFORM="offscreen",
+                                         SPORTS_TEST_HELPER=str(executable)))
+        output = result.stdout + result.stderr
+        assert b"private.invalid" not in output and b"unrelated-access-token" not in output
+        assert (result.returncode != 0) == fail, (action, output)
+        reply = json.loads(result.stderr if fail else result.stdout)
+        assert isinstance(reply, dict)
+        return reply
+
+    station = profiles(root)
+    widget = root / "legacy/yakker-widget"
+    original = recordings(widget, executable, mp3)
+    originals = snapshot(root)
+    report = cli("preview")
+    token = report["token"]
+    assert re.fullmatch("[0-9a-f]{64}", token)
+    assert sum(bool(s["present"]) for s in report["sources"]) >= 5
+    assert report["duplicates"] and report["conflicts"]
+    assert report["requiredBytes"] >= 2 * sum(r["bytes"] for r in original["recordings"])
+    assert not report["active"] and report["ready"] and not report["staged"]
+    assert snapshot(root / "legacy") == {
+        p: data for p, data in originals.items() if root / "legacy" in p.parents}
+    target = root / "data/imports" / token
+    assert not target.exists()
+    cli("activate", token, fail=True)
+    cli("stage", token, fail=True, radio="desktop")
+    path = widget / "stations.json"
+    write(path, [dict(read(path)[0], name="Changed after review")])
+    cli("stage", token, fail=True)
+    assert not target.exists()
+    path.write_bytes(originals[path])
+    assert cli("preview")["token"] == token
+    cli("stage", token)
+    cli("verify", token)
+    cli("stage", token)
+    parts = verify_files(target, station, original, originals)
+    # A live preference change between staging and switching invalidates consent.
+    profile = root / "config/live/profile.json"
+    write(profile, dict(version=1, settings=dict(volume=0.1)))
+    cli("activate", token, fail=True)
+    profile.write_bytes(originals[profile])
+    cli("activate", token)
+    assert cli("preview")["active"] == token
+    with helper(executable, target / "dvr") as player:
+        assert player.library["activeCount"] == 0
+        for part in parts:
+            player.dvr("playSaved", kind="recording", id=part["id"], positionMs=0)
+            player.wait(lambda reply: reply.get("savedId") == part["id"] and reply["positionMs"] > 100)
+            player.send("stop")
+    cli("rollback", "0" * 64, fail=True)
+    cli("rollback", token)
+    assert not cli("preview")["active"]
+    assert (target / "dvr/recordings.json").exists()
+    for path, data in originals.items():
+        assert path.read_bytes() == data, path
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for arg in ("app", "helper", "mp3"):
+        parser.add_argument(arg, type=Path)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix="migration test ") as tmp:
+        run(args.app.resolve(), args.helper.resolve(), args.mp3.resolve(), Path(tmp).resolve())
+    print("Verified migration, independent backups, multipart playback and rollback.")
