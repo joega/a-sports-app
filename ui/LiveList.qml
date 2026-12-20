@@ -159,6 +159,7 @@ GlassCard {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 139
                 height: 42
+                visible: panel.dataSource.canWatch(row.modelData)
                 objectName: "watch-" + row.modelData
                 readonly property bool watched: !!panel.dataSource.watches[row.modelData]
                 ink: watched ? app.mint : "#deeaf8"

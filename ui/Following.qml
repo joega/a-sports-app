@@ -129,7 +129,7 @@ Item {
                 onClicked: app.session.toggleScore()
             }
             ActionKey {
-                visible: app.liveMode
+                visible: app.liveMode && app.session.catalog.canWatch(app.session.gameId)
                 text: app.liveMode && app.session.catalog.watches[app.session.gameId] ? "Watching" : "Watch game"
                 glyph: app.liveMode && app.session.catalog.watches[app.session.gameId] ? "heart" : "plus"
                 framed: true

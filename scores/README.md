@@ -8,4 +8,6 @@ The only production routes are NHL scores, ESPN MLB scoreboards and the MLB Stat
 
 On Linux, the gate shares Sportray's host locks and monotonic cooldown records under `$XDG_RUNTIME_DIR/sportray-https`. An unsafe or missing runtime directory blocks requests. Elsewhere the gate uses application-local storage. The per-host three-second gap starts at completion. An HTTP 429 or 503 pause applies even to manual refreshes.
 
+Following uses Sportray’s `desktop/FollowingGames.js` selector for team priority, watches and league order. The adapted `WatchPolicy.js` stores the expiry by canonical game ID. A watch lasts at most 30 days. A final or canceled game shortens that to six hours to accommodate corrections.
+
 Run `ctest --test-dir build -R '^(scores|provider_gate)$' --output-on-failure` from the project root. The Qt Quick tests use raw fixtures, controlled time and a loopback HTTP server. The Linux gate test runs the vendored Sportray Python pacing helper in a temporary runtime directory. No test contacts a sports provider.

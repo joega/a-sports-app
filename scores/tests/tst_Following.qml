@@ -1,0 +1,33 @@
+import QtQuick
+import QtTest
+import "qrc:/scores/model/FollowingGames.js" as Following
+import "qrc:/scores/model/WatchPolicy.js" as Policy
+
+TestCase {
+    name: "Following"
+    function test_selection() {
+        const nhl = {id: "nhl:1", league: "nhl", awayTeam:{id:"nhl:6"}, homeTeam:{id:"nhl:10"}}
+        const watched = {id:"nhl:2", league:"nhl",awayTeam:{id:"nhl:1"},homeTeam:{id:"nhl:2"}}
+        const mlb = {id:"mlb:3", league:"mlb",awayTeam:{id:"mlb:2"},homeTeam:{id:"mlb:10"}}
+        const games = [mlb,watched,nhl]
+        compare(Following.select(games,["nhl:6","nhl:10"],[{gameId:"nhl:2"}],["mlb","nhl"]),
+            [nhl,watched,mlb])
+        compare(Following.select(games,[],[],[]),[])
+    }
+    function test_watchExpiry() {
+        const now = Date.now()
+        const key = "nhl:123"
+        const game = {id:key,status:"scheduled"}
+        const watches = {[key]:now + Policy.HARD_MAX_AGE_MS}
+        const games = {[key]:game}
+        verify(Policy.canWatch(game, {}))
+        verify(Policy.normalizeWatches(watches,now,games) === watches)
+        game.status = "final"
+        verify(!Policy.canWatch(game, {}))
+        verify(Policy.canWatch(game, watches))
+        const shortened = Policy.normalizeWatches(watches,now,games)
+        compare(shortened[key],now + 6 * 3600000)
+        verify(Policy.normalizeWatches(shortened,now + 1000,games) === shortened)
+        compare(Policy.normalizeWatches(shortened,shortened[key],games),{})
+    }
+}

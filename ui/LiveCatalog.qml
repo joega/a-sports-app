@@ -1,5 +1,7 @@
 import QtQuick
 import "../scores"
+import "../scores/model/FollowingGames.js" as Following
+import "../scores/model/WatchPolicy.js" as WatchPolicy
 import "Fixtures.js" as Data
 
 // One scoreboard belongs to the session. Pages only read its current snapshot.
@@ -91,43 +93,36 @@ QtObject {
         });
     }
     function prune(now) {
-        const keep = {};
-        for (let id of Object.keys(watches))
-            if (watches[id] > now)
-                keep[id] = watches[id];
-        if (Object.keys(keep).length !== Object.keys(watches).length) {
-            watches = keep;
-            save({
-                watchedGames: keep
-            });
+        const next = WatchPolicy.normalizeWatches(watches, now, games);
+        if (next !== watches) {
+            watches = next;
+            save({watchedGames: next});
         }
     }
-    Component.onCompleted: prune(Date.now())
+    function pruneWatches() {
+        prune(Date.now());
+    }
+    Component.onCompleted: pruneWatches()
+    onGamesChanged: Qt.callLater(pruneWatches)
     readonly property Timer expiration: Timer {
         running: Object.keys(catalog.watches).length > 0
         repeat: true
         interval: 60000
         onTriggered: catalog.prune(Date.now())
     }
+    function canWatch(id) {
+        return WatchPolicy.canWatch(games[id], watches);
+    }
     function watch(id) {
-        const game = games[id];
-        if (!game)
+        if (!canWatch(id))
             return;
         const copy = Object.assign({}, watches);
         if (copy[id])
             delete copy[id];
-        else {
-            if (Object.keys(copy).length >= 32) {
-                message("Unwatch another game first. You can watch up to 32 games.");
-                return;
-            }
-            // Keep the game available for late finishes and corrections.
-            copy[id] = Math.max(Date.now(), game.start || 0) + 24 * 3600000;
-        }
+        else
+            copy[id] = Date.now() + WatchPolicy.HARD_MAX_AGE_MS;
         watches = copy;
-        save({
-            watchedGames: copy
-        });
+        save({watchedGames: copy});
     }
 
     readonly property var teams: {
@@ -221,21 +216,26 @@ QtObject {
         return result;
     }
     readonly property var allGames: Object.keys(games).sort((a, b) => games[a].start - games[b].start)
-    function rank(g) {
-        const idx = favoriteTeams.findIndex(id => id === g.a || id === g.b);
-        return idx >= 0 ? idx : watches[g.id] ? favoriteTeams.length : favoriteTeams.length + 1;
+    // Sportray orders favorites, individual watches and whole leagues without
+    // duplicating a game when both teams are favorites. The hero independently
+    // prioritizes live games and then the earliest scheduled favorite.
+    readonly property var following: Following.select(source.games, favoriteTeams,
+        Object.keys(watches).map(gameId => ({gameId})), followedLeagues).map(game => game.id).filter(id => games[id])
+    readonly property string selected: {
+        if (games[pinned])
+            return pinned;
+        const available = following.filter(id => !!games[id]);
+        const favorites = available.filter(id => favoriteTeams.includes(games[id].a) || favoriteTeams.includes(games[id].b));
+        for (const ids of [favorites, available]) {
+            const active = ids.find(id => games[id].live);
+            if (active)
+                return active;
+            const next = ids.filter(id => games[id].status === "scheduled").sort((a,b) => games[a].start - games[b].start);
+            if (next.length)
+                return next[0];
+        }
+        return available[0] || "";
     }
-    function priority(g) {
-        return g.live ? 0 : g.status === "scheduled" ? 1 : g.finished ? 2 : 3;
-    }
-    readonly property var following: allGames.filter(id => {
-        const g = games[id];
-        return watches[id] || followedLeagues.includes(g.league.toLowerCase()) || favoriteTeams.includes(g.a) || favoriteTeams.includes(g.b);
-    }).sort((x, y) => {
-        const a = games[x], b = games[y];
-        return priority(a) - priority(b) || rank(a) - rank(b) || a.start - b.start;
-    })
-    readonly property string selected: games[pinned] ? pinned : following[0] || ""
     readonly property var empty: ({
             a: "",
             b: "",
