@@ -57,6 +57,23 @@ bool valid(const QJsonObject &data) {
                     return false;
                 ids.insert(id);
             }
+        } else if (key == "alertHistory") {
+            const auto history = v.toObject();
+            const auto entries = history["fingerprints"];
+            if (history.size() != 2 || history["schemaVersion"].toInt() != 1 ||
+                !entries.isArray() || entries.toArray().size() > 128)
+                return false;
+            for (const QJsonValue entry : entries.toArray()) {
+                const auto item = entry.toObject();
+                const auto fingerprint = item["fingerprint"].toString();
+                const auto seenAt = item["seenAt"].toInteger(-1);
+                if (item.size() != 2 || fingerprint.trimmed().isEmpty() || fingerprint.size() > 192 ||
+                    seenAt < 0 || seenAt > 253402300799999LL)
+                    return false;
+                for (const QChar c : fingerprint)
+                    if (c.unicode() < 32 || c.unicode() == 127)
+                        return false;
+            }
         } else if (key == "watchedGames") {
             // Store only a stable game ID and its UTC expiry in milliseconds.
             const auto watches = v.toObject();

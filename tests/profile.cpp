@@ -41,6 +41,23 @@ class ProfileTests : public QObject {
         QVERIFY(corrupt.open(QIODevice::ReadOnly));
         QCOMPARE(corrupt.readAll(), "broken");
     }
+    void alertHistory() {
+        QTemporaryDir dir;
+        const QVariantMap entry{{"fingerprint", "nhl:912:score:1:2"}, {"seenAt", 1750000000000LL}};
+        auto history = [](QVariantList entries) {
+            return QVariantMap{{"alertHistory", QVariantMap{{"schemaVersion", 1}, {"fingerprints", entries}}}};
+        };
+        {
+            Profile profile(dir.path());
+            QVERIFY(profile.save(history({entry})));
+            QVERIFY(!profile.save(history({QVariantMap{{"fingerprint", "abc"}, {"seenAt", -1}}})));
+            QVERIFY(!profile.save(history({QVariantMap{{"fingerprint", "a\nb"}, {"seenAt", 123}}})));
+            QVERIFY(!profile.save(history(QVariantList(129, entry))));
+            QVERIFY(!profile.save({{"alertHistory", 2}}));
+        }
+        Profile reopened(dir.path());
+        QCOMPARE(reopened.settings(), history({entry}));
+    }
     void dailyPreferences() {
         QTemporaryDir dir;
         Profile p(dir.path());
