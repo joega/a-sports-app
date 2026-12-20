@@ -11,7 +11,7 @@ SportsDialog {
     readonly property var report: migration.report
     readonly property var details: (report.conflicts || []).concat(report.warnings || [])
     readonly property bool staged: report.staged === true
-    readonly property bool working: app.dvr.working || app.session.player.canStop
+    readonly property bool working: app.dvr.working || app.dvr.managed || app.session.player.canStop
     readonly property string sports: migration.sports || "desktop"
     readonly property string radio: migration.radio || "desktop"
     property string confirmation: ""
@@ -207,7 +207,8 @@ SportsDialog {
             color: "#ffccaa"
             maximumLineCount: 3
             elide: Text.ElideRight
-            text: dialog.migration.error || (dialog.working && (dialog.staged || dialog.report.canRollback)
+            text: app.dvr.managed ? "Turn off the login recorder in Library before switching profiles."
+                : dialog.migration.error || (dialog.working && (dialog.staged || dialog.report.canRollback)
                 ? "Stop playback and finish recording before switching profiles." : "")
         }
         Note {

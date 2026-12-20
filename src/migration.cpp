@@ -598,6 +598,14 @@ Map selectProfile(const Paths &p, const QString &token, bool rollback) {
     require(owner.tryLock(0), "Quit A Sports App before switching profiles.");
     const auto selected = selection(p);
     const QString current = selected.value("current").toString();
+    // A detached login owner survives the window. Never leave it running
+    // schedules behind a different active profile, even from the CLI.
+    const auto requireLocal = [&](const QString &id) {
+        const QFileInfo marker(p.dvr(id) + "/login-recorder.enabled");
+        require(!marker.exists() && !marker.isSymLink(),
+                "Turn off the login recorder in Library before switching profiles.");
+    };
+    requireLocal(current);
     QString target = token;
     if (rollback) {
         require(token == current && selected.contains("previous"),
@@ -613,6 +621,7 @@ Map selectProfile(const Paths &p, const QString &token, bool rollback) {
         require(profileDigest(p.profile(current), dvrDigest) == marker["baseDigest"].toString(),
                 "The live library or preferences changed. Review a fresh copy before switching.");
     }
+    requireLocal(target);
     write(p.imports() + "/selection.json",
           json({{"version", 1}, {"current", target}, {"previous", current}}));
     return {{"active", target}, {"previous", current}};

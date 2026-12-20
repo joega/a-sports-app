@@ -14,6 +14,8 @@ import (
 // Only a live session with an owned profile supplies --library. Recordings
 // have their own capture jobs. Listening and preview share the output device.
 type libraryRequest struct {
+	Token                                                  string
+	Options                                                *recording.RecorderOptions
 	Action, ID, Kind, Title, Path, BookmarkID, StationName string
 	Revision                                               int64
 	DurationMinutes                                        int
@@ -31,16 +33,18 @@ type libraryResult struct {
 	Cut     any    `json:"cut,omitempty"`
 }
 type dvrFields struct {
-	Library    *recording.Snapshot `json:"library,omitempty"`
-	Result     *libraryResult      `json:"result,omitempty"`
-	SavedID    string              `json:"savedId,omitempty"`
-	SavedType  string              `json:"savedType,omitempty"`
-	Speed      float64             `json:"speed,omitempty"`
-	Previewing bool                `json:"previewing,omitempty"`
+	Library    *librarySnapshot `json:"library,omitempty"`
+	Result     *libraryResult   `json:"result,omitempty"`
+	SavedID    string           `json:"savedId,omitempty"`
+	SavedType  string           `json:"savedType,omitempty"`
+	Speed      float64          `json:"speed,omitempty"`
+	Previewing bool             `json:"previewing,omitempty"`
 }
 type dvrSession struct {
 	*radio
-	store                *recording.Manager
+	store                recording.Store
+	dir                  string
+	managed              bool
 	initError            error
 	changed              bool
 	result               *libraryResult
@@ -54,7 +58,8 @@ type dvrSession struct {
 
 func openDVR(r *radio, dir string) *dvrSession {
 	d := &dvrSession{radio: r, changed: true}
-	d.store, d.initError = recording.Open(recording.Config{DataDir: filepath.Clean(dir), Backend: &Recorder{}})
+	d.dir = filepath.Clean(dir)
+	d.connectRecorder()
 	r.override = func(out []byte) bool {
 		r.output.mu.Lock()
 		gain := int(math.Round(r.output.volume * 100))
@@ -83,16 +88,17 @@ func (d *dvrSession) snapshot(id uint64, err error) reply {
 	d.result = nil
 	if d.changed {
 		d.changed = false
+		s.Library = &librarySnapshot{LoginEnabled: d.managed, LoginSupported: recording.LoginSupported()}
 		if d.store == nil {
-			s.Library = &recording.Snapshot{Error: d.initError.Error()}
+			s.Library.Error = d.initError.Error()
 		} else {
 			state := d.store.Snapshot()
 			for i := range state.Schedules {
 				state.Schedules[i].StreamURL = ""
 			}
-			s.Library = &state
+			s.Library.Snapshot = state
 			d.nextScan = time.Time{}
-			if state.ActiveCount > 0 {
+			if d.managed || state.ActiveCount > 0 {
 				d.nextScan = time.Now().Add(3 * time.Second)
 			}
 		}
@@ -177,6 +183,9 @@ func (d *dvrSession) apply(c request) error {
 		if c.DVR == nil {
 			return errors.New("missing library command")
 		}
+		if d.store == nil && c.DVR.Action == "refresh" {
+			d.connectRecorder()
+		}
 		if d.store == nil {
 			d.finish(c.DVR.Action, d.initError)
 			return nil
@@ -233,6 +242,29 @@ func (d *dvrSession) command(c libraryRequest) error {
 	switch c.Action {
 	case "refresh":
 		return nil
+	case "enableLogin", "disableLogin", "retryLogin":
+		return d.login(c.Action)
+	case "recorderOptions":
+		if c.Options == nil {
+			return errors.New("Missing recorder options.")
+		}
+		if err := recording.SetOptions(d.dir, *c.Options); err != nil {
+			return err
+		}
+		m.SetOptions(*c.Options)
+		return nil
+	case "metadataBackup":
+		return m.MetadataBackup()
+	case "metadataExport":
+		return m.MetadataExport(c.Path)
+	case "metadataPreview", "metadataRestore":
+		if d.saved.Head().ID != "" || d.frozen != nil || d.exporting != nil {
+			return errors.New("Stop saved playback and finish clip editing before restoring.")
+		}
+		if c.Action == "metadataPreview" {
+			return m.MetadataPreview(c.Path, c.ID)
+		}
+		return m.MetadataRestore(c.Token)
 	case "settings":
 		c.Settings.Folder = filepath.Clean(c.Settings.Folder)
 		return m.SetSettings(rev, c.Settings)

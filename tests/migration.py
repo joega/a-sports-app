@@ -117,7 +117,11 @@ def verify_files(target, station, original, originals):
     metadata = snapshot(target / "backup/metadata")
     assert metadata and not any(b"unrelated-access-token" in data for data in metadata.values())
     for source, data in originals.items():
-        if source.suffix == ".json" and source.name != "shell.json":
+        if source.parent.name == "metadata-backups":
+            # Rolling snapshots are private to their source library. The
+            # migration captures the current index, not its deleted history.
+            assert data not in metadata.values(), source
+        elif source.suffix == ".json" and source.name != "shell.json":
             assert data in metadata.values(), source
     assert any(b"io.github.joega.yakker" in data for data in metadata.values())
     index = read(target / "dvr/recordings.json")
@@ -215,6 +219,10 @@ def run(app, executable, mp3, root):
             player.wait(lambda reply: reply.get("savedId") == part["id"] and reply["positionMs"] > 100)
             player.send("stop")
     cli("rollback", "0" * 64, fail=True)
+    marker = root / "data" / "imports" / token / "dvr" / "login-recorder.enabled"
+    marker.write_bytes(b"1\n")
+    cli("rollback", token, fail=True)
+    marker.unlink()
     cli("rollback", token)
     assert not cli("preview")["active"]
     assert (target / "dvr/recordings.json").exists()

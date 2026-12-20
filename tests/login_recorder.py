@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Run the installed login recorder against a loopback station and fake systemctl."""
+
+import argparse
+import datetime as dt
+import json
+import os
+import shlex
+import socketserver
+import subprocess
+import sys
+import tempfile
+import threading
+from contextlib import contextmanager
+from pathlib import Path
+
+from recorder_recovery import helper, recording_ready, stream
+
+
+# Keep the service a direct child of this test so even a failed assertion
+# leaves no detached recorder behind. The shim only forwards argv.
+SHIM = """
+import json, os, socket, sys
+with socket.socket(socket.AF_UNIX) as conn:
+    conn.connect(os.path.join(os.environ["XDG_RUNTIME_DIR"], "control"))
+    conn.sendall(json.dumps(sys.argv[1:]).encode() + b"\\n")
+    sys.exit(0 if conn.recv(1) == b"1" else 1)
+"""
+
+
+class Units:
+    def __init__(self, library):
+        self.library = library
+        self.unit = None
+        self.service = None
+        self.starts = 0
+
+    def run(self, args):
+        assert args[:2] == ["--user", "--no-ask-password"], args
+        action, *options = args[2:]
+        if action == "enable":
+            self.unit = Path(options[-1])
+            assert self.unit.parent == self.library / "login-recorder", self.unit
+            if options == [str(self.unit)]:
+                return
+            assert options == ["--now", str(self.unit)], args
+        elif action == "disable":
+            assert options == ["--now", self.unit.name], args
+            # The owner must have accepted an idle shutdown before disable.
+            assert self.service.wait(timeout=3) == 0
+            self.unit = None
+            return
+        else:
+            assert options == [self.unit.name], args
+            if action == "reset-failed":
+                return
+            assert action == "start", args
+        assert self.service is None or self.service.poll() is not None
+        text = self.unit.read_text()
+        assert "WantedBy=default.target" in text and "Restart=on-failure" in text
+        command, = [line.removeprefix("ExecStart=:") for line in text.splitlines()
+                    if line.startswith("ExecStart=:")]
+        argv = shlex.split(command.replace("%%", "%"))
+        assert argv == [str(self.unit.parent / "a-sports-audio"),
+                        "--recorder", "--library", str(self.library)], argv
+        self.service = subprocess.Popen(argv, stdin=subprocess.DEVNULL)
+        self.starts += 1
+
+
+@contextmanager
+def mock_systemd(root, library):
+    units = Units(library)
+
+    class Control(socketserver.StreamRequestHandler):
+        def handle(self):
+            units.run(json.loads(self.rfile.readline()))
+            self.wfile.write(b"1")
+
+    shim = root / "systemctl"
+    shim.write_text(f"#!{sys.executable}\n" + SHIM)
+    shim.chmod(0o700)
+    # This script runs as its own test process. Never fall through to host
+    # tools, the desktop session bus or real user configuration.
+    os.environ.update(PATH=str(root), HOME=str(root), XDG_RUNTIME_DIR=str(root),
+                      XDG_CONFIG_HOME=str(root), DBUS_SESSION_BUS_ADDRESS="disabled:")
+    with socketserver.UnixStreamServer(str(root / "control"), Control) as control:
+        thread = threading.Thread(target=control.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield units
+        finally:
+            control.shutdown()
+            thread.join()
+            if units.service is not None and units.service.poll() is None:
+                units.service.kill()
+                units.service.wait(timeout=5)
+
+
+def exercise(executable, library, units, url, connections):
+    with helper(executable, library) as first:
+        assert first.library["available"] and not first.library.get("loginEnabled")
+        assert units.unit is None
+        first.dvr("settings", settings=dict(first.library["settings"], freeSpaceReserveBytes=0))
+        first.dvr("enableLogin")
+        assert first.library["loginEnabled"] and first.library["available"], first.library
+        now = dt.datetime.now(dt.timezone.utc)
+        end = now + dt.timedelta(minutes=4)
+        first.dvr("schedule", schedule=dict(
+            kind="once", date=now.strftime("%Y-%m-%d"), timezone="UTC", enabled=True,
+            startTime=now.strftime("%H:%M"), endTime=end.strftime("%H:%M"),
+            stationId="custom-login", stationName="Loopback", streamUrl=url,
+            label="Login test"))
+        first.wait(recording_ready)
+        original, = first.library["recordings"]
+
+    assert units.service.poll() is None
+    with helper(executable, library) as second:
+        assert second.library["loginEnabled"] and second.library["activeCount"] == 1
+        active, = second.library["recordings"]
+        assert active["id"] == original["id"]
+        try:
+            second.dvr("disableLogin")
+        except AssertionError as error:
+            assert "still active" in str(error), error
+        else:
+            raise AssertionError("active owner allowed disable")
+        assert units.service.poll() is None
+        second.dvr("retryLogin")
+        assert units.starts == 1
+        second.dvr("stopRecord", id=active["id"])
+        second.wait(lambda reply: reply.get("library", {}).get("activeCount") == 0)
+        assert connections == ["/radio.mp3"], connections
+
+    # Fail between sessions. The marker must prevent a silent local takeover.
+    units.service.kill()
+    units.service.wait(timeout=5)
+    with helper(executable, library) as third:
+        assert third.library["loginEnabled"] and not third.library["available"], third.library
+        assert third.library["error"]
+        third.dvr("retryLogin")
+        assert third.library["available"] and third.library["loginEnabled"], third.library
+        assert units.starts == 2
+        third.dvr("disableLogin")
+        assert third.library["available"] and not third.library.get("loginEnabled"), third.library
+        assert units.unit is None
+    with helper(executable, library) as local:
+        assert local.library["available"] and not local.library.get("loginEnabled")
+        row, = local.library["recordings"]
+        assert row["id"] == original["id"] and row["playable"], row
+        assert connections == ["/radio.mp3"], connections
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("helper", type=Path)
+    parser.add_argument("mp3", type=Path)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as tmp, stream(args.mp3.read_bytes()) as fixture:
+        root = Path(tmp).resolve()
+        library = root / "DVR 100% $test"
+        with mock_systemd(root, library) as units:
+            exercise(args.helper.resolve(), library, units, *fixture)
+    print("Verified opt-in, one capture across clients, retry after failure and idle disable.")
