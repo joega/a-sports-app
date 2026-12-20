@@ -1,5 +1,4 @@
 import QtQuick
-import "Fixtures.js" as Data
 
 Item {
     id: desktop
@@ -63,7 +62,7 @@ Item {
             height: 50
             framed: true
             hint: "Switch sample matchup"
-            onClicked: app.chooseGame(app.hockey ? 0 : 3)
+            onClicked: app.chooseGame(app.session.alternateGameId)
         }
         ActionKey {
             glyph: "settings"

@@ -4,10 +4,10 @@ Item {
     id: wave
     property int step: app.compact ? 4 : width > 700 ? 7 : 5
     property int tick: 0
-    readonly property real head: 1 - app.delay / Math.min(app.elapsed, 1800)
+    readonly property real head: app.session.player.progress
     Timer {
         interval: 115
-        running: wave.visible && app.playing && app.motion && app.visibility !== Window.Hidden && app.visibility !== Window.Minimized
+        running: wave.visible && app.session.playing && app.motion && app.visibility !== Window.Hidden && app.visibility !== Window.Minimized
         repeat: true
         onTriggered: wave.tick++
     }
@@ -37,7 +37,7 @@ Item {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         function scrub(x) {
-            app.seek(Math.round((1 - x / width) * Math.min(app.elapsed, 1800)));
+            app.session.player.scrub(x / width);
         }
         onPressed: mouse => scrub(mouse.x)
         onPositionChanged: mouse => {

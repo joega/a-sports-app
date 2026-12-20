@@ -1,10 +1,9 @@
 import QtQuick
-import "Fixtures.js" as Data
 
 GlassCard {
     id: list
     property bool allGames: false
-    property var games: allGames ? [0, 3, 1, 2, 4, 5] : (app.hockey ? [3, 4, 5] : [0, 1, 2])
+    property var games: allGames ? app.session.catalog.allGames : app.session.following
     LabelText {
         x: 28
         height: 70
@@ -20,7 +19,7 @@ GlassCard {
             glyph: "left"
             visible: !list.allGames
             hint: "Previous sample slate"
-            onClicked: app.chooseGame(app.hockey ? 0 : 3)
+            onClicked: app.chooseGame(app.session.alternateGameId)
         }
         LabelText {
             text: "Today"
@@ -31,7 +30,7 @@ GlassCard {
             glyph: "right"
             visible: !list.allGames
             hint: "Next sample slate"
-            onClicked: app.chooseGame(app.hockey ? 0 : 3)
+            onClicked: app.chooseGame(app.session.alternateGameId)
         }
     }
     Column {
@@ -42,13 +41,13 @@ GlassCard {
         Repeater {
             model: list.games
             ActionKey {
-                required property int modelData
-                property var matchup: Data.games[modelData]
-                property bool masked: app.hiddenGames.includes(modelData)
+                required property string modelData
+                property var matchup: app.session.catalog.games[modelData]
+                property bool masked: app.session.hiddenGames.includes(modelData)
                 width: parent.width
                 height: parent.height / list.games.length
-                objectName: "game" + modelData
-                hint: (matchup.score ? "Feature " : "Preview ") + Data.teams[matchup.a][0] + " and " + Data.teams[matchup.b][0]
+                objectName: "game-" + modelData
+                hint: (matchup.score ? "Feature " : "Preview ") + app.session.catalog.teams[matchup.a].name + " and " + app.session.catalog.teams[matchup.b].name
                 onClicked: app.chooseGame(modelData)
                 Rectangle {
                     width: parent.width
@@ -80,7 +79,7 @@ GlassCard {
                         }
                         LabelText {
                             height: parent.height
-                            text: Data.teams[modelData][0]
+                            text: app.session.catalog.teams[modelData].name
                             px: 24
                         }
                     }

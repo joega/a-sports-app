@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import "Fixtures.js" as Data
 
 GlassCard {
     id: player
@@ -26,7 +25,7 @@ GlassCard {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 4
             LabelText {
-                text: app.station.name
+                text: app.session.station.name
                 bold: true
                 px: player.small ? 21 : 24
                 width: player.small ? 250 : Math.min(222, player.width * 0.344 - 234)
@@ -35,7 +34,7 @@ GlassCard {
             }
             LabelText {
                 visible: player.strip
-                text: app.station.call + "  ·  " + app.station.city.split(",")[0]
+                text: app.session.station.call + "  ·  " + app.session.station.city.split(",")[0]
                 px: 20
                 width: player.small ? 250 : Math.min(222, player.width * 0.344 - 234)
                 color: "#ccdeee"
@@ -65,7 +64,7 @@ GlassCard {
     }
     LabelText {
         visible: player.full
-        text: app.clock(Math.min(app.elapsed, 1800)) + " buffered"
+        text: app.clock(app.session.player.buffered) + " buffered"
         x: 34
         y: wave.y + wave.height + 4
         px: 20
@@ -74,16 +73,13 @@ GlassCard {
         id: live
         hint: "Return to live"
         objectName: "liveButton"
-        text: app.delay > 0 ? "−" + app.clock(app.delay) : app.playing ? "●  LIVE" : "Paused"
+        text: app.session.delay > 0 ? "−" + app.clock(app.session.delay) : app.session.playing ? "●  LIVE" : "Paused"
         ink: app.mint
         px: player.labelSize
         height: player.small ? 36 : 44
         x: player.strip ? parent.width * 0.754 - width / 2 : parent.width - width - (player.small ? 13 : 27)
         y: player.small ? 9 : player.full ? wave.y + wave.height - 6 : (parent.height - height) / 2
-        onClicked: {
-            app.playing = true;
-            app.seek(0);
-        }
+        onClicked: app.session.player.goLive()
     }
     Row {
         id: transport
@@ -96,7 +92,7 @@ GlassCard {
             glyph: "prev"
             iconSize: 36
             hint: "Previous station"
-            onClicked: app.tune(app.stationId - 1)
+            onClicked: app.session.stepStation(-1)
         }
         ActionKey {
             anchors.verticalCenter: parent.verticalCenter
@@ -106,7 +102,7 @@ GlassCard {
             width: iconSize + 8
             height: width
             hint: "Back 30 seconds"
-            onClicked: app.seek(app.delay + 30)
+            onClicked: app.session.player.skip(-30)
         }
         ActionKey {
             width: player.playSize
@@ -115,10 +111,10 @@ GlassCard {
             round: true
             ink: "#0c2433"
             iconSize: width * 0.5
-            glyph: app.playing ? "pause" : "play"
+            glyph: app.session.playing ? "pause" : "play"
             objectName: "play"
-            hint: app.playing ? "Pause" : "Play"
-            onClicked: app.playing = !app.playing
+            hint: app.session.playing ? "Pause" : "Play"
+            onClicked: app.session.player.togglePlayback()
         }
         ActionKey {
             anchors.verticalCenter: parent.verticalCenter
@@ -127,7 +123,7 @@ GlassCard {
             width: iconSize + 8
             height: width
             hint: "Forward 30 seconds"
-            onClicked: app.seek(app.delay - 30)
+            onClicked: app.session.player.skip(30)
         }
         ActionKey {
             visible: player.full
@@ -135,7 +131,7 @@ GlassCard {
             glyph: "next"
             iconSize: 36
             hint: "Next station"
-            onClicked: app.tune(app.stationId + 1)
+            onClicked: app.session.stepStation(1)
         }
     }
     Row {
@@ -143,18 +139,12 @@ GlassCard {
         y: player.center - height / 2
         spacing: player.small ? 0 : 12
         ActionKey {
-            glyph: app.volume > 0 ? "volume" : "mute"
+            glyph: app.session.volume > 0 ? "volume" : "mute"
             iconSize: player.small ? 22 : 30
             width: player.small ? 38 : 46
             height: width
-            hint: app.volume > 0 ? "Mute" : "Unmute"
-            onClicked: {
-                if (app.volume > 0) {
-                    app.lastVolume = app.volume;
-                    app.volume = 0;
-                } else
-                    app.volume = app.lastVolume;
-            }
+            hint: app.session.volume > 0 ? "Mute" : "Unmute"
+            onClicked: app.session.toggleMute()
         }
         Slider {
             id: volume
@@ -163,8 +153,8 @@ GlassCard {
             width: player.small ? 80 : player.strip ? player.width * 0.087 : 220
             height: player.small ? 32 : 44
             padding: 0
-            value: app.volume
-            onMoved: app.volume = value
+            value: app.session.volume
+            onMoved: app.session.player.setVolume(value)
             background: Rectangle {
                 y: (parent.height - height) / 2
                 height: player.small ? 3 : 5
@@ -209,7 +199,7 @@ GlassCard {
             framed: true
             glyph: "clip"
             text: "Clip"
-            onClicked: app.saveEntry(app.stationId, "Clip", 30)
+            onClicked: app.session.player.saveEntry(app.session.stationId, "Clip", 30)
         }
         ActionKey {
             framed: true
@@ -217,8 +207,8 @@ GlassCard {
             objectName: "record"
             px: player.small ? 16 : 23
             height: player.small ? 36 : 49
-            text: app.recordStart >= 0 ? "Stop" : player.small ? "Rec" : "Record"
-            onClicked: app.record()
+            text: app.session.player.recordStart >= 0 ? "Stop" : player.small ? "Rec" : "Record"
+            onClicked: app.session.player.record(app.session.stationId)
         }
     }
 }

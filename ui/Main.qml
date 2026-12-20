@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import "Fixtures.js" as Data
 
 ApplicationWindow {
     id: app
@@ -8,28 +7,19 @@ ApplicationWindow {
     required property string initialView
     property bool compact: initialView === "compact"
     property int page: Math.max(0, ["following", "scores", "standings", "radio", "library"].indexOf(initialView))
-    property int gameId: initialView === "hockey" ? 3 : 0
-    property int previewId: 1
-    property int stationId: initialView === "hockey" ? 1 : 0
-    readonly property var game: Data.games[gameId]
-    readonly property var station: Data.stations[stationId]
-    readonly property bool hockey: gameId === 3
-    readonly property string scene: !compact && (page === 3 || page === 4) ? "boston" : hockey ? "arena" : "fenway"
+    readonly property Session session: Session {
+        initialView: app.initialView
+        catalog: DemoCatalog {}
+        player: DemoPlayer {
+            onMessage: text => app.notify(text)
+        }
+    }
+    property string previewId: session.catalog.upcoming
+    readonly property string scene: !compact && (page === 3 || page === 4) ? "boston" : session.game.scene
     readonly property string typeface: Qt.platform.os === "windows" ? "Segoe UI" : Qt.platform.os === "osx" ? Qt.application.font.family : "Adwaita Sans"
     readonly property color mint: "#7df4d2"
     property bool highContrast: false
     property bool motion: true
-    property var hiddenGames: []
-    readonly property bool hiddenScore: hiddenGames.includes(gameId)
-    property var favorites: [0, 1, 2, 3]
-    property bool playing: true
-    property real volume: 0.68
-    property real lastVolume: 0.68
-    property int delay: 0
-    property int elapsed: 768
-    property int recordStart: -1
-    property int recordStation: -1
-    property var library: []
     property string notice: ""
     property string overlay: ""
     // Anchor the horizon when cropping wide windows. Compact mode zooms into
@@ -60,12 +50,12 @@ ApplicationWindow {
     function chooseGame(id) {
         // The study has scenery for two live fixtures. Other rows have
         // pregame details without implying a different venue is Fenway.
-        if (!Data.games[id].score) {
+        if (!app.session.catalog.games[id].score) {
             previewId = id;
             overlay = "Upcoming";
             return;
         }
-        gameId = id;
+        session.gameId = id;
         navigate(0);
     }
     function switchSize() {
@@ -82,57 +72,13 @@ ApplicationWindow {
         height = s.height;
         show();
     }
-    function toggleScore() {
-        hiddenGames = hiddenScore ? hiddenGames.filter(i => i !== gameId) : hiddenGames.concat([gameId]);
-    }
-    function tune(i) {
-        stationId = (i + Data.stations.length) % Data.stations.length;
-        playing = true;
-        delay = 0;
-    }
-    function toggleFavorite(i) {
-        favorites = favorites.includes(i) ? favorites.filter(v => v !== i) : favorites.concat([i]);
-    }
-    function saveEntry(i, kind, seconds) {
-        library = [
-            {
-                station: i,
-                kind: kind,
-                length: seconds
-            }
-        ].concat(library);
-        notify(kind + " saved to preview library");
-    }
-    function record() {
-        if (recordStart < 0) {
-            recordStart = elapsed;
-            recordStation = stationId;
-            notify("Simulated recording started");
-        } else {
-            saveEntry(recordStation, "Recording", Math.max(1, elapsed - recordStart));
-            recordStart = -1;
-        }
-    }
     function clock(seconds) {
         return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-    }
-    function seek(seconds) {
-        delay = Math.max(0, Math.min(1800, elapsed, seconds));
     }
     Timer {
         id: dismiss
         interval: 2400
         onTriggered: app.notice = ""
-    }
-    Timer {
-        interval: 1000
-        running: true
-        repeat: true
-        onTriggered: {
-            app.elapsed++;
-            if (!app.playing)
-                app.seek(app.delay + 1);
-        }
     }
     Shortcut {
         sequence: "Ctrl+E"
@@ -140,11 +86,11 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Ctrl+1"
-        onActivated: app.chooseGame(0)
+        onActivated: app.chooseGame(app.session.catalog.baseball)
     }
     Shortcut {
         sequence: "Ctrl+2"
-        onActivated: app.chooseGame(3)
+        onActivated: app.chooseGame(app.session.catalog.hockey)
     }
     Shortcut {
         sequence: "Ctrl+3"
@@ -168,7 +114,7 @@ ApplicationWindow {
     Shortcut {
         sequence: "Space"
         enabled: !app.overlay && !app.activeFocusItem?.objectName.startsWith("search")
-        onActivated: app.playing = !app.playing
+        onActivated: app.session.player.togglePlayback()
     }
 
     Item {

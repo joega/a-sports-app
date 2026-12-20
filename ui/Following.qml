@@ -1,5 +1,4 @@
 import QtQuick
-import "Fixtures.js" as Data
 
 Item {
     id: following
@@ -17,24 +16,24 @@ Item {
                 height: 16
                 radius: 8
                 color: app.mint
-                visible: !!app.game.score
+                visible: !!app.session.game.score
                 anchors.verticalCenter: parent.verticalCenter
             }
             LabelText {
-                text: app.game.score ? "LIVE" : "UPCOMING"
+                text: app.session.game.score ? "LIVE" : "UPCOMING"
                 bold: true
                 color: app.mint
                 shadow: true
                 px: 24
             }
             LabelText {
-                text: "·   " + (app.game.detail || app.game.time)
+                text: "·   " + (app.session.game.detail || app.session.game.time)
                 px: 24
                 shadow: true
             }
         }
         Repeater {
-            model: [app.game.a, app.game.b]
+            model: [app.session.game.a, app.session.game.b]
             Item {
                 required property int index
                 required property string modelData
@@ -57,7 +56,7 @@ Item {
                     px: 31
                     bold: true
                     shadow: true
-                    text: Data.teams[modelData][0]
+                    text: app.session.catalog.teams[modelData].name
                 }
             }
         }
@@ -68,12 +67,12 @@ Item {
             px: Math.min(136, parent.height * 0.38)
             shadow: true
             objectName: "heroScore"
-            text: app.game.score ? (app.hiddenScore ? "• – •" : app.game.score) : "vs"
+            text: app.session.game.score ? (app.session.hiddenScore ? "• – •" : app.session.game.score) : "vs"
         }
         LabelText {
             anchors.horizontalCenter: parent.horizontalCenter
             y: parent.height * 0.57
-            text: app.game.venue
+            text: app.session.game.venue
             px: 22
             shadow: true
         }
@@ -82,19 +81,19 @@ Item {
             spacing: 18
             y: parent.height * 0.755
             ActionKey {
-                visible: !!app.game.score
+                visible: !!app.session.game.score
                 framed: true
-                glyph: app.hiddenScore ? "eye" : "hide"
+                glyph: app.session.hiddenScore ? "eye" : "hide"
                 objectName: "hideScore"
-                text: app.hiddenScore ? "Show score" : "Hide score"
-                onClicked: app.toggleScore()
+                text: app.session.hiddenScore ? "Show score" : "Hide score"
+                onClicked: app.session.toggleScore()
             }
             ActionKey {
                 dot: true
                 framed: true
-                text: app.recordStart < 0 ? "Record" : "Stop  " + app.clock(app.elapsed - app.recordStart)
-                onClicked: app.record()
-                hint: "Simulate recording " + app.station.name
+                text: app.session.player.recordStart < 0 ? "Record" : "Stop  " + app.clock(app.session.player.elapsed - app.session.player.recordStart)
+                onClicked: app.session.player.record(app.session.stationId)
+                hint: "Simulate recording " + app.session.station.name
             }
         }
     }
@@ -129,15 +128,15 @@ Item {
             width: parent.width - 40
             height: parent.height * 0.56
             Repeater {
-                model: [1, 0, 2, 3].filter(i => app.favorites.includes(i))
+                model: app.session.featuredStations
                 ActionKey {
                     required property int index
-                    required property int modelData
-                    property var info: Data.stations[modelData]
+                    required property string modelData
+                    property var info: app.session.catalog.stations[modelData]
                     width: parent.width / 4
                     height: parent.height
                     hint: "Tune to " + info.name
-                    onClicked: app.tune(modelData)
+                    onClicked: app.session.tune(modelData)
                     Rectangle {
                         visible: index > 0
                         width: 1
@@ -155,7 +154,7 @@ Item {
                     }
                     Column {
                         x: art.x + art.width + 14
-                        width: parent.width - x - (modelData === app.stationId ? 38 : 6)
+                        width: parent.width - x - (modelData === app.session.stationId ? 38 : 6)
                         spacing: 6
                         anchors.verticalCenter: parent.verticalCenter
                         LabelText {
@@ -173,7 +172,7 @@ Item {
                         }
                     }
                     Glyph {
-                        visible: modelData === app.stationId && app.playing
+                        visible: modelData === app.session.stationId && app.session.playing
                         name: "bars"
                         ink: app.mint
                         width: 24
@@ -184,7 +183,7 @@ Item {
                 }
             }
             ActionKey {
-                visible: !app.favorites.length
+                visible: !app.session.favorites.length
                 text: "Choose stations"
                 glyph: "heart"
                 onClicked: app.navigate(3)

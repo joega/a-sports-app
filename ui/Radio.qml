@@ -1,14 +1,13 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import "Fixtures.js" as Data
 
 Item {
     id: radio
     readonly property real h: stage.height
     property bool favoritesOnly: true
-    readonly property var matches: [0, 1, 2, 3].filter(i => {
-        const s = Data.stations[i];
-        return (!favoritesOnly || app.favorites.includes(i)) && (s.name + " " + s.call + " " + s.city).toLowerCase().includes(search.text.trim().toLowerCase());
+    readonly property var matches: app.session.catalog.stationIds.filter(i => {
+        const s = app.session.catalog.stations[i];
+        return (!favoritesOnly || app.session.favorites.includes(i)) && (s.name + " " + s.call + " " + s.city).toLowerCase().includes(search.text.trim().toLowerCase());
     })
     Column {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -23,22 +22,22 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 7
             LabelText {
-                text: app.station.name
+                text: app.session.station.name
                 px: 46
                 bold: true
                 shadow: true
             }
             ActionKey {
                 anchors.verticalCenter: parent.verticalCenter
-                glyph: app.favorites.includes(app.stationId) ? "heart" : "outline"
+                glyph: app.session.favorites.includes(app.session.stationId) ? "heart" : "outline"
                 iconSize: 37
                 ink: app.mint
                 hint: "Toggle favorite"
-                onClicked: app.toggleFavorite(app.stationId)
+                onClicked: app.session.toggleFavorite(app.session.stationId)
             }
         }
         LabelText {
-            text: app.station.call + "   ·   " + app.station.city
+            text: app.session.station.call + "   ·   " + app.session.station.city
             px: 24
             anchors.horizontalCenter: parent.horizontalCenter
             shadow: true
@@ -112,7 +111,7 @@ Item {
                 placeholderText: "Search stations"
                 background: null
                 onAccepted: if (radio.matches.length)
-                    app.tune(radio.matches[0])
+                    app.session.tune(radio.matches[0])
                 Keys.onEscapePressed: {
                     clear();
                     stage.forceActiveFocus();
@@ -135,9 +134,9 @@ Item {
             Repeater {
                 model: radio.matches
                 Item {
-                    required property int modelData
-                    property var info: Data.stations[modelData]
-                    property bool selected: app.stationId === modelData
+                    required property string modelData
+                    property var info: app.session.catalog.stations[modelData]
+                    property bool selected: app.session.stationId === modelData
                     width: parent.width
                     height: parent.height / 4
                     Rectangle {
@@ -152,11 +151,11 @@ Item {
                         radius: 11
                     }
                     ActionKey {
-                        objectName: "station" + modelData
+                        objectName: "station-" + modelData
                         width: parent.width - 82
                         height: parent.height
                         hint: "Listen to " + info.name
-                        onClicked: app.tune(modelData)
+                        onClicked: app.session.tune(modelData)
                         Artwork {
                             stationId: modelData
                             x: 37
@@ -172,7 +171,7 @@ Item {
                             px: 23
                         }
                         Glyph {
-                            visible: selected && app.playing
+                            visible: selected && app.session.playing
                             x: parent.width * 0.36
                             anchors.verticalCenter: parent.verticalCenter
                             name: "bars"
@@ -197,12 +196,12 @@ Item {
                         anchors.right: parent.right
                         anchors.rightMargin: 21
                         anchors.verticalCenter: parent.verticalCenter
-                        glyph: app.favorites.includes(modelData) ? "heart" : "outline"
+                        glyph: app.session.favorites.includes(modelData) ? "heart" : "outline"
                         iconSize: 32
                         ink: app.mint
-                        objectName: "heart" + modelData
+                        objectName: "heart-" + modelData
                         hint: "Toggle favorite " + info.name
-                        onClicked: app.toggleFavorite(modelData)
+                        onClicked: app.session.toggleFavorite(modelData)
                     }
                 }
             }

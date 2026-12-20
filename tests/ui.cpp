@@ -8,6 +8,8 @@ class PrototypeTests : public QObject {
     QQmlApplicationEngine engine;
     QQuickWindow *window = nullptr;
     QStringList warnings;
+    QObject *session = nullptr;
+    QObject *player = nullptr;
 
     static QQuickItem *lookup(QQuickItem *parent, const QString &name) {
         if (!parent->isVisible())
@@ -43,75 +45,86 @@ class PrototypeTests : public QObject {
         QVERIFY(!engine.rootObjects().isEmpty());
         window = qobject_cast<QQuickWindow *>(engine.rootObjects().at(0));
         QVERIFY(window);
+        session = window->findChild<QObject *>("session");
+        QVERIFY(session);
+        player = session->property("player").value<QObject *>();
+        QVERIFY(player);
         window->resize(1120, 896);
         QVERIFY(QTest::qWaitForWindowExposed(window));
     }
-    void cleanup() { QVERIFY2(warnings.empty(), qPrintable(warnings.join('\n'))); }
+    void cleanup() {
+        QCOMPARE(player, session->property("player").value<QObject *>());
+        QCOMPARE(session, window->findChild<QObject *>("session"));
+        QVERIFY2(warnings.empty(), qPrintable(warnings.join('\n')));
+    }
     void scenesAndSpoilers() {
         click("hideScore");
-        QVERIFY(state("hiddenScore").toBool());
+        QVERIFY(session->property("hiddenScore").toBool());
         QCOMPARE(find("heroScore")->property("text").toString(), QString("• – •"));
+        const auto station = session->property("stationId");
         click("tab1");
-        click("game5");
+        click("game-nfl-ne-buf");
         QCOMPARE(state("overlay").toString(), QString("Upcoming"));
         QTest::keyClick(window, Qt::Key_Escape);
-        click("game3");
+        click("game-nhl-bru-tor");
+        QCOMPARE(station, session->property("stationId"));
+        QCOMPARE(session->property("gameId").toString(), QString("nhl-bru-tor"));
         QCOMPARE(state("scene").toString(), QString("arena"));
-        QVERIFY(!state("hiddenScore").toBool());
+        QVERIFY(!session->property("hiddenScore").toBool());
         click("scenes");
         QCOMPARE(state("overlay").toString(), QString("Scenes"));
         QTest::keyClick(window, Qt::Key_Escape);
         QCOMPARE(state("overlay").toString(), QString(""));
         QTest::keyClick(window, Qt::Key_1, Qt::ControlModifier);
         QCOMPARE(state("scene").toString(), QString("fenway"));
-        QVERIFY(state("hiddenScore").toBool());
+        QVERIFY(session->property("hiddenScore").toBool());
         click("hideScore");
     }
     void radioAndCompact() {
         click("tab3");
         QCOMPARE(state("scene").toString(), QString("boston"));
-        click("station1");
-        QCOMPARE(state("stationId").toInt(), 1);
+        click("station-wbz-fm");
+        QCOMPARE(session->property("stationId").toString(), QString("wbz-fm"));
         click("rewind");
-        QCOMPARE(state("delay").toInt(), 30);
+        QCOMPARE(session->property("delay").toInt(), 30);
         click("play");
-        QVERIFY(!state("playing").toBool());
+        QVERIFY(!session->property("playing").toBool());
         click("compactButton");
         QTRY_COMPARE(window->size(), QSize(480, 320));
         QVERIFY(state("compact").toBool());
-        QVERIFY(state("delay").toInt() >= 30);
-        QCOMPARE(state("stationId").toInt(), 1);
+        QVERIFY(session->property("delay").toInt() >= 30);
+        QCOMPARE(session->property("stationId").toString(), QString("wbz-fm"));
         click("liveButton");
-        QCOMPARE(state("delay").toInt(), 0);
-        QVERIFY(state("playing").toBool());
+        QCOMPARE(session->property("delay").toInt(), 0);
+        QVERIFY(session->property("playing").toBool());
         click("restore");
         QTRY_COMPARE(window->size(), QSize(1120, 896));
         QCOMPARE(state("page").toInt(), 3);
         click("searchStations");
         QTest::keyClick(window, Qt::Key_W);
         QTest::keyClick(window, Qt::Key_E);
-        QVERIFY(find("station0"));
-        QVERIFY(!find("station1"));
-        click("station0");
-        QCOMPARE(state("stationId").toInt(), 0);
+        QVERIFY(find("station-weei-fm"));
+        QVERIFY(!find("station-wbz-fm"));
+        click("station-weei-fm");
+        QCOMPARE(session->property("stationId").toString(), QString("weei-fm"));
     }
     void recordingAndLibrary() {
         click("tab3");
         click("record");
-        QVERIFY(state("recordStart").toInt() >= 0);
+        QVERIFY(player->property("recordStart").toInt() >= 0);
         click("record");
-        QCOMPARE(state("recordStart").toInt(), -1);
-        QCOMPARE(state("library").value<QJSValue>().property("length").toInt(), 1);
+        QCOMPARE(player->property("recordStart").toInt(), -1);
+        QCOMPARE(player->property("library").value<QJSValue>().property("length").toInt(), 1);
         click("tab4");
         QCOMPARE(state("page").toInt(), 4);
     }
     void favoritesAndDisplay() {
         click("tab3");
-        click("heart2");
-        QVERIFY(!find("station2"));
+        click("heart-wscr");
+        QVERIFY(!find("station-wscr"));
         click("filter");
-        QVERIFY(find("station2"));
-        click("heart2");
+        QVERIFY(find("station-wscr"));
+        click("heart-wscr");
         click("settings");
         click("option0");
         QVERIFY(state("highContrast").toBool());

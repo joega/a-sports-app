@@ -1,5 +1,4 @@
 import QtQuick
-import "Fixtures.js" as Data
 
 Item {
     MouseArea {
@@ -47,35 +46,35 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 13
         Image {
-            source: "image://badges/" + app.game.a
+            source: "image://badges/" + app.session.game.a
             width: 51
             height: 51
             mipmap: true
             sourceSize: Qt.size(Math.ceil(width * stage.unit), Math.ceil(width * stage.unit))
         }
         LabelText {
-            text: Data.teams[app.game.a][1]
+            text: app.session.catalog.teams[app.session.game.a].code
             px: 22
             bold: true
             shadow: true
             height: 51
         }
         LabelText {
-            text: app.game.score ? (app.hiddenScore ? "• – •" : app.game.score) : "vs"
+            text: app.session.game.score ? (app.session.hiddenScore ? "• – •" : app.session.game.score) : "vs"
             px: 40
             bold: true
             shadow: true
             height: 51
         }
         LabelText {
-            text: Data.teams[app.game.b][1]
+            text: app.session.catalog.teams[app.session.game.b].code
             px: 22
             bold: true
             shadow: true
             height: 51
         }
         Image {
-            source: "image://badges/" + app.game.b
+            source: "image://badges/" + app.session.game.b
             width: 51
             height: 51
             mipmap: true
@@ -92,10 +91,10 @@ Item {
             radius: 5
             color: app.mint
             anchors.verticalCenter: parent.verticalCenter
-            visible: !!app.game.score
+            visible: !!app.session.game.score
         }
         LabelText {
-            text: app.game.detail || app.game.time
+            text: app.session.game.detail || app.session.game.time
             px: 16
             bold: true
             shadow: true

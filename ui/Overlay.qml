@@ -1,5 +1,4 @@
 import QtQuick
-import "Fixtures.js" as Data
 
 Rectangle {
     id: overlayLayer
@@ -41,7 +40,7 @@ Rectangle {
             }
             Column {
                 visible: app.overlay === "Upcoming"
-                readonly property var fixture: Data.games[app.previewId]
+                readonly property var fixture: app.session.catalog.games[app.previewId]
                 spacing: 16
                 Repeater {
                     model: [parent.fixture.a, parent.fixture.b]
@@ -55,7 +54,7 @@ Rectangle {
                             sourceSize: Qt.size(64, 64)
                         }
                         LabelText {
-                            text: Data.teams[modelData][0]
+                            text: app.session.catalog.teams[modelData].name
                             height: 56
                             px: 27
                             bold: true
@@ -85,7 +84,7 @@ Rectangle {
                             if (index === 2)
                                 app.navigate(3);
                             else
-                                app.chooseGame(index === 0 ? 0 : 3);
+                                app.chooseGame(index === 0 ? app.session.catalog.baseball : app.session.catalog.hockey);
                         } else if (index === 0)
                             app.highContrast = !app.highContrast;
                         else

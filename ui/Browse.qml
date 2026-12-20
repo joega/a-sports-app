@@ -1,5 +1,4 @@
 import QtQuick
-import "Fixtures.js" as Data
 
 Item {
     id: browse
@@ -33,7 +32,7 @@ Item {
         width: parent.width - 96
         y: stage.height * 0.25
         height: stage.height * 0.47
-        property bool baseball: !app.hockey
+        property bool baseball: !app.session.hockey
         Row {
             x: 28
             y: 14
@@ -69,7 +68,7 @@ Item {
             y: 76
             height: parent.height - 96
             Repeater {
-                model: standings.baseball ? ["lad", "bos", "nyy", "sd", "chc", "stl"] : ["bru", "tor"]
+                model: app.session.catalog.standings[standings.baseball ? "MLB" : "NHL"]
                 Item {
                     required property string modelData
                     required property int index
@@ -98,18 +97,18 @@ Item {
                     LabelText {
                         x: 186
                         height: parent.height
-                        text: Data.teams[modelData][0]
+                        text: app.session.catalog.teams[modelData].name
                         bold: true
                     }
                     LabelText {
                         x: parent.width * 0.65
                         height: parent.height
-                        text: Data.teams[modelData][2]
+                        text: app.session.catalog.teams[modelData].wins
                     }
                     LabelText {
                         x: parent.width * 0.81
                         height: parent.height
-                        text: Data.teams[modelData][3]
+                        text: app.session.catalog.teams[modelData].losses
                     }
                 }
             }
@@ -124,25 +123,25 @@ Item {
         Column {
             anchors.centerIn: parent
             spacing: 25
-            visible: !app.library.length
+            visible: !app.session.player.library.length
             LabelText {
-                text: app.recordStart >= 0 ? "Recording " + Data.stations[app.recordStation].name : "No saved audio yet"
+                text: app.session.player.recordStart >= 0 ? "Recording " + app.session.catalog.stations[app.session.player.recordStation].name : "No saved audio yet"
                 px: 32
                 bold: true
                 anchors.horizontalCenter: parent.horizontalCenter
             }
             ActionKey {
-                text: app.recordStart >= 0 ? "Stop recording" : "Open Radio"
+                text: app.session.player.recordStart >= 0 ? "Stop recording" : "Open Radio"
                 framed: true
                 anchors.horizontalCenter: parent.horizontalCenter
-                onClicked: app.recordStart >= 0 ? app.record() : app.navigate(3)
+                onClicked: app.session.player.recordStart >= 0 ? app.session.player.record(app.session.stationId) : app.navigate(3)
             }
         }
         ListView {
             anchors.fill: parent
             anchors.margins: 26
             clip: true
-            model: app.library
+            model: app.session.player.library
             delegate: Item {
                 required property var modelData
                 required property int index
@@ -157,7 +156,7 @@ Item {
                 LabelText {
                     x: 100
                     height: parent.height
-                    text: Data.stations[modelData.station].name
+                    text: app.session.catalog.stations[modelData.station].name
                     bold: true
                 }
                 LabelText {
@@ -169,7 +168,7 @@ Item {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Remove"
-                    onClicked: app.library = app.library.filter((_, n) => n !== index)
+                    onClicked: app.session.player.removeEntry(index)
                 }
             }
         }
