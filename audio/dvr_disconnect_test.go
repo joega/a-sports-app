@@ -122,4 +122,5 @@ func TestDVRDisconnectKeepsLiveAndLinksRemainingCapture(t *testing.T) {
 	// the first saved part and verify the deck continues into the second.
 	dvrCommand(t, d, libraryRequest{Action: "playSaved", Kind: "recording", ID: firstID}, false)
 	waitDVR(t, d, func(s reply) bool { return s.SavedID == second.ID && s.Position > 0 })
+	t.Run("clip from relocated continuation", func(t *testing.T) { checkRecoveredClip(t, d, second) })
 }
