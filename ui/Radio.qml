@@ -10,6 +10,18 @@ Item {
         const s = app.session.catalog.stations[i];
         return (!favoritesOnly || app.session.favorites.includes(i)) && (s.name + " " + s.call + " " + s.city).toLowerCase().includes(search.text.trim().toLowerCase());
     })
+    ActionKey {
+        visible: app.liveMode
+        anchors.right: parent.right
+        anchors.rightMargin: 32
+        y: 32
+        objectName: "playbackOptions"
+        framed: true
+        text: app.session.sleepUntil ? "Sleep at " + Qt.formatTime(new Date(app.session.sleepUntil), "h:mm AP") : "Listening options"
+        glyph: "settings"
+        px: 20
+        onClicked: app.overlay = "Playback"
+    }
     Column {
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.max(4, radio.h * 0.08 - 82)
@@ -25,6 +37,9 @@ Item {
             spacing: 7
             LabelText {
                 text: app.sampleMode ? "Ballpark" : app.session.station.name
+                width: app.liveMode ? Math.min(implicitWidth, 1040) : implicitWidth
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 26
                 px: 46
                 bold: true
                 shadow: true
@@ -63,7 +78,11 @@ Item {
         }
         LabelText {
             visible: !radio.linkedGame
-            text: app.sampleMode ? (app.session.player.silent ? "Local sample   ·   Silent output" : "Local audio sample   ·   MP3 loop") : app.session.station.call + "   ·   " + app.session.station.city
+            objectName: "programTitle"
+            width: Math.min(implicitWidth, 1030)
+            readonly property string program: app.liveMode && !app.session.radio.spoilerMode && !app.session.radio.protectedGames.length
+                && app.session.player.delay < 2 ? app.audioService.metadata : ""
+            text: program || (app.sampleMode ? (app.session.player.silent ? "Local sample   ·   Silent output" : "Local audio sample   ·   MP3 loop") : app.session.station.call + "   ·   " + app.session.station.city)
             px: 24
             anchors.horizontalCenter: parent.horizontalCenter
             shadow: true
@@ -77,6 +96,23 @@ Item {
         height: radio.h * 0.212
     }
     GlassCard {
+        visible: app.liveMode
+        x: 29
+        y: radio.h * 0.654 - 82
+        width: parent.width - 58
+        height: radio.h * 0.313
+        Loader {
+            anchors.fill: parent
+            anchors.margins: 14
+            active: app.liveMode
+            sourceComponent: StationList {
+                selected: app.session.stationId
+                onChosen: id => app.session.tune(id)
+            }
+        }
+    }
+    GlassCard {
+        visible: !app.liveMode
         x: 29
         width: parent.width - 58
         y: radio.h * 0.654 - 82
@@ -158,7 +194,7 @@ Item {
             height: parent.height - 88
             width: parent.width - 30
             Repeater {
-                model: radio.matches
+                model: app.liveMode ? [] : radio.matches
                 Item {
                     required property string modelData
                     property var info: app.session.catalog.stations[modelData]

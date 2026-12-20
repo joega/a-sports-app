@@ -12,7 +12,7 @@ QtObject {
     property string pairingId: ""
     property string linkedKey: ""
     readonly property string linkedId: {
-        if (!linkedKey || !owner.player.canSeek)
+        if (!linkedKey || !owner.player.ready || ["idle","error"].includes(owner.player.state))
             return "";
         return Object.keys(games).find(id => Identity.matchingKeys(id, games, [linkedKey]).length) || "";
     }

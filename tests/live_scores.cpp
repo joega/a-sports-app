@@ -94,6 +94,98 @@ class LiveScoreTests : public QObject {
   private slots:
     void initTestCase() { QQuickStyle::setStyle("Basic"); }
 
+    void dailyTools() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        QVERIFY(!QTest::currentTestFailed());
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        evaluate(engine, R"JS(
+            hockey.lines = {away:[{period:1, value:1}], home:[{period:1, value:2}]};
+            hockey.stats = {away:[{key:"shots",label:"Shots",value:12}],
+                            home:[{key:"shots",label:"Shots",value:16}]};
+            hockey.odds = {provider:"Sample",details:"BOS -1",overUnder:5};
+            hockeyUpdate();
+        )JS");
+        click("heroDetails");
+        QTRY_COMPARE(label("detailScore"), "1 – 2");
+        QVERIFY(item("lineScore"));
+        QCOMPARE(label("stat-shots-2"), "16");
+        QVERIFY(!item("oddsLine"));
+        click("toggleOdds");
+        QVERIFY(label("oddsLine").contains("Sample"));
+        QVERIFY(profile.settings()["showOdds"].toBool());
+        capture("details");
+        click("detailProtection");
+        QCOMPARE(label("detailScore"), "• – •");
+        QVERIFY(!item("stat-shots-2") && !item("lineScore") && !item("oddsLine"));
+        click("closeSports");
+        click("tab1");
+        click("details-nhl:123");
+        QCOMPARE(label("detailScore"), "• – •");
+        click("detailProtection");
+        click("closeSports");
+        click("openCalendar");
+        capture("calendar");
+        click("nextMonth");
+        auto next = QDate::currentDate().addMonths(1);
+        click("calendar-" + next.toString("yyyyMMdd"));
+        QVERIFY(!item("game-nhl:123"));
+        click("today");
+        QTRY_VERIFY(item("game-nhl:123"));
+        click("manageTeams");
+        for (const auto &id : {"nba", "nfl", "college-football", "mens-college-basketball", "eng.1", "usa.1"}) {
+            click(QStringLiteral("enable-") + id);
+            click(QStringLiteral("follow-") + id);
+        }
+        click("teams-nba");
+        click("favorite-nba:2");
+        capture("leagues");
+        click("closeFollowing");
+        QCOMPARE(profile.settings()["enabledLeagues"].toStringList().size(), 8);
+        QCOMPARE(profile.settings()["followedLeagues"].toStringList().size(), 6);
+        QVERIFY(profile.settings()["favoriteTeams"].toStringList().contains("nba:2"));
+        click("filter-nba");
+        QVERIFY(!item("game-nhl:123"));
+        evaluate(engine, "feed.applyFixture('nba',[game('nba:19',2,3,'Garden','final',104,103)],fixtureTime,'')");
+        QTRY_COMPARE(label("score-nba:19"), "104 – 103");
+        capture("scores");
+        evaluate(engine, R"JS(
+            feed.standingsFixtures = {nhl: JSON.stringify({standings:[
+                {teamAbbrev:{default:"BOS"},conferenceName:"Eastern",conferenceSequence:1,
+                 wins:48,losses:23,otLosses:11,gamesPlayed:82,points:107},
+                {teamAbbrev:{default:"TOR"},conferenceName:"Eastern",conferenceSequence:2,
+                 wins:45,losses:25,otLosses:12,gamesPlayed:82,points:102},
+                {teamAbbrev:{default:"ANA"},conferenceName:"Western",conferenceSequence:1,
+                 wins:41,losses:27,otLosses:14,gamesPlayed:82,points:96} ]})};
+            feed.scheduleFixtures = {"nhl:6":[hockey,game("nhl:900",6,24,"Arena","final",4,3)]};
+        )JS");
+        click("tab2");
+        QTRY_VERIFY(item("standing-nhl:6"));
+        capture("standings");
+        click("standing-nhl:6");
+        QTRY_VERIFY(item("scheduleGame-nhl:123"));
+        click("recentGames");
+        QCOMPARE(label("result-nhl:900"), "Final   4 – 3");
+        capture("schedule");
+        click("scheduleGame-nhl:900");
+        click("game-nhl:123");
+        click("hideScore");
+        click("tab2");
+        QTRY_VERIFY(label("standingsStatus").contains("hidden"));
+        QVERIFY(!item("standing-nhl:6"));
+        click("tab0");
+        click("heroDetails");
+        click("teamSchedule-nhl:6");
+        QVERIFY(label("scheduleStatus").contains("hidden"));
+        QVERIFY(!item("scheduleGame-nhl:123"));
+        click("closeSports");
+
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void liveScores() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());

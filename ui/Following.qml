@@ -57,7 +57,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
             }
             LabelText {
-                text: app.liveMode ? (app.session.game.live && !app.session.game.stale ? "LIVE" : app.session.game.league) : app.sampleMode ? "DEMO" : app.session.game.score ? "LIVE" : "UPCOMING"
+                text: app.liveMode ? (app.session.game.live && !app.session.game.stale ? "LIVE" : app.session.catalog.leagueName(app.session.game.league)) : app.sampleMode ? "DEMO" : app.session.game.score ? "LIVE" : "UPCOMING"
                 bold: true
                 color: app.liveMode && app.session.game.stale ? "#ffcf9a" : app.mint
                 shadow: true
@@ -128,11 +128,12 @@ Item {
                 readonly property bool paired: !!app.session.gameId && app.session.gameId === app.session.radio.linkedId
                 readonly property string station: paired ? app.session.stationId : recommended
                 readonly property string stationName: app.session.catalog.stations[station]?.shortName || ""
+                readonly property string shortLabel: stationName.length > 17 ? stationName.slice(0, 16) + "…" : stationName
                 glyph: paired ? "bars" : "play"
                 fill: app.mint
                 ink: "#10263c"
                 framed: true
-                text: paired ? "Paired  ·  " + stationName : stationName ? "Listen to " + stationName : "Choose station"
+                text: paired ? "Paired  ·  " + shortLabel : shortLabel ? "Listen to " + shortLabel : "Choose station"
                 hint: paired ? "Change station preferences for this game" : text
                 onClicked: {
                     app.session.radio.pairingId = app.session.gameId;
@@ -146,6 +147,16 @@ Item {
                 objectName: "hideScore"
                 text: app.session.hiddenScore ? (app.liveMode ? "Reveal score" : "Show score") : "Hide score"
                 onClicked: app.session.toggleScore()
+            }
+            ActionKey {
+                visible: app.liveMode
+                text: "Details"
+                objectName: "heroDetails"
+                framed: true
+                onClicked: {
+                    app.previewId = app.session.gameId;
+                    app.overlay = "Details";
+                }
             }
             ActionKey {
                 visible: app.liveMode && !app.session.hiddenScore && app.session.catalog.canWatch(app.session.gameId)
@@ -199,72 +210,80 @@ Item {
             y: parent.height * 0.37
             color: "#4effffff"
         }
-        Row {
+        Flickable {
+            id: stationStrip
             x: 20
             y: parent.height * 0.407
             width: parent.width - 40
             height: parent.height * 0.56
-            Repeater {
-                model: app.session.featuredStations
-                ActionKey {
-                    required property int index
-                    required property string modelData
-                    property var info: app.session.catalog.stations[modelData]
-                    width: parent.width / (app.liveMode ? 2 : 4)
-                    height: parent.height
-                    hint: (app.sampleMode ? "Select " : "Tune to ") + info.name
-                    onClicked: app.session.tune(modelData)
-                    Rectangle {
-                        visible: index > 0
-                        width: 1
-                        height: parent.height * 0.62
-                        color: "#4effffff"
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-                    Artwork {
-                        id: art
-                        stationId: modelData
-                        x: index ? 22 : 10
-                        width: Math.min(78, parent.height * 0.73, parent.width * 0.215)
-                        height: width
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-                    Column {
-                        x: art.x + art.width + 14
-                        width: parent.width - x - (!app.sampleMode && modelData === app.session.stationId ? 38 : 6)
-                        spacing: 6
-                        anchors.verticalCenter: parent.verticalCenter
-                        LabelText {
-                            text: info.name
-                            px: 22
-                            bold: true
-                            width: parent.width
-                            fontSizeMode: Text.HorizontalFit
-                            minimumPixelSize: 17
+            clip: true
+            contentWidth: favoriteRow.width
+            boundsBehavior: Flickable.StopAtBounds
+            Row {
+                id: favoriteRow
+                height: stationStrip.height
+                Repeater {
+                    model: app.session.featuredStations
+                    ActionKey {
+                        required property int index
+                        required property string modelData
+                        property var info: app.session.catalog.stations[modelData]
+                        width: stationStrip.width / (app.liveMode ? Math.min(4, Math.max(2, app.session.featuredStations.length)) : 4)
+                        height: parent.height
+                        hint: (app.sampleMode ? "Select " : "Tune to ") + info.name
+                        onClicked: app.session.tune(modelData)
+                        Rectangle {
+                            visible: index > 0
+                            width: 1
+                            height: parent.height * 0.62
+                            color: "#4effffff"
+                            anchors.verticalCenter: parent.verticalCenter
                         }
-                        LabelText {
-                            text: info.city.split(",")[0]
-                            px: 21
-                            color: "#d4e4f4"
+                        Artwork {
+                            id: art
+                            stationId: modelData
+                            x: index ? 22 : 10
+                            width: Math.min(78, parent.height * 0.73, parent.width * 0.215)
+                            height: width
+                            anchors.verticalCenter: parent.verticalCenter
                         }
-                    }
-                    Glyph {
-                        visible: !app.sampleMode && modelData === app.session.stationId && app.session.playing
-                        name: "bars"
-                        ink: app.mint
-                        width: 24
-                        height: 24
-                        x: parent.width - 34
-                        anchors.verticalCenter: parent.verticalCenter
+                        Column {
+                            x: art.x + art.width + 14
+                            width: parent.width - x - (!app.sampleMode && modelData === app.session.stationId ? 38 : 6)
+                            spacing: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            LabelText {
+                                text: info.name
+                                px: 22
+                                bold: true
+                                width: parent.width
+                                fontSizeMode: Text.HorizontalFit
+                                minimumPixelSize: 17
+                            }
+                            LabelText {
+                                text: info.city.split(",")[0]
+                                px: 21
+                                color: "#d4e4f4"
+                            }
+                        }
+                        Glyph {
+                            visible: !app.sampleMode && modelData === app.session.stationId && app.session.playing
+                            name: "bars"
+                            ink: app.mint
+                            width: 24
+                            height: 24
+                            x: parent.width - 34
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
                     }
                 }
-            }
-            ActionKey {
-                visible: !app.session.featuredStations.length
-                text: "Choose stations"
-                glyph: "heart"
-                onClicked: app.navigate(3)
-                anchors.verticalCenter: parent.verticalCenter
+                ActionKey {
+                    visible: !app.session.featuredStations.length
+                    text: "Choose stations"
+                    glyph: "heart"
+                    onClicked: app.navigate(3)
+                    anchors.verticalCenter: parent.verticalCenter
+                }
             }
         }
     }

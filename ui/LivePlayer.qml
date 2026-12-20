@@ -5,7 +5,7 @@ QtObject {
     id: radio
     signal delaying()
     signal stopped()
-    required property QtObject service
+    required property var service
     required property string selectedId
     readonly property bool ready: service.ready
     readonly property bool playing: service.playing
@@ -57,7 +57,10 @@ QtObject {
             return;
         }
         pendingStation = "";
-        service.tune(id);
+        if (id.startsWith("custom-"))
+            service.tuneCustom(id, app.stationStore.url(id));
+        else
+            service.tune(id);
     }
     function togglePlayback() {
         if (!canToggle)
@@ -94,7 +97,8 @@ QtObject {
     function stop() {
         stopped();
         pendingStation = "";
-        service.stop();
+        if (ready && canStop)
+            service.stop();
     }
     function retry() {
         tune(selectedId);

@@ -17,44 +17,12 @@ Column {
         px: 24
         bold: true
     }
-    Row {
-        spacing: 12
-        Repeater {
-            model: pairing.catalog.stationIds
-            ActionKey {
-                id: station
-                required property string modelData
-                required property int index
-                readonly property bool selected: pairing.stationId === modelData
-                objectName: "pairingStation" + index
-                width: (pairing.width - 12) / 2
-                height: 76
-                framed: true
-                fill: selected ? "#285d63" : "transparent"
-                hint: pairing.catalog.stations[modelData].name
-                Accessible.role: Accessible.RadioButton
-                Accessible.checked: selected
-                onClicked: pairing.stationId = modelData
-                Artwork {
-                    x: 12
-                    anchors.verticalCenter: parent.verticalCenter
-                    stationId: station.modelData
-                    width: 54
-                    height: width
-                }
-                LabelText {
-                    x: 78
-                    width: parent.width - x - 10
-                    height: parent.height
-                    text: station.hint
-                    color: station.selected ? app.mint : "white"
-                    px: 22
-                    bold: station.selected
-                    fontSizeMode: Text.HorizontalFit
-                    minimumPixelSize: 17
-                }
-            }
-        }
+    StationList {
+        width: pairing.width
+        height: 228
+        pairing: true
+        selected: pairing.stationId
+        onChosen: id => pairing.stationId = id
     }
     LabelText {
         width: pairing.width
@@ -102,6 +70,7 @@ Column {
                         anchors.right: parent.right
                         anchors.rightMargin: 12
                         height: parent.height
+                        width: Math.min(implicitWidth, 270)
                         text: pairing.catalog.stations[choice.saved]?.name || ""
                         color: "#c4d5e2"
                         px: 19

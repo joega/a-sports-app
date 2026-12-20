@@ -2,6 +2,8 @@ import QtQuick
 import "../scores"
 import "../scores/model/FollowingGames.js" as Following
 import "../scores/model/WatchPolicy.js" as WatchPolicy
+import "../scores/providers/LeagueCatalog.js" as Leagues
+import "../scores/model/GameDetailModel.js" as Details
 import "Fixtures.js" as Data
 
 // One scoreboard belongs to the session. Pages only read its current snapshot.
@@ -11,17 +13,36 @@ QtObject {
     required property var profile
     required property bool polling
     signal message(string text)
-    readonly property var stations: ({
-            "weei-fm": Data.stations["weei-fm"],
-            "wbz-fm": Data.stations["wbz-fm"]
-        })
+    readonly property var stations: {
+        // Keep Boston first for existing profiles and the initial pairing.
+        const result = {"weei-fm": Data.stations["weei-fm"], "wbz-fm": Data.stations["wbz-fm"]};
+        for (const entry of app.stationStore.entries) {
+            const custom = entry.id.startsWith("custom-");
+            const call = entry.subtitle?.split(" · ")[0] || "Custom stream";
+            result[entry.id] = Object.assign({
+                name: entry.name, call, city: entry.city || "Custom", category: entry.category || "custom",
+                country: entry.country || "", shortName: entry.name, art: entry.artwork?.split("/").pop() || "",
+                backdrop: entry.artworkBackground || "#19283e", custom
+            }, result[entry.id] || {});
+        }
+        return result;
+    }
     readonly property var stationIds: Object.keys(stations)
-    readonly property var featuredStations: stationIds
+    readonly property var featuredStations: ["weei-fm", "wbz-fm"]
     function startingStation(view) {
         return "weei-fm";
     }
 
     // The catalog can restore selections without waiting for either provider.
+    readonly property var leagues: Leagues.listLeagues()
+    function leagueName(id) {
+        id = id.toLowerCase();
+        return ({"college-football": "NCAAF", "mens-college-basketball": "NCAAM",
+            "eng.1": "EPL", "usa.1": "MLS"})[id] || id.toUpperCase();
+    }
+    function selectDate(key) {
+        dateKey = key === Qt.formatDate(new Date(), "yyyyMMdd") ? "" : key;
+    }
     property var favoriteTeams: Array.from(profile?.settings.favoriteTeams ?? ["nhl:6", "mlb:2"])
     property var enabledLeagues: Array.from(profile?.settings.enabledLeagues ?? ["nhl", "mlb"])
     property var followedLeagues: Array.from(profile?.settings.followedLeagues ?? [])
@@ -47,7 +68,7 @@ QtObject {
         const date = dateFor(day);
         date.setDate(date.getDate() + offset);
         const key = Qt.formatDate(date, "yyyyMMdd");
-        dateKey = key === Qt.formatDate(new Date(), "yyyyMMdd") ? "" : key;
+        selectDate(key);
     }
     function save(patch) {
         if (profile && !profile.save(patch))
@@ -164,16 +185,22 @@ QtObject {
     }
     function status(id, includeLeague = true) {
         const h = health(id);
-        const prefix = includeLeague ? id.toUpperCase() + "  ·  " : "";
+        const prefix = includeLeague ? leagueName(id) + "  ·  " : "";
         const time = h.updatedAt ? Qt.formatDateTime(new Date(h.updatedAt), "MMM d h:mm AP") : "";
         if (h.state === "fresh")
             return prefix + time;
         if (h.state === "loading")
             return prefix + "Loading…";
-        const state = h.state === "paused" ? "Paused" : time ? "Stale" : "Unavailable";
+        const state = h.errorCode === "partial-data" ? "Partial" : h.state === "paused" ? "Paused" : time ? "Stale" : "Unavailable";
         return prefix + state + (time ? "  " + time : "");
     }
-    readonly property string summary: enabledLeagues.map(id => status(id)).join("     /     ") || "No leagues enabled"
+    readonly property string summary: {
+        if (enabledLeagues.length <= 2)
+            return enabledLeagues.map(id => status(id)).join("     /     ") || "No leagues enabled";
+        const missing = enabledLeagues.filter(id => health(id).state !== "fresh");
+        return (enabledLeagues.length - missing.length) + " of " + enabledLeagues.length + " current"
+            + (missing.length ? "  ·  " + missing.map(id => leagueName(id)).join(", ") + " pending or stale" : "");
+    }
     readonly property bool waiting: enabledLeagues.some(id => health(id).state === "loading")
     readonly property bool unavailable: enabledLeagues.some(id => !["loading", "fresh"].includes(health(id).state))
     readonly property string emptyTitle: !enabledLeagues.length ? "Choose a league" : waiting ? "Checking scores…" : unavailable && !allGames.length ? "Scores unavailable" : allGames.length ? "No followed games " + (dateKey ? "on this date" : "today") : "No games scheduled"
@@ -204,7 +231,14 @@ QtObject {
             score,
             detail,
             status: g.status,
-            state: stale ? "Stale" : detail,
+            lines: Details.normalizeLines(g),
+            stats: Details.normalizeStats(g),
+            situation: Details.normalizeSituation(g),
+            odds: Details.normalizeOdds(g),
+            goals: g.goalSummary,
+            leaders: ["points", "rebounds", "assists"].reduce((rows, key) => rows.concat(
+                (g[key + "Leaders"] || []).map(player => ({side: player.side, name: player.name, key, value: player[key]}))), []),
+            state: health(g.league).errorCode === "partial-data" ? "Partial" : stale ? "Stale" : detail,
             venue: g.venue || "",
             tv: (g.broadcasts || []).join(", ")
         };

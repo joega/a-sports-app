@@ -25,8 +25,65 @@ QtObject {
     readonly property var following: liveMode ? catalog.following : hockey ? catalog.winter : catalog.summer
     property var hiddenGames: []
     readonly property bool hiddenScore: liveMode ? !!game.masked : hiddenGames.includes(gameId)
-    property var favorites: catalog.stationIds.slice()
-    readonly property var featuredStations: catalog.featuredStations.filter(id => favorites.includes(id))
+    property var favorites: liveMode ? catalog.featuredStations.slice() : catalog.stationIds.slice()
+    readonly property var featuredStations: liveMode ? favorites.filter(id => catalog.stationIds.includes(id))
+        : catalog.featuredStations.filter(id => favorites.includes(id))
+    property int rewindMinutes: 30
+    property double sleepUntil: 0
+    property int sleepDuration: 0
+    function setSleep(minutes) {
+        sleepDuration = minutes;
+        sleepUntil = minutes ? Date.now() + minutes * 60000 : 0;
+    }
+    function checkSleep(now) {
+        if (!sleepUntil || now < sleepUntil)
+            return;
+        setSleep(0);
+        player.stop();
+        message("Sleep timer finished.");
+    }
+    readonly property Timer sleepCheck: Timer {
+        running: session.sleepUntil > 0
+        interval: 1000
+        repeat: true
+        onTriggered: session.checkSleep(Date.now())
+    }
+    function setRewind(minutes) {
+        if (!save({rewindMinutes: minutes}))
+            return;
+        rewindMinutes = minutes;
+        if (ready)
+            player.service.setRewindMinutes(minutes);
+    }
+    function restoreAudio() {
+        player.setVolume(preferredVolume);
+        if (liveMode && rewindMinutes !== player.service.rewindMinutes)
+            player.service.setRewindMinutes(rewindMinutes);
+    }
+    function removeStation(id) {
+        if (!catalog.stations[id]?.custom)
+            return false;
+        if (id === stationId) {
+            player.stop();
+            stationId = "weei-fm";
+        }
+        if (!app.stationStore.remove(id)) {
+            message(app.stationStore.error);
+            return false;
+        }
+        favorites = favorites.filter(key => key !== id);
+        const kept = map => {
+            const next = Object.assign({}, map);
+            for (const key of Object.keys(next))
+                if (next[key] === id)
+                    delete next[key];
+            return next;
+        };
+        radio.teamStations = kept(radio.teamStations);
+        radio.overrides = kept(radio.overrides);
+        save({favoriteStations: favorites, stationId, teamStations: radio.teamStations, gameStations: radio.overrides});
+        return true;
+    }
 
     readonly property bool playing: player.playing
     readonly property real volume: player.volume
@@ -50,14 +107,15 @@ QtObject {
             highContrast = prefs.highContrast ?? false;
             motion = prefs.motion ?? true;
             preferredVolume = prefs.volume ?? 0.68;
+            rewindMinutes = prefs.rewindMinutes ?? 30;
         }
         loaded = true;
         if ((liveMode || sampleMode) && ready)
-            player.setVolume(preferredVolume);
+            restoreAudio();
     }
     onReadyChanged: {
         if (loaded && (liveMode || sampleMode) && ready)
-            player.setVolume(preferredVolume);
+            restoreAudio();
     }
 
     // Save only the changed field so IDs absent from this small catalog

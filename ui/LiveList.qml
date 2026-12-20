@@ -5,7 +5,11 @@ GlassCard {
     id: panel
     property bool allGames: false
     readonly property var dataSource: app.session.catalog
-    readonly property var gameIds: allGames ? dataSource.allGames : dataSource.following
+    property string selectedLeague: ""
+    readonly property string league: dataSource.enabledLeagues.includes(selectedLeague) ? selectedLeague : ""
+    readonly property var gameIds: !allGames ? dataSource.following : !league ? dataSource.allGames
+        : dataSource.allGames.filter(id => id.startsWith(league + ":"))
+    readonly property int topInset: allGames ? 132 : 71
     LabelText {
         x: 28
         height: 70
@@ -29,7 +33,7 @@ GlassCard {
         height: 70
         color: panel.dataSource.unavailable ? "#ffcf9a" : "#dce5f2"
         px: 19
-        text: panel.dataSource.summary
+        text: panel.league ? panel.dataSource.status(panel.league) : panel.dataSource.summary
         objectName: "leagueStatus"
         horizontalAlignment: Text.AlignHCenter
         fontSizeMode: Text.HorizontalFit
@@ -41,6 +45,12 @@ GlassCard {
         anchors.rightMargin: 22
         y: 11
         spacing: 8
+        ActionKey {
+            text: "Calendar"
+            objectName: "openCalendar"
+            px: 20
+            onClicked: app.overlay = "Calendar"
+        }
         ActionKey {
             glyph: "left"
             objectName: "previousDay"
@@ -60,20 +70,39 @@ GlassCard {
             onClicked: panel.dataSource.moveDay(1)
         }
     }
+    Row {
+        visible: panel.allGames
+        x: 26
+        y: 74
+        spacing: 10
+        Repeater {
+            model: panel.allGames ? [""].concat(panel.dataSource.enabledLeagues) : []
+            ActionKey {
+                required property string modelData
+                objectName: "filter-" + modelData
+                framed: true
+                text: modelData ? panel.dataSource.leagueName(modelData) : "All leagues"
+                px: 19
+                ink: modelData === panel.league ? app.mint : "white"
+                onClicked: panel.selectedLeague = modelData
+            }
+        }
+    }
     Rectangle {
         x: 24
-        y: 70
+        y: panel.topInset - 1
         width: parent.width - 48
         height: 1
         color: "#4affffff"
     }
     LabelText {
         visible: !games.count
-        y: 72
+        y: panel.topInset
         width: parent.width
         height: parent.height - y - 12
         horizontalAlignment: Text.AlignHCenter
-        text: panel.allGames || !panel.dataSource.allGames.length ? panel.dataSource.emptyTitle : "Follow teams, a league or a game to see it here."
+        text: panel.league ? (panel.dataSource.health(panel.league).state === "fresh"
+            ? "No games scheduled" : panel.dataSource.status(panel.league)) : panel.allGames || !panel.dataSource.allGames.length ? panel.dataSource.emptyTitle : "Follow teams, a league or a game to see it here."
         color: "#e2ebf5"
     }
     ListView {
@@ -81,7 +110,7 @@ GlassCard {
         objectName: "scoreRows"
         clip: true
         x: 24
-        y: 71
+        y: panel.topInset
         width: parent.width - 48
         height: parent.height - y - 14
         model: panel.gameIds
@@ -99,13 +128,13 @@ GlassCard {
             ActionKey {
                 objectName: "game-" + row.modelData
                 hint: "Feature " + (panel.dataSource.teams[row.game.a]?.name || "") + " at " + (panel.dataSource.teams[row.game.b]?.name || "")
-                width: parent.width - 144
+                width: parent.width - 248
                 height: parent.height
                 onClicked: app.chooseGame(row.modelData)
                 LabelText {
                     x: 12
                     height: parent.height
-                    text: row.game.league
+                    text: panel.dataSource.leagueName(row.game.league)
                     px: 21
                     color: "#d2ddea"
                 }
@@ -153,6 +182,19 @@ GlassCard {
                     color: row.game.stale ? "#ffcf9a" : row.game.live ? app.mint : "white"
                     objectName: "status-" + row.modelData
                     text: row.game.state || ""
+                }
+            }
+            ActionKey {
+                anchors.right: parent.right
+                anchors.rightMargin: 143
+                anchors.verticalCenter: parent.verticalCenter
+                objectName: "details-" + row.modelData
+                text: "Details"
+                px: 20
+                width: 98
+                onClicked: {
+                    app.previewId = row.modelData;
+                    app.overlay = "Details";
                 }
             }
             ActionKey {

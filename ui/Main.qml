@@ -9,6 +9,7 @@ ApplicationWindow {
     property var audioService: null
     property var profile: null
     property var stationStore: null
+    property string editingStation: ""
     property bool liveMode: false
     property bool demoCapture: false
     property bool scorePolling: true
@@ -32,7 +33,10 @@ ApplicationWindow {
             service: app.audioService
             selectedId: app.session.stationId
             onDelaying: app.session.radio.protect(app.session.radio.linkedKey)
-            onStopped: app.session.radio.linkedKey = ""
+            onStopped: {
+                app.session.radio.linkedKey = "";
+                app.session.setSleep(0);
+            }
         }
     }
     Component {
@@ -287,7 +291,8 @@ ApplicationWindow {
             anchors.fill: parent
             active: app.overlay !== ""
             source: ({"Following": "Preferences.qml", "Details": "GameDetails.qml",
-                      "Schedule": "TeamSchedule.qml", "Calendar": "SportsCalendar.qml"})[app.overlay] || "Overlay.qml"
+                      "Schedule": "TeamSchedule.qml", "Calendar": "SportsCalendar.qml",
+                      "Station": "StationEditor.qml", "Playback": "PlaybackOptions.qml"})[app.overlay] || "Overlay.qml"
         }
         Rectangle {
             visible: app.notice !== "" || app.session.radio.protectionUnsaved

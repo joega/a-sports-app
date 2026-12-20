@@ -1,4 +1,5 @@
 #include "stations.h"
+#include "audio.h"
 #include <algorithm>
 #include <QDir>
 #include <QFile>
@@ -7,7 +8,6 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
-#include <QUrl>
 #include <QUuid>
 
 namespace {
@@ -18,12 +18,10 @@ bool valid(const QVariantMap &item) {
     const auto name = item.value("name").toString();
     const auto city = item.value("city").toString();
     const auto address = item.value("url").toString();
-    const QUrl url(address, QUrl::StrictMode);
     return item.size() == 4 && id.match(item.value("id").toString()).hasMatch()
         && !name.trimmed().isEmpty() && name.size() <= 70 && city.size() <= 60
-        && !unsafe.match(name + city + address).hasMatch() && address.toUtf8().size() <= 2048
-        && url.isValid() && (url.scheme() == "https" || url.scheme() == "http")
-        && !url.host().isEmpty() && !url.authority().contains('@') && !url.hasFragment() && url.port(1) > 0;
+        && !unsafe.match(name + city + address).hasMatch()
+        && Audio::validStreamUrl(address);
 }
 QVariantList visibleEntries(const QVariantList &items) {
     QVariantList result;
