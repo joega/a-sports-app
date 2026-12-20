@@ -158,6 +158,24 @@ TestCase {
         }
     }
 
+    function test_batchFiveStations() {
+        const game = {id: "1", league: "NHL", venue: "Nationwide Arena"}
+        for (const [city, country, scene] of [
+            ["Columbus", "US", "columbus"], ["Cleveland", "US", "cleveland"], ["Dublin", "IE", "dublin"],
+            ["Columbus, OH", "", "columbus"], ["Cleveland, Ohio", "U.S.A.", "cleveland"],
+            ["Dublin, Ireland", "", "dublin"], ["Dublin", "IRL", "dublin"],
+            ["Baile Átha Cliath", "Republic of Ireland", "dublin"],
+            ["Columbus", "", "neutral"], ["Columbus, GA", "US", "neutral"],
+            ["Cleveland, TN", "USA", "neutral"], ["Cleveland, OH", "CA", "neutral"],
+            ["Dublin", "", "neutral"], ["Dublin", "US", "neutral"], ["Dublin, Ohio", "IE", "neutral"]
+        ]) {
+            for (const page of [3, 4]) {
+                compare(Scenes.resolve(game, {city, country}, page, false), scene, city)
+                compare(Scenes.resolve(game, {city, country}, page, true), "columbus")
+            }
+        }
+    }
+
     function test_gameMarkets_data() {
         return [
             ["NFL", "SoFi Stadium · Inglewood, CA", "los-angeles"],
@@ -282,7 +300,27 @@ TestCase {
             ["USA.1", "Dick’s Sporting Goods Park, Denver, CO", "soccer"],
             ["NHL", "Ball Arena, Boulder, CO", "arena"],
             ["MLB", "PNC Park, Philadelphia, PA", "baseball"],
-            ["NHL", "PNC Arena", "arena"]
+            ["NHL", "PNC Arena", "arena"],
+            ["NHL", "Nationwide Arena · Columbus", "columbus"],
+            ["USA.1", "ScottsMiracle-Gro Field", "columbus"],
+            ["USA.1", "Lower.com Field", "columbus"],
+            ["USA.1", "Historic Crew Stadium", "columbus"],
+            ["COLLEGE-FOOTBALL", "Ohio Stadium", "columbus"],
+            ["MENS-COLLEGE-BASKETBALL", "Value City Arena at the Schottenstein Center", "columbus"],
+            ["MLB", "Jacobs Field", "cleveland"],
+            ["NBA", "Rocket Arena", "cleveland"],
+            ["NBA", "Rocket Mortgage FieldHouse", "cleveland"],
+            ["NFL", "Huntington Bank Field", "cleveland"],
+            ["NFL", "FirstEnergy Stadium, Cleveland, OH", "cleveland"],
+            ["MENS-COLLEGE-BASKETBALL", "Wolstein Center", "cleveland"],
+            ["NFL", "Croke Park", "dublin"],
+            ["COLLEGE-FOOTBALL", "Aviva Stadium · Dublin, Ireland", "dublin"],
+            ["NHL", "Nationwide Arena, Columbus, GA", "arena"],
+            ["MLB", "Progressive Field, Cleveland, TN", "baseball"],
+            ["NFL", "FirstEnergy Stadium", "football"],
+            ["NFL", "Municipal Stadium", "football"],
+            ["NFL", "Croke Park, Dublin, OH", "football"],
+            ["COLLEGE-FOOTBALL", "Aviva Stadium, Dublin, California", "football"]
         ].map(row => ({tag: row[1], league: row[0], venue: row[1], expected: row[2]}))
     }
 
@@ -412,6 +450,36 @@ TestCase {
             const game = {id: "1", league: "USA.1", venueCity, venueState, venueCountry}
             compare(Scenes.resolve(game, boston, 0, false), scene, venueCity)
         }
+    }
+
+    function test_batchFiveAddresses() {
+        for (const [venueCity, venueState, venueCountry, scene] of [
+            ["Columbus", "OH", "US", "columbus"], ["Columbus", "GA", "US", "football"],
+            ["Columbus", "", "USA", "football"], ["Cleveland, USA", "", "", "football"],
+            ["Cleveland", "Ohio", "", "cleveland"], ["Cleveland", "TN", "USA", "football"],
+            ["Dublin", "County Dublin", "IE", "dublin"], ["Dublin", "", "Ireland", "dublin"],
+            ["Dublin", "OH", "US", "football"], ["Dublin", "OH", "IE", "football"],
+            ["Dublin", "", "", "football"]
+        ]) {
+            const game = {id: "1", league: "NFL", venueCity, venueState, venueCountry}
+            compare(Scenes.resolve(game, boston, 0, false), scene, venueCity)
+        }
+    }
+
+    function test_batchFiveProviders() {
+        const stats = JSON.parse(localServer.fixture("globalcalendar/daily-mlb"))
+        const row = stats.dates[0].games.find(g => g.venue.id === 5)
+        const game = Spoilers.matchup(Stats.parseGame(row))
+        compare(Scenes.resolve(game, chicago, 0, false), "cleveland")
+        game.venue = ""
+        compare(Scenes.resolve(game, chicago, 0, true), "cleveland")
+        game.venue = "PNC Park"
+        compare(Scenes.resolve(game, chicago, 0, true), "baseball")
+
+        const event = JSON.parse(localServer.fixture("espn/mls-live")).events[0]
+        compare(Scenes.resolve(Espn.parseGame(event, "usa.1"), chicago, 0, true), "soccer")
+        event.competitions[0].venue = {fullName: "ScottsMiracle-Gro Field", address: {city: "Columbus", state: "OH"}}
+        compare(Scenes.resolve(Spoilers.matchup(Espn.parseGame(event, "usa.1")), chicago, 0, true), "columbus")
     }
 
     function test_aliasesAndConflicts() {

@@ -37,8 +37,12 @@ const minneapolis = {scene: "minneapolis", countries: us, states: ["mn", "minnes
 const sanDiego = {scene: "san-diego", countries: us, states: ["ca", "california"], cities: ["san diego"]}
 const denver = {scene: "denver", countries: us, states: ["co", "colorado"], cities: ["denver"]}
 const pittsburgh = {scene: "pittsburgh", countries: us, states: ["pa", "pennsylvania"], cities: ["pittsburgh"]}
+const columbus = {scene: "columbus", countries: us, states: ["oh", "ohio"], cities: ["columbus"]}
+const cleveland = {scene: "cleveland", countries: us, states: ["oh", "ohio"], cities: ["cleveland"]}
+const dublin = {scene: "dublin", countries: ["ie", "irl", "ireland", "republic of ireland"],
+    states: ["dublin", "county dublin", "co dublin", "leinster"], cities: ["dublin", "baile atha cliath"]}
 const markets = [boston, chicago, ny, la, london, dallas, fortWorth, toronto, atlanta, philadelphia,
-    montreal, detroit, seattle, minneapolis, sanDiego, denver, pittsburgh]
+    montreal, detroit, seattle, minneapolis, sanDiego, denver, pittsburgh, columbus, cleveland, dublin]
 
 // Keep the actual city and state for each site, including New York teams
 // playing in New Jersey. Most suburbs only identify a market for games.
@@ -74,7 +78,7 @@ const sites = markets.concat([bronx, queens, meadowlands, foxborough, inglewood,
 
 // Exact names are also usable when the provider omits its address. A named
 // venue constrains all supplied location fields and any known provider ID.
-// MLB StatsAPI /api/v1/venues?venueIds=17,3289,22,3,3313,4,5325,14,4705,2681,24,5209,2394,680,3312,2680,19,31&hydrate=location
+// MLB StatsAPI /api/v1/venues?venueIds=17,3289,22,3,3313,4,5325,14,4705,2681,24,5209,2394,680,3312,2680,19,31,5&hydrate=location
 const venues = [
     {site: boston, names: ["fenway park"], mlbId: "3", scenes: {MLB: "fenway"}},
     {site: bronx, names: ["yankee stadium"], mlbId: "3313", scenes: {MLB: "yankee"}},
@@ -142,7 +146,15 @@ const venues = [
     {site: boulder, names: ["folsom field", "cu events center", "coors events center"]},
     {site: pittsburgh, names: ["pnc park"], mlbId: "31"},
     {site: pittsburgh, names: ["acrisure stadium", "heinz field", "ppg paints arena", "consol energy center",
-        "petersen events center", "upmc cooper fieldhouse"]}
+        "petersen events center", "upmc cooper fieldhouse"]},
+    {site: columbus, names: ["nationwide arena", "scottsmiracle gro field", "lowercom field",
+        "historic crew stadium", "columbus crew stadium", "mapfre stadium", "ohio stadium",
+        "value city arena", "value city arena at the schottenstein center",
+        "value city arena at the jerome schottenstein center", "schottenstein center", "jerome schottenstein center"]},
+    {site: cleveland, names: ["progressive field", "jacobs field"], mlbId: "5"},
+    {site: cleveland, names: ["huntington bank field", "cleveland browns stadium",
+        "rocket arena", "rocket mortgage fieldhouse", "quicken loans arena", "gund arena", "wolstein center"]},
+    {site: dublin, names: ["aviva stadium", "croke park"]}
 ]
 
 function key(value) {
@@ -153,6 +165,11 @@ function key(value) {
         .replace(/[\s,\u2010-\u2014-]+/g, " ").trim()
 }
 
+// Country alone cannot locate a game in Columbus or Cleveland within the US.
+function countryLocatesSite(site) {
+    return (markets.includes(site) && site !== columbus && site !== cleveland) || site.parent
+}
+
 function matchesCity(site, city, qualified) {
     return site.cities.some(alias => {
         if (city === alias)
@@ -161,7 +178,7 @@ function matchesCity(site, city, qualified) {
             return false
         const suffix = city.slice(alias.length + 1)
         return site.states.includes(suffix)
-            || ((qualified || markets.includes(site) || site.parent) && site.countries.includes(suffix))
+            || ((qualified || countryLocatesSite(site)) && site.countries.includes(suffix))
             || site.states.some(state => site.countries.some(country => suffix === state + " " + country))
     })
 }
@@ -172,8 +189,9 @@ function stationScene(station) {
     // Several US states have a St. Paul. Require Minnesota in a custom station label.
     if ((!country || us.includes(country)) && matchesCity(saintPaul, city, false))
         return saintPaul.scene
+    const qualified = !!country || !["london", "la", "columbus", "cleveland", "dublin"].includes(city)
     return markets.find(m => (!country || m.countries.includes(country))
-        && matchesCity(m, city, !!country || (city !== "london" && city !== "la")))?.scene || "neutral"
+        && matchesCity(m, city, qualified))?.scene || "neutral"
 }
 
 function venueScene(game, league) {
@@ -202,7 +220,7 @@ function venueScene(game, league) {
         // For an unknown US suburb, country alone cannot distinguish e.g.
         // Pasadena, California from Pasadena, Texas.
         function matches(value) {
-            const qualified = !!(venue || state || (country && (markets.includes(s) || s.parent)))
+            const qualified = !!(venue || state || (country && countryLocatesSite(s)))
             return matchesCity(s, value, qualified)
                 || (venue && s.parent && matchesCity(s.parent, value, true))
         }
