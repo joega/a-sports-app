@@ -22,6 +22,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 7B · Unattended recording (Linux verified in isolation) | Keep schedules running after quit, check recorder health and recover library metadata | 5 + 6 |
 | 7C · Scores and schedules (Linux verified) | Browse a combined agenda, open separate score windows, check the feeds and inspect pregame form | 4 + 7A |
 | 7D · Radio and Library (Linux verified) | Pick stations in compact mode, trim clips precisely and diagnose playback privately | 5 + 7B |
+| 8 · City and venue artwork (planned) | Add radio skylines by market size and sport-specific views of verified venues | 7D |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -224,7 +225,13 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 
 - [x] `fbb52ca` bundles logos for all 269 picker entries in eight leagues. The [source list](docs/artwork/team-sources.tsv) includes extra college opponents. The Qt test decodes each picker mark, distinguishes Chicago teams across sports and checks missing artwork.
 - [x] `89b7bda` adds generic football, basketball, baseball and soccer venues alongside the hockey arena. [Full views](docs/artwork/sport-scenes.jpg) and [compact football](docs/artwork/football-compact.png) use synthetic scores. All 17 Linux test groups passed on Qt 6.12.1 and all four original demo captures matched pixel for pixel.
-- [ ] Backfill individual home venues and radio cities. Retain the sport fallback for neutral sites and incomplete venue data.
+
+**Phase 8** · Follow the [city and venue artwork sprint](docs/artwork/venue-sprint.md). Start with the largest markets in the station directory. Keep skyline releases independent of venue production.
+
+- [ ] **8A** · Compare New York and Yankee Stadium with Boston and Fenway inside the real windows. Establish the catalog, matching rules and crops.
+- [ ] **8B** · Ship New York, Los Angeles, Chicago and London skylines. With Boston, 16 of 37 bundled stations will have city art.
+- [ ] **8C** · Review five venue views across all five sports, including separate United Center ice and hardwood. Test fallback behavior for all eight leagues.
+- [ ] **8D** · Check compact framing, performance, packaging and offline operation. Publish the review sheet and coverage counts before moving to [batches 2–5](docs/artwork/venue-sprint.md#city-batches).
 
 ## Platform checks throughout
 
@@ -248,4 +255,4 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-Repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Continue the weekly trial on the active import. Field-test 7B with a real Linux login, notification delivery and sleep protection. Try the compact picker, loop preview and Play original during the trial. Decide which optional legacy controls still matter after daily use. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.
+Start [Phase 8A](docs/artwork/venue-sprint.md#first-sprint) with the New York pair. Repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Continue the weekly trial on the active import. Field-test 7B with a real Linux login, notification delivery and sleep protection. Try the compact picker, loop preview and Play original during the trial. Decide which optional legacy controls still matter after daily use. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.
