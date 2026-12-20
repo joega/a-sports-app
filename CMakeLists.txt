@@ -27,3 +27,5 @@ if(UNIX AND NOT APPLE)
     install(FILES share/a-sports-app.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
     install(FILES share/a-sports-app.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 endif()
+
+include(cmake/SessionTests.cmake)

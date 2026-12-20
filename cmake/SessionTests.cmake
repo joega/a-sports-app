@@ -1,0 +1,6 @@
+target_sources(sports_core PRIVATE src/profile.cpp src/profile.h)
+if(BUILD_TESTING)
+    add_executable(profile_tests tests/profile.cpp)
+    target_link_libraries(profile_tests PRIVATE sports_core Qt6::Test)
+    add_test(NAME profile COMMAND profile_tests)
+endif()

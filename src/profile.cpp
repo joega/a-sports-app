@@ -1,0 +1,123 @@
+#include "profile.h"
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QSet>
+
+namespace {
+constexpr int limit = 64 * 1024;
+constexpr int version = 1;
+
+bool identifier(const QString &id) {
+    static const QRegularExpression pattern(QStringLiteral("\\A[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\\z"));
+    return pattern.match(id).hasMatch();
+}
+
+// A profile contains preferences and opaque IDs only. Unknown IDs can become
+// available again when a catalog changes. Never store URLs or audio here.
+bool valid(const QJsonObject &data) {
+    for (auto i = data.begin(); i != data.end(); ++i) {
+        const auto key = i.key();
+        const QJsonValue v = i.value();
+        if (key == "volume") {
+            if (!v.isDouble() || v.toDouble() < 0 || v.toDouble() > 1)
+                return false;
+        } else if (key == "highContrast" || key == "motion") {
+            if (!v.isBool())
+                return false;
+        } else if (key == "gameId" || key == "stationId") {
+            if (!identifier(v.toString()))
+                return false;
+        } else if (key == "favoriteStations" || key == "favoriteTeams") {
+            if (!v.isArray() || v.toArray().size() > 512)
+                return false;
+            QSet<QString> ids;
+            for (const QJsonValue entry : v.toArray()) {
+                const auto id = entry.toString();
+                if (!identifier(id) || ids.contains(id))
+                    return false;
+                ids.insert(id);
+            }
+        } else if (key == "gameStations") {
+            const auto links = v.toObject();
+            if (!v.isObject() || links.size() > 512)
+                return false;
+            for (auto link = links.begin(); link != links.end(); ++link)
+                if (!identifier(link.key()) || !identifier(link.value().toString()))
+                    return false;
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+} // namespace
+
+Profile::Profile(const QString &directory)
+    : path(QDir(directory).filePath("profile.json")), lock(path + ".lock") {
+    lock.setStaleLockTime(0);
+    if (directory.isEmpty() || !QDir().mkpath(directory)) {
+        setError(tr("The profile directory is unavailable."));
+        return;
+    }
+    if (!lock.tryLock(0)) {
+        setError(lock.error() == QLockFile::LockFailedError
+                     ? tr("A Sports App is already using this profile. Close the other sample window "
+                          "and try again.")
+                     : tr("Could not lock the profile directory."));
+        return;
+    }
+    QFile file(path);
+    if (file.exists()) {
+        if (!file.open(QIODevice::ReadOnly) || file.size() > limit) {
+            setError(tr("Could not read the profile safely. The file was left untouched."));
+            return;
+        }
+        const auto bytes = file.read(limit + 1);
+        const auto doc = QJsonDocument::fromJson(bytes).object();
+        if (file.error() != QFile::NoError || bytes.size() > limit || doc.size() != 2 ||
+            doc["version"].toInt(-1) != version || !doc["settings"].isObject() ||
+            !valid(doc["settings"].toObject())) {
+            setError(tr("Invalid or unsupported profile. The file was left untouched."));
+            return;
+        }
+        preferences = doc["settings"].toObject().toVariantMap();
+    }
+    opened = true;
+}
+
+bool Profile::setError(const QString &message) {
+    if (message != errorText) {
+        errorText = message;
+        emit errorChanged();
+    }
+    return false;
+}
+
+bool Profile::save(const QVariantMap &changes) {
+    if (!opened)
+        return false;
+    auto next = QJsonObject::fromVariantMap(preferences);
+    const auto patch = QJsonObject::fromVariantMap(changes);
+    for (auto i = patch.begin(); i != patch.end(); ++i)
+        next.insert(i.key(), i.value());
+    if (!valid(next))
+        return setError(tr("Unsupported profile setting."));
+    if (next == QJsonObject::fromVariantMap(preferences)) {
+        setError({});
+        return true;
+    }
+    const auto bytes = QJsonDocument(QJsonObject{{"version", version}, {"settings", next}}).toJson();
+    QSaveFile file(path);
+    if (bytes.size() > limit || !file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() ||
+        !file.commit())
+        return setError(tr("Could not save settings. The last saved profile is intact."));
+    preferences = next.toVariantMap();
+    setError({});
+    emit settingsChanged();
+    return true;
+}
