@@ -2,6 +2,8 @@
 #include "audio.h"
 #include "backend.h"
 #include "profile.h"
+#include "stations.h"
+#include <QSet>
 #include <QQmlIncubationController>
 #include <QQuickImageProvider>
 #include <QQuickStyle>
@@ -138,42 +140,60 @@ class LiveScoreTests : public QObject {
         QTest::addColumn<int>("away");
         QTest::addColumn<int>("home");
         QTest::addColumn<QString>("scene");
-        QTest::newRow("boston") << QString("boston")
-            << QStringList{"weei-fm", "wbz-fm", "wbz-am", "wbur"}
+        QSet<QString> covered;
+        const auto market = [&](const char *tag, const QString &city, const QStringList &stations) -> QTestData & {
+            for (const auto &id : stations)
+                covered.insert(id);
+            return QTest::newRow(tag) << city << stations;
+        };
+        market("boston", "boston", {"weei-fm", "wbz-fm", "wbz-am", "wbur"})
             << QString("mlb") << QString("Fenway Park") << 10 << 2 << QString("fenway");
-        QTest::newRow("new-york") << QString("manhattan")
-            << QStringList{"wfan", "espn-new-york", "wins", "wnyc-fm"}
+        market("new-york", "manhattan", {"wfan", "espn-new-york", "wins", "wnyc-fm"})
             << QString("mlb") << QString("Yankee Stadium") << 2 << 10 << QString("yankee");
-        QTest::newRow("chicago-hockey") << QString("chicago") << QStringList{"wscr", "wbbm-am"}
+        market("chicago-hockey", "chicago", {"wscr", "wbbm-am"})
             << QString("nhl") << QString("United Center") << 6 << 16 << QString("united-ice");
-        QTest::newRow("chicago-basketball") << QString("chicago") << QStringList{"wscr"}
+        market("chicago-basketball", "chicago", {"wscr"})
             << QString("nba") << QString("United Center") << 2 << 4 << QString("united-court");
-        QTest::newRow("los-angeles") << QString("los-angeles") << QStringList{"klac", "knx-am", "kpcc"}
+        market("los-angeles", "los-angeles", {"klac", "knx-am", "kpcc"})
             << QString("nfl") << QString("SoFi Stadium") << 25 << 14 << QString("los-angeles");
-        QTest::newRow("london") << QString("london") << QStringList{"bbc-radio-5-live", "talksport", "talksport-2"}
+        market("london", "london", {"bbc-radio-5-live", "talksport", "talksport-2"})
             << QString("eng.1") << QString("Emirates Stadium") << 367 << 359 << QString("london");
-        QTest::newRow("dallas") << QString("dallas") << QStringList{"krld-fm"}
+        market("dallas", "dallas", {"krld-fm"})
             << QString("nfl") << QString("AT&T Stadium") << 21 << 6 << QString("dallas");
-        QTest::newRow("toronto") << QString("toronto") << QStringList{"sportsnet-590", "tsn-1050"}
+        market("toronto", "toronto", {"sportsnet-590", "tsn-1050"})
             << QString("usa.1") << QString("BMO Field") << 9720 << 7318 << QString("toronto");
-        QTest::newRow("atlanta") << QString("atlanta") << QStringList{"wzgc-fm"}
+        market("atlanta", "atlanta", {"wzgc-fm"})
             << QString("mlb") << QString("Truist Park") << 22 << 15 << QString("atlanta");
-        QTest::newRow("philadelphia") << QString("philadelphia") << QStringList{"wip-fm", "kyw-am"}
+        market("philadelphia", "philadelphia", {"wip-fm", "kyw-am"})
             << QString("nba") << QString("Xfinity Mobile Arena") << 2 << 20 << QString("philadelphia");
-        QTest::newRow("montreal") << QString("montreal") << QStringList{"tsn-690"}
+        market("montreal", "montreal", {"tsn-690"})
             << QString("nhl") << QString("Centre Bell") << 10 << 8 << QString("montreal");
-        QTest::newRow("detroit") << QString("detroit") << QStringList{"wxyt-fm", "wwj-am"}
+        market("detroit", "detroit", {"wxyt-fm", "wwj-am"})
             << QString("mlb") << QString("Comerica Park") << 5 << 6 << QString("detroit");
-        QTest::newRow("seattle") << QString("seattle") << QStringList{"kiro-am", "kuow"}
+        market("seattle", "seattle", {"kiro-am", "kuow"})
             << QString("nfl") << QString("Lumen Field") << 25 << 26 << QString("seattle");
-        QTest::newRow("minneapolis") << QString("minneapolis") << QStringList{"kfan", "know"}
+        market("minneapolis", "minneapolis", {"kfan", "know"})
             << QString("nba") << QString("Target Center") << 7 << 16 << QString("minneapolis");
-        QTest::newRow("san-diego") << QString("san-diego") << QStringList{"kwfn-fm", "kpbs"}
+        market("san-diego", "san-diego", {"kwfn-fm", "kpbs"})
             << QString("mlb") << QString("Petco Park") << 19 << 25 << QString("san-diego");
-        QTest::newRow("denver") << QString("denver") << QStringList{"kkfn-fm", "kcfr"}
+        market("denver", "denver", {"kkfn-fm", "kcfr"})
             << QString("nba") << QString("Ball Arena") << 13 << 7 << QString("denver");
-        QTest::newRow("pittsburgh") << QString("pittsburgh") << QStringList{"kdka-fm"}
+        market("pittsburgh", "pittsburgh", {"kdka-fm"})
             << QString("nfl") << QString("Acrisure Stadium") << 33 << 23 << QString("pittsburgh");
+        market("columbus", "columbus", {"wbns-fm"})
+            << QString("nhl") << QString("Nationwide Arena") << 17 << 29 << QString("columbus");
+        market("cleveland", "cleveland", {"wkrk-fm"})
+            << QString("mlb") << QString("Progressive Field") << 17 << 5 << QString("cleveland");
+        // Synthetic college matchup for venue artwork only. No scheduled event is implied.
+        market("dublin", "dublin", {"off-the-ball"})
+            << QString("college-football") << QString("Aviva Stadium") << 103 << 87 << QString("dublin");
+
+        // Every bundled station must run through both Radio and Library.
+        const Stations bundled(QString{});
+        QSet<QString> expected;
+        for (const auto &entry : bundled.entries())
+            expected.insert(entry.toMap().value("id").toString());
+        QCOMPARE(covered, expected);
     }
 
     void marketScenes() {
@@ -227,9 +247,10 @@ class LiveScoreTests : public QObject {
             const league = "%1", id = league + ":345";
             const team = n => ({id: league + ":" + n});
             const soccer = [1, 2, "2nd half", "73′"];
+            const football = [14, 17, "3rd", "06:48"];
             const [awayScore, homeScore, periodLabel, clock] = ({
                 mlb: [4, 3, "Top 7th", ""], nhl: [2, 3, "3rd", "06:48"], nba: [89, 91, "4th", "08:12"],
-                nfl: [14, 17, "3rd", "06:48"], "eng.1": soccer, "usa.1": soccer
+                nfl: football, "college-football": football, "eng.1": soccer, "usa.1": soccer
             })[league];
             feed.applyFixture(league, [{id, league, providerGameId:"345", status:"live", venue:"%2",
                 startTime:new Date().toISOString(), awayTeam:team(%3), homeTeam:team(%4),
