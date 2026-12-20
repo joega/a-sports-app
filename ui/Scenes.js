@@ -22,7 +22,13 @@ const ny = {scene: "manhattan", countries: us, states: ["ny", "new york"],
 const la = {scene: "los-angeles", countries: us, states: ["ca", "california"], cities: ["los angeles", "la"]}
 const london = {scene: "london", countries: uk, states: ["england", "greater london", "eng"],
     cities: ["london", "greater london"]}
-const markets = [boston, chicago, ny, la, london]
+const dallas = {scene: "dallas", countries: us, states: ["tx", "texas"],
+    cities: ["dallas", "dallas fort worth", "dallas ft worth", "dallas/fort worth", "dfw"]}
+const fortWorth = {scene: "dallas", countries: us, states: dallas.states, cities: ["fort worth", "ft worth"]}
+const toronto = {scene: "toronto", countries: ["ca", "can", "canada"], states: ["on", "ontario"], cities: ["toronto"]}
+const atlanta = {scene: "atlanta", countries: us, states: ["ga", "georgia"], cities: ["atlanta"]}
+const philadelphia = {scene: "philadelphia", countries: us, states: ["pa", "pennsylvania"], cities: ["philadelphia", "philly"]}
+const markets = [boston, chicago, ny, la, london, dallas, fortWorth, toronto, atlanta, philadelphia]
 
 // Suburbs only identify a market in the context of a game. Keep the actual
 // state for each site, including New York teams playing in New Jersey.
@@ -44,12 +50,16 @@ const anaheim = suburb(la, ["anaheim"])
 const brentford = district(london, ["brentford", "brentford london"])
 const tottenham = district(london, ["tottenham", "tottenham london"])
 const wembley = district(london, ["wembley", "wembley london"])
+const arlington = suburb(dallas, ["arlington"])
+const frisco = suburb(dallas, ["frisco"])
+const chester = suburb(philadelphia, ["chester"])
+const villanova = suburb(philadelphia, ["villanova"])
 const sites = markets.concat([bronx, queens, meadowlands, foxborough, inglewood, pasadena, carson,
-    anaheim, brentford, tottenham, wembley])
+    anaheim, brentford, tottenham, wembley, arlington, frisco, chester, villanova])
 
 // Exact names are also usable when the provider omits its address. A named
 // venue constrains all supplied location fields and any known provider ID.
-// MLB StatsAPI /api/v1/venues?venueIds=17,3289,22,3,3313,4&hydrate=location
+// MLB StatsAPI /api/v1/venues?venueIds=17,3289,22,3,3313,4,5325,14,4705,2681&hydrate=location
 const venues = [
     {site: boston, names: ["fenway park"], mlbId: "3", scenes: {MLB: "fenway"}},
     {site: bronx, names: ["yankee stadium"], mlbId: "3313", scenes: {MLB: "yankee"}},
@@ -73,7 +83,22 @@ const venues = [
     {site: tottenham, names: ["tottenham hotspur stadium"]},
     {site: wembley, names: ["wembley stadium"]},
     {site: london, names: ["emirates stadium", "arsenal stadium", "stamford bridge", "london stadium",
-        "craven cottage", "selhurst park"]}
+        "craven cottage", "selhurst park"]},
+    {site: dallas, names: ["american airlines center", "gerald j ford stadium"]},
+    {site: fortWorth, names: ["amon g carter stadium", "schollmaier arena", "ed and rae schollmaier arena"]},
+    {site: arlington, names: ["at&t stadium", "cowboys stadium"]},
+    {site: arlington, names: ["globe life field"], mlbId: "5325"},
+    {site: frisco, names: ["toyota stadium"]},
+    {site: toronto, names: ["rogers centre", "rogers center", "skydome"], mlbId: "14"},
+    {site: toronto, names: ["bmo field", "scotiabank arena", "air canada centre", "air canada center"]},
+    {site: atlanta, names: ["truist park", "suntrust park"], mlbId: "4705"},
+    {site: atlanta, names: ["mercedes benz stadium", "state farm arena", "philips arena",
+        "bobby dodd stadium", "bobby dodd stadium at hyundai field", "mccamish pavilion"]},
+    {site: philadelphia, names: ["citizens bank park"], mlbId: "2681"},
+    {site: philadelphia, names: ["lincoln financial field", "xfinity mobile arena", "wells fargo center",
+        "liacouras center"]},
+    {site: chester, names: ["subaru park", "talen energy stadium", "ppl park"]},
+    {site: villanova, names: ["finneran pavilion"]}
 ]
 
 function key(value) {
@@ -90,7 +115,8 @@ function matchesCity(site, city, qualified) {
         if (!city.startsWith(alias + " "))
             return false
         const suffix = city.slice(alias.length + 1)
-        return site.states.includes(suffix) || site.countries.includes(suffix)
+        return site.states.includes(suffix)
+            || ((qualified || markets.includes(site) || site.parent) && site.countries.includes(suffix))
             || site.states.some(state => site.countries.some(country => suffix === state + " " + country))
     })
 }

@@ -102,6 +102,25 @@ TestCase {
             compare(Scenes.resolve(game, station, 3, false), "neutral")
     }
 
+    function test_batchTwoStations() {
+        const game = {id: "mls:1", league: "USA.1", venue: "BMO Field"}
+        for (const [city, country, scene] of [
+            ["Dallas–Fort Worth", "US", "dallas"], ["Dallas, Texas", "USA", "dallas"],
+            ["Ft. Worth, TX", "", "dallas"], ["DFW", "United States", "dallas"],
+            ["Toronto", "CA", "toronto"], ["Toronto, Ontario", "CAN", "toronto"],
+            ["Toronto, ON", "Canada", "toronto"], ["Atlanta", "US", "atlanta"],
+            ["Philadelphia", "US", "philadelphia"], ["Philadelphia, PA", "", "philadelphia"],
+            ["Dallas, GA", "US", "neutral"], ["Atlanta, TX", "US", "neutral"],
+            ["Toronto", "US", "neutral"], ["Toronto, OH", "CA", "neutral"],
+            ["Philadelphia", "CA", "neutral"], ["Arlington", "US", "neutral"]
+        ]) {
+            for (const page of [3, 4]) {
+                compare(Scenes.resolve(game, {city, country}, page, false), scene, city)
+                compare(Scenes.resolve(game, {city, country}, page, true), "toronto")
+            }
+        }
+    }
+
     function test_gameMarkets_data() {
         return [
             ["NFL", "SoFi Stadium · Inglewood, CA", "los-angeles"],
@@ -132,7 +151,37 @@ TestCase {
             ["NFL", "SoFi Stadium, Pasadena, CA", "football"],
             ["ENG.1", "Emirates Stadium · London, ON", "soccer"],
             ["NFL", "MetLife Stadium, New York, NY", "football"],
-            ["NBA", "United Center Annex", "basketball"]
+            ["NBA", "United Center Annex", "basketball"],
+            ["NFL", "AT&T Stadium · Arlington, TX", "dallas"],
+            ["NFL", "Cowboys Stadium", "dallas"],
+            ["NHL", "American Airlines Center", "dallas"],
+            ["NBA", "American Airlines Center, Dallas, Texas", "dallas"],
+            ["USA.1", "Toyota Stadium · Frisco, Texas", "dallas"],
+            ["COLLEGE-FOOTBALL", "Amon G. Carter Stadium, Fort Worth, TX", "dallas"],
+            ["MENS-COLLEGE-BASKETBALL", "Schollmaier Arena", "dallas"],
+            ["MLB", "Rogers Centre", "toronto"],
+            ["MLB", "SkyDome", "toronto"],
+            ["USA.1", "BMO Field · Toronto, Ontario, Canada", "toronto"],
+            ["NHL", "Scotiabank Arena", "toronto"],
+            ["NBA", "Air Canada Centre", "toronto"],
+            ["NFL", "Mercedes-Benz Stadium", "atlanta"],
+            ["USA.1", "Mercedes-Benz Stadium, Atlanta, GA", "atlanta"],
+            ["NBA", "State Farm Arena", "atlanta"],
+            ["MLB", "Truist Park", "atlanta"],
+            ["MLB", "SunTrust Park · Atlanta, GA", "atlanta"],
+            ["COLLEGE-FOOTBALL", "Bobby Dodd Stadium at Hyundai Field", "atlanta"],
+            ["NFL", "Lincoln Financial Field", "philadelphia"],
+            ["NBA", "Wells Fargo Center", "philadelphia"],
+            ["NHL", "Xfinity Mobile Arena", "philadelphia"],
+            ["MENS-COLLEGE-BASKETBALL", "Finneran Pavilion, Villanova, PA", "philadelphia"],
+            ["NFL", "AT&T Stadium, Arlington, VA", "football"],
+            ["NFL", "AT&T Stadium, Dallas, TX", "football"],
+            ["NBA", "American Airlines Center, Fort Worth, TX", "basketball"],
+            ["USA.1", "Toyota Stadium, Arlington, TX", "soccer"],
+            ["USA.1", "Subaru Park, Philadelphia, PA", "soccer"],
+            ["USA.1", "BMO Stadium, Toronto, ON", "soccer"],
+            ["USA.1", "BMO Field, Los Angeles, CA", "soccer"],
+            ["MLB", "Truist Park, Atlanta, TX", "baseball"]
         ].map(row => ({tag: row[1], league: row[0], venue: row[1], expected: row[2]}))
     }
 
@@ -170,6 +219,36 @@ TestCase {
         compare(Scenes.resolve(game, boston, 0, false), "london")
         game.venue = "Gillette Stadium"
         compare(Scenes.resolve(game, boston, 0, false), "football")
+    }
+
+    function test_batchTwoAddresses() {
+        for (const [venueCity, venueState, venueCountry, scene] of [
+            ["Arlington", "TX", "US", "dallas"], ["Arlington", "", "USA", "football"],
+            ["Arlington, USA", "", "", "football"], ["Arlington, Texas, USA", "", "", "dallas"],
+            ["Arlington", "VA", "USA", "football"], ["Dallas", "GA", "US", "football"],
+            ["Frisco", "Colorado", "US", "football"], ["Atlanta", "Georgia", "USA", "atlanta"],
+            ["Chester", "PA", "USA", "philadelphia"], ["Chester", "", "USA", "football"],
+            ["Toronto", "ON", "CA", "toronto"], ["Toronto", "Ontario", "USA", "football"],
+            ["Toronto", "OH", "CA", "football"]
+        ]) {
+            const game = {id: "nfl:1", league: "NFL", venueCity, venueState, venueCountry}
+            compare(Scenes.resolve(game, boston, 0, false), scene, venueCity)
+        }
+    }
+
+    function test_batchTwoProviders() {
+        const mls = JSON.parse(localServer.fixture("globalcalendar/daily-mls"))
+        const event = mls.events.find(e => e.competitions[0].venue.fullName === "Subaru Park")
+        const soccer = Spoilers.matchup(Espn.parseGame(event, "usa.1"))
+        compare(Scenes.resolve(soccer, chicago, 0, true), "philadelphia")
+        const stats = JSON.parse(localServer.fixture("globalcalendar/daily-mlb"))
+        for (const [id, scene] of [[2681, "philadelphia"], [5325, "dallas"]]) {
+            const row = stats.dates[0].games.find(g => g.venue.id === id)
+            const game = Spoilers.matchup(Stats.parseGame(row))
+            compare(Scenes.resolve(game, chicago, 0, false), scene)
+            game.venueCity = "Toronto"
+            compare(Scenes.resolve(game, chicago, 0, true), "baseball")
+        }
     }
 
     function test_aliasesAndConflicts() {
@@ -226,7 +305,9 @@ TestCase {
 
     function test_marketIds() {
         const game = {id: "mlb:72", league: "MLB", venueProvider: "mlb-stats"}
-        for (const [venueId, scene] of [["4", "chicago"], ["17", "chicago"], ["22", "los-angeles"], ["3289", "manhattan"]]) {
+        for (const [venueId, scene] of [["4", "chicago"], ["17", "chicago"], ["22", "los-angeles"],
+                                        ["5325", "dallas"], ["14", "toronto"], ["4705", "atlanta"],
+                                        ["2681", "philadelphia"], ["3289", "manhattan"]]) {
             game.venueId = venueId
             compare(Scenes.resolve(game, boston, 0, false), scene)
         }
