@@ -73,6 +73,31 @@ class ProfileTests : public QObject {
         QVERIFY(!p.save({{"reminderMinutes", -1}}));
         QCOMPARE(p.settings()["enabledLeagues"].toStringList(), all);
     }
+    void advancedPreferences() {
+        QTemporaryDir dir;
+        const QVariantMap options{{"startAlerts", true}, {"scoreAlerts", false}, {"closeAlerts", true},
+                                  {"finalAlerts", false}, {"reminders", true}};
+        const QVariantMap prefs{{"startAlerts", false}, {"closeAlerts", true}, {"desktopAlerts", false},
+                                {"reminders", false}, {"reminderMinutes", 60}, {"tickerPosition", "top"},
+                                {"tickerSpeed", "fast"}, {"snoozedUntilMs", 1780000000000LL},
+                                {"teamAlerts", QVariantMap{{"eng.1:349", options}}}};
+        {
+            Profile profile(dir.path());
+            QVERIFY(profile.save(prefs));
+            QVERIFY(!profile.save({{"rewindMinutes", 60}}));
+            QVERIFY(!profile.save({{"tickerPosition", "center"}}));
+            QVERIFY(!profile.save({{"tickerSpeed", 3}}));
+            QVERIFY(!profile.save({{"snoozedUntilMs", -1}}));
+            QVERIFY(!profile.save({{"snoozedUntilMs", 1.2}}));
+            QVERIFY(!profile.save({{"teamAlerts", QVariantMap{{"bad id", options}}}}));
+            auto invalid = options;
+            invalid["reminders"] = 1;
+            QVERIFY(!profile.save({{"teamAlerts", QVariantMap{{"nhl:6", invalid}}}}));
+            invalid.remove("reminders");
+            QVERIFY(!profile.save({{"teamAlerts", QVariantMap{{"nhl:6", invalid}}}}));
+        }
+        QCOMPARE(QJsonObject::fromVariantMap(Profile(dir.path()).settings()), QJsonObject::fromVariantMap(prefs));
+    }
     void listeningPreferences() {
         QTemporaryDir dir;
         const QVariantMap prefs{

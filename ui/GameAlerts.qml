@@ -2,17 +2,19 @@ import QtQuick
 import "../scores/model/TransitionDetector.js" as Transitions
 import "../scores/model/TransitionDedupe.js" as Dedupe
 import "../scores/model/PregameReminderPolicy.js" as Reminders
+import "../scores/model/CloseGamePolicy.js" as CloseGame
+import "../scores/model/NotificationModel.js" as Notifications
 
-// Observe the session scoreboard. No independent clock, requests or archive
-// snapshots. Let catalog.following and the spoiler projection settle first.
+// Follow the live slate independently of the calendar. Defer checks so the
+// score and spoiler projections settle before any messages are constructed.
 QtObject {
     id: alerts
     required property var owner
     readonly property var catalog: owner.liveMode ? owner.session.catalog : null
     readonly property var source: catalog?.source ?? null
-    readonly property var following: catalog?.following ?? []
+    readonly property var favorites: catalog?.favoriteTeams ?? []
+    readonly property var watches: catalog?.watches ?? ({})
     readonly property int lead: owner.daily?.reminderMinutes ?? 0
-    readonly property bool current: !!source && !source.dateKey
     property var previous: ({})
     property var history: Dedupe.createDefaults()
     property bool saveFailed: false
@@ -30,13 +32,13 @@ QtObject {
         ready = true;
         Qt.callLater(check);
     }
-    onCurrentChanged: reset()
     onLeadChanged: Qt.callLater(check)
-    onFollowingChanged: Qt.callLater(check)
+    onFavoritesChanged: Qt.callLater(check)
+    onWatchesChanged: Qt.callLater(check)
     readonly property Connections updates: Connections {
         target: alerts.source
-        function onGamesChanged() { Qt.callLater(alerts.check); }
-        function onStatusByLeagueChanged() { Qt.callLater(alerts.check); }
+        function onLiveGamesChanged() { Qt.callLater(alerts.check); }
+        function onLiveStatusByLeagueChanged() { Qt.callLater(alerts.check); }
         function onEnabledChanged() { alerts.reset(); }
         function onNowMsChanged() {
             if (alerts.source.nowMs >= alerts.nextReminder)
@@ -51,17 +53,17 @@ QtObject {
     }
 
     function check() {
-        if (!ready || !current)
+        if (!ready || !source)
             return;
         const now = source.nowMs;
-        const ids = new Set(following);
         const rows = {};
         const events = [];
         const pending = [];
         let deadline = Infinity;
-        for (const game of source.games) {
-            const status = source.statusByLeague[game.league];
-            if (!ids.has(game.id) || status?.state !== "fresh" || status.errorCode)
+        for (const game of source.liveGames) {
+            const status = source.liveStatusByLeague[game.league];
+            if (status?.state !== "fresh" || status.errorCode
+                    || !Notifications.isAdmittedGame(game, favorites, watches, now))
                 continue;
             // A provider switch may leave an MLB game with a stable published
             // ID and a different raw ID. Compare the published identities.
@@ -74,10 +76,13 @@ QtObject {
             const before = prior?.day === status.date ? prior.game : null;
             rows[game.id] = {day: status.date, game: snapshot, lead, time: now};
             for (const event of Transitions.detect(before, snapshot)) {
-                if (event.type === "game-final" || (event.type === "score-change"
+                if (event.type === "game-final" || event.type === "game-start" || (event.type === "score-change"
                         && ["live", "intermission"].includes(snapshot.status)))
                     events.push(event);
             }
+            const close = CloseGame.detect(before, snapshot, source.today);
+            if (close)
+                events.push(close);
             if (lead && game.status === "scheduled") {
                 const due = Date.parse(game.startTime) - lead * 60000;
                 if (due > now)
@@ -89,7 +94,7 @@ QtObject {
         }
         previous = rows;
         nextReminder = deadline;
-        // Filtering by Following, freshness and lead time happens above.
+        // Filtering by favorites, watches, freshness and lead time happens above.
         // Leave eligibility enabled even when quiet or muted to consume events.
         if (pending.length)
             events.push(...Reminders.eligibleEvents(pending, lead, now, source.today));
@@ -105,27 +110,38 @@ QtObject {
         // Write before queueing, including suppressed fingerprints. A failed
         // write still mutes the event in memory and retries with the next one.
         saveFailed = !owner.profile?.save({alertHistory: history});
-        const prefs = owner.daily;
-        if (saveFailed || !prefs?.alerts || prefs.quietAt(now))
+        if (saveFailed)
             return;
         for (const event of accepted.events) {
             const id = event.gameId;
-            if (!owner.session.radio.canAnnounce(id))
+            const row = previous[id];
+            if (!canDeliver(id, event.type, row.day))
                 continue;
-            const game = previous[id].game;
+            const game = row.game;
             const away = game.awayTeam.abbreviation || game.awayTeam.name || game.awayTeam.id;
             const home = game.homeTeam.abbreviation || game.homeTeam.name || game.homeTeam.id;
             let message;
             if (event.type === "pregame-reminder") {
-                message = away + " at " + home + "   ·   " + Qt.formatTime(new Date(event.startTimeMs), "h:mm AP");
+                message = qsTr("%1 at %2   ·   %3").arg(away).arg(home)
+                    .arg(Qt.formatTime(new Date(event.startTimeMs), "h:mm AP"));
+            } else if (event.type === "game-start") {
+                message = qsTr("Game started   ·   %1 at %2").arg(away).arg(home);
             } else {
-                const isFinal = event.type === "game-final";
-                if (isFinal ? !prefs.finalAlerts : !prefs.scoreAlerts)
-                    continue;
-                message = (isFinal ? "Final" : "Score") + "   ·   " + away + " " + (event.awayScore ?? "–")
-                    + " – " + (event.homeScore ?? "–") + " " + home;
+                const title = event.type === "game-final" ? qsTr("Final")
+                    : event.type === "close-game" ? qsTr("Close game") : qsTr("Score");
+                message = qsTr("%1   ·   %2 %3 – %4 %5").arg(title).arg(away)
+                    .arg(event.awayScore ?? "–").arg(event.homeScore ?? "–").arg(home);
             }
-            owner.queueGameNotice(id, message, true);
+            owner.queueGameNotice(id, message, true, event.type, row.day);
         }
+    }
+
+    // Recheck the live projection and preferences when a queued notice leaves.
+    function canDeliver(id, type, day) {
+        const game = source?.liveGames.find(item => item.id === id);
+        const status = game && source.liveStatusByLeague[game.league];
+        return status?.state === "fresh" && !status.errorCode && status.date === day
+            && Notifications.gameEventEnabled(type, game, favorites, watches, owner.daily, source.nowMs)
+            && owner.session.radio.canAnnounce(id);
     }
 }

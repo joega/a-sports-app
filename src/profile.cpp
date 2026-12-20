@@ -29,13 +29,37 @@ bool valid(const QJsonObject &data) {
         } else if (key == "highContrast" || key == "motion" || key == "spoilerMode"
                    || key == "showOdds" || key == "background" || key == "ticker"
                    || key == "alerts" || key == "scoreAlerts" || key == "finalAlerts"
-                   || key == "quietHours" || key == "tickerPaused") {
+                   || key == "startAlerts" || key == "closeAlerts" || key == "desktopAlerts"
+                   || key == "reminders" || key == "quietHours" || key == "tickerPaused") {
             if (!v.isBool())
                 return false;
         } else if (key == "rewindMinutes" || key == "reminderMinutes") {
             const auto minutes = v.toInt(-1);
-            if (minutes != 0 && minutes != 5 && minutes != 15 && minutes != 30)
+            if (minutes != 0 && minutes != 5 && minutes != 15 && minutes != 30
+                && !(key == "reminderMinutes" && minutes == 60))
                 return false;
+        } else if (key == "tickerPosition") {
+            if (v != "top" && v != "bottom")
+                return false;
+        } else if (key == "tickerSpeed") {
+            if (v != "slow" && v != "normal" && v != "fast")
+                return false;
+        } else if (key == "snoozedUntilMs") {
+            if (v.toInteger(-1) < 0 || v.toInteger(-1) > 253402300799999LL)
+                return false;
+        } else if (key == "teamAlerts") {
+            const auto teams = v.toObject();
+            if (!v.isObject() || teams.size() > 512)
+                return false;
+            for (auto team = teams.begin(); team != teams.end(); ++team) {
+                const auto options = team.value().toObject();
+                if (!identifier(team.key()) || team.key().count(':') != 1 || team.key().endsWith(':')
+                    || options.size() != 5)
+                    return false;
+                for (const auto name : {"startAlerts", "scoreAlerts", "finalAlerts", "closeAlerts", "reminders"})
+                    if (!options[name].isBool())
+                        return false;
+            }
         } else if (key == "quietStart" || key == "quietEnd") {
             if (v.toInt(-1) < 0 || v.toInt(-1) >= 1440)
                 return false;

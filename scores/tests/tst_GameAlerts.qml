@@ -3,7 +3,6 @@ import QtTest
 import "../../ui" as UI
 import "qrc:/scores" as Scores
 import "qrc:/scores/model/TransitionDedupe.js" as Dedupe
-import "qrc:/scores/model/FollowingGames.js" as Following
 
 TestCase {
     id: test
@@ -19,7 +18,7 @@ TestCase {
             property var messages: []
             property bool blocked: false
             property var favorites: ["nhl:6"]
-            property var watches: []
+            property var watches: ({})
             property var leagues: []
             property var saved: ({})
             property int writes: 0
@@ -34,27 +33,30 @@ TestCase {
                 }
             }
             property var daily: QtObject {
+                property var prefs: ({})
                 property bool alerts: true
                 property bool scoreAlerts: true
                 property bool finalAlerts: true
                 property int reminderMinutes: 15
+                property bool reminders: true
                 property bool quietHours: false
                 function quietAt(now) { return quietHours; }
             }
             property var session: QtObject {
                 property var catalog: QtObject {
                     readonly property var source: host.feed
-                    readonly property var following: Following.select(host.feed.games, host.favorites,
-                        host.watches, host.leagues).map(game => game.id)
+                    readonly property var favoriteTeams: host.favorites
+                    readonly property var watches: host.watches
+                    readonly property var followedLeagues: host.leagues
                 }
                 property var radio: QtObject {
                     function canAnnounce(id) { return !host.blocked; }
                 }
             }
-            property var feed: Scores.LiveScores { leagues: ["nhl", "mlb"]; nowMs: test.start + (host.saved.alertHistory ? 10000 : 0) }
+            property var feed: Scores.LiveScores { keepLive: true; leagues: ["nhl", "mlb"]; nowMs: test.start + (host.saved.alertHistory ? 10000 : 0) }
             property var service: UI.GameAlerts { owner: host }
-            function queueGameNotice(gameId, text, nativeAlert) {
-                host.messages.push({gameId, text, nativeAlert});
+            function queueGameNotice(gameId, text, nativeAlert, type, day) {
+                host.messages.push({gameId, text, nativeAlert, type, day});
             }
         }
     }
@@ -104,7 +106,7 @@ TestCase {
 
     function test_providerSwitch() {
         const host = make();
-        host.leagues = ["mlb"];
+        host.favorites = ["mlb:2"];
         const baseball = Object.assign(game(1), {league: "mlb", id: "mlb:710", providerGameId: "710",
             awayTeam: {id: "mlb:10", abbreviation: "NYY"}, homeTeam: {id: "mlb:2", abbreviation: "BOS"}});
         host.feed.applyFixture("mlb", [baseball], start);
@@ -136,7 +138,7 @@ TestCase {
         host.daily.finalAlerts = false;
         publish(host, 5, "final");
         compare(host.messages.length, 0);
-        compare(host.saved.alertHistory.fingerprints.length, 5);
+        compare(host.saved.alertHistory.fingerprints.length, 6);
         host.daily.finalAlerts = true;
         publish(host, 5);
         publish(host, 5, "final");
@@ -149,17 +151,42 @@ TestCase {
         publish(host, 1, "live", "unavailable");
         publish(host, 2);
         compare(host.messages.length, 0);
-        host.feed.dateKey = "20260611";
+        host.feed.dateKey = "20260613";
         publish(host, 3);
         publish(host, 4, "final");
+        compare(host.writes, 0);
+        host.feed.applyFixture("nhl", [game(3)], host.feed.nowMs + 1000, "", true);
+        wait(0);
+        compare(host.messages.length, 1);
+        compare(host.messages[0].day, "20260612");
+        compare(host.messages[0].type, "score-change");
         host.feed.dateKey = "";
         wait(0);
-        compare(host.writes, 0);
-        publish(host, 5);
+        compare(host.writes, 1);
+        publish(host, 3);
         compare(host.messages.length, 1);
         host.feed.roll(start + 3600000);
         wait(0);
         publish(host, 6, "final");
+        compare(host.messages.length, 1);
+    }
+
+    function test_overnightWhileBrowsing() {
+        const host = make();
+        const midnight = new Date(2026, 5, 13).getTime();
+        host.feed.applyFixture("nhl", [game(0)], midnight - 1000);
+        wait(0);
+        host.feed.dateKey = "20260614";
+        host.feed.applyFixture("nhl", [game(1)], midnight + 1000, "", true);
+        wait(0);
+        compare(host.messages.length, 1);
+        compare(host.messages[0].day, "20260612");
+        host.blocked = true;
+        host.feed.applyFixture("nhl", [game(2)], midnight + 2000, "", true);
+        wait(0);
+        host.feed.dateKey = "";
+        host.blocked = false;
+        wait(0);
         compare(host.messages.length, 1);
     }
 
@@ -169,15 +196,120 @@ TestCase {
         publish(host, 0);
         publish(host, 1);
         compare(host.writes, 0);
-        host.watches = [{gameId: id1}];
+        host.watches = {[id1]: start + 4000};
         wait(0);
         publish(host, 2);
         compare(host.messages.length, 1);
-        host.watches = [];
+        // The watch expires exactly on this update.
         host.leagues = ["nhl"];
         wait(0);
         publish(host, 3);
+        compare(host.messages.length, 1);
+        compare(host.writes, 1);
+    }
+
+    function test_startAndClose() {
+        const host = make();
+        host.daily.scoreAlerts = false;
+        host.daily.prefs = {startAlerts: true, closeAlerts: true};
+        publish(host, null, "scheduled");
+        publish(host, 0);
+        compare(host.messages.length, 1);
+        compare(host.messages[0].type, "game-start");
+        publish(host, 1, "intermission");
         compare(host.messages.length, 2);
+        compare(host.messages[1].type, "close-game");
+        verify(host.messages[1].text.includes("TOR 1"));
+        publish(host, 2);
+        publish(host, 4);
+        publish(host, 3);
+        compare(host.messages.length, 2);
+
+        const restart = make(host.saved);
+        restart.daily.prefs = host.daily.prefs;
+        restart.daily.scoreAlerts = false;
+        publish(restart, null, "scheduled");
+        publish(restart, 0);
+        publish(restart, 1);
+        compare(restart.messages.length, 0);
+        compare(restart.writes, 0);
+    }
+
+    function test_overlappingFavoritesAndWatch() {
+        const host = make();
+        host.favorites = ["nhl:10", "nhl:6"];
+        host.daily.prefs = {teamAlerts: {
+            "nhl:10": {startAlerts: true, scoreAlerts: false, finalAlerts: false},
+            "nhl:6": {startAlerts: true, scoreAlerts: false, closeAlerts: true}
+        }};
+        publish(host, null, "scheduled");
+        publish(host, 0);
+        publish(host, 1);
+        compare(host.messages.length, 2);
+        compare(host.messages[0].type, "game-start");
+        compare(host.messages[1].type, "close-game");
+        host.watches = {[id1]: start + 60000};
+        publish(host, 2);
+        compare(host.messages.length, 3);
+        compare(host.messages[2].type, "score-change");
+        host.watches = {};
+        publish(host, 3, "final");
+        compare(host.messages.length, 4);
+        compare(host.messages[3].type, "game-final");
+        host.favorites = ["nhl:10"];
+        verify(!host.service.canDeliver(id1, "game-final", "20260612"));
+    }
+
+    function test_snoozeAndDelayedDelivery() {
+        const host = make();
+        host.daily.prefs = {snoozedUntilMs: start + 3600000};
+        publish(host, 0);
+        publish(host, 1);
+        compare(host.messages.length, 0);
+        host.daily.prefs = {snoozedUntilMs: 0};
+        publish(host, 2);
+        publish(host, 1);
+        compare(host.messages.length, 1);
+        const eligible = () => host.service.canDeliver(id1, "score-change", "20260612");
+        verify(eligible());
+        verify(!host.service.canDeliver(id1, "score-change", "20260613"));
+        host.blocked = true;
+        verify(!eligible());
+        host.blocked = false;
+        host.daily.quietHours = true;
+        verify(!eligible());
+        host.daily.quietHours = false;
+        host.daily.prefs = {snoozedUntilMs: host.feed.nowMs + 1000};
+        verify(!eligible());
+        host.feed.roll(host.feed.nowMs + 1000);
+        verify(eligible());
+        host.favorites = [];
+        verify(!eligible());
+    }
+
+    function test_hourReminder() {
+        const host = make();
+        host.daily.reminderMinutes = 60;
+        const row = game(null, "scheduled");
+        row.startTime = new Date(start + 61 * 60000).toISOString();
+        host.feed.applyFixture("nhl", [row], start);
+        wait(0);
+        host.feed.roll(start + 59999);
+        wait(0);
+        compare(host.messages.length, 0);
+        host.feed.roll(start + 60000);
+        wait(0);
+        compare(host.messages.length, 1);
+        compare(host.messages[0].type, "pregame-reminder");
+        host.daily.prefs = {teamAlerts: {"nhl:6": {reminders: false}}};
+        verify(!host.service.canDeliver(id1, "pregame-reminder", "20260612"));
+        host.daily.prefs = {teamAlerts: {"nhl:6": {reminders: true}}};
+        host.daily.reminders = false;
+        verify(host.service.canDeliver(id1, "pregame-reminder", "20260612"));
+        host.daily.prefs = {};
+        verify(!host.service.canDeliver(id1, "pregame-reminder", "20260612"));
+        host.daily.reminderMinutes = 0;
+        verify(!host.service.canDeliver(id1, "pregame-reminder", "20260612"));
     }
 
     function test_reminders() {
@@ -217,7 +349,7 @@ TestCase {
         host.writable = true;
         publish(host, 2);
         compare(host.messages.length, 1);
-        compare(host.saved.alertHistory.fingerprints.length, 2);
+        compare(host.saved.alertHistory.fingerprints.length, 3);
         const events = Array.from({length: 160}, (_, i) => ({gameId: "nba:" + i, type: "game-final"}));
         compare(Dedupe.acceptEvents({}, events, start).state.fingerprints.length, 128);
     }

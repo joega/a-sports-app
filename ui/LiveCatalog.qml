@@ -72,8 +72,10 @@ QtObject {
         selectDate(key);
     }
     function save(patch) {
-        if (profile && !profile.save(patch))
-            message(profile.error);
+        if (!profile || profile.save(patch))
+            return true;
+        message(profile.error);
+        return false;
     }
     function toggle(items, id) {
         return items.includes(id) ? items.filter(item => item !== id) : items.concat([id]);
@@ -91,10 +93,13 @@ QtObject {
         });
     }
     function favorite(id) {
-        favoriteTeams = toggle(favoriteTeams, id);
-        save({
-            favoriteTeams
-        });
+        const patch = {favoriteTeams: toggle(favoriteTeams, id)};
+        if (!patch.favoriteTeams.includes(id) && profile?.settings.teamAlerts?.[id]) {
+            patch.teamAlerts = Object.assign({}, profile.settings.teamAlerts);
+            delete patch.teamAlerts[id];
+        }
+        if (save(patch))
+            favoriteTeams = patch.favoriteTeams;
     }
     function reorder(id, step) {
         const from = favoriteTeams.indexOf(id);
