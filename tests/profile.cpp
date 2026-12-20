@@ -4,6 +4,21 @@
 class ProfileTests : public QObject {
     Q_OBJECT
   private slots:
+    void dailyPreferences() {
+        QTemporaryDir dir;
+        Profile p(dir.path());
+        const QStringList all{"nhl", "mlb", "nba", "nfl", "college-football",
+                              "mens-college-basketball", "eng.1", "usa.1"};
+        QVERIFY(p.save({{"enabledLeagues", all}, {"followedLeagues", all}, {"rewindMinutes", 0},
+                        {"showOdds", false}, {"background", false}, {"ticker", true},
+                        {"alerts", true}, {"reminderMinutes", 15}, {"quietStart", 1320}, {"quietEnd", 420}}));
+        QVERIFY(!p.save({{"rewindMinutes", 1}}));
+        QVERIFY(!p.save({{"quietEnd", 1440}}));
+        QVERIFY(!p.save({{"quietStart", 15.5}}));
+        QVERIFY(!p.save({{"showOdds", 1}}));
+        QVERIFY(!p.save({{"reminderMinutes", -1}}));
+        QCOMPARE(p.settings()["enabledLeagues"].toStringList(), all);
+    }
     void listeningPreferences() {
         QTemporaryDir dir;
         const QVariantMap prefs{

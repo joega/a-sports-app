@@ -26,8 +26,18 @@ bool valid(const QJsonObject &data) {
         if (key == "volume") {
             if (!v.isDouble() || v.toDouble() < 0 || v.toDouble() > 1)
                 return false;
-        } else if (key == "highContrast" || key == "motion" || key == "spoilerMode") {
+        } else if (key == "highContrast" || key == "motion" || key == "spoilerMode"
+                   || key == "showOdds" || key == "background" || key == "ticker"
+                   || key == "alerts" || key == "scoreAlerts" || key == "finalAlerts"
+                   || key == "quietHours" || key == "tickerPaused") {
             if (!v.isBool())
+                return false;
+        } else if (key == "rewindMinutes" || key == "reminderMinutes") {
+            const auto minutes = v.toInt(-1);
+            if (minutes != 0 && minutes != 5 && minutes != 15 && minutes != 30)
+                return false;
+        } else if (key == "quietStart" || key == "quietEnd") {
+            if (v.toInt(-1) < 0 || v.toInt(-1) >= 1440)
                 return false;
         } else if (key == "gameId" || key == "stationId") {
             if (!identifier(v.toString()))
@@ -42,7 +52,8 @@ bool valid(const QJsonObject &data) {
                 if (!identifier(id) || ids.contains(id))
                     return false;
                 if ((key == "enabledLeagues" || key == "followedLeagues") &&
-                    id != "nhl" && id != "mlb")
+                    !QStringList{"nhl", "mlb", "nfl", "nba", "college-football",
+                                 "mens-college-basketball", "eng.1", "usa.1"}.contains(id))
                     return false;
                 ids.insert(id);
             }

@@ -285,7 +285,8 @@ ApplicationWindow {
         Loader {
             anchors.fill: parent
             active: app.overlay !== ""
-            source: app.overlay === "Following" ? "Preferences.qml" : "Overlay.qml"
+            source: ({"Following": "Preferences.qml", "Details": "GameDetails.qml",
+                      "Schedule": "TeamSchedule.qml", "Calendar": "SportsCalendar.qml"})[app.overlay] || "Overlay.qml"
         }
         Rectangle {
             visible: app.notice !== "" || app.session.radio.protectionUnsaved

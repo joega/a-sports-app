@@ -50,6 +50,11 @@ QtObject {
         }
         return result;
     }
+    // League records and rankings can reveal how a hidden game ended,
+    // including a game outside the currently selected day.
+    function standingsHidden(leagueId) {
+        return spoilerMode || protectedGames.some(key => key.startsWith(leagueId.toLowerCase() + ":"));
+    }
     function protectedGame(id) {
         return !!rows[id]?.masked;
     }
