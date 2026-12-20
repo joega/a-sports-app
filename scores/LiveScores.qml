@@ -8,7 +8,7 @@ import "model/ResponsePolicy.js" as Response
 import "model/TransportOutcome.js" as Outcome
 import "providers/LeagueCatalog.js" as Catalog
 import "providers/NhlTeamCatalog.js" as Hockey
-import "providers/EspnTeamCatalog.js" as Baseball
+import "providers/EspnTeamCatalog.js" as Teams
 import "providers/NhlProvider.js" as Nhl
 import "providers/EspnProvider.js" as Espn
 import "providers/MlbStatsProvider.js" as Stats
@@ -20,10 +20,11 @@ QtObject {
     property string dateKey: "" // Local YYYYMMDD. An empty key follows midnight.
     property var leagues: ["nhl", "mlb"]
     property var transport: ScoreTransport
-    readonly property var teamCatalog: Hockey.listTeams().concat(Baseball.listTeams())
+    readonly property var teamCatalog: Hockey.listTeams().concat(Teams.listTeamsForLeagues(
+        Catalog.listLeagues().filter(item => item.provider === "espn").map(item => item.id)))
     readonly property string activeDate: dateKey || Dates.providerDateKey(today)
     readonly property var selected: Array.from(new Set(Array.from(leagues)))
-        .filter(id => id === "nhl" || id === "mlb")
+        .filter(id => Catalog.getLeague(id)?.id === id)
     readonly property var games: selected.reduce((rows, id) =>
         rows.concat(cache[key(id)]?.games ?? []), [])
     // Compare a small value snapshot before notifying views. A clock tick alone
@@ -107,11 +108,13 @@ QtObject {
     }
 
     function routeFor(id) {
+        if (!id || Catalog.getLeague(id)?.id !== id)
+            return null
         const date = day(id)
         const dateKey = iso(date)
         if (!/^\d{8}$/.test(date) || !Dates.isDateKey(dateKey))
             return null
-        const provider = id === "nhl" ? "nhl" : Fallback.evaluate({
+        const provider = id !== "mlb" ? Catalog.getLeague(id)?.provider : Fallback.evaluate({
             leagueId: id, candidates: Catalog.providerChain(id), health: mlbHealth, nowMs
         }).providerId
         if (!provider)
@@ -151,9 +154,13 @@ QtObject {
         if (!enabled || !Number.isFinite(time))
             return
         roll(time)
-        for (const id of selected) {
+        // Oldest deadlines first so a busy host cannot starve the last league.
+        const order = selected.slice().sort((a, b) =>
+            (cache[key(a)]?.dueAt ?? 0) - (cache[key(b)]?.dueAt ?? 0) || selected.indexOf(a) - selected.indexOf(b))
+        for (const id of order) {
             const route = routeFor(id)
-            if (!route || pending[id] || nowMs < (hostReady[route.host] ?? 0)
+            if (!route || pending[id] || Object.values(pending).some(p => p.host === route.host)
+                || nowMs < (hostReady[route.host] ?? 0)
                 || Outcome.remaining(cooldowns, route.url, nowMs) > 0
                 || (!manual && nowMs < (cache[key(id)]?.dueAt ?? 0)))
                 continue
@@ -181,7 +188,7 @@ QtObject {
         nowMs = time
         if (request.discard || !enabled || !selected.includes(id) || request.date !== day(id))
             return
-        const parsed = outcome.code ? null : parse(request.provider, response.body)
+        const parsed = outcome.code ? null : parse(request.provider, response.body, id)
         if (id === "mlb")
             mlbHealth = !parsed || parsed.errors.length
                 ? Fallback.recordFailure(mlbHealth, request.provider, time)
@@ -189,7 +196,7 @@ QtObject {
         publish(id, parsed, outcome.code, request.provider)
     }
 
-    function parse(provider, body) {
+    function parse(provider, body, league = "mlb") {
         if (!Response.bodyWithinLimit(body))
             return null
         try {
@@ -197,7 +204,7 @@ QtObject {
             if (provider === "mlb-stats")
                 return Stats.parseScoreResponse(payload)
             return provider === "nhl" ? Nhl.parseScoreResponse(payload)
-                                      : Espn.parseScoreboardResponse(payload, "mlb")
+                                      : Espn.parseScoreboardResponse(payload, league)
         } catch (error) {
             return null
         }

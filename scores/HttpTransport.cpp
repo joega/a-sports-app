@@ -10,6 +10,7 @@
 #include <QNetworkProxy>
 #include <QNetworkReply>
 #include <QTimer>
+#include <QRegularExpression>
 #include <QQmlEngine>
 #include <algorithm>
 
@@ -161,17 +162,82 @@ bool HttpTransport::allowedScoreboard(const QVariantMap &route)
     const auto league = route.value("league").toString();
     const auto host = route.value("host").toString();
     const auto url = route.value("url").toString();
-    if (!route.value("kind").toString().isEmpty() || !route.value("teamId").toString().isEmpty())
+    const auto kind = route.value("kind").toString();
+    const auto team = route.value("teamId").toString();
+    const auto id = team.section(':', 1, 1);
+    const bool schedule = !team.isEmpty();
+    if (kind == "standings") {
+        if (schedule)
+            return false;
+        if (league == "nhl")
+            return host == "api-web.nhle.com" && url == "https://api-web.nhle.com/v1/standings/" + key;
+        // ESPN tables share the scoreboard origin and its provider gate, but
+        // use a different API path. Neither college league has a table.
+        static const QHash<QString, QString> tables{
+            {"nfl", "football/nfl"}, {"nba", "basketball/nba"}, {"mlb", "baseball/mlb"},
+            {"eng.1", "soccer/eng.1"}, {"usa.1", "soccer/usa.1"}
+        };
+        return host == "site.api.espn.com" && tables.contains(league)
+            && url == "https://site.api.espn.com/apis/v2/sports/" + tables.value(league) + "/standings";
+    }
+    if (!schedule && !kind.isEmpty())
         return false;
+    if (schedule) {
+        static const QRegularExpression digits(R"(\A[0-9]{1,32}\z)");
+        const auto start = QDate::fromString(route.value("startDate").toString(), Qt::ISODate);
+        const auto end = QDate::fromString(route.value("endDate").toString(), Qt::ISODate);
+        if (team != league + ":" + id || !digits.match(id).hasMatch() || start != date
+            || !end.isValid() || start.daysTo(end) < 0 || start.daysTo(end) >= 35)
+            return false;
+        if (host == "api-web.nhle.com") {
+            static const QRegularExpression club(R"(\Ahttps://api-web\.nhle\.com/v1/club-schedule/[A-Z]{3}/month/([0-9]{4}-[0-9]{2})\z)");
+            const auto month = club.match(url).captured(1);
+            return league == "nhl" && kind == "nhl-month"
+                && QDate::fromString(month + "-01", Qt::ISODate).isValid()
+                && month >= start.addDays(-1).toString("yyyy-MM") && month <= end.addDays(1).toString("yyyy-MM");
+        }
+        if (host == "statsapi.mlb.com") {
+            static const QRegularExpression range(R"(\Ahttps://statsapi\.mlb\.com/api/v1/schedule\?sportId=1&teamId=[0-9]+&startDate=)");
+            const auto match = range.match(url);
+            return league == "mlb" && kind == "mlb-range" && match.hasMatch()
+                && url.mid(match.capturedEnd()) == start.addDays(-1).toString(Qt::ISODate)
+                    + "&endDate=" + end.addDays(1).toString(Qt::ISODate) + "&hydrate=team,linescore";
+        }
+    }
     if (host == "api-web.nhle.com")
         return league == "nhl" && url == "https://api-web.nhle.com/v1/score/" + key;
     if (host == "statsapi.mlb.com")
         return league == "mlb" && url == "https://statsapi.mlb.com/api/v1/schedule?sportId=1&date="
             + key + "&hydrate=team,linescore";
 
-    return host == "site.api.espn.com" && league == "mlb"
-        && url == "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard?dates="
-            + date.toString("yyyyMMdd");
+    static const QHash<QString, QString> sports{
+        {"nfl", "football"}, {"college-football", "football"},
+        {"nba", "basketball"}, {"mens-college-basketball", "basketball"},
+        {"mlb", "baseball"}, {"eng.1", "soccer"}, {"usa.1", "soccer"}
+    };
+    const auto sport = sports.value(league);
+    if (schedule) {
+        if (host != "site.api.espn.com" || sport.isEmpty() || league == "mlb")
+            return false;
+        const auto base = "https://site.api.espn.com/apis/site/v2/sports/" + sport + "/" + league + "/teams/" + id;
+        if (kind == "espn-hint")
+            return sport == "soccer" && url == base;
+        const auto prefix = base + "/schedule?season=";
+        if (!url.startsWith(prefix))
+            return false;
+        const auto year = url.mid(prefix.size(), 4).toInt();
+        if (year < 2000 || year > 2100)
+            return false;
+        const auto season = prefix + QString::number(year);
+        if (sport == "soccer")
+            return (kind == "espn-fixture" && url == season + "&fixture=true")
+                || (kind == "espn-results" && url == season);
+        return kind == "espn-season" && (url == season + "&seasontype=1"
+            || url == season + "&seasontype=2" || url == season + "&seasontype=3");
+    }
+    return host == "site.api.espn.com" && !sport.isEmpty()
+        && url == "https://site.api.espn.com/apis/site/v2/sports/" + sport + "/" + league
+            + "/scoreboard?dates=" + date.toString("yyyyMMdd");
 }
 
 void registerScoreTransport()

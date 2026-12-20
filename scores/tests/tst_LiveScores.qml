@@ -1,5 +1,7 @@
 import QtQuick
 import QtTest
+import "qrc:/scores/model/GameDetailModel.js" as Detail
+import "qrc:/scores/providers/LeagueCatalog.js" as Catalog
 import "qrc:/scores" as Scores
 import "qrc:/scores/providers/MlbStatsProvider.js" as Stats
 import "qrc:/scores/model/DateModel.js" as Dates
@@ -39,8 +41,8 @@ TestCase {
 
     function test_providerFixtures() {
         const scores = createTemporaryObject(service, this)
-        compare(scores.teamCatalog.length, 62)
-        compare(new Set(scores.teamCatalog.map(t => t.id)).size, 62)
+        compare(scores.teamCatalog.length, 269)
+        compare(new Set(scores.teamCatalog.map(t => t.id)).size, 269)
         compare(Stats.TEAM_IDS_BY_STATS_ID, JSON.parse(localServer.fixture("stats/translation")).pairs)
         for (const state of ["scheduled", "live", "intermission", "final", "postponed", "canceled", "unknown"]) {
             const parsed = scores.parse("nhl", localServer.fixture("nhl/" + state))
@@ -63,6 +65,69 @@ TestCase {
         verify(scores.parse("nhl", localServer.fixture("nhl/malformed")).errors.length > 0)
         compare(scores.parse("nhl", "x".repeat(700000)), null)
         compare(scores.parse("espn", JSON.stringify({events: Array(257).fill({})})).errors[0].code, "too-many-events")
+    }
+
+    function test_leagues() {
+        const scores = createTemporaryObject(service, this)
+        const aliases = {"college-football": "ncaaf", "mens-college-basketball": "ncaab",
+            "eng.1": "epl", "usa.1": "mls", nba: "nba", nfl: "nfl"}
+        compare(Catalog.defaultLeagueIds(), ["nhl", "mlb"])
+        for (const id of Object.keys(aliases)) {
+            verify(scores.teamCatalog.some(team => team.league === id))
+            verify(localServer.allowed(scores.routeFor(id)))
+            const prefix = "espn/" + aliases[id] + "-"
+            for (const state of ["scheduled", "live", "final", "mixed"]) {
+                const parsed = scores.parse("espn", localServer.fixture(prefix + state), id)
+                compare(parsed.games[0].league, id)
+                if (state === "mixed")
+                    verify(parsed.errors.length > 0)
+                else
+                    compare(parsed.games[0].status, state)
+            }
+        }
+        for (const id of ["constructor", "__proto__", "bad"])
+            compare(scores.routeFor(id), null)
+    }
+
+    function test_sharedEspnHost() {
+        const scores = make(["mlb", "nba", "nfl", "nba"])
+        scores.dateKey = "20260929"
+        compare(scores.calls.length, 1)
+        scores.reply(0, localServer.fixture("mlb/mlb-live"))
+        scores.mlbHealth = {espn: {consecutiveFailures: 3, lastFailureAtMs: start}}
+        scores.poll(start + 2999)
+        compare(scores.calls.length, 1)
+        scores.poll(start + 3000)
+        compare(scores.calls[1].route.league, "nba")
+        scores.poll(start + 4000)
+        compare(scores.calls.length, 2)
+        scores.reply(1, JSON.stringify({sportrayTransport: 1, code: "server", status: 503,
+            retryAfterMs: 65000}), 4)
+        compare(scores.statusByLeague.nfl.state, "paused")
+        scores.poll(start + 68999)
+        compare(scores.calls.length, 3)
+        compare(scores.calls[2].route.league, "mlb")
+        scores.poll(start + 69000)
+        compare(scores.calls[3].route.league, "nfl")
+        scores.reply(3, localServer.fixture("espn/nfl-live"))
+        compare(scores.games[1].league, "nfl")
+    }
+
+    function test_gameDetails() {
+        const scores = createTemporaryObject(service, this)
+        function sample(key, league) {
+            return Detail.normalizeDetail(scores.parse("espn",
+                localServer.fixture("espn/game-detail-" + key), league).games[0])
+        }
+        compare(sample("lines", "nfl").lines.home[1], {period: 2, value: 3})
+        compare(sample("stats", "mlb").stats.away[0].value, 5)
+        compare(sample("odds", "nfl").odds.overUnder, 48.5)
+        verify(sample("situation", "mlb").situation !== null)
+        const final = scores.parse("espn", localServer.fixture("espn/nba-points-leaders"), "nba").games[0]
+        verify(final.pointsLeaders.length > 0)
+        verify(final.assistsLeaders.length > 0)
+        const hockey = scores.parse("nhl", localServer.fixture("nhl/goal-summary")).games[0]
+        verify(hockey.goalSummary.goals.length > 0)
     }
 
     function test_broadcastListings() {

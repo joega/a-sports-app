@@ -1,10 +1,25 @@
 .import "../model/GameModel.js" as GameModel
 .import "../model/ResponsePolicy.js" as ResponsePolicy
+.import "../model/StandingsModel.js" as StandingsModel
 
 var NHL_BASE_URL = "https://api-web.nhle.com";
 var NHL_SCORE_PATH = "/v1/score";
+var NHL_STANDINGS_PATH = "/v1/standings";
 var NHL_SITE_URL = "https://www.nhl.com";
 var MAX_EVENTS = ResponsePolicy.MAX_EVENTS;
+var MAX_GOAL_ROWS = 32;
+
+// The standings endpoint identifies teams by triCode, while favorites use the
+// numeric IDs from the bounded current-roster catalog. Keep this map explicit
+// so a provider-added or historical team cannot silently become a favorite.
+var TEAM_IDS_BY_ABBREVIATION = {
+  ANA: "24", BOS: "6", BUF: "7", CAR: "12", CBJ: "29", CGY: "20",
+  CHI: "16", COL: "21", DAL: "25", DET: "17", EDM: "22", FLA: "13",
+  LAK: "26", MIN: "30", MTL: "8", NJD: "1", NSH: "18", NYI: "2",
+  NYR: "3", OTT: "9", PHI: "4", PIT: "5", SEA: "55", SJS: "28",
+  STL: "19", TBL: "14", TOR: "10", UTA: "68", VAN: "23", VGK: "54",
+  WPG: "52", WSH: "15"
+};
 
 // Reviewed against NHL's current roster and ESPN's hockey/nhl catalog.
 // These keys are NHL IDs, never ESPN IDs. Unknown/historical teams stay text-only.
@@ -25,6 +40,7 @@ function rasterLogoUrl(teamId) {
     ? safeLogoUrl("https://a.espncdn.com/i/teamlogos/nhl/500/" + suffix + ".png") : null;
 }
 
+var CONFERENCE_ORDER = ["E", "W"];
 
 // The NHL scoreboard contract supplies logos but no colors. Keep this small,
 // reviewed current-team palette provider-owned and let TeamModel reject any
@@ -102,6 +118,10 @@ function absoluteNhlLink(value) {
 function defaultText(value) {
   if (!isRecord(value)) return null;
   return cleanString(value.default);
+}
+
+function standingsText(value) {
+  return cleanString(value) || defaultText(value);
 }
 
 function normalizeTimestamp(value) {
@@ -237,7 +257,7 @@ function boundaryGame(event) {
 function parseGame(event) {
   var candidate = boundaryGame(event);
   if (!candidate) return null;
-  var game = GameModel.normalizeGame(candidate);
+  var game = GameModel ? GameModel.normalizeGame(candidate) : candidate;
   if (game.status === "scheduled" && event.gameType === 2) {
     var away = event.awayTeam.record;
     var home = event.homeTeam.record;
@@ -246,6 +266,59 @@ function parseGame(event) {
       game.seasonRecords = {away: away, home: home};
   }
   return game;
+}
+
+function scorerName(value) {
+  if (!isRecord(value) || typeof value.default !== "string" || value.default.length > 80
+      || /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/.test(value.default)) return null;
+  return cleanString(value.default);
+}
+
+function goalSummary(event, game) {
+  if (game.status !== "live" && game.status !== "intermission" && game.status !== "final") return null;
+  if (!Array.isArray(event.goals) || !event.goals.length || event.goals.length > MAX_GOAL_ROWS) return null;
+
+  var away = game.awayTeam.abbreviation, home = game.homeTeam.abbreviation;
+  if (!away || !home || away === home) return null;
+  var awayScore = 0, homeScore = 0, lastPeriod = 0, lastTime = "", shootoutWinner = null;
+  var goals = [];
+  // The feed has no goal event ID. Validate each running score and use the
+  // latest complete snapshot so corrections replace earlier rows.
+  for (var i = 0; i < event.goals.length; i++) {
+    var row = event.goals[i];
+    if (!isRecord(row) || !isRecord(row.periodDescriptor)) return null;
+    var descriptor = row.periodDescriptor;
+    var period = descriptor.number, kind = descriptor.periodType, time = row.timeInPeriod;
+    if (!Number.isInteger(period) || period < 1 || period > 20 || row.period !== period
+        || period < lastPeriod || typeof time !== "string" || !/^(?:(?:0\d|1\d):[0-5]\d|20:00)$/.test(time)
+        || (period === lastPeriod && time < lastTime)
+        || (row.teamAbbrev !== away && row.teamAbbrev !== home)) return null;
+
+    var side = row.teamAbbrev === away ? "away" : "home";
+    if (kind === "SO") {
+      // The feed records a single deciding score, with no meaningful clock.
+      if (i !== event.goals.length - 1 || game.status !== "final" || period !== 5 || time !== "00:00"
+          || !isRecord(event.gameOutcome) || event.gameOutcome.lastPeriodType !== "SO"
+          || awayScore !== homeScore) return null;
+      shootoutWinner = side;
+    } else {
+      if (!(kind === "REG" && period <= 3) && !(kind === "OT" && period > 3)) return null;
+      var first = scorerName(row.firstName), last = scorerName(row.lastName);
+      var scorer = first && last ? first + " " + last : scorerName(row.name);
+      if (!scorer) return null;
+      goals.push({side: side, scorer: scorer, periodLabel: period <= 4 ? periodLabel(descriptor)
+        : (period - 3) + "OT", time: time});
+    }
+
+    if (side === "away") awayScore++;
+    else homeScore++;
+    if (row.awayScore !== awayScore || row.homeScore !== homeScore) return null;
+    lastPeriod = period;
+    lastTime = time;
+  }
+  if (awayScore !== game.awayScore || homeScore !== game.homeScore
+      || (game.status === "final" && event.gameOutcome?.lastPeriodType === "SO" && !shootoutWinner)) return null;
+  return {goals: goals, shootoutWinner: shootoutWinner};
 }
 
 function parseScoreResponse(payload) {
@@ -265,6 +338,8 @@ function parseScoreResponse(payload) {
       result.errors.push({index: index, code: "invalid-game"});
       return;
     }
+    var summary = goalSummary(event, game);
+    if (summary) game.goalSummary = summary;
     result.games.push(game);
   });
   return result;
@@ -276,7 +351,198 @@ function buildScoreUrl(date) {
   return NHL_BASE_URL + NHL_SCORE_PATH + "/" + date;
 }
 
+function buildNextGamesUrl(date) {
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  return NHL_BASE_URL + "/v1/schedule/" + date;
+}
+
 function buildGameUrl(providerGameId) {
   var gameId = providerId(providerGameId);
   return gameId ? NHL_SITE_URL + "/gamecenter/" + gameId : null;
+}
+
+function parseScheduleResponse(payload) {
+  var result = {games: [], errors: [], nextDateKey: ""};
+  if (!isRecord(payload) || !Array.isArray(payload.gameWeek)) {
+    result.errors.push({index: null, code: "invalid-schedule-response"});
+    return result;
+  }
+
+  var eventCount = 0;
+  for (var dayIndex = 0; dayIndex < payload.gameWeek.length; dayIndex++) {
+    var day = payload.gameWeek[dayIndex];
+    if (!isRecord(day) || !Array.isArray(day.games)) continue;
+    eventCount += day.games.length;
+    if (eventCount > MAX_EVENTS) {
+      result.errors.push({index: null, code: "too-many-events"});
+      return result;
+    }
+  }
+
+  payload.gameWeek.forEach(function(day, dayIndex) {
+    if (!isRecord(day) || !Array.isArray(day.games)) return;
+    day.games.forEach(function(event, gameIndex) {
+      var game = parseGame(event);
+      if (!game || game.status === "malformed" || game.isValid !== true) {
+        result.errors.push({index: dayIndex + ":" + gameIndex, code: "invalid-game"});
+        return;
+      }
+      result.games.push(game);
+    });
+  });
+
+  result.nextDateKey = typeof payload.nextStartDate === "string"
+    ? payload.nextStartDate : "";
+  return result;
+}
+
+// Calendar owner projection. Keep the existing lookahead result stable while
+// exposing only bounded, normalized day buckets for the low-frequency owner.
+function parseCalendarScheduleResponse(payload) {
+  var result = {days: [], errors: [], nextDateKey: ""};
+  if (!isRecord(payload) || !Array.isArray(payload.gameWeek)) {
+    result.errors.push({index: null, code: "invalid-schedule-response"});
+    return result;
+  }
+
+  var parsed = parseScheduleResponse(payload);
+  result.errors = parsed.errors.slice();
+  result.nextDateKey = parsed.nextDateKey;
+  payload.gameWeek.forEach(function(day, dayIndex) {
+    if (!isRecord(day) || typeof day.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day.date)
+        || !Array.isArray(day.games)) return;
+    var games = [];
+    day.games.forEach(function(event, gameIndex) {
+      var game = parseGame(event);
+      if (!game || game.status === "malformed" || game.isValid !== true) {
+        // parseScheduleResponse owns the user-visible error count; preserve
+        // its bounded error semantics without duplicating raw provider data.
+        return;
+      }
+      games.push(game);
+    });
+    result.days.push({dateKey: day.date, games: games});
+  });
+  return result;
+}
+
+function standingsTeam(entry) {
+  if (!isRecord(entry)) return null;
+
+  var abbreviation = standingsText(entry.teamAbbrev);
+  if (!abbreviation) return null;
+  abbreviation = abbreviation.toUpperCase();
+  var providerTeamId = TEAM_IDS_BY_ABBREVIATION[abbreviation];
+  if (!providerTeamId) return null;
+
+  return normalizeTeam({
+    id: providerTeamId,
+    name: entry.teamName,
+    commonName: entry.teamCommonName,
+    abbrev: abbreviation,
+    logo: entry.teamLogo
+  });
+}
+
+function conferenceId(entry) {
+  var id = standingsText(entry.conferenceAbbrev);
+  if (id) return id.toUpperCase();
+  var name = standingsText(entry.conferenceName);
+  return name ? name.toLowerCase().replace(/\s+/g, "-") : "league";
+}
+
+function conferenceLabel(entry) {
+  var name = standingsText(entry.conferenceName);
+  if (!name) return "League";
+  return /conference$/i.test(name) ? name : name + " Conference";
+}
+
+function standingsRank(entry) {
+  var conferenceSequence = positiveIntegerOrNull(entry.conferenceSequence);
+  return conferenceSequence !== null
+    ? conferenceSequence : positiveIntegerOrNull(entry.leagueSequence);
+}
+
+function standingsRecordLabel(entry) {
+  var wins = integerOrNull(entry.wins);
+  var losses = integerOrNull(entry.losses);
+  var overtimeLosses = integerOrNull(entry.otLosses);
+  if (wins === null || losses === null || overtimeLosses === null) return null;
+  return wins + "-" + losses + "-" + overtimeLosses;
+}
+
+function normalizeStandingsEntry(entry) {
+  if (!isRecord(entry)) return null;
+  var team = standingsTeam(entry);
+  if (!team) return null;
+
+  return {
+    team: team,
+    rank: standingsRank(entry),
+    played: integerOrNull(entry.gamesPlayed),
+    wins: integerOrNull(entry.wins),
+    losses: integerOrNull(entry.losses),
+    // NHL's third record value is overtime losses, not ties. The generic
+    // standings projection uses this slot for the sport's third record value.
+    ties: integerOrNull(entry.otLosses),
+    points: integerOrNull(entry.points),
+    differential: numberOrNull(entry.goalDifferential),
+    recordLabel: standingsRecordLabel(entry),
+    conferenceId: conferenceId(entry),
+    conferenceLabel: conferenceLabel(entry)
+  };
+}
+
+function orderedConferenceGroups(groupMap) {
+  var groups = [];
+  CONFERENCE_ORDER.forEach(function(id) {
+    if (groupMap[id]) groups.push(groupMap[id]);
+  });
+  Object.keys(groupMap).forEach(function(id) {
+    if (CONFERENCE_ORDER.indexOf(id) === -1) groups.push(groupMap[id]);
+  });
+  return groups;
+}
+
+function parseStandingsResponse(payload) {
+  var result = {leagueId: "nhl", groups: [], rows: [], errors: []};
+  if (!isRecord(payload) || !Array.isArray(payload.standings)) {
+    result.errors.push({index: null, code: "invalid-standings-response"});
+    return result;
+  }
+  if (payload.standings.length > MAX_EVENTS) {
+    result.errors.push({index: null, code: "too-many-standings"});
+    return result;
+  }
+
+  var groupMap = {};
+  payload.standings.forEach(function(entry, index) {
+    var normalized = normalizeStandingsEntry(entry);
+    if (!normalized) {
+      result.errors.push({index: index, code: "invalid-standing-entry"});
+      return;
+    }
+    var id = normalized.conferenceId;
+    if (!groupMap[id]) {
+      groupMap[id] = {
+        id: id,
+        label: normalized.conferenceLabel,
+        entries: []
+      };
+    }
+    groupMap[id].entries.push(normalized);
+  });
+
+  var groups = orderedConferenceGroups(groupMap);
+  result.groups = groups;
+  return StandingsModel
+    ? StandingsModel.normalizeGroups(groups, "nhl", result.errors)
+    : result;
+}
+
+function buildStandingsUrl(date) {
+  if (date === undefined || date === null || date === "")
+    return NHL_BASE_URL + NHL_STANDINGS_PATH + "/now";
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  return NHL_BASE_URL + NHL_STANDINGS_PATH + "/" + date;
 }
