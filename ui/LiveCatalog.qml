@@ -300,6 +300,9 @@ QtObject {
                 (g[key + "Leaders"] || []).map(player => ({side: player.side, name: player.name, key, value: player[key]}))), []),
             state: status?.errorCode === "partial-data" ? "Partial" : stale ? "Stale" : detail,
             venue: g.venue || "",
+            venueCity: g.venueCity || "",
+            venueState: g.venueState || "",
+            venueCountry: g.venueCountry || "",
             venueProvider: g.venueProvider,
             venueId: g.venueId,
             neutralSite: g.neutralSite,
@@ -378,6 +381,9 @@ QtObject {
             detail: "",
             time: "",
             venue: "",
+            venueCity: "",
+            venueState: "",
+            venueCountry: "",
             tv: ""
         })
 }

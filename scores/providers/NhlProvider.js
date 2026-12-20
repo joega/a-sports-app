@@ -247,6 +247,7 @@ function boundaryGame(event) {
     awayScore: integerOrNull(event.awayTeam.score),
     homeScore: integerOrNull(event.homeTeam.score),
     venue: defaultText(event.venue),
+    venueCity: defaultText(event.venueLocation),
     venueProvider: "nhl",
     venueId: event.venueId ?? event.venue?.id,
     neutralSite: event.neutralSite,

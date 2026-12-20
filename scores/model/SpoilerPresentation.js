@@ -21,6 +21,7 @@ function matchup(game) {
     return {
         id: game.id, a: game.a, b: game.b, league: game.league,
         venue: game.venue, tv: game.tv, masked: true,
+        venueCity: game.venueCity, venueState: game.venueState, venueCountry: game.venueCountry,
         venueProvider: game.venueProvider, venueId: game.venueId, neutralSite: game.neutralSite,
         score: "• – •", state: "Protected", detail: "Score protected"
     };

@@ -1,6 +1,8 @@
 import QtQuick
 import QtTest
 import "qrc:/scores/model/GameDetailModel.js" as Detail
+import "qrc:/scores/model/SpoilerPresentation.js" as Spoilers
+import "qrc:/scores/providers/EspnProvider.js" as Espn
 import "qrc:/scores/providers/LeagueCatalog.js" as Catalog
 import "qrc:/scores" as Scores
 import "qrc:/scores/providers/MlbStatsProvider.js" as Stats
@@ -271,10 +273,57 @@ TestCase {
         compare(scores.statusByLeague.nhl.state, "error")
     }
 
+    function test_venueAddress() {
+        const soccer = JSON.parse(localServer.fixture("globalcalendar/daily-epl")).events[0]
+        const match = Espn.parseGame(soccer, "eng.1")
+        compare(match.venue, "Elland Road")
+        compare(match.venueCity, "Leeds")
+        compare(match.venueState, null)
+        compare(match.venueCountry, "England")
+
+        const baseball = JSON.parse(localServer.fixture("stats/scheduled")).dates[0].games[0]
+        baseball.venue.location = {city: "Detroit", state: "Michigan", stateAbbrev: "MI", country: "USA"}
+        const game = Stats.parseGame(baseball)
+        compare(game.venueCity, "Detroit")
+        compare(game.venueState, "MI")
+        compare(game.venueCountry, "USA")
+        delete baseball.venue.location.stateAbbrev
+        compare(Stats.parseGame(baseball).venueState, "Michigan")
+    }
+
+    function test_venueRefresh() {
+        const scores = make(["mlb"])
+        const raw = JSON.parse(localServer.fixture("mlb/mlb-live"))
+        const competition = raw.events[0].competitions[0]
+        competition.venue.address = {city: " Los Angeles ", state: "CA", country: "USA"}
+        scores.reply(0, JSON.stringify(raw))
+        const game = scores.games[0]
+        for (const row of [game, Detail.normalizeDetail(game), Spoilers.matchup(game)]) {
+            compare(row.venue, "Dodger Stadium")
+            compare(row.venueCity, "Los Angeles")
+            compare(row.venueState, "CA")
+            compare(row.venueCountry, "USA")
+        }
+        scores.poll(start + 20000)
+        competition.venue = {fullName: "London Stadium", address: {city: "London", country: "England"}}
+        scores.reply(1, JSON.stringify(raw))
+        compare(scores.games[0].id, game.id)
+        compare(scores.games[0].venueCity, "London")
+        compare(scores.games[0].venueState, null)
+        compare(scores.games[0].venueCountry, "England")
+        competition.venue.address = {city: ["London"], state: 0, country: " "}
+        const invalid = Espn.parseGame(raw.events[0], "mlb")
+        compare(invalid.venueCity, null)
+        compare(invalid.venueState, null)
+        compare(invalid.venueCountry, null)
+    }
+
     function test_correctionAndPartial() {
         const scores = make(["nhl"])
         const raw = JSON.parse(localServer.fixture("nhl/live"))
+        raw.games[0].venueLocation = {default: "Boston"}
         scores.reply(0, JSON.stringify(raw))
+        compare(scores.games[0].venueCity, "Boston")
         compare(scores.games[0].homeScore, 2)
         compare(scores.statusByLeague.nhl.updatedAt, start)
         scores.poll(start + 19999)
@@ -283,9 +332,11 @@ TestCase {
         scores.poll(start + 20000)
         compare(scores.calls.length, 2)
         raw.games[0].homeTeam.score = 1
+        delete raw.games[0].venueLocation
         scores.reply(1, JSON.stringify(raw))
         scores.reply(0, localServer.fixture("nhl/live"))
         compare(scores.games[0].homeScore, 1)
+        compare(scores.games[0].venueCity, null)
         scores.poll(start + 40000)
         scores.reply(2, localServer.fixture("nhl/mixed"))
         compare(scores.statusByLeague.nhl.state, "stale")
