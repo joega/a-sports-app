@@ -148,10 +148,10 @@ TestCase {
         compare(sample("stats", "mlb").stats.away[0].value, 5)
         compare(sample("odds", "nfl").odds.overUnder, 48.5)
         verify(sample("situation", "mlb").situation !== null)
-        const final = scores.parse("espn", localServer.fixture("espn/nba-points-leaders"), "nba").games[0]
-        compare(final.stats.home[0].value, 35)
-        verify(final.pointsLeaders.length > 0)
-        verify(final.assistsLeaders.length > 0)
+        const finished = scores.parse("espn", localServer.fixture("espn/nba-points-leaders"), "nba").games[0]
+        compare(finished.stats.home[0].value, 35)
+        verify(finished.pointsLeaders.length > 0)
+        verify(finished.assistsLeaders.length > 0)
         const hockey = scores.parse("nhl", localServer.fixture("nhl/goal-summary")).games[0]
         verify(hockey.goalSummary.goals.length > 0)
     }

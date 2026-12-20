@@ -119,10 +119,10 @@ QtObject {
             if (event.type === "pregame-reminder") {
                 message = away + " at " + home + "   ·   " + Qt.formatTime(new Date(event.startTimeMs), "h:mm AP");
             } else {
-                const final = event.type === "game-final";
-                if (final ? !prefs.finalAlerts : !prefs.scoreAlerts)
+                const isFinal = event.type === "game-final";
+                if (isFinal ? !prefs.finalAlerts : !prefs.scoreAlerts)
                     continue;
-                message = (final ? "Final" : "Score") + "   ·   " + away + " " + (event.awayScore ?? "–")
+                message = (isFinal ? "Final" : "Score") + "   ·   " + away + " " + (event.awayScore ?? "–")
                     + " – " + (event.homeScore ?? "–") + " " + home;
             }
             owner.queueGameNotice(id, message, true);

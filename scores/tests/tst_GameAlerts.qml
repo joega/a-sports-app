@@ -53,8 +53,8 @@ TestCase {
             }
             property var feed: Scores.LiveScores { leagues: ["nhl", "mlb"]; nowMs: test.start + (host.saved.alertHistory ? 10000 : 0) }
             property var service: UI.GameAlerts { owner: host }
-            function queueGameNotice(gameId, text, native) {
-                host.messages.push({gameId, text, native});
+            function queueGameNotice(gameId, text, nativeAlert) {
+                host.messages.push({gameId, text, nativeAlert});
             }
         }
     }
@@ -87,7 +87,7 @@ TestCase {
         publish(host, 1);
         compare(host.messages.length, 1);
         compare(host.messages[0].gameId, id1);
-        verify(host.messages[0].native);
+        verify(host.messages[0].nativeAlert);
         verify(host.messages[0].text.includes("TOR 1"));
         publish(host, 1);
         compare(host.writes, 1);
