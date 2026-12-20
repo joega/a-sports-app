@@ -152,6 +152,14 @@ class LiveScoreTests : public QObject {
             << QString("nfl") << QString("SoFi Stadium") << 25 << 14 << QString("los-angeles");
         QTest::newRow("london") << QString("london") << QStringList{"bbc-radio-5-live", "talksport", "talksport-2"}
             << QString("eng.1") << QString("Emirates Stadium") << 367 << 359 << QString("london");
+        QTest::newRow("dallas") << QString("dallas") << QStringList{"krld-fm"}
+            << QString("nfl") << QString("AT&T Stadium") << 21 << 6 << QString("dallas");
+        QTest::newRow("toronto") << QString("toronto") << QStringList{"sportsnet-590", "tsn-1050"}
+            << QString("usa.1") << QString("BMO Field") << 9720 << 7318 << QString("toronto");
+        QTest::newRow("atlanta") << QString("atlanta") << QStringList{"wzgc-fm"}
+            << QString("mlb") << QString("Truist Park") << 22 << 15 << QString("atlanta");
+        QTest::newRow("philadelphia") << QString("philadelphia") << QStringList{"wip-fm", "kyw-am"}
+            << QString("nba") << QString("Xfinity Mobile Arena") << 2 << 20 << QString("philadelphia");
     }
 
     void marketScenes() {
@@ -186,6 +194,7 @@ class LiveScoreTests : public QObject {
                 evaluate(engine, QString("win.session.tune('%1')").arg(station));
                 QCOMPARE(engine.evaluate("win.session.stationId").toString(), station);
                 QCOMPARE(window->property("scene").toString(), city);
+                QTRY_COMPARE(window->property("displayedScene").toString(), city);
             }
         };
         checkStations();
@@ -203,9 +212,10 @@ class LiveScoreTests : public QObject {
         evaluate(engine, QString(R"JS(
             const league = "%1", id = league + ":345";
             const team = n => ({id: league + ":" + n});
+            const soccer = [1, 2, "2nd half", "73′"];
             const [awayScore, homeScore, periodLabel, clock] = ({
                 mlb: [4, 3, "Top 7th", ""], nhl: [2, 3, "3rd", "06:48"], nba: [89, 91, "4th", "08:12"],
-                nfl: [14, 17, "3rd", "06:48"], "eng.1": [1, 2, "2nd half", "73′"]
+                nfl: [14, 17, "3rd", "06:48"], "eng.1": soccer, "usa.1": soccer
             })[league];
             feed.applyFixture(league, [{id, league, providerGameId:"345", status:"live", venue:"%2",
                 startTime:new Date().toISOString(), awayTeam:team(%3), homeTeam:team(%4),
@@ -214,6 +224,10 @@ class LiveScoreTests : public QObject {
             win.navigate(0);
         )JS").arg(league, venue).arg(away).arg(home));
         QTRY_COMPARE(window->property("displayedScene").toString(), scene);
+        for (int team : {away, home}) {
+            const auto name = QString("heroMark-%1:%2").arg(league).arg(team);
+            QTRY_VERIFY(item(name) && item(name)->property("hasLogo").toBool());
+        }
         evaluate(engine, QString("win.session.tune('%1')").arg(stations.first()));
         const QString photo = scene == city ? scene + "-game" : scene;
         capture(photo);
