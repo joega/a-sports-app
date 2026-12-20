@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QMenu>
+#include <QPointer>
 #include <QSystemTrayIcon>
 
 // Owned by the live application. Every surface sends commands back to the
@@ -16,7 +17,11 @@ class Desktop final : public QObject {
     Q_INVOKABLE void setPlayback(const QString &stationName, const QString &state, double volume);
     Q_INVOKABLE void setTimeline(int positionMs, int durationMs);
     Q_INVOKABLE void sendAlert(const QString &title, const QString &body);
+    Q_INVOKABLE void choosePath(const QString &purpose, const QString &initialPath);
+    Q_INVOKABLE bool reveal(const QString &absoluteFilePath);
   signals:
+    void pathChosen(const QString &purpose, const QString &path);
+    void pathError(const QString &reason);
     void availableChanged();
     void command(const QString &action);
     void volumeRequested(double volume);
@@ -27,6 +32,7 @@ class Desktop final : public QObject {
     bool eventFilter(QObject *target, QEvent *event) override;
     void refreshAvailability();
     QMenu menu;
+    QPointer<QObject> chooser;
     QSystemTrayIcon tray;
     QAction *toggle;
     QAction *stop;
