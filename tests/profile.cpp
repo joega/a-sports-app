@@ -218,7 +218,8 @@ class ProfileTests : public QObject {
     void unknownProfileCannotBeOverwritten() {
         QTemporaryDir dir;
         for (const auto &bytes :
-             QList<QByteArray>{"{", R"({"version":2,"settings":{}})",
+             QList<QByteArray>{"", "{", R"({"version":1})", R"({"version":1,"settings":{"volume":0.5})",
+                               R"({"version":2,"settings":{}})", R"({"version":1,"settings":{"future":true}})",
                                R"({"version":1,"settings":{"volume":true}})", QByteArray(65537, ' ')}) {
             QFile file(dir.filePath("profile.json"));
             QVERIFY(file.open(QIODevice::WriteOnly));
@@ -231,6 +232,83 @@ class ProfileTests : public QObject {
             QCOMPARE(file.readAll(), bytes);
         }
     }
+    void oldProfileSurvivesInterruptedWrite() {
+        QTemporaryDir dir;
+        QFile file(dir.filePath("profile.json"));
+        const QByteArray old = R"({"version":1,"settings":{"stationId":"retired-id","background":false}})";
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QCOMPARE(file.write(old), old.size());
+        file.close();
+        {
+            QSaveFile interrupted(file.fileName());
+            QVERIFY(interrupted.open(QIODevice::WriteOnly));
+            QCOMPARE(interrupted.write("{"), 1);
+            // Destruction before commit must leave the last version readable.
+        }
+        {
+            Profile profile(dir.path());
+            QVERIFY(profile.isOpen());
+            QVERIFY(profile.save({{"background", false}}));
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            QCOMPARE(file.readAll(), old);
+            file.close();
+            QVERIFY(profile.save({{"motion", true}}));
+        }
+        Profile reopened(dir.path());
+        QVERIFY(reopened.isOpen());
+        QCOMPARE(reopened.settings()["stationId"], QVariant("retired-id"));
+        QCOMPARE(reopened.settings()["background"], QVariant(false));
+        QCOMPARE(reopened.settings()["motion"], QVariant(true));
+    }
+    void externalChangesSurviveSave() {
+        QTemporaryDir dir;
+        QFile file(dir.filePath("profile.json"));
+        Profile profile(dir.path());
+        QVERIFY(profile.save({{"motion", true}}));
+        const auto before = profile.settings();
+        QSignalSpy changed(&profile, &Profile::settingsChanged);
+        QVERIFY(file.remove());
+        QVERIFY(!profile.save({{"motion", false}}));
+        QVERIFY(!file.exists());
+        for (const auto &bytes : QList<QByteArray>{"", "{", R"({"version":2,"settings":{}})",
+                                                  R"({"version":1,"settings":{"volume":0.9}})"}) {
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            QCOMPARE(file.write(bytes), bytes.size());
+            file.close();
+            QVERIFY(!profile.save({{"motion", false}}));
+            QVERIFY(!profile.error().isEmpty());
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            QCOMPARE(file.readAll(), bytes);
+            file.close();
+        }
+        QCOMPARE(profile.settings(), before);
+        QCOMPARE(changed.count(), 0);
+    }
+#ifdef Q_OS_UNIX
+    void linkedProfileIsNeverWritten() {
+        QTemporaryDir dir;
+        QFile target(dir.filePath("target.json"));
+        const auto path = dir.filePath("profile.json");
+        {
+            Profile owner(dir.path());
+            QVERIFY(owner.isOpen());
+            QVERIFY(target.link(path));
+            QVERIFY(!owner.save({{"motion", false}}));
+            QVERIFY(!target.exists());
+        }
+        QVERIFY(!Profile(dir.path()).isOpen());
+        QVERIFY(target.open(QIODevice::WriteOnly));
+        const QByteArray original = R"({"version":1,"settings":{}})";
+        QCOMPARE(target.write(original), original.size());
+        target.close();
+        Profile profile(dir.path());
+        QVERIFY(!profile.isOpen());
+        QVERIFY(!profile.save({{"motion", false}}));
+        QVERIFY(QFileInfo(path).isSymLink());
+        QVERIFY(target.open(QIODevice::ReadOnly));
+        QCOMPARE(target.readAll(), original);
+    }
+#endif
     void failedCommitLeavesMemoryAlone() {
         QTemporaryDir dir;
         Profile p(dir.path());

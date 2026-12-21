@@ -14,6 +14,26 @@ constexpr int cacheLimit = 4 * 1024 * 1024;
 constexpr int limit = 64 * 1024;
 constexpr int version = 1;
 
+// Empty bytes mean a fresh profile. An existing empty file is a failed read,
+// as are links (including dangling ones) and non-regular files such as FIFOs.
+bool readProfile(const QString &path, QByteArray &bytes) {
+    const QFileInfo info(path);
+    if (info.isSymLink())
+        return false;
+    if (!info.exists()) {
+        bytes.clear();
+        return true;
+    }
+    QFile file(path);
+    if (!info.isFile() || !file.open(QIODevice::ReadOnly))
+        return false;
+    const auto size = file.size();
+    if (size <= 0 || size > limit)
+        return false;
+    bytes = file.read(limit + 1);
+    return file.error() == QFile::NoError && bytes.size() == size;
+}
+
 bool identifier(const QString &id) {
     static const QRegularExpression pattern(QStringLiteral("\\A[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\\z"));
     return pattern.match(id).hasMatch();
@@ -154,15 +174,13 @@ Profile::Profile(const QString &directory)
                      : tr("Could not lock the profile directory."));
         return;
     }
-    QFile file(path);
-    if (file.exists()) {
-        if (!file.open(QIODevice::ReadOnly) || file.size() > limit) {
-            setError(tr("Could not read the profile safely. The file was left untouched."));
-            return;
-        }
-        const auto bytes = file.read(limit + 1);
-        const auto doc = QJsonDocument::fromJson(bytes).object();
-        if (file.error() != QFile::NoError || bytes.size() > limit || doc.size() != 2 ||
+    if (!readProfile(path, savedBytes)) {
+        setError(tr("Could not read the profile safely. The file was left untouched."));
+        return;
+    }
+    if (!savedBytes.isEmpty()) {
+        const auto doc = QJsonDocument::fromJson(savedBytes).object();
+        if (doc.size() != 2 ||
             doc["version"].toInt(-1) != version || !doc["settings"].isObject() ||
             !valid(doc["settings"].toObject())) {
             setError(tr("Invalid or unsupported profile. The file was left untouched."));
@@ -190,15 +208,22 @@ bool Profile::save(const QVariantMap &changes) {
         next.insert(i.key(), i.value());
     if (!valid(next))
         return setError(tr("Unsupported profile setting."));
+    // The session lock covers other app instances. A restore or manual edit
+    // outside the app may still replace the file while this window is open.
+    QByteArray current;
+    if (!readProfile(path, current) || current != savedBytes)
+        return setError(tr("The profile changed or became unreadable. Reopen the app before saving."));
     if (next == QJsonObject::fromVariantMap(preferences)) {
         setError({});
         return true;
     }
     const auto bytes = QJsonDocument(QJsonObject{{"version", version}, {"settings", next}}).toJson();
     QSaveFile file(path);
+    file.setDirectWriteFallback(false);
     if (bytes.size() > limit || !file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() ||
         !file.commit())
         return setError(tr("Could not save settings. The last saved profile is intact."));
+    savedBytes = bytes;
     preferences = next.toVariantMap();
     setError({});
     emit settingsChanged();

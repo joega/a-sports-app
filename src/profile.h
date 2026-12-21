@@ -1,4 +1,5 @@
 #pragma once
+#include <QByteArray>
 #include <QLockFile>
 #include <QFileInfo>
 #include <QObject>
@@ -30,6 +31,7 @@ class Profile final : public QObject {
     const QString path;
     QLockFile lock;
     bool opened = false;
+    QByteArray savedBytes;
     QVariantMap preferences;
     QString errorText;
 };
