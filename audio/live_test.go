@@ -16,6 +16,47 @@ import (
 	"time"
 )
 
+func TestStreamRedirectPrivacy(t *testing.T) {
+	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.Referer() != "" {
+			t.Error("redirect disclosed the previous stream URL")
+		}
+		if req.Header.Get("Icy-MetaData") != "1" {
+			t.Error("redirect lost the metadata request")
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer relay.Close()
+	var requests atomic.Int32
+	station := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path == "/loop" {
+			if requests.Add(1) > 10 {
+				t.Error("redirect limit exceeded")
+				return
+			}
+			http.Redirect(w, req, "/loop", http.StatusFound)
+			return
+		}
+		http.Redirect(w, req, relay.URL, http.StatusFound)
+	}))
+	defer station.Close()
+	res, err := fetchRadio(t.Context(), station.URL+"/private?token=fixture", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusNoContent {
+		t.Fatal("stream redirect did not reach relay")
+	}
+	if res, err := fetch(t.Context(), station.URL+"/loop"); err == nil {
+		res.Body.Close()
+		t.Fatal("accepted redirect loop")
+	}
+	if requests.Load() != 10 {
+		t.Fatalf("expected ten requests, got %d", requests.Load())
+	}
+}
+
 func TestLocalFormats(t *testing.T) {
 	tone, err := os.ReadFile("testdata/tone.aac")
 	if err != nil {

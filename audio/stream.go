@@ -27,7 +27,17 @@ func (c idleConn) Read(p []byte) (int, error) {
 	return c.Conn.Read(p)
 }
 
-var client = &http.Client{Transport: &http.Transport{
+// Stream and HLS URLs can contain private paths and signed query parameters.
+// Replacing Go's redirect policy also replaces its ten-request limit.
+func streamRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	req.Header.Del("Referer")
+	return nil
+}
+
+var client = &http.Client{CheckRedirect: streamRedirect, Transport: &http.Transport{
 	Proxy:                 http.ProxyFromEnvironment,
 	ResponseHeaderTimeout: 12 * time.Second,
 	TLSHandshakeTimeout:   10 * time.Second,
