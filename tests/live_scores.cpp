@@ -567,7 +567,7 @@ class LiveScoreTests : public QObject {
 
     void settingsTab(const QString &name) {
         click(name);
-        // Column positions visible pages during the next polish pass.
+        // Qt Quick positioners lay out newly visible controls on the next polish pass.
         QSignalSpy frame(window, &QQuickWindow::frameSwapped);
         window->update();
         QVERIFY(frame.wait());
@@ -1076,7 +1076,8 @@ class LiveScoreTests : public QObject {
         QVERIFY(board);
         QCOMPARE(board->property("treatment").toString(), "warm-sepia");
         click("settings");
-        click("backgroundSettings");
+        // Until the picker Row is laid out, every treatment overlaps at x = 0.
+        settingsTab("backgroundSettings");
         click("treatment-soft-dusk");
         click("closeBackground");
         QCOMPARE(board->property("treatment").toString(), "soft-dusk");
