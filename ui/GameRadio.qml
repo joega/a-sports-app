@@ -181,7 +181,7 @@ QtObject {
         const reuse = owner.player.ready && !owner.player.service.savedId && !owner.player.service.previewing
             && owner.player.stationId === station
             && !["idle", "error"].includes(owner.player.state);
-        const hide = fromStart || (reuse && (owner.player.state === "paused" || owner.player.delay > 0));
+        const hide = fromStart || app.outputs.delayMs > 0 || (reuse && (owner.player.state === "paused" || owner.player.delay > 0));
         const nextProtected = hide && !protectedGames.includes(key) ? protectedGames.concat(key) : protectedGames;
         // Do not tune if the preference and protection cannot be saved together.
         if (!owner.save({teamStations: nextTeams, gameStations: nextGames,

@@ -14,11 +14,21 @@ static int fakeHelper(QString mode) {
     QString selected;
     int minutes = 30;
     bool foundAirplay = false;
+    bool stored = false;
+    int airplayScans = 0;
+    bool denied = false, restoredDefault = false;
     std::string input;
     while (std::getline(std::cin, input)) {
         const auto request = QJsonDocument::fromJson(QByteArray::fromStdString(input)).object();
         const int id = request["id"].toInt();
         const auto op = request["op"].toString();
+        if (mode == "live-restart") {
+            if (op == "syncDelay" && request["outputId"] == "" && request["delayMs"] == 1700)
+                restoredDefault = true;
+            if ((op == "outputs" && !restoredDefault) || op == "output" || op == "castOutputs" ||
+                op == "airplayOutputs" || op == "sonosOutputs" || op == "rememberAirplay" || op == "tune")
+                return 10;
+        }
         if (mode == "exit" && op == "play")
             return 4;
         if (mode == "silent") {
@@ -75,9 +85,14 @@ static int fakeHelper(QString mode) {
         if (mode == "peaks")
             reply["peaks"] = QJsonArray{1.1};
         if (op == "output" || op == "outputs" || op == "castOutputs" || op == "sonosOutputs" ||
-            op == "airplayOutputs" || op == "pairAirplay") {
-            if (op == "airplayOutputs")
+            op == "airplayOutputs" || op == "pairAirplay" || op == "rememberAirplay" || op == "forgetAirplay") {
+            if (op == "airplayOutputs") {
+                ++airplayScans;
                 foundAirplay = true;
+            }
+            const bool restored = op == "output" && request["outputId"] == airplayId && request["stored"].toBool();
+            if (restored && (!stored || request["delayMs"].toInt() != 1100 || airplayScans < 2))
+                return 8;
             if (op == "pairAirplay") {
                 if (request["outputId"] != airplayId || !request["pin"].isString())
                     return 6;
@@ -89,7 +104,7 @@ static int fakeHelper(QString mode) {
             if (op == "output") {
                 if (!request["outputId"].isString())
                     return 5;
-                if (request["outputId"] != airplayId)
+                if (request["outputId"] != airplayId || restored)
                     selected = request["outputId"].toString();
             }
             const QJsonObject device{{"id", "usb-1"}, {"name", "USB speakers"}};
@@ -102,8 +117,24 @@ static int fakeHelper(QString mode) {
                                {"error", ""}};
             if (foundAirplay)
                 devices.append(QJsonObject{{"id", airplayId}, {"name", "Bedroom"}});
-            if (op == "output" && request["outputId"] == airplayId)
+            if (op == "output" && request["outputId"] == airplayId && !restored)
                 output["pairing"] = airplayId;
+            else if (mode.startsWith("live"))
+                output["busy"] = false;
+            if (selected == airplayId)
+                output["paired"] = true;
+            if (op == "rememberAirplay" || op == "forgetAirplay") {
+                const bool forget = op == "forgetAirplay";
+                if (request["outputId"] != airplayId || (forget && !request["stored"].toBool()))
+                    return 9;
+                stored = !forget;
+                const bool ok = mode != "live-restart" || denied;
+                denied = !ok;
+                output["storage"] = QJsonObject{{"id", airplayId}, {"forget", forget}, {"ok", ok}};
+                output["paired"] = stored;
+            }
+            if (mode == "live-stale" && op == "airplayOutputs" && airplayScans > 1)
+                output["error"] = "AirPlay discovery unavailable.";
             if (selected == "bad-airplay") {
                 devices.append(QJsonObject{{"id", "airplay-invalid"}, {"name", "Bedroom"}});
             } else if (selected == "bad-pairing") {
@@ -298,6 +329,23 @@ class AudioTests : public QObject {
         audio.selectOutput("");
         QTRY_VERIFY(audio.outputId().isEmpty());
     }
+    void reconnectOutput() {
+        Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "live-stale", "--live"});
+        audio.retry();
+        QTRY_VERIFY(audio.ready());
+        audio.discoverAirplay();
+        QTRY_COMPARE(audio.outputDevices().size(), 2);
+        audio.reconnectOutput(airplayId, 0, false);
+        QVERIFY(audio.outputBusy());
+        QTRY_VERIFY(!audio.outputBusy());
+        QVERIFY(!audio.outputError().isEmpty() && audio.outputId().isEmpty() && audio.pairingId().isEmpty());
+        // A successful scan that finds a different receiver must never select it.
+        audio.reconnectOutput("cast-1123456789abcdef0123456789abcdef", 0, false);
+        QTRY_VERIFY(!audio.outputBusy());
+        QVERIFY(audio.outputError().contains("Saved output unavailable") && audio.outputId().isEmpty());
+        QCOMPARE(audio.state(), "idle");
+    }
+
     void noNetworkDiscovery() {
         for (const auto &args : {QStringList{"--fake", "sample"},
                                  QStringList{"--fake", "live", "--live", "--null-output"}}) {

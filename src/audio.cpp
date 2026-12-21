@@ -106,6 +106,9 @@ void Audio::fail(const QString &message) {
     connected = active = false;
     devices.clear();
     selectedOutput.clear();
+    reconnectId.clear();
+    reconnectScan.clear();
+    paired = waitingForDelay = false;
     pairingOutput.clear();
     answeringPairing = false;
     queue.clear();
@@ -232,18 +235,61 @@ void Audio::requestOutputs(const QString &operation) {
     enqueue({{"op", operation}});
 }
 
-void Audio::selectOutput(const QString &id) {
+void Audio::setSyncDelay(const QString &id, int ms) {
+    if (live && connected && id == selectedOutput && ms >= 0 && ms <= 30000 && ms % 100 == 0)
+        enqueue({{"op", "syncDelay"}, {"outputId", id}, {"delayMs", ms}});
+}
+
+bool Audio::manageAirplay(const QString &id, bool forget, bool stored) {
+    if (!live || !connected || nullOutput() || outputBusy() || !pairingOutput.isEmpty() ||
+        !id.startsWith("airplay-") || !validOutputId(id) || queue.size() >= maxCommands ||
+        (!forget && (id != selectedOutput || !paired)))
+        return false;
+    switching = true;
+    emit outputChanged();
+    enqueue({{"op", forget ? "forgetAirplay" : "rememberAirplay"}, {"outputId", id}, {"stored", stored}});
+    return true;
+}
+
+void Audio::reconnectOutput(const QString &id, int ms, bool stored) {
+    if (!live || !connected || outputBusy() || !pairingOutput.isEmpty() || !validOutputId(id) ||
+        ms < 0 || ms > 30000 || ms % 100 || queue.size() >= maxCommands)
+        return;
+    const QString op = id.startsWith("cast-") ? "castOutputs" : id.startsWith("sonos-") ? "sonosOutputs"
+        : id.startsWith("airplay-") ? "airplayOutputs" : "outputs";
+    if (nullOutput() && op != "outputs")
+        return;
+    reconnectId = id;
+    reconnectDelay = ms;
+    reconnectStored = stored;
+    // A cached row (including a stale address) is never sufficient. Wait
+    // for this search's acknowledgement and its terminal snapshot.
+    reconnectScan = op;
+    requestOutputs(op);
+}
+
+void Audio::selectOutput(const QString &id) { chooseOutput(id, 0, false); }
+
+void Audio::chooseOutput(const QString &id, int ms, bool stored) {
+    if (ms < 0 || ms > 30000 || ms % 100 || !reconnectId.isEmpty())
+        return;
     if (!connected || !pairingOutput.isEmpty() || (!id.isEmpty() && !validOutputId(id)))
         return;
+    const QJsonObject choice{{"op", "output"}, {"outputId", id}, {"delayMs", ms}, {"stored", stored}};
     // Only the newest choice matters, even if transport requests intervene.
     for (auto &command : queue) {
         if (command["op"] == "output") {
-            command["outputId"] = id;
+            command = choice;
             return;
         }
     }
-    if (queue.size() < maxCommands)
-        enqueue({{"op", "output"}, {"outputId", id}});
+    if (queue.size() < maxCommands) {
+        if (live && !switching) {
+            switching = true;
+            emit outputChanged();
+        }
+        enqueue(choice);
+    }
 }
 
 void Audio::enqueue(QJsonObject command) {
@@ -252,7 +298,7 @@ void Audio::enqueue(QJsonObject command) {
     // A drag can generate hundreds of changes while a device is opening.
     // Keep only the latest adjacent seek or volume request, preserving order.
     const auto op = command["op"].toString();
-    if (!queue.isEmpty() && (op == "volume" || op == "seek") && queue.last()["op"] == op)
+    if (!queue.isEmpty() && (op == "volume" || op == "seek" || op == "syncDelay") && queue.last()["op"] == op)
         queue.last() = command;
     else if (queue.size() < maxCommands)
         queue.enqueue(command);
@@ -315,8 +361,11 @@ void Audio::acceptOutput(const QJsonValue &value) {
         return;
     const auto invalid = [this] {
         const auto message = tr("Invalid audio output information.");
-        if (deviceError != message || switching || !pairingOutput.isEmpty()) {
+        if (deviceError != message || outputBusy() || !pairingOutput.isEmpty()) {
             pairingOutput.clear();
+            reconnectId.clear();
+            reconnectScan.clear();
+            paired = false;
             deviceError = message;
             switching = false;
             emit outputChanged();
@@ -327,6 +376,14 @@ void Audio::acceptOutput(const QJsonValue &value) {
     const auto selected = data["selected"].toString();
     const auto message = data["error"].toString();
     const auto pairing = data["pairing"].toString();
+    const bool hasKey = data["paired"].toBool();
+    const auto result = data["storage"].toObject();
+    const auto keyId = result["id"].toString();
+    if ((data.contains("paired") && !data["paired"].isBool()) ||
+        (hasKey && !selected.startsWith("airplay-")) ||
+        (data.contains("storage") && (!keyId.startsWith("airplay-") || !validOutputId(keyId)
+            || !result["ok"].isBool() || !result["forget"].isBool())))
+        return invalid();
     if ((!data["pairing"].isUndefined() && !data["pairing"].isString()) ||
         (!pairing.isEmpty() && (!live || nullOutput() || !pairing.startsWith("airplay-") ||
                                !validOutputId(pairing))))
@@ -351,15 +408,34 @@ void Audio::acceptOutput(const QJsonValue &value) {
         return invalid();
     // A disconnected device can still be the selected output.
     const bool busy = data["busy"].toBool();
-    if (devices == next && selectedOutput == selected && pairingOutput == pairing &&
+    if (!reconnectId.isEmpty() && reconnectScan.isEmpty() && !busy) {
+        const QString target = std::exchange(reconnectId, {});
+        if (message.isEmpty() && seen.contains(target)) {
+            // Keep the picker busy across the handoff to the actual open.
+            devices = next;
+            switching = true;
+            chooseOutput(target, reconnectDelay, reconnectStored);
+            emit outputChanged();
+            return;
+        }
+        devices = next;
+        switching = false;
+        deviceError = message.isEmpty() ? tr("Saved output unavailable. Check the device and try again.") : message;
+        emit outputChanged();
+        return;
+    }
+    if (devices == next && paired == hasKey && result.isEmpty() && selectedOutput == selected && pairingOutput == pairing &&
         switching == busy && deviceError == message)
         return;
+    paired = hasKey;
     devices = next;
     selectedOutput = selected;
     pairingOutput = pairing;
     switching = busy;
     deviceError = message;
     emit outputChanged();
+    if (!result.isEmpty())
+        emit airplayStorageFinished(keyId, result["forget"].toBool(), result["ok"].toBool());
 }
 
 void Audio::accept(const QJsonObject &frame) {
@@ -367,9 +443,12 @@ void Audio::accept(const QJsonObject &frame) {
     if (frame["v"].toInt() != 1 || !frame["ok"].isBool() || id < 0 ||
         (id == 0 ? !connected : id != pending))
         return fail(tr("Invalid or incompatible audio reply."));
+    if (id && pendingOp == reconnectScan)
+        reconnectScan.clear();
     const bool outputReply = id && (pendingOp == "outputs" || pendingOp == "castOutputs" ||
                                     pendingOp == "sonosOutputs" || pendingOp == "airplayOutputs" ||
-                                    pendingOp == "pairAirplay" || pendingOp == "output");
+                                    pendingOp == "pairAirplay" || pendingOp == "output" ||
+                                    pendingOp == "rememberAirplay" || pendingOp == "forgetAirplay");
     if (id && pendingOp == "pairAirplay")
         answeringPairing = false;
     const auto output = outputReply && !frame.contains("output") ? QJsonValue(QJsonValue::Null) : frame["output"];
@@ -404,7 +483,7 @@ void Audio::accept(const QJsonObject &frame) {
     // transport and library bindings that only change on actual transitions.
     const auto state = [this] {
         return std::tuple{transport, station, title, minutes, saved, kind, playbackRate,
-                          auditionMs, audition, active};
+                          auditionMs, audition, active, waitingForDelay};
     };
     const auto previous = state();
     const bool moved = cursor != position || end != duration;
@@ -420,6 +499,7 @@ void Audio::accept(const QJsonObject &frame) {
             return fail(tr("Invalid radio settings."));
         const bool sound = frame["playing"].toBool();
         saved = frame["savedId"].toString();
+        waitingForDelay = saved.isEmpty() && frame["syncing"].toBool();
         kind = frame["savedType"].toString();
         playbackRate = frame["speed"].toDouble(1);
         auditionMs = frame["previewMs"].toInt();

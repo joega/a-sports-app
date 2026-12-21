@@ -30,6 +30,8 @@ class Audio final : public QObject {
     Q_PROPERTY(QVariantList outputDevices READ outputDevices NOTIFY outputChanged)
     Q_PROPERTY(QString outputId READ outputId NOTIFY outputChanged)
     Q_PROPERTY(QString pairingId READ pairingId NOTIFY outputChanged)
+    Q_PROPERTY(bool outputPaired READ outputPaired NOTIFY outputChanged)
+    Q_PROPERTY(bool syncing READ syncing NOTIFY stateChanged)
     Q_PROPERTY(bool outputBusy READ outputBusy NOTIFY outputChanged)
     Q_PROPERTY(QString outputError READ outputError NOTIFY outputChanged)
   public:
@@ -58,7 +60,13 @@ class Audio final : public QObject {
     QVariantList outputDevices() const { return devices; }
     QString outputId() const { return selectedOutput; }
     QString pairingId() const { return pairingOutput; }
-    bool outputBusy() const { return switching; }
+    bool outputBusy() const { return switching || !reconnectId.isEmpty(); }
+    bool outputPaired() const { return paired; }
+    bool syncing() const { return waitingForDelay; }
+    Q_INVOKABLE void setSyncDelay(const QString &id, int ms);
+    Q_INVOKABLE void chooseOutput(const QString &id, int ms, bool stored);
+    Q_INVOKABLE void reconnectOutput(const QString &id, int ms, bool stored);
+    Q_INVOKABLE bool manageAirplay(const QString &id, bool forget, bool stored);
     QString outputError() const { return deviceError; }
     Q_INVOKABLE void refreshOutputs();
     Q_INVOKABLE void discoverCast();
@@ -87,6 +95,7 @@ class Audio final : public QObject {
     void peaksChanged();
     void errorChanged();
     void outputChanged();
+    void airplayStorageFinished(const QString &id, bool forget, bool ok);
 
   private:
     void startTune(const QString &id, const QString &url);
@@ -117,6 +126,12 @@ class Audio final : public QObject {
     QVariantList devices;
     QString selectedOutput, deviceError, pairingOutput;
     bool answeringPairing = false;
+    bool paired = false;
+    bool waitingForDelay = false;
+    QString reconnectId;
+    int reconnectDelay = 0;
+    bool reconnectStored = false;
+    QString reconnectScan;
     bool switching = false;
     bool live = false;
     int generation = 0;

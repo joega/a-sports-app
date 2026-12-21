@@ -1047,6 +1047,54 @@ class LiveAudioTests : public QObject {
         QCOMPARE(copy.settings(), before);
     }
 
+    void savedOutputsRestart() {
+        warnings.clear();
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString id = "airplay-0123456789abcdef0123456789abcdef";
+        {
+            Profile first(tmp.path());
+            const QVariantMap row{{"id", id}, {"name", "Bedroom"}, {"paired", true}, {"delayMs", 1100}};
+            QVERIFY(first.save({{"rememberedOutputs", QVariantList{row}}, {"defaultDelayMs", 1700}}));
+        }
+        Profile profile(tmp.path());
+        TestDesktop desktop;
+        Audio audio(qEnvironmentVariable("SPORTS_FAKE_AUDIO"), {"--fake", "live-restart", "--live"});
+        QQmlApplicationEngine engine;
+        connect(&engine, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
+            for (const auto &e : errors)
+                warnings << e.toString();
+        });
+        loadSportsWindow(engine, "radio", {{"liveMode", true}, {"scorePolling", false},
+                         {"desktopService", QVariant::fromValue(&desktop)},
+                         {"audioService", QVariant::fromValue(&audio)},
+                         {"profile", QVariant::fromValue(&profile)}});
+        QVERIFY(!engine.rootObjects().isEmpty());
+        window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(1120, 896);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        audio.retry();
+        QTRY_VERIFY(audio.ready());
+        click("outputButton");
+        QTRY_VERIFY(audio.ready() && !audio.outputBusy() && item("reconnectOutput-" + id));
+        QCOMPARE(audio.state(), "idle");
+        QVERIFY(audio.outputId().isEmpty());
+        click("outputSettings");
+        QCOMPARE(label("outputDelay"), "1.7 s");
+        click("backToOutputs");
+        click("forgetOutput-" + id);
+        QTRY_VERIFY(!audio.outputBusy());
+        QCOMPARE(profile.settings()["rememberedOutputs"].toList().size(), 1);
+        QTRY_VERIFY(label("outputProblem").contains("keyring"));
+        click("forgetOutput-" + id);
+        QTRY_VERIFY(!audio.outputBusy() && profile.settings()["rememberedOutputs"].toList().isEmpty());
+        QVERIFY(audio.ready() && audio.outputId().isEmpty());
+        QCOMPARE(audio.state(), "idle");
+        window->close();
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void airplayPicker() {
         warnings.clear();
         QTemporaryDir tmp;
@@ -1104,6 +1152,45 @@ class LiveAudioTests : public QObject {
         QTest::keyClick(window, Qt::Key_Return);
         QTRY_COMPARE(audio.outputId(), id);
         QTRY_VERIFY(!item("airplayPin") && item("outputDefault"));
+        QCOMPARE(audio.state(), "idle");
+        click("outputSettings");
+        click("delayPlusSecond");
+        click("delayPlusTenth");
+        QCOMPARE(label("outputDelay"), "1.1 s");
+        capture("delay-compact");
+        click("rememberOutput");
+        QTRY_VERIFY(!audio.outputBusy() && item("forgetOutput"));
+        const auto saved = [&] { return profile.settings()["rememberedOutputs"].toList(); };
+        QCOMPARE(saved().size(), 1);
+        QCOMPARE(saved().first().toMap()["delayMs"].toInt(), 1100);
+        QVERIFY(saved().first().toMap()["paired"].toBool());
+        click("backToOutputs");
+        click("outputDefault");
+        QTRY_VERIFY(audio.outputId().isEmpty());
+        QTRY_VERIFY(item("reconnectLabel-" + id) && item("reconnectLabel-" + id)->width() > 40);
+        capture("saved-compact");
+        click("outputSettings");
+        QCOMPARE(label("outputDelay"), "0.0 s");
+        click("delayPlusSecond");
+        QCOMPARE(profile.settings()["defaultDelayMs"].toInt(), 1000);
+        click("resetDelay");
+        QCOMPARE(profile.settings()["defaultDelayMs"].toInt(), 0);
+        click("closeOutputs");
+        click("restore");
+        QTRY_COMPARE(window->size(), QSize(1120, 896));
+        click("outputButton");
+        QTRY_VERIFY(!audio.outputBusy() && item("reconnectOutput-" + id));
+        capture("saved-full");
+        click("reconnectOutput-" + id);
+        QTRY_COMPARE(audio.outputId(), id);
+        QVERIFY(audio.pairingId().isEmpty());
+        click("outputSettings");
+        QCOMPARE(label("outputDelay"), "1.1 s");
+        capture("delay-full");
+        click("forgetOutput");
+        QTRY_VERIFY(saved().isEmpty() && !audio.outputBusy());
+        QCOMPARE(label("outputDelay"), "1.1 s");
+        QCOMPARE(audio.outputId(), id);
         QCOMPARE(audio.state(), "idle");
         click("closeOutputs");
         window->close();

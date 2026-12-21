@@ -74,6 +74,7 @@ ApplicationWindow {
         player: (app.liveMode ? liveFactory : app.sampleMode ? sampleFactory : demoFactory).createObject(this)
         onMessage: text => app.notify(text)
     }
+    readonly property OutputPreferences outputs: OutputPreferences { owner: app }
     readonly property Dvr dvr: Dvr { owner: app }
     readonly property DailyTools daily: DailyTools { owner: app }
     readonly property GameAlerts gameAlerts: GameAlerts { owner: app }

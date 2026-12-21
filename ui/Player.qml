@@ -172,6 +172,8 @@ GlassCard {
                 return player.source.status;
             if (app.session.delay > 0)
                 return "−" + app.clock(app.session.delay) + (player.radio && player.full ? "   ·   Go live" : "");
+            if (player.radio && app.session.playing && app.outputs.delayMs)
+                return "−" + (app.outputs.delayMs / 1000).toFixed(1) + " s";
             return app.session.playing ? "●  LIVE" : "Paused";
         }
         ink: app.mint

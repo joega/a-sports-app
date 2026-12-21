@@ -111,7 +111,9 @@ Rectangle {
                 anchors.right: parent.right
                 anchors.rightMargin: choice.selected ? 40 : 10
                 height: parent.height
-                width: visible ? implicitWidth : 0
+                objectName: choice.saved ? "reconnectLabel-" + choice.deviceId : ""
+                width: Math.ceil(implicitWidth) + 3
+                horizontalAlignment: Text.AlignRight
                 text: "Reconnect"
                 px: picker.small ? 14 : 18
                 color: app.mint
@@ -509,6 +511,7 @@ Rectangle {
             Rectangle { width: parent.width; height: 1; color: app.divider }
             LabelText {
                 id: outputProblem
+                objectName: "outputProblem"
                 visible: text !== ""
                 width: parent.width
                 color: "#ffd0c9"
