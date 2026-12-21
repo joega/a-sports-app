@@ -261,12 +261,16 @@ class LiveScoreTests : public QObject {
         QCOMPARE(label("listenGame"), "Listen");
         QVERIFY(item("listenGame")->property("hint").toString().contains("talkSPORT"));
         QVERIFY(!item("favoriteStations") && !item("playerStrip"));
+        QVERIFY(item("listenGame")->property("hint").toString().contains("unconfirmed"));
         capture("following-focus");
         evaluate(engine, "match.radio = {national:['BBC Radio 5 Live']}; update()");
         QVERIFY(item("listenGame")->property("hint").toString().contains("BBC Radio 5 Live"));
+        const auto hint = item("listenGame")->property("hint").toString();
+        QVERIFY(hint.contains("National") && hint.contains("Game listing") && !hint.contains("unconfirmed"));
         evaluate(engine, "match.radio = {national:['Unavailable station']}; update()");
         QVERIFY(!item("listenGame"));
         click("heroDetails");
+        QVERIFY(label("radioEvidence").contains("National broadcast unavailable"));
         click("gameRadioSettings");
         QVERIFY(item("pairingStation0"));
         QTest::keyClick(window, Qt::Key_Escape);
@@ -1534,6 +1538,56 @@ class LiveScoreTests : public QObject {
         click("option0");
         QVERIFY(profile.error().isEmpty());
         QCOMPARE(profile.settings()["protectedGames"].toStringList(), QStringList{"nhl:123"});
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+    void gameRadioEvidence() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        click("tab1");
+        click("game-mlb:789");
+        QVERIFY(item("listenGame")->property("hint").toString().contains("unconfirmed"));
+        evaluate(engine, R"JS(
+            var g = win.session.radio.games[baseball.id];
+            feed.radioDay = g.gameDay;
+            feed.mlbRadio = [{a:g.a, b:g.b, start:g.start, radio:{home:["WEEI","WEEI 93.7"], away:["WFAN"]}}];
+        )JS");
+        const auto hint = item("listenGame")->property("hint").toString();
+        QVERIFY(hint.contains("MLB listing") && !hint.contains("unconfirmed"));
+        click("heroDetails");
+        QCOMPARE(label("radioEvidence"), hint);
+        capture("radio-details");
+        click("detailListen");
+        QTRY_VERIFY(item("broadcast-wfan") && item("broadcast-weei-fm"));
+        auto home = item("broadcast-weei-fm")->property("hint").toString();
+        auto away = item("broadcast-wfan")->property("hint").toString();
+        QVERIFY(home.contains("Home") && home.contains("New England") && home.contains("Fairfield"));
+        QVERIFY(away.contains("Away") && away.contains("regional"));
+        capture("radio-listings");
+        window->resize(760, 560);
+        capture("radio-listings-tiled");
+        // A changed listing must also update a picker that is already open.
+        evaluate(engine, R"JS(
+            feed.mlbRadio = [{a:g.a, b:g.b, start:g.start, radio:{home:["WBZ-FM","WEEI"], away:["Unknown"]}}];
+        )JS");
+        QTRY_VERIFY(item("broadcast-wbz-fm") && item("broadcast-weei-fm") && !item("broadcast-wfan"));
+        click("closeSports");
+        evaluate(engine, R"JS(
+            win.session.radio.teamStations = {[g.a]:"wfan"};
+            win.session.radio.toggleScore(baseball.id);
+            // The disabled fixture transport invalidates cached MLB data on the next tick.
+            baseball.radio = {home:["WBZ-FM","WEEI"], away:["Unknown"]};
+            baseball.status = "final"; baseball.awayScore = 8; baseball.homeScore = 3; baseballUpdate();
+        )JS");
+        QCOMPARE(label("heroScore"), "• – •");
+        const auto protectedHint = item("listenGame")->property("hint").toString();
+        QVERIFY2(protectedHint.contains("Saved choice differs") && protectedHint.contains("Away broadcast unavailable"), qPrintable(protectedHint));
+        QVERIFY(!protectedHint.contains("Unknown") && !protectedHint.contains("Final") && !protectedHint.contains("8 – 3"));
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 

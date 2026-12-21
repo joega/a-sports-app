@@ -411,12 +411,15 @@ The screenshots use test games and example settings.
 
 1. Feature a matchup from Following or Scores. **Listen** starts the station
    immediately if there's one match. With multiple matches, pick a feed by
-   team or station. Hover over **Listen** to see the station names. If there
-   is no match, the button stays hidden.
+   team or station. Hover over **Listen** or open **Details** to see the
+   station, side and reason for the match. If no station matches, the button
+   stays hidden. Details flags any listed side missing from the player.
 2. The app checks saved choices, game-specific radio listings and then
    [documented team stations and UK rights](docs/radio-coverage.md).
-   **Listen** tunes the current stream, even before kickoff. Online coverage
-   can differ from the local broadcast. Tuning this way leaves preferences
+   An unconfirmed suggestion comes from a usual team station or a UK time
+   slot. A listing identifies the scheduled broadcaster. The online stream
+   can carry different programming, and some games have regional limits.
+   **Listen** tunes the current stream, even before kickoff. It leaves preferences
    and score visibility alone when starting at the live edge.
 3. For a manual choice, open **Details → Game radio settings** even when there's no match.
    Choose **This game only** or either team, check **Protect this game from

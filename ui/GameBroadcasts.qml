@@ -5,7 +5,7 @@ SportsDialog {
     readonly property var radio: app.session.radio
     readonly property string gameId: radio.pairingId
     readonly property var game: radio.games[gameId]
-    readonly property var choices: radio.available(gameId)
+    readonly property var report: radio.report(gameId)
     title: "Listen"
     panelWidth: 720
     panelHeight: body.height + 122
@@ -14,20 +14,16 @@ SportsDialog {
         width: parent.width
         spacing: 14
         Repeater {
-            model: dialog.choices
+            model: dialog.report.feeds
             ActionKey {
                 id: option
                 required property var modelData
                 readonly property string station: modelData.station
-                readonly property string side: modelData.side
-                readonly property string team: side === "home" ? dialog.game?.b ?? "" : dialog.game?.a ?? ""
-                readonly property string description: (side ? (side === "home" ? "Home" : "Away")
-                    + "  ·  " + (app.session.catalog.teams[team]?.name ?? "") + "  ·  " : "") + modelData.reason
                 objectName: "broadcast-" + station
                 width: body.width
-                height: 104
+                height: Math.max(104, info.height + 30)
                 framed: true
-                hint: stationTitle.text + "  ·  " + description
+                hint: [modelData.name, modelData.description, modelData.note].filter(Boolean).join("\n")
                 onClicked: dialog.radio.playBroadcast(dialog.gameId, station)
                 Artwork {
                     stationId: option.station
@@ -37,22 +33,31 @@ SportsDialog {
                     anchors.verticalCenter: parent.verticalCenter
                 }
                 Column {
+                    id: info
                     x: 102
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - x - 60
                     spacing: 5
                     LabelText {
-                        id: stationTitle
                         width: parent.width
-                        text: app.session.catalog.stations[option.station]?.name ?? ""
+                        text: option.modelData.name
                         px: 25
                         bold: true
                     }
                     LabelText {
                         width: parent.width
-                        text: option.description
+                        text: option.modelData.description
+                        wrapMode: Text.Wrap
                         px: 19
                         color: "#c4d5e2"
+                    }
+                    LabelText {
+                        width: parent.width
+                        visible: text.length > 0
+                        text: option.modelData.note
+                        wrapMode: Text.Wrap
+                        px: 18
+                        color: "#f8dcb1"
                     }
                 }
                 Glyph {
@@ -68,8 +73,9 @@ SportsDialog {
         }
         LabelText {
             width: parent.width
-            text: dialog.choices.length ? "Online programming may differ from the local broadcast."
-                                         : "No matching radio broadcast is available."
+            text: [dialog.report.missing, dialog.report.feeds.length
+                   ? "Online programming may differ from the local broadcast."
+                   : "No matching radio broadcast is available."].filter(Boolean).join("\n")
             px: 20
             color: "#c4d5e2"
             wrapMode: Text.Wrap

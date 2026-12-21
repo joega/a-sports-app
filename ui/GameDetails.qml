@@ -25,8 +25,10 @@ SportsDialog {
             catalog.source.nowMs, schedule.freshMs));
     }
     readonly property var teams: [game.a, game.b]
-    readonly property var feeds: game.id ? app.session.radio.available(gameId) : []
-    readonly property bool canListen: feeds.length > 0 && app.session.radio.linkedId !== gameId
+    readonly property var radio: app.session.radio
+    readonly property var report: radio.report(gameId)
+    onGameChanged: if (game?.id) app.session.radio.requestListings(gameId)
+    readonly property bool canListen: report.feeds.length > 0 && radio.linkedId !== gameId
     readonly property bool showOdds: app.profile?.settings.showOdds ?? false
     function code(side) {
         return catalog.teams[side === "away" ? game.a : game.b]?.code ?? "";
@@ -185,14 +187,8 @@ SportsDialog {
                     px: 20
                     fill: app.mint
                     ink: "#10263c"
-                    onClicked: {
-                        if (detail.feeds.length === 1)
-                            app.session.radio.playBroadcast(detail.gameId, detail.feeds[0].station);
-                        else {
-                            app.session.radio.pairingId = detail.gameId;
-                            app.overlay = "Broadcasts";
-                        }
-                    }
+                    hint: detail.report.summary
+                    onClicked: detail.radio.openBroadcasts(detail.gameId)
                 }
                 ActionKey {
                     objectName: "gameRadioSettings"
@@ -218,6 +214,51 @@ SportsDialog {
                     ink: detail.canListen ? "white" : "#10263c"
                     framed: true
                     onClicked: app.chooseGame(detail.gameId)
+                }
+            }
+            Column {
+                objectName: "radioEvidence"
+                readonly property string text: detail.report.summary
+                visible: text.length > 0
+                width: parent.width
+                spacing: 12
+                Flow {
+                    id: stations
+                    width: parent.width
+                    spacing: 18
+                    Repeater {
+                        model: detail.report.feeds
+                        Column {
+                            required property var modelData
+                            width: detail.report.feeds.length === 2 ? (stations.width - stations.spacing) / 2 : stations.width
+                            spacing: 5
+                            LabelText {
+                                width: parent.width
+                                text: parent.modelData.caption
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.Wrap
+                                px: 19
+                            }
+                            LabelText {
+                                width: parent.width
+                                text: parent.modelData.note
+                                visible: text.length > 0
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.Wrap
+                                px: 18
+                                color: "#c4d5e2"
+                            }
+                        }
+                    }
+                }
+                LabelText {
+                    width: parent.width
+                    text: detail.report.missing
+                    visible: text.length > 0
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    px: 18
+                    color: "#c4d5e2"
                 }
             }
             Loader {

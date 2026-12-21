@@ -119,28 +119,65 @@ QtObject {
         }
         return result;
     }
-    function broadcasts(id) {
+    function requestListings(id) {
         const game = games[id];
-        if (!game)
-            return [];
-        const schedule = catalog.source.radioDay === game.gameDay ? catalog.source.mlbRadio : [];
-        return Broadcasts.choices(game, Object.values(games), schedule, catalog.stationIds,
+        if (game?.league === "MLB" && (game.live || game.status === "scheduled"))
+            catalog.source.requestRadio(game.gameDay);
+    }
+    function resolve(id) {
+        const game = games[id];
+        const schedule = game && catalog.source.radioDay === game.gameDay ? catalog.source.mlbRadio : [];
+        return Broadcasts.resolve(game, Object.values(games), schedule, catalog.stationIds,
                                   catalog.favoriteTeams, teamStations, gameStations[id]);
     }
     function recommendedStation(id) {
         if (id && id === linkedId)
             return owner.player.stationId;
-        return broadcasts(id)[0]?.station ?? "";
+        return resolve(id).feeds[0]?.station ?? "";
     }
-    function available(id) {
+    function report(id) {
         const game = games[id];
         // A disappearing control must not reveal that a protected game ended.
         if (!game || (!protectedGame(id) && !game.live && game.status !== "scheduled"))
-            return [];
-        return broadcasts(id);
+            return {feeds: [], summary: "", missing: ""};
+        const result = resolve(id);
+        const sideNames = {home: "Home", away: "Away", national: "National"};
+        const lines = [];
+        for (const row of result.feeds) {
+            const team = row.side === "home" ? game.b : row.side === "away" ? game.a : "";
+            const reason = row.reason === "Team radio" ? "Usual station · unconfirmed"
+                         : row.reason === "UK radio slot" ? "UK time slot · unconfirmed" : row.reason;
+            row.name = catalog.stations[row.station]?.name ?? "";
+            row.description = [sideNames[row.side], catalog.teams[team]?.name, reason].filter(Boolean).join("  ·  ");
+            row.note = [result.conflicts.includes(row.station) ? "Saved choice differs from the listing." : "",
+                        Broadcasts.restriction(game, row.station)].filter(Boolean).join(" ");
+            row.caption = [sideNames[row.side], row.name, reason].filter(Boolean).join("  ·  ");
+            lines.push(row.caption);
+            if (row.note)
+                lines.push(row.note);
+        }
+        // Never expose raw provider text on a protected matchup. Only show
+        // short station names that cannot inject formatting into a tooltip.
+        const missing = result.missing.map(row => {
+            const name = !protectedGame(id) && typeof row.label === "string"
+                && /^[A-Za-z0-9 .&'()-]{1,42}$/.test(row.label) ? " (" + row.label + ")" : "";
+            return sideNames[row.side] + " broadcast unavailable in this player" + name + ".";
+        }).join(" ");
+        if (missing)
+            lines.push(missing);
+        return {feeds: result.feeds, summary: lines.join("\n"), missing};
+    }
+    function openBroadcasts(id) {
+        const feeds = report(id).feeds;
+        if (feeds.length === 1)
+            playBroadcast(id, feeds[0].station);
+        else if (feeds.length) {
+            pairingId = id;
+            app.overlay = "Broadcasts";
+        }
     }
     function playBroadcast(id, station) {
-        if (!available(id).some(option => option.station === station))
+        if (!report(id).feeds.some(option => option.station === station))
             return;
         if (listen(id, station, "once", false))
             app.overlay = "";

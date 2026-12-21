@@ -184,14 +184,10 @@ Item {
                 readonly property var radio: app.session.radio
                 readonly property string gameId: app.session.gameId
                 readonly property var game: app.liveMode ? radio.games[gameId] : null
-                readonly property var choices: game ? radio.available(gameId) : []
+                readonly property var report: game ? radio.report(gameId) : null
                 readonly property bool paired: !!gameId && gameId === radio.linkedId
-                function updateListings() {
-                    if (game?.league === "MLB" && (game.live || game.status === "scheduled"))
-                        app.session.catalog.source.requestRadio(game.gameDay);
-                }
-                onGameChanged: updateListings()
-                visible: choices.length > 0 || paired
+                onGameChanged: if (game) radio.requestListings(gameId)
+                visible: !!report?.feeds.length || paired
                 px: following.width < 1100 ? 18 : 23
                 glyph: paired ? "bars" : "play"
                 fill: app.mint
@@ -199,18 +195,8 @@ Item {
                 framed: true
                 text: paired ? "Listening on " + (app.session.station.shortName || "").slice(0, following.width < 1100 ? 9 : 17) : "Listen"
                 hint: paired ? "Change station preferences for this game"
-                    : choices.length === 1 ? choices[0].reason + "  ·  " + app.session.catalog.stations[choices[0].station]?.name
-                    : choices.map(row => app.session.catalog.stations[row.station]?.name).join("  /  ")
-                onClicked: {
-                    if (paired)
-                        radio.preferences(gameId);
-                    else if (choices.length === 1)
-                        radio.playBroadcast(gameId, choices[0].station);
-                    else {
-                        radio.pairingId = gameId;
-                        app.overlay = "Broadcasts";
-                    }
-                }
+                    : report?.summary ?? ""
+                onClicked: paired ? radio.preferences(gameId) : radio.openBroadcasts(gameId)
             }
             GameAction {
                 visible: app.liveMode || !!app.session.game.score

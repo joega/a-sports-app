@@ -397,7 +397,7 @@ The goal is to tell a listener which team a station covers and why it appears. A
 - [x] Separate saved preferences, game listings, team defaults and inferred time slots. Resolve alternate feeds and suppress conflicting defaults without losing manual choices.
 - [x] Check provider type, market, date and freshness boundaries. All 33 LiveScores checks passed in an isolated Qt build. Typed ESPN markets use fixtures. MLB national simulcasts were checked against a real World Series listing.
 - [x] Verify real labels against the bundled catalog and app code. [Three MLB dates](docs/phase11b/evidence.md) matched 23 of 60 listed sides. Eleven NHL games have reviewed assignments, including alternate stations outside the catalog.
-- [ ] Show the evidence for Listen in Following and Details, including unavailable assignments and streaming limitations. Preserve one-click listening, manual pairing and score protection.
+- [x] Show the evidence for Listen in Following and Details, including unavailable assignments and streaming limitations. Preserve one-click listening, manual pairing and score protection.
 - [ ] Compare published listings with the actual internet broadcast during a game. Record restrictions, location and alternate programming separately from automated matches.
 
 ## Platform checks throughout
@@ -422,7 +422,7 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-Start 11B with the [current game radio coverage](docs/radio-coverage.md). Check where **Listen** gets its recommendation, especially when an explicit game listing disagrees with a team default. Verify both home and away candidates and preserve saved overrides. Log actual broadcast evidence separately from matching tests.
+Use the [11B listening log](docs/phase11b/evidence.md) to compare a scheduled assignment with the online stream during play. Next, start 11C by testing show-level resume across multiple recording parts and comparing planned versus actual capture times.
 
 During the 10E field check, choose a speaker at low volume, open **Audio output → Output & delay** and try **Remember**. Restart with playback stopped. Confirm System default is selected, reconnect the saved output, then try the delay against a TV picture. Verify that **Go live** keeps the adjustment and **Reset** clears it. With an AirPlay receiver in sight, check the first code, a second connection after restart and **Forget**.
 

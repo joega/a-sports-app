@@ -697,6 +697,7 @@ class LiveAudioTests : public QObject {
                 awayScore:hockey?3:4,homeScore:hockey?2:3,status:"live",
                 startTime:new Date(Date.now()-3600000).toISOString(),
                 venue:hockey?"TD Garden":"Fenway Park",broadcasts:["NESN"],
+                radio:hockey ? {} : {away:["WEEI 93.7"], home:["WFAN"]},
                 periodLabel:hockey?"3rd":"Bot 7th",clock:hockey?"08:42":"1 out"};
             function publish() {feed.applyFixture(league,[match],Date.now(),"");}
             publish();
@@ -713,6 +714,8 @@ class LiveAudioTests : public QObject {
         click("listenGame");
         if (!hockey) {
             QTRY_VERIFY(item("broadcast-weei-fm") && item("broadcast-wfan"));
+            const auto hint = item("broadcast-weei-fm")->property("hint").toString();
+            QVERIFY(hint.contains("Away") && hint.contains("Game listing") && hint.contains("New England"));
             capture("broadcast-choice");
             click("broadcast-weei-fm");
         }
