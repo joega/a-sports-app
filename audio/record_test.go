@@ -141,3 +141,33 @@ func TestRecordingIndependentStream(t *testing.T) {
 		t.Fatal("recording disturbed live history", err)
 	}
 }
+
+func TestEmptyRecordingDropsOnlyOwnedPlaceholder(t *testing.T) {
+	for _, replace := range []bool{false, true} {
+		t.Run(fmt.Sprint(replace), func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "part.partial")
+			w, err := newOpusWriter(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if replace {
+				if err := os.Rename(path, path+".moved"); err != nil {
+					w.finish()
+					t.Skipf("cannot move open output: %v", err)
+				}
+				if err := os.WriteFile(path, nil, 0600); err != nil {
+					w.finish()
+					t.Fatal(err)
+				}
+			}
+			result := w.finish()
+			_, err = os.Lstat(path)
+			if replace && err != nil {
+				t.Fatalf("removed replacement: %v", err)
+			}
+			if !replace && (!errors.Is(err, os.ErrNotExist) || result.Err != nil) {
+				t.Fatalf("empty output survived: stat=%v, finish=%v", err, result.Err)
+			}
+		})
+	}
+}

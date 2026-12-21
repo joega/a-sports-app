@@ -180,7 +180,18 @@ func (w *opusWriter) write(stereo []int16) error {
 }
 func (w *opusWriter) finish() recording.CaptureResult {
 	defer C.ope_encoder_destroy(w.enc)
-	if w.err == nil && w.samples > 0 {
+	if w.samples == 0 {
+		// A connection can fail before the first decoded sample. Discard
+		// only our own empty placeholder, never a replacement or any audio.
+		owned, statErr := w.file.Stat()
+		err := errors.Join(w.err, statErr, w.file.Close())
+		path := w.file.Name()
+		if current, e := os.Lstat(path); e == nil && statErr == nil && current.Size() == 0 && os.SameFile(owned, current) {
+			err = errors.Join(err, os.Remove(path))
+		}
+		return recording.CaptureResult{Err: err}
+	}
+	if w.err == nil {
 		w.err = opeError(C.ope_encoder_drain(w.enc))
 		if w.err == nil {
 			w.err = writeOpusPages(w.enc, w.pages)

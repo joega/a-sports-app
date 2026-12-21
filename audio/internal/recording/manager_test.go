@@ -1408,3 +1408,103 @@ func TestStartNowRetrySurvivesRestart(t *testing.T) {
 		t.Fatalf("retry recovery: %+v", snap)
 	}
 }
+
+func TestAdjacentCapturesWaitForFinalization(t *testing.T) {
+	m, now, starts := engineFixture(t)
+	settings := m.Snapshot().Settings
+	settings.Concurrency = 1
+	if err := m.SetSettings(m.Snapshot().Revision, settings); err != nil {
+		t.Fatal(err)
+	}
+	first, next := rule("first"), rule("next")
+	first.PostRollSeconds = 30
+	next.StartTime, next.EndTime, next.PreRollSeconds = "11:01", "12:00", 30
+	saveRule(t, m, first)
+	preview, err := m.SchedulePreflight(next)
+	if err != nil || preview == nil || preview.Conflict != nil {
+		t.Fatalf("touching padded windows conflict: %+v, %v", preview, err)
+	}
+	saveRule(t, m, next)
+	*now = now.Add(time.Hour)
+	tick(m)
+	*now = now.Add(time.Hour + 30*time.Second)
+	tick(m) // stop requested, Done cannot be reaped until the following tick
+	if got := m.Snapshot(); *starts != 1 || len(got.Recordings) != 1 || got.ActiveCount != 1 {
+		t.Fatalf("consumed next occurrence during finalization: %+v", got.Recordings)
+	}
+	deadline := time.Now().Add(time.Second)
+	for *starts == 1 && time.Now().Before(deadline) {
+		tick(m)
+		time.Sleep(time.Millisecond)
+	}
+	tick(m)
+	if got := m.Snapshot(); *starts != 2 || got.ActiveCount != 1 || len(got.Recordings) != 2 || got.Recordings[0].ScheduleID != next.ID || got.Recordings[0].Status != "recording" {
+		t.Fatalf("next occurrence did not start exactly once: %+v", got.Recordings)
+	}
+}
+
+func TestRetryWaitsForStoppingCapture(t *testing.T) {
+	m, now, starts := engineFixture(t)
+	settings := m.Snapshot().Settings
+	settings.Concurrency = 1
+	if err := m.SetSettings(m.Snapshot().Revision, settings); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.StartNow(m.Snapshot().Revision, rule(""), time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	first := m.Snapshot().Recordings[0]
+	m.jobs[first.ID].capture.Stop() // unexpected EOF, with one second of backoff
+	tick(m)
+	if err := m.StartNow(m.Snapshot().Revision, rule(""), time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	*now = now.Add(time.Minute)
+	tick(m)
+	if *starts != 2 || !m.state.Recordings[0].Resume || len(m.state.Recordings) != 2 {
+		t.Fatal("consumed retry while its slot was still draining")
+	}
+	deadline := time.Now().Add(time.Second)
+	for *starts == 2 && time.Now().Before(deadline) {
+		tick(m)
+		time.Sleep(time.Millisecond)
+	}
+	if *starts != 3 || m.state.Recordings[0].Resume || m.state.Recordings[2].ParentID != first.ID || m.state.Recordings[2].CaptureEnd != first.CaptureEnd {
+		t.Fatal("lost linked retry or its original deadline")
+	}
+}
+
+func TestFailedCaptureWithoutMediaKeepsReasonOnRestart(t *testing.T) {
+	for _, beforeStart := range []bool{true, false} {
+		t.Run(fmt.Sprintf("beforeStart=%v", beforeStart), func(t *testing.T) {
+			m, _, _ := engineFixture(t)
+			m.startCapture = func(context.Context, CaptureOptions) (captureJob, error) {
+				if beforeStart {
+					return nil, errors.New("encoder unavailable")
+				}
+				result := CaptureResult{Err: errors.New("stream disconnected before first sample")}
+				return &finishedCapture{result: result, done: resultChannel(result)}, nil
+			}
+			if err := m.StartNow(m.Snapshot().Revision, rule(""), time.Minute); err != nil {
+				t.Fatal(err)
+			}
+			tick(m)
+			before := m.Snapshot().Recordings[0]
+			if err := m.Close(); err != nil {
+				t.Fatal(err)
+			}
+			reopened, err := Open(m.config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer reopened.Close()
+			after := reopened.Snapshot().Recordings[0]
+			if after.Status != "error" || before.Reason != after.Reason || after.Filename != "" {
+				t.Fatalf("capture failure turned into a missing recording: %+v", after)
+			}
+			if reopened.state.Recordings[0].Resume != !beforeStart {
+				t.Fatal("unexpected retry policy after reopening")
+			}
+		})
+	}
+}

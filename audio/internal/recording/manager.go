@@ -679,7 +679,7 @@ func (m *Manager) tickLocked() {
 		if now.Before(r.captureEnd()) && !now.Before(r.captureStart()) {
 			rule := Schedule{ID: r.ScheduleID, Label: r.Label, StationID: r.StationID, StationName: r.StationName, StreamURL: r.StreamURL}
 			o := occurrence{Key: r.Occurrence, Start: parseTime(r.PlannedStart), End: parseTime(r.PlannedEnd), CaptureStart: r.captureStart(), CaptureEnd: r.captureEnd()}
-			if err := m.startLocked(rule, o, now, r.ID); err != nil {
+			if err := m.startDueLocked(rule, o, now, r.ID); err != nil {
 				m.fail(err)
 				return
 			}
@@ -753,7 +753,7 @@ func (m *Manager) scheduleLocked(now time.Time) error {
 			if chosenDay(rule, day) {
 				o := occurrenceOn(rule, day)
 				if !o.captureStart().After(now) && !o.captureEnd().Before(created) && (!o.captureEnd().Before(from) || o.captureStart().After(from)) && !m.state.Seen[o.Key] {
-					if err := m.startLocked(rule, o, now, ""); err != nil {
+					if err := m.startDueLocked(rule, o, now, ""); err != nil {
 						return err
 					}
 				}
@@ -762,6 +762,26 @@ func (m *Manager) scheduleLocked(now time.Time) error {
 		}
 	}
 	return nil
+}
+
+// Back-to-back capture windows do not overlap, but a stopped encoder can
+// still own its slot until Done is reaped. Leave the occurrence unseen (or
+// its parent's resume intent intact) for the next poll. Manual requests have
+// no recurring poll and continue to receive an immediate outcome.
+func (m *Manager) startDueLocked(rule Schedule, o occurrence, now time.Time, parent string) error {
+	limit := m.state.Settings.Concurrency
+	if len(m.jobs) >= limit && o.Reason == "" && now.Before(o.captureEnd()) {
+		running := 0
+		for _, job := range m.jobs {
+			if !job.stopping {
+				running++
+			}
+		}
+		if running < limit {
+			return nil
+		}
+	}
+	return m.startLocked(rule, o, now, parent)
 }
 
 func (m *Manager) startLocked(rule Schedule, o occurrence, now time.Time, parent string) error {
@@ -829,6 +849,7 @@ func (m *Manager) startLocked(rule Schedule, o occurrence, now time.Time, parent
 		s = m.state.clone()
 		i := len(s.Recordings) - 1
 		s.Recordings[i].Status = "error"
+		s.Recordings[i].Filename = "" // the encoder never took ownership of this path
 		s.Recordings[i].Reason = "cannot start recording encoder"
 		s.Recordings[i].EndedAt = timestamp(now)
 		return m.commit(s)
@@ -939,6 +960,13 @@ func (m *Manager) finishLocked(id string, job *activeJob, result CaptureResult) 
 		}
 	} else {
 		r.Status = "error"
+		if result.Bytes == 0 {
+			// No media was produced. Keep the original failure on restart
+			// instead of reporting a missing file for an empty attempt.
+			if _, err := os.Lstat(filepath.Join(r.Folder, r.Filename)); errors.Is(err, os.ErrNotExist) {
+				r.Filename = ""
+			}
+		}
 		if r.Reason == "" {
 			r.Reason = "recording produced no recoverable audio"
 		}
