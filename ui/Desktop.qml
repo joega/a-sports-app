@@ -53,13 +53,6 @@ Item {
                 PageTab { id: scores; pageIndex: 1; text: "Scores" }
                 PageTab { id: standings; pageIndex: 2; text: "Standings" }
             }
-            Rectangle {
-                objectName: "navigationDivider"
-                anchors.centerIn: parent
-                width: 1.5
-                height: 28
-                color: "#62ffffff"
-            }
             Row {
                 x: parent.width * 0.75 - width / 2
                 spacing: sports.spacing

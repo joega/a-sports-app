@@ -586,7 +586,7 @@ class LiveScoreTests : public QObject {
             window->update();
             QVERIFY(frame.wait());
             QCOMPARE(window->size(), size);
-            const QStringList controls{"tab0", "tab1", "tab2", "navigationDivider", "tab3", "tab4",
+            const QStringList controls{"tab0", "tab1", "tab2", "tab3", "tab4",
                                        "scenes", "refresh", "settings", "compactButton"};
             QRectF previous;
             QHash<QString, QRectF> bounds;
@@ -603,12 +603,12 @@ class LiveScoreTests : public QObject {
             QVERIFY(toolbar);
             const auto tools = toolbar->mapRectToScene(toolbar->boundingRect());
             const auto left = size.width() - tools.right(); // Symmetric header gutters.
-            const auto divider = bounds["navigationDivider"].center().x();
+            const auto midpoint = (left + tools.left()) / 2;
             const auto sports = bounds["tab0"].united(bounds["tab2"]);
             const auto audioTabs = bounds["tab3"].united(bounds["tab4"]);
-            QVERIFY(qAbs(divider - (left + tools.left()) / 2) <= 1);
-            QVERIFY(qAbs(sports.center().x() - (left + divider) / 2) <= 1);
-            QVERIFY(qAbs(audioTabs.center().x() - (divider + tools.left()) / 2) <= 1);
+            QVERIFY(sports.right() < midpoint && audioTabs.left() > midpoint);
+            QVERIFY(qAbs(sports.center().x() - (left + midpoint) / 2) <= 1);
+            QVERIFY(qAbs(audioTabs.center().x() - (midpoint + tools.left()) / 2) <= 1);
             for (int page = 0; page < 5; ++page) {
                 click(QString("tab%1").arg(page));
                 QCOMPARE(window->property("page").toInt(), page);
