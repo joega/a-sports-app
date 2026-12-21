@@ -3,8 +3,9 @@
 ## Navigation follow-up
 
 The sports tabs and audio tabs each sit in the center of their half of the
-navigation area. Open space separates the groups. These captures show the same
-1100 × 734 Following fixture before and after the change.
+navigation area. Open space separates the groups. The heart in the toolbar
+opens Manage teams and leagues. These captures show the same 1100 × 734
+Following fixture before and after the change.
 
 ![Original header](navigation-before.png)
 

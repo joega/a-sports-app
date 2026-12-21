@@ -617,7 +617,7 @@ class LiveScoreTests : public QObject {
                     QCOMPARE(fill.alpha() > 0, i == page);
                 }
             }
-            QCOMPARE(item("scenes")->property("glyph").toString(), "teams");
+            QCOMPARE(item("scenes")->property("glyph").toString(), "heart");
             click("scenes");
             QVERIFY(item("closeFollowing"));
             click("closeFollowing");

@@ -78,7 +78,7 @@ Item {
                 anchors.centerIn: parent
                 spacing: stage.narrow ? 2 : 6
                 ToolKey {
-                    glyph: app.liveMode ? "teams" : "panel"
+                    glyph: app.liveMode ? "heart" : "panel"
                     hint: app.liveMode ? "Manage teams and leagues" : "Choose a scene"
                     objectName: "scenes"
                     onClicked: app.overlay = app.liveMode ? "Following" : "Scenes"
