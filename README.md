@@ -213,8 +213,9 @@ player to open that job in Library. **Stop playback** ends listening. Use
   in a linked part during a recoverable window. Library shows the capture
   interval for partial recordings and estimates the gap between linked parts
   when both timestamps are known. A gap in live audio is lost.
-- **[Recordings](docs/phase5/library.png)** lets you resume, change speed,
-  bookmark or restart a show. Selecting saved audio replaces live playback
+- **[Recordings](docs/phase5/library.png)** lets you resume, bookmark or restart a show.
+  Choose 0.75× through 2× in 0.25× steps. Leave the bookmark name blank
+  to use the playback time. Selecting saved audio replaces live playback
   and clears that rewind buffer. The player names the live station that
   will replace the [saved audio](docs/phase9b/saved-radio-after.png).
   While any game is protected, the Library uses station names and generic

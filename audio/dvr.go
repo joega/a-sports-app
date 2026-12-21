@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"path/filepath"
 	"strings"
@@ -322,6 +323,10 @@ func (d *dvrSession) command(c libraryRequest) error {
 		h := d.saved.Head()
 		if d.kind != "recording" || h.ID != c.ID {
 			return errors.New("Play this recording to bookmark it.")
+		}
+		if strings.TrimSpace(c.Title) == "" {
+			seconds := h.Frame / Rate
+			c.Title = fmt.Sprintf("%02d:%02d", seconds/60, seconds%60)
 		}
 		return m.AddBookmark(h.ID, recording.Bookmark{Name: c.Title, Position: float64(h.Frame) / Rate})
 	case "removeBookmark":

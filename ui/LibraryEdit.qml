@@ -11,7 +11,7 @@ SportsDialog {
     readonly property bool naming: action === "rename" || action === "bookmark"
     readonly property bool locating: action === "locate"
     readonly property bool deleting: action === "delete"
-    readonly property bool valid: naming ? !!name.text.trim() : !locating || !!path.text.trim()
+    readonly property bool valid: action === "rename" ? !!name.text.trim() : !locating || !!path.text.trim()
     property bool pending: false
     title: ({rename: "Rename " + edit.kind, bookmark: "Add bookmark", locate: "Locate audio",
         remove: "Remove library entry?", delete: "Delete audio permanently?"})[action] || ""
@@ -77,7 +77,8 @@ SportsDialog {
             fieldName: "libraryEditTitle"
             maximumLength: 256
             text: editor.action === "rename" && !editor.dvr.masked ? editor.dvr.title(editor.row) : ""
-            placeholder: editor.action === "rename" && editor.dvr.masked ? "Current title hidden by spoiler protection" : ""
+            placeholder: editor.action === "bookmark" ? "Leave blank to use the playback time"
+                : editor.dvr.masked ? "Current title hidden by spoiler protection" : ""
         }
         Row {
             visible: editor.locating

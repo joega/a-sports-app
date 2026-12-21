@@ -375,6 +375,7 @@ Compare daily tasks in the desktop apps first. Track widget features, platform-s
 - [x] [Sports review](docs/phase11a/sports.md) · Recent results require a final, overnight live games stay visible and saved teams can be reordered or removed without a loaded scoreboard. Four targeted Qt cases passed on Linux.
 - [x] [Radio](docs/phase11a/radio.md) and [recording review](docs/phase11a/recordings.md) · Restored favorite-first station search, combined filters and guidance for missed shows. The isolated Linux live audio suite passed with loopback streams.
 - [x] Keep the previous listening volume through a muted restart or Yakker import. A failed favorite write leaves the heart unchanged, and a failed station-file removal keeps playback running. Tested with temporary profiles.
+- [x] Restore 1.75× playback, timestamp names for blank bookmarks and protection against accidental station changes from desktop controls in the clip editor. Verified in the Linux DVR fixture.
 - [ ] Trace listening, sports, recordings, migration and desktop behavior from the legacy controls through the combined app and its tests.
 - [ ] Correct confirmed everyday regressions and exercise the affected paths with isolated profiles.
 - [ ] Rank remaining gaps, record intentional differences and assign real-world checks to the appropriate milestone.

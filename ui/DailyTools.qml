@@ -126,6 +126,11 @@ QtObject {
             const window = daily.owner;
             const session = window.session;
             const player = session.player;
+            // The tray, media keys and MPRIS can still arrive over a modal editor.
+            if ((action === "next" || action === "previous") && (window.clipOpen || window.dvr.pending === "freeze")) {
+                window.notify("Close the clip editor before switching stations.");
+                return;
+            }
             switch (action) {
             case "show": window.restoreMain(); break;
             case "hide": if (daily.available) window.hide(); break;

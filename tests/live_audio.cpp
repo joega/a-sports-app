@@ -263,11 +263,23 @@ class LiveAudioTests : public QObject {
         QTRY_COMPARE(audio.speed(), 1.25);
         QTest::keyClick(window, Qt::Key_P);
         QTRY_COMPARE(audio.state(), "paused");
+        click("savedSpeed-1.75");
+        QTRY_COMPARE(audio.speed(), 1.75);
+        QCOMPARE(audio.state(), "paused");
         QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
         QTRY_VERIFY(item("libraryEditTitle"));
         enter("libraryEditTitle", "Second inning");
         click("confirmLibraryEdit");
         QTRY_COMPARE(first("recordings")["bookmarks"].toList().size(), 1);
+        QTRY_VERIFY(!item("libraryEditTitle"));
+        click("addBookmark");
+        QTRY_VERIFY(item("libraryEditTitle"));
+        enter("libraryEditTitle", "  ");
+        click("confirmLibraryEdit");
+        QTRY_COMPARE(first("recordings")["bookmarks"].toList().size(), 2);
+        const auto mark = first("recordings")["bookmarks"].toList().last().toMap();
+        const int second = int(mark["position"].toDouble());
+        QCOMPARE(mark["name"].toString(), QString("00:%1").arg(second, 2, 10, QChar('0')));
         capture("library");
         click("tab3");
         QCOMPARE(label("liveButton"), "Go live on WEEI");
@@ -277,6 +289,11 @@ class LiveAudioTests : public QObject {
         QTest::keyClick(window, Qt::Key_C);
         QTRY_VERIFY(item("clipRange"));
         QCOMPARE(item("clipEditor")->property("cursorMs").toInt(), audio.positionMs());
+        emit desktop.command("next");
+        emit desktop.command("previous");
+        QCOMPARE(window->property("notice").toString(), "Close the clip editor before switching stations.");
+        QCOMPARE(audio.savedId(), id);
+        QVERIFY(item("clipRange"));
         click("closeSports");
         const auto masked = engine.evaluate(R"JS(
             rootWindow.session.radio.toggleSpoilerMode();

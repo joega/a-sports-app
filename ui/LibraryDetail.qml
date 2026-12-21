@@ -180,11 +180,12 @@ Flickable {
             spacing: 6
             LabelText { text: "Speed"; px: 19; height: 44; width: 75 }
             Repeater {
-                model: [0.75, 1, 1.25, 1.5, 2]
+                id: speeds
+                model: [0.75, 1, 1.25, 1.5, 1.75, 2]
                 Button {
                     required property real modelData
                     objectName: "savedSpeed-" + modelData
-                    width: Math.min(78, (content.width - 105) / 5)
+                    width: Math.min(78, (content.width - 75) / speeds.count - 6)
                     text: modelData + "×"
                     framed: true
                     ink: detail.dvr.speed === modelData ? app.mint : "white"
