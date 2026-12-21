@@ -25,6 +25,8 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 8 · City and venue artwork (station coverage and 8D verified on Linux) | See local scenery for all 37 stations and games across 19 markets | 7D |
 | 9A · Layout and visual consistency (Linux verified, personal review pending) | Move between games, radio and saved audio with consistent spacing and a visible paired matchup | 8 |
 | 9C · Performance and reliability (Linux fixtures verified, field checks pending) | Keep radio, recordings and scores running efficiently while switching views or working in the background | 7D |
+| 9D · Release and data protection (in progress) | Upgrade a packaged installation, recover a damaged library and keep recording through a game | 9C |
+| 9E · Maintainability (planned) | Keep builds repeatable and diagnostics useful without exposing personal data | 9D |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -266,6 +268,13 @@ The Linux checks ran independently of 9A personal review. See the [measurements 
 - [x] `3070ccf` adds a repeatable radio benchmark. `5899c6c` separates playback progress from station changes and suspends hidden waveform work. Median Qt process CPU fell from 2.05% to 0.53% of one core while hidden and from 5.25% to 4.55% on Radio. Compact playback was essentially unchanged.
 - [x] All 18 Linux test groups passed, including desktop controls while hidden. Verified 560 scene changes, four identical demo captures and three minutes of simultaneous playback and recording through automatic finish and replay.
 - [ ] **Field check.** Listen through a full game on the normal desktop, hide and restore the window, switch outputs and check sleep recovery. Compare a real recording with the local checks. Repeat on native Windows and macOS builds.
+
+## 9D · Release and data protection
+
+- [x] `45eaaa6` refuses to overwrite a profile restored, replaced or removed during a session. Isolated tests exercise an abandoned write, malformed data, future versions, links and valid older preferences.
+- [x] `6f87ae7` adds native architecture checks, explicit Mac helper signing and Unicode staging paths to the [desktop workflow](.github/workflows/desktop.yml). The workflow passed lint. The recorder tests cross-compiled without cgo for Windows x64 and both Mac architectures. Native builds and devices remain open.
+- [x] [Package checks](bin/check-package) exercised a Phase 8D installation and the new Qt 6.12.1 candidate with temporary profiles. The previous app selected the import. The new app kept favorite teams and stations, recovered a truncated recording index, reconnected a moved file, played both parts and rolled back. Source data and backups matched byte for byte.
+- [ ] Exercise simultaneous protected scores, recording and station outages and recheck the relocated archive.
 
 ## Platform checks throughout
 

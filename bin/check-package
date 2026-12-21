@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Smoke-test a staged SPORTS_DEPLOY_QT installation without SDK search paths."""
 
-import json
+import argparse
 import os
 from pathlib import Path
 import subprocess
@@ -9,10 +9,28 @@ import sys
 import tempfile
 
 
-def check(root):
+def check_linux_qt(app, root, env):
+    # A developer machine with system Qt can hide missing deployed libraries.
+    output = subprocess.check_output(["ldd", app], env=env, text=True, timeout=15)
+    found = False
+    for line in output.splitlines():
+        name, _, location = line.strip().partition(" => ")
+        if location == "not found":
+            raise SystemExit(f"Missing runtime dependency: {name}")
+        if name.startswith("libQt6"):
+            path = Path(location.rsplit(" (", 1)[0]).resolve()
+            if root not in path.parents:
+                raise SystemExit(f"Qt dependency outside package: {path}")
+            found = True
+    if not found:
+        raise SystemExit("Expected shared Qt libraries in the Linux package")
+
+
+def check(root, previous=None):
     mac = sys.platform == "darwin"
     suffix = ".exe" if os.name == "nt" else ""
-    binaries = root / ("a-sports-app.app/Contents/MacOS" if mac else "bin")
+    folder = "a-sports-app.app/Contents/MacOS" if mac else "bin"
+    binaries = root / folder
     app = binaries / ("a-sports-app" + suffix)
     audio = binaries / ("a-sports-audio" + suffix)
     for file in (app, audio):
@@ -39,7 +57,11 @@ def check(root):
     env["QT_QUICK_BACKEND"] = "software"
     env["QT_FORCE_STDERR_LOGGING"] = "1"
 
+    if sys.platform.startswith("linux"):
+        check_linux_qt(app, root, env)
+
     with tempfile.TemporaryDirectory() as work:
+        env["QML_DISK_CACHE_PATH"] = str(Path(work) / "qml-cache")
         def run(*args):
             result = subprocess.run([app, *args], cwd=work, env=env, timeout=30,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -57,21 +79,14 @@ def check(root):
             if png.stat().st_size < 20000 or not png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
                 raise SystemExit(f"Empty or invalid window capture for {view}")
         run("--mode", "sample", "--null-output", "--audio-smoke-test")
-        # Check that the installed Qt executable can find its own migration helper.
-        workspace = Path(work) / "Import test"
-        legacy = workspace / "legacy/yakker-desktop"
-        legacy.mkdir(parents=True)
-        (legacy / "desktop.json").write_text('{"Listening":{"Volume":31},"Buffer":5}', encoding="utf-8")
-        def migration(action, *args):
-            result = subprocess.run([app, "--migration", action, "--workspace", workspace, *args],
-                                    cwd=work, env=env, check=True, timeout=30, stdout=subprocess.PIPE)
-            return json.loads(result.stdout)
-
-        token = migration("preview")["token"]
-        migration("stage", "--token", token)
-        if not migration("verify", "--token", token)["verified"]:
-            raise SystemExit("Installed importer verification failed")
-        print("Verified isolated import with the packaged helper.", flush=True)
+        # The test driver and local MP3 come from the checkout. Both apps
+        # must resolve their own helpers from the installed directories.
+        source = Path(__file__).resolve().parents[1]
+        migration = [sys.executable, source / "tests/migration.py", app, audio,
+                     source / "audio/ballpark.mp3"]
+        if previous:
+            migration.extend(["--previous-app", previous / folder / app.name])
+        subprocess.run(migration, cwd=work, env=env, check=True, timeout=150)
         # Exercise the staged codec linkage and helper with no SDK on PATH.
         soak = Path(__file__).resolve().with_name("soak-dvr")
         subprocess.run([sys.executable, soak, "--helper", audio, "--seconds", "8"],
@@ -79,6 +94,8 @@ def check(root):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        raise SystemExit("Usage: bin/check-package INSTALL_PREFIX")
-    check(Path(sys.argv[1]).resolve())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("prefix", type=Path)
+    parser.add_argument("--previous", type=Path, help="previous installation for the upgrade rehearsal")
+    args = parser.parse_args()
+    check(args.prefix.resolve(), args.previous.resolve() if args.previous else None)

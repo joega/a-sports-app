@@ -146,9 +146,48 @@ def verify_files(target, station, original, originals):
     return parts
 
 
-def run(app, executable, mp3, root):
+def restore_library(previous, executable, root, target, parts):
+    """Recover a truncated working index and reconnect one moved recording."""
+    library = target / "dvr"
+    index = library / "recordings.json"
+    export = root / "Library backup.json"
+    with helper(previous, library) as player:
+        player.dvr("metadataExport", path=str(export))
+    second, = [r for r in parts if r.get("parentId")]
+    source = Path(second["folder"]) / second["filename"]
+    moved = root / "Moved Montréal audio" / source.name
+    moved.parent.mkdir()
+    media = source.read_bytes()
+    source.rename(moved)
+    damaged = b'{"version":'
+    index.write_bytes(damaged)
+    with helper(executable, library) as player:
+        assert not player.library["metadata"]["writable"] and player.library["activeCount"] == 0
+        player.dvr("metadataPreview", path=str(export))
+        preview = player.library["metadata"]["preview"]
+        assert preview["recoveringCorruptIndex"] and preview["unavailableAudio"] == 1
+        assert preview["recordings"] == 2 and preview["clips"] == preview["bookmarks"] == 1
+        assert index.read_bytes() == damaged
+        player.dvr("metadataRestore", token=preview["token"])
+        assert player.library["metadata"]["writable"] and player.library["activeCount"] == 0
+        assert any(p.read_bytes() == damaged for p in (library / "metadata-backups").glob("original-*"))
+        player.dvr("locate", kind="recording", id=second["id"], path=str(moved))
+    restored = read(index)
+    schedule, = restored["schedules"]
+    assert not schedule["enabled"]
+    linked, = [r for r in restored["recordings"] if r["id"] == second["id"]]
+    assert linked["parentId"] == second["parentId"] and linked["bookmarks"] == second["bookmarks"]
+    assert linked["resumePosition"] == second["resumePosition"]
+    assert Path(linked["folder"]) == moved.parent and moved.read_bytes() == media
+    assert restored["clips"][0]["sourceRecordingId"] == second["id"]
+
+
+def run(app, executable, mp3, root, previous_app=None):
+    importer = previous_app or app
+    previous = previous_app.with_name(executable.name) if previous_app else executable
+
     def cli(action, token=None, *, fail=False, radio="widget"):
-        command = [app, "--migration", action, "--workspace", root,
+        command = [importer, "--migration", action, "--workspace", root,
                    "--sports", "desktop", "--radio", radio]
         if token is not None:
             command += ["--token", token]
@@ -164,7 +203,7 @@ def run(app, executable, mp3, root):
 
     station = profiles(root)
     widget = root / "legacy/yakker-widget"
-    original = recordings(widget, executable, mp3)
+    original = recordings(widget, previous, mp3)
     originals = snapshot(root)
     report = cli("preview")
     token = report["token"]
@@ -204,6 +243,10 @@ def run(app, executable, mp3, root):
     cli("activate", token, fail=True)
     profile.write_bytes(originals[profile])
     cli("activate", token)
+    # The candidate inherits the previous installation's selected profile.
+    importer = app
+    profile_before = snapshot(target / "profile")
+    backup_before = snapshot(target / "backup")
     # A second import now sees the same material in both the active copy and
     # the old widget. Deduplicate by identity even though audio paths changed.
     repeat = cli("preview")
@@ -213,6 +256,7 @@ def run(app, executable, mp3, root):
     cli("stage", repeat["token"])
     cli("verify", repeat["token"])
     assert cli("preview")["active"] == token
+    restore_library(previous, executable, root, target, parts)
     with helper(executable, target / "dvr") as player:
         assert player.library["activeCount"] == 0
         for part in parts:
@@ -227,15 +271,21 @@ def run(app, executable, mp3, root):
     cli("rollback", token)
     assert not cli("preview")["active"]
     assert (target / "dvr/recordings.json").exists()
+    assert snapshot(target / "profile") == profile_before
+    assert snapshot(target / "backup") == backup_before
     for path, data in originals.items():
         assert path.read_bytes() == data, path
 
 
 if __name__ == "__main__":
+    if not __debug__:
+        raise SystemExit("Migration checks require Python assertions. Disable -O and PYTHONOPTIMIZE.")
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ("app", "helper", "mp3"):
         parser.add_argument(arg, type=Path)
+    parser.add_argument("--previous-app", type=Path, help="stage and activate using an earlier package")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="migration test ") as tmp:
-        run(args.app.resolve(), args.helper.resolve(), args.mp3.resolve(), Path(tmp).resolve())
-    print("Verified migration, independent backups, multipart playback and rollback.")
+        run(args.app.resolve(), args.helper.resolve(), args.mp3.resolve(), Path(tmp).resolve(),
+            args.previous_app.resolve() if args.previous_app else None)
+    print("Verified migration, backup recovery, missing audio relocation, multipart playback and rollback.")

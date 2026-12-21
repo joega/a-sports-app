@@ -504,7 +504,16 @@ python3 bin/check-package "$PWD/build/stage"
 
 The check clears SDK search paths, starts the installed app from a temporary
 directory, decodes every background and its glass sample, captures three
-views and tests local playback on silent output.
+views and tests local playback on silent output. It also runs a loopback
+recording, restores a deliberately truncated test library, reconnects a moved
+file, verifies playback and rolls back the test profile. It requires Python
+with assertions enabled and uses only temporary data.
+
+For an upgrade rehearsal add `--previous /path/to/previous-install` to
+`bin/check-package`. Use a trusted, extracted package for the same OS and
+architecture. That installation creates and activates the fixture profile.
+The candidate then opens it, checks favorites and schedules, recovers the
+library and rolls back. Both installations remain in place.
 
 On Linux, measure startup and cycle the artwork using the same build’s
 test driver and the installed Qt libraries. Add `--motion` for crossfades.
