@@ -253,6 +253,24 @@ function findCompetition(event) {
   return isRecord(event.competitions[0]) ? event.competitions[0] : null;
 }
 
+// Preserve explicitly typed radio separately. Untyped display names often
+// contain television networks and cannot establish a radio assignment.
+function radioListings(competition) {
+  var radio = {home: [], away: [], national: []};
+  for (var list of [competition.geoBroadcasts, competition.broadcasts]) {
+    if (!Array.isArray(list)) continue;
+    for (var row of list.slice(0, 32)) {
+      if (!isRecord(row) || !isRecord(row.type)) continue;
+      var type = (cleanString(row.type.shortName) || "").toLowerCase();
+      if (providerId(row.type.id) !== "5" && type !== "radio") continue;
+      var side = row.homeAway === "home" || row.homeAway === "away" ? row.homeAway : "national";
+      radio[side].push(row.media?.shortName, row.media?.name, row.media?.callSign);
+      if (Array.isArray(row.names)) radio[side].push(...row.names.slice(0, 8));
+    }
+  }
+  return radio;
+}
+
 function broadcastLabels(competition) {
   var labels = [], seen = {}, records = [], typed = false;
   var sources = [competition.geoBroadcasts, competition.broadcasts];
@@ -383,6 +401,7 @@ function parseGame(event, leagueId) {
     venueId: competition.venue?.id,
     neutralSite: competition.neutralSite,
     broadcasts: broadcastLabels(competition),
+    radio: radioListings(competition),
     link: findLink(event.links) || buildGameUrl(leagueId, providerGameId),
     lastUpdated: null,
     isValid: true

@@ -118,6 +118,18 @@ function liveInningLabel(linescore) {
   return state + " " + inning;
 }
 
+function radioListings(game) {
+  var radio = {home: [], away: [], national: []};
+  if (!Array.isArray(game.broadcasts)) return radio;
+  for (var row of game.broadcasts.slice(0, 64)) {
+    if (!isRecord(row) || !["AM", "FM", "RADIO"].includes(row.type) || row.postGameShow) continue;
+    if (row.language && row.language !== "en") continue;
+    var side = row.homeAway === "home" || row.homeAway === "away" ? row.homeAway : "national";
+    radio[side].push(row.callSign, row.name);
+  }
+  return radio;
+}
+
 function boundaryGame(game) {
   if (!isRecord(game)) return null;
 
@@ -159,6 +171,7 @@ function boundaryGame(game) {
     venueId: game.venue?.id,
     neutralSite: game.neutralSite ?? game.isNeutralSite,
     broadcasts: [],
+    radio: radioListings(game),
     link: buildGameUrl(providerGameId),
     lastUpdated: null,
     isValid: true

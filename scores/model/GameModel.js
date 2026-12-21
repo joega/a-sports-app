@@ -121,6 +121,7 @@ function emptyGame(state) {
     venueId: null,
     neutralSite: null,
     broadcasts: [],
+    radio: {home: [], away: [], national: []},
     link: null,
     lastUpdated: null,
     isValid: false
@@ -161,6 +162,8 @@ function normalizeGame(input) {
     venueId: normalizeProviderGameId(input.venueId),
     neutralSite: typeof input.neutralSite === "boolean" ? input.neutralSite : null,
     broadcasts: normalizeBroadcasts(input.broadcasts),
+    radio: {home: normalizeBroadcasts(input.radio?.home), away: normalizeBroadcasts(input.radio?.away),
+            national: normalizeBroadcasts(input.radio?.national)},
     link: safeGameUrl(input.link),
     lastUpdated: normalizeTimestamp(input.lastUpdated),
     isValid: true

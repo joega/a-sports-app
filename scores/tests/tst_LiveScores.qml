@@ -270,7 +270,38 @@ TestCase {
         match.geoBroadcasts = [{type: {id: "5"}, media: {shortName: "WEEI"}},
             {type: {id: "1"}, media: {shortName: "NESN"}}]
         match.broadcasts = [{names: ["WEEI", "NESN"]}]
-        compare(scores.parse("espn", JSON.stringify(mlb)).games[0].broadcasts, ["NESN"])
+        const coverage = scores.parse("espn", JSON.stringify(mlb)).games[0]
+        compare(coverage.broadcasts, ["NESN"])
+        compare(coverage.radio.national, ["WEEI"])
+        const stats = JSON.parse(localServer.fixture("stats/live"))
+        stats.dates[0].games[0].broadcasts = [
+            {type:"AM", homeAway:"home", callSign:"KIRO", name:"Seattle Sports"},
+            {type:"FM", homeAway:"away", callSign:"WEEI", name:"WEEI 93.7"},
+            {type:"TV", homeAway:"home", name:"NESN"},
+            {type:"AM", homeAway:"home", name:"Postgame", postGameShow:true}]
+        const game = scores.parse("mlb-stats", JSON.stringify(stats)).games[0]
+        compare(game.radio.home, ["KIRO", "Seattle Sports"])
+        compare(game.radio.away, ["WEEI", "WEEI 93.7"])
+        compare(game.broadcasts, [])
+    }
+
+    function test_mlbRadioQueue() {
+        const scores = make(["mlb"])
+        const day = scores.day("mlb")
+        scores.requestRadio(day)
+        scores.requestRadio(day)
+        compare(scores.browse.pending.length, 1)
+        scores.browse.advance()
+        const job = scores.calls.find(c => c.route.kind === "mlb-radio")
+        verify(!!job)
+        compare(job.route.url, Stats.buildScoreUrl(scores.iso(day)) + ",broadcasts")
+        const stats = JSON.parse(localServer.fixture("stats/live"))
+        stats.dates[0].games[0].broadcasts = [{type:"FM", homeAway:"away", callSign:"WEEI"}]
+        job.done({exitCode:0, body: JSON.stringify(stats), completedAt:scores.nowMs})
+        compare(scores.mlbRadio[0].radio.away, ["WEEI"])
+        compare(scores.games.length, 0)
+        scores.requestRadio(day)
+        compare(scores.browse.pending.length, 0)
     }
 
     function test_gameIdentityOnFallback() {

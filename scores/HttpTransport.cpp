@@ -180,6 +180,10 @@ bool HttpTransport::allowedScoreboard(const QVariantMap &route)
         return host == "site.api.espn.com" && tables.contains(league)
             && url == "https://site.api.espn.com/apis/v2/sports/" + tables.value(league) + "/standings";
     }
+    if (!schedule && kind == "mlb-radio")
+        return league == "mlb" && host == "statsapi.mlb.com"
+            && url == "https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=" + key
+                + "&hydrate=team,linescore,broadcasts";
     if (!schedule && !kind.isEmpty())
         return false;
     if (schedule) {

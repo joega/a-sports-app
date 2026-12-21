@@ -292,6 +292,35 @@ QtObject {
         }
     }
 
+    // ESPN is normally the MLB scoreboard. Fetch the league's radio listings
+    // once per featured slate through the same paced queue as calendar reads.
+    // No extra scoreboard publishes, profile writes or alert baselines.
+    property string radioDay: ""
+    property double nextRadioCheck: 0
+    property var mlbRadio: []
+    function requestRadio(date) {
+        if (!enabled || !selected.includes("mlb") || date !== day("mlb")
+                || (date === radioDay && nowMs < nextRadioCheck))
+            return
+        if (radioDay && radioDay !== date) {
+            browse.cancel("radio:" + radioDay)
+            mlbRadio = []
+        }
+        radioDay = date
+        nextRadioCheck = nowMs + 60000
+        const dateKey = iso(date)
+        const route = {league: "mlb", dateKey, kind: "mlb-radio",
+                       url: Stats.buildScoreUrl(dateKey) + ",broadcasts"}
+        browse.enqueue("radio:" + date, route, response => {
+            if (date !== radioDay || !enabled) return
+            const result = response.exitCode === 0 ? parse("mlb-stats", response.body) : null
+            if (!result || result.errors.length) return
+            mlbRadio = result.games.map(g => ({a: g.awayTeam.id, b: g.homeTeam.id,
+                start: Date.parse(g.startTime), radio: g.radio}))
+            nextRadioCheck = nowMs + 15 * 60000
+        })
+    }
+
     function applyFixture(id, rows, time, errorCode = "", live = false) {
         if (enabled || !selected.includes(id))
             return

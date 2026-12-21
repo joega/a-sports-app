@@ -306,6 +306,7 @@ QtObject {
             venueProvider: g.venueProvider,
             venueId: g.venueId,
             neutralSite: g.neutralSite,
+            radio: g.radio,
             tv: (g.broadcasts || []).join(", ")
         };
     }
