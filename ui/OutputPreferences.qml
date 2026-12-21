@@ -67,6 +67,7 @@ QtObject {
         } else {
             temporary = Object.assign({}, temporary, {[current]: ms});
         }
+        protectDelayedGame(ms);
         service.setSyncDelay(current, ms);
     }
     function remember() {
@@ -135,10 +136,13 @@ QtObject {
             service.setSyncDelay("", delayMs);
     }
     Component.onCompleted: restoreDefault()
-    onDelayMsChanged: {
-        if (enabled && delayMs && owner.session?.radio.linkedKey)
+    // Protection writes the same profile that supplies the delay binding.
+    // Trigger it from edits and route changes, outside that binding.
+    function protectDelayedGame(ms) {
+        if (enabled && ms && owner.session?.radio.linkedKey)
             owner.session.radio.protect(owner.session.radio.linkedKey);
     }
+    onCurrentChanged: protectDelayedGame(delayFor(current))
     readonly property Connections events: Connections {
         target: outputs.service
         function onReadyChanged() {

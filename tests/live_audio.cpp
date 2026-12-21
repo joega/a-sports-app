@@ -694,6 +694,22 @@ class LiveAudioTests : public QObject {
         QVERIFY(audio.playing());
         evaluate("match.homeScore++; publish()");
         QCOMPARE(label("heroScore"), hockey ? "• – •" : "4 – 4");
+        if (!hockey) {
+            // Holding the live feed should also protect a linked game, even
+            // while the recorder continues to receive the original stream.
+            click("outputButton");
+            QTRY_VERIFY(!audio.outputBusy() && item("outputSettings"));
+            click("outputSettings");
+            click("delayPlusSecond");
+            QTRY_VERIFY(audio.syncing());
+            QCOMPARE(label("heroScore"), "• – •");
+            checkRecording();
+            click("resetDelay");
+            QTRY_VERIFY(!audio.syncing() && audio.playing());
+            click("closeOutputs");
+            QCOMPARE(label("heroScore"), "• – •");
+            QCOMPARE(requests, 2);
+        }
         click("liveButton");
         QTRY_VERIFY(audio.durationMs() - audio.positionMs() < 1000);
         click("play");
