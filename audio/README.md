@@ -196,6 +196,63 @@ SPORTS_CHECK_SONOS=1 SPORTS_TEST_HELPER="$PWD/build/a-sports-audio" \
   ./build/live_audio_tests sonosDiscovery
 ```
 
+## AirPlay
+
+**Setup.** The desktop build includes discovery and the [sender adapter](internal/airplay/sender.py).
+Pairing and streaming use an optional private Python environment with
+[pyatv 0.18.0](https://pyatv.dev/documentation/supported_features/).
+From the repository root, run `python3 bin/setup-airplay` once for the Linux
+development build. The [setup script](../bin/setup-airplay) uses Python's
+venv module and uv or pip. It installs into `build/airplay`. Normal builds
+and launches never download Python packages.
+
+By default the helper looks for `airplay/bin/python` beside itself, or
+`airplay/Scripts/python.exe` on Windows. For an installed app, a signed
+Mac bundle or a build with a separate runtime directory, pass
+`--directory PATH` to the setup script and set `SPORTS_AIRPLAY_PYTHON`
+to the absolute interpreter path it prints before launching. Use a
+directory you own. Python and pyatv are separate from desktop packages.
+
+**Connection.** In live mode, `airplayOutputs` performs one Bonjour browse
+for `_raop._tcp.local.` on private IPv4 interfaces. The app lists audio
+receivers, so a device advertising only screen mirroring may be absent.
+No pairing prompt or audio session starts during discovery. The selected
+`airplay-` ID must be in the current list. Only the helper knows the address.
+An idle selection verifies access without opening a playback session.
+
+If the receiver requires verification, `output.pairing` contains its ID
+while the previous route stays selected. Reply with `pairAirplay`, that
+`outputId` and a four-digit string in `pin`, or an empty string to cancel.
+The verification has a 90-second deadline. A receiver that requests
+verification only at playback can require a second selection. The helper
+uses private pipes and keeps credentials in memory per receiver and
+endpoint. It never writes them to the profile. The [Apple TV settings](https://support.apple.com/en-us/102324)
+can require fresh verification. A fixed AirPlay password or Home-only
+access is outside the scope of this picker.
+
+The shared 48 kHz mix is converted to network-order 44.1 kHz stereo PCM.
+The pinned pyatv stream client handles transport and authentication.
+Playback starts after the receiver accepts setup. The app applies gain
+before sending audio and sends no hardware volume commands. AirPlay uses
+direct control, timing and audio connections, with no Cast/Sonos HTTP
+relay. Use a trusted network and check receiver volume before testing.
+Receiver support varies, especially for AirPlay 2-only devices. A successful
+discovery or pairing cannot guarantee playback.
+
+**Tests.** From this directory, run the following with the Linux development
+environment installed. The receiver and PIN request tests use loopback only.
+Without the environment the regular suite still tests simulated pairing,
+route changes, playback, failure handling and discovery parsing.
+
+```sh
+SPORTS_AIRPLAY_PYTHON="$PWD/../build/airplay/bin/python" go test -race -count=1 ./internal/airplay
+```
+
+For a separate discovery-only check, use `SPORTS_CHECK_AIRPLAY=1 go test
+-count=1 -v -run TestDiscoverAirPlayLAN ./internal/airplay`. The Qt
+`live_audio_tests airplayDiscovery` check takes the same opt-in flag and
+`SPORTS_TEST_HELPER` pointing to the built helper. Neither selects a receiver.
+
 ## Live mode
 
 Use the same version, handshake, volume, pause, play, seek, stop and quit
@@ -426,3 +483,6 @@ ffmpeg -i testdata/tone.aac -c:a copy -f mpegts testdata/tone.ts
 - [x/sys](licenses/sys.txt) v0.39.0, BSD, opens private Windows rewind files.
 - [x/net](licenses/net.txt) v0.48.0, BSD, supplies multicast and DNS primitives.
 - [protobuf](licenses/protobuf.txt) v1.36.12, BSD, encodes Cast control frames.
+- [pyatv](https://github.com/postlund/pyatv) 0.18.0, MIT, is an optional
+  runtime dependency installed separately for AirPlay. Check the low-level
+  streaming API, pairing and volume behavior before changing the version.

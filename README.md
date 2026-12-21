@@ -64,12 +64,24 @@ while stopped takes effect on Play. The app leaves room volume and grouping
 alone. If you regroup speakers, click **Find Sonos** again and reselect.
 Choose **System default** to return to the computer.
 
-**For both network outputs**, keep the app running and the computer awake.
+**AirPlay in live mode.** With the [optional sender](audio/README.md#airplay)
+installed, open **Audio output → Find AirPlay**. Discovery alone never
+starts playback or pairing. Check the receiver volume first. Select a
+receiver and, if prompted, enter the four-digit code from its screen in
+the app. You can do this with playback stopped. Press **Play** when ready.
+Switch back through **Audio output → System default**. A new app session
+may need a fresh code. Fixed passwords and Apple Home-only access are
+unsupported. Compatibility varies by receiver and firmware.
+
+**For all network outputs**, keep the app running and the computer awake.
 The computer streams the player's audio, including saved recordings, to
-the receiver. Use the app to
-pause, rewind and adjust volume. Receiver buffering can delay those changes
-by several seconds. Use a trusted home network. The local audio stream is
-unencrypted. If discovery works but playback fails, check local network and
+the receiver. Use the app to pause, rewind and adjust volume. Receiver
+buffering can delay those changes by several seconds. Use a trusted home
+network. AirPlay sends audio directly to the receiver. Older receivers
+may accept unencrypted audio.
+
+**Cast and Sonos** use an unencrypted local audio stream.
+If discovery works but playback fails, check local network and
 firewall permissions for the audio helper. The receiver connects back to
 the computer on **TCP 24783**. Restrict any firewall exception to the
 chosen receiver or group coordinator on your private network. No router

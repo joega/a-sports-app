@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Install the optional sender in its own virtual environment."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import venv
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--directory", type=Path,
+                        default=Path(__file__).resolve().parents[1] / "build" / "airplay",
+                        help="private environment directory (default: build/airplay)")
+    base = parser.parse_args().directory.absolute()
+    python = base / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    uv = shutil.which("uv")
+    if not (base / "pyvenv.cfg").is_file():
+        if base.exists() and any(base.iterdir()):
+            parser.error("Choose an empty directory or an existing private virtual environment.")
+        venv.EnvBuilder(with_pip=not uv).create(base)
+    if not python.is_file():
+        parser.error("Virtual environment has no Python interpreter.")
+    installer = ([uv, "pip", "install", "--python", python] if uv else
+                 [python, "-I", "-m", "pip", "install"])
+    subprocess.run([*installer, "pyatv==0.18.0"], check=True)
+    subprocess.run([python, "-I", "-c",
+                    "import pyatv; from pyatv.protocols.raop.stream_client import StreamClient"],
+                   check=True)
+    print(f"AirPlay sender ready at {python}")
+
+
+if __name__ == "__main__":
+    main()
