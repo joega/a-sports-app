@@ -124,7 +124,10 @@ function radioListings(game) {
   for (var row of game.broadcasts.slice(0, 64)) {
     if (!isRecord(row) || !["AM", "FM", "RADIO"].includes(row.type) || row.postGameShow) continue;
     if (row.language && row.language !== "en") continue;
-    var side = row.homeAway === "home" || row.homeAway === "away" ? row.homeAway : "national";
+    // National simulcasts can appear twice, once against each club.
+    var side = row.isNational === true ? "national" : row.homeAway;
+    if (!side && row.isNational !== false) side = "national";
+    if (side !== "home" && side !== "away" && side !== "national") continue;
     radio[side].push(row.callSign, row.name);
   }
   return radio;

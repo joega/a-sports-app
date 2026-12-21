@@ -285,6 +285,37 @@ TestCase {
         compare(game.broadcasts, [])
     }
 
+    function test_espnRadioMarkets() {
+        const mlb = JSON.parse(localServer.fixture("mlb/mlb-live"))
+        const match = mlb.events[0].competitions[0]
+        match.geoBroadcasts = [
+            {type:{id:5}, market:{type:"Home"}, media:{shortName:"WFAN"}},
+            {type:{shortName:"Radio"}, market:{type:"Away"}, media:{callSign:"WEEI"}},
+            {type:{id:"5"}, market:{type:"National"}, media:{name:"ESPN Radio"}},
+            {type:{id:"1"}, market:{type:"Away"}, media:{shortName:"NESN"}},
+            {type:{id:"1", shortName:"Radio"}, media:{shortName:"Conflicting TV"}},
+            {type:{id:"5", shortName:"TV"}, media:{shortName:"Conflicting radio"}}]
+        match.broadcasts = [{type:{id:"5"}, market:"away", names:["weei", "Alternate"]},
+                            {market:"home", names:["Untyped"]}]
+        const game = Espn.parseScoreboardResponse(mlb, "mlb").games[0]
+        compare(game.broadcasts, ["NESN"])
+        compare(game.radio, {home:["WFAN"], away:["WEEI", "Alternate"], national:["ESPN Radio"]})
+    }
+
+    function test_mlbNationalSimulcast() {
+        const stats = JSON.parse(localServer.fixture("stats/live"))
+        // Broadcast rows from MLB gamePk 813024, November 1, 2025.
+        stats.dates[0].games[0].broadcasts = [
+            {type:"AM", homeAway:"away", callSign:"KLAC AM570", name:"Dodgers Radio AM570"},
+            {type:"AM", homeAway:"home", callSign:"SN590", name:"SN590 THE FAN"},
+            {type:"AM", homeAway:"home", language:"es", callSign:"TUDN"},
+            {type:"AM", homeAway:"away", isNational:true, callSign:"ESPN", name:"ESPN Radio"},
+            {type:"AM", homeAway:"home", isNational:true, callSign:"ESPN", name:"ESPN Radio"}]
+        compare(Stats.parseScoreResponse(stats).games[0].radio,
+            {home:["SN590", "SN590 THE FAN"], away:["KLAC AM570", "Dodgers Radio AM570"],
+             national:["ESPN", "ESPN Radio"]})
+    }
+
     function test_mlbRadioQueue() {
         const scores = make(["mlb"])
         const day = scores.day("mlb")
@@ -296,12 +327,40 @@ TestCase {
         verify(!!job)
         compare(job.route.url, Stats.buildScoreUrl(scores.iso(day)) + ",broadcasts")
         const stats = JSON.parse(localServer.fixture("stats/live"))
+        stats.dates[0].date = scores.iso(day)
         stats.dates[0].games[0].broadcasts = [{type:"FM", homeAway:"away", callSign:"WEEI"}]
         job.done({exitCode:0, body: JSON.stringify(stats), completedAt:scores.nowMs})
         compare(scores.mlbRadio[0].radio.away, ["WEEI"])
         compare(scores.games.length, 0)
         scores.requestRadio(day)
         compare(scores.browse.pending.length, 0)
+        scores.dateKey = day
+        scores.poll(start + 15 * 60000)
+        compare(scores.mlbRadio, [])
+        scores.requestRadio(day)
+        scores.browse.advance()
+        const retry = scores.calls.filter(c => c.route.kind === "mlb-radio")
+        compare(retry.length, 2)
+        retry[1].done({exitCode:0, body:localServer.fixture("stats/live"), completedAt:scores.nowMs})
+        compare(scores.mlbRadio, [])
+        compare(scores.nextRadioCheck, scores.nowMs + 60000)
+    }
+
+    function test_mlbRadioNavigation() {
+        const scores = make(["mlb"])
+        scores.dateKey = "20260825"
+        scores.requestRadio(scores.dateKey)
+        scores.browse.advance()
+        const job = scores.calls.find(c => c.route.kind === "mlb-radio")
+        scores.dateKey = "20260826"
+        job.done({exitCode:0, body:localServer.fixture("stats/live"), completedAt:scores.nowMs})
+        compare(scores.radioDay, "")
+        compare(scores.mlbRadio, [])
+        scores.requestRadio(scores.dateKey)
+        compare(scores.browse.pending.length, 1)
+        scores.enabled = false
+        compare(scores.browse.pending.length, 0)
+        compare(scores.radioDay, "")
     }
 
     function test_gameIdentityOnFallback() {

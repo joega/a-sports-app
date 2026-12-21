@@ -112,6 +112,7 @@ QtObject {
     function reconcile() {
         if (!ready)
             return
+        invalidateRadio()
         manualKeys = []
         for (const request of Object.values(pending)) {
             if (enabled && wanted(request.league, request.date))
@@ -149,6 +150,7 @@ QtObject {
         }
         today = next
         nowMs = time
+        invalidateRadio()
     }
 
     function routeFor(id, date = day(id)) {
@@ -278,11 +280,13 @@ QtObject {
         return outcome
     }
 
-    function parse(provider, body, league = "mlb") {
+    function parse(provider, body, league = "mlb", expectedDay = "") {
         if (!Response.bodyWithinLimit(body))
             return null
         try {
             const payload = JSON.parse(body)
+            if (expectedDay && (payload.dates?.length !== 1 || payload.dates[0]?.date !== expectedDay))
+                return null
             if (provider === "mlb-stats")
                 return Stats.parseScoreResponse(payload)
             return provider === "nhl" ? Nhl.parseScoreResponse(payload)
@@ -298,14 +302,23 @@ QtObject {
     property string radioDay: ""
     property double nextRadioCheck: 0
     property var mlbRadio: []
+    function invalidateRadio() {
+        if (!radioDay) return
+        if (!enabled || !selected.includes("mlb") || radioDay !== day("mlb")) {
+            browse.cancel("radio:" + radioDay)
+            radioDay = ""
+            nextRadioCheck = 0
+        }
+        if (mlbRadio.length && nowMs >= nextRadioCheck)
+            mlbRadio = []
+    }
+
     function requestRadio(date) {
         if (!enabled || !selected.includes("mlb") || date !== day("mlb")
+                || !/^\d{8}$/.test(date) || !Dates.isDateKey(iso(date))
                 || (date === radioDay && nowMs < nextRadioCheck))
             return
-        if (radioDay && radioDay !== date) {
-            browse.cancel("radio:" + radioDay)
-            mlbRadio = []
-        }
+        invalidateRadio()
         radioDay = date
         nextRadioCheck = nowMs + 60000
         const dateKey = iso(date)
@@ -313,7 +326,7 @@ QtObject {
                        url: Stats.buildScoreUrl(dateKey) + ",broadcasts"}
         browse.enqueue("radio:" + date, route, response => {
             if (date !== radioDay || !enabled) return
-            const result = response.exitCode === 0 ? parse("mlb-stats", response.body) : null
+            const result = response.exitCode === 0 ? parse("mlb-stats", response.body, "mlb", dateKey) : null
             if (!result || result.errors.length) return
             mlbRadio = result.games.map(g => ({a: g.awayTeam.id, b: g.homeTeam.id,
                 start: Date.parse(g.startTime), radio: g.radio}))

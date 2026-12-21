@@ -262,8 +262,11 @@ function radioListings(competition) {
     for (var row of list.slice(0, 32)) {
       if (!isRecord(row) || !isRecord(row.type)) continue;
       var type = (cleanString(row.type.shortName) || "").toLowerCase();
-      if (providerId(row.type.id) !== "5" && type !== "radio") continue;
-      var side = row.homeAway === "home" || row.homeAway === "away" ? row.homeAway : "national";
+      var id = providerId(row.type.id);
+      if (id ? id !== "5" || (type && type !== "radio") : type !== "radio") continue;
+      var market = isRecord(row.market) ? row.market.type : row.market;
+      var side = (cleanString(market) || cleanString(row.homeAway) || "national").toLowerCase();
+      if (side !== "home" && side !== "away" && side !== "national") continue;
       radio[side].push(row.media?.shortName, row.media?.name, row.media?.callSign);
       if (Array.isArray(row.names)) radio[side].push(...row.names.slice(0, 8));
     }

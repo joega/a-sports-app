@@ -395,7 +395,8 @@ The goal is to tell a listener which team a station covers and why it appears. A
 
 - [x] Compare the existing matcher with the [June 19 MLB schedule](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2026-06-19&hydrate=team,linescore,broadcasts). Seattle and Los Angeles had usable stations missing from the results. The original matcher returned only one station per side.
 - [ ] Separate saved preferences, game listings, team defaults and inferred time slots. Resolve alternate feeds and suppress conflicting defaults without losing manual choices.
-- [ ] Check provider type, market, date and freshness boundaries. Verify real labels against the bundled catalog and app code.
+- [x] Check provider type, market, date and freshness boundaries. All 33 LiveScores checks passed in an isolated Qt build. Typed ESPN markets use fixtures. MLB national simulcasts were checked against a real World Series listing.
+- [ ] Verify real labels against the bundled catalog and app code.
 - [ ] Show the evidence for Listen in Following and Details, including unavailable assignments and streaming limitations. Preserve one-click listening, manual pairing and score protection.
 - [ ] Compare published listings with the actual internet broadcast during a game. Record restrictions, location and alternate programming separately from automated matches.
 
