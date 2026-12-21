@@ -93,6 +93,9 @@ func TestRewindSettings(t *testing.T) {
 		t.Fatal("go live retained temporary buffer")
 	}
 	set(30)
+	if s := r.snapshot(1, nil); s.Duration != 125 || s.Position != 0 {
+		t.Fatal("restored discarded temporary history", s.Duration, s.Position)
+	}
 	h.end = 20 * 60 * Rate
 	h.cursor = 12 * 60 * Rate
 	h.paused = true

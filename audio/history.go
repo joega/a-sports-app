@@ -25,11 +25,12 @@ import (
 )
 
 const (
-	Rate    = 48000
-	Seconds = 30 * 60
-	block   = 960 // 20 ms
-	preroll = 6
-	recent  = 2 * Rate
+	Rate          = 48000
+	Seconds       = 30 * 60
+	block         = 960 // 20 ms
+	preroll       = 6
+	recent        = 2 * Rate
+	startupFrames = Rate / 4
 )
 
 type packet [320]byte
@@ -70,7 +71,7 @@ type Player struct {
 	floor                                  int64
 	volume                                 float64
 	title                                  string
-	liveOnly, deferred                     bool
+	liveOnly, deferred, rebuffering        bool
 }
 
 func newHistoryPlayer(seconds int) (*Player, error) {
@@ -132,7 +133,14 @@ func (p *Player) Append(samples []int16) error {
 		p.mu.Lock()
 		// Keep a short PCM runway in live-only mode. If input bursts ahead
 		// of playback, retain the backlog rather than dropping unheard audio.
-		if p.liveOnly && !p.paused && p.end+block-p.cursor <= recent-preroll*block {
+		// Once encoding starts, wait for half a second of headroom before
+		// dropping the packets. Otherwise jitter at the boundary can force
+		// another two seconds of encoding on every other input block.
+		limit := int64(recent - preroll*block)
+		if !p.deferred {
+			limit -= Rate / 2
+		}
+		if p.liveOnly && !p.paused && p.end+block-p.cursor <= limit {
 			if !p.deferred {
 				clear(p.packets.pages)
 				p.reader.index = -1
@@ -248,9 +256,10 @@ func (p *Player) Render(out []byte) {
 	clear(out)
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.paused {
+	if p.paused || p.rebuffering && p.end-p.cursor < startupFrames {
 		return
 	}
+	p.rebuffering = false
 	for len(out) >= 4 && p.cursor < p.end {
 		var pcm []int16
 		if p.cursor >= p.end-recent {
@@ -276,6 +285,9 @@ func (p *Player) Render(out []byte) {
 		p.cursor += n
 		p.played += n
 	}
+	// Only an actual short callback signals starvation. A callback that
+	// consumes the last frame exactly may be followed by an on-time block.
+	p.rebuffering = len(out) >= 4
 }
 func (p *Player) Stats() (end, cursor, played int64) {
 	p.mu.Lock()

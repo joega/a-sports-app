@@ -323,7 +323,11 @@ func (p *Player) attempt(ctx context.Context, receive receiver, timeout time.Dur
 		// Join the old producer before touching the HLS cursor or history again.
 		cancel()
 		<-done
-		client.CloseIdleConnections()
+		// Cancellation already closes this request. Retuning must not evict
+		// unrelated idle connections used by simultaneous HLS captures.
+		if ctx.Err() == nil {
+			client.CloseIdleConnections()
+		}
 		return err
 	}
 }
@@ -356,7 +360,7 @@ func (p *Player) stream(ctx context.Context, addr string, initial time.Duration)
 		}
 		p.interrupted = true
 		p.title = ""
-		p.failed = failures >= 4 && p.end < Rate/4
+		p.failed = failures >= 4 && p.end < startupFrames
 		failed := p.failed
 		p.mu.Unlock()
 		if failed {

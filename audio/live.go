@@ -41,6 +41,9 @@ func newRadio(silent bool) (*radio, error) {
 }
 
 func (r *radio) close() {
+	if r.history != nil {
+		r.cancel()
+	}
 	if r.manager != nil {
 		r.manager.close()
 		r.manager = nil
@@ -48,7 +51,6 @@ func (r *radio) close() {
 	if r.history == nil {
 		return
 	}
-	r.cancel()
 	<-r.done
 	r.history.Close()
 	r.history = nil
@@ -64,6 +66,7 @@ func (h *Player) configureRewind(minutes int) {
 		minutes = 15 // Temporary history starting at Pause, until Go Live.
 		if h.liveOnly {
 			h.cursor = max(h.first(), h.end-Rate/8)
+			h.rebuffering = false
 		}
 		h.floor = h.cursor
 	}
@@ -165,11 +168,16 @@ func (r *radio) apply(c request) error {
 			return errors.New("invalid positionMs")
 		}
 		h.cursor = h.first() + int64(*c.Position)*Rate/1000
+		h.rebuffering = false
 		h.warm()
 	case "live":
 		h.cursor = max(h.first(), h.end-Rate/8)
 		h.paused = false
+		h.rebuffering = false
 		h.liveOnly = r.rewind == 0
+		if h.liveOnly {
+			h.floor = h.cursor
+		}
 	default:
 		return errors.New("unknown operation")
 	}
@@ -184,7 +192,7 @@ func (r *radio) tick() (bool, error) {
 		return false, nil
 	}
 	h.mu.Lock()
-	ready := h.end >= Rate/4 && !h.paused
+	ready := h.end >= startupFrames && !h.paused
 	failed := h.failed
 	h.mu.Unlock()
 	if failed {
@@ -239,7 +247,7 @@ func (r *radio) snapshot(id uint64, err error) reply {
 		s.Position = int((h.cursor - h.first()) * 1000 / Rate)
 		s.Duration = int((h.end - h.first()) * 1000 / Rate)
 	}
-	s.Playing = r.manager != nil && r.manager.ready.Load() && !h.paused && h.cursor < h.end
+	s.Playing = r.manager != nil && r.manager.ready.Load() && !h.paused && !h.rebuffering && h.cursor < h.end
 	switch {
 	case h.paused:
 		s.State = "paused"

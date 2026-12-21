@@ -223,3 +223,139 @@ func TestLivePipe(t *testing.T) {
 		id++
 	}
 }
+
+func TestRadioRebuffersAfterShortCallback(t *testing.T) {
+	h := newTestPlayer(t, 5)
+	h.connected = true
+	r := radio{output: &player{}, history: h, manager: &outputManager{}}
+	r.manager.ready.Store(true)
+	var pcm stereo
+	appendBlock := func(sample int16) {
+		t.Helper()
+		for i := range pcm {
+			pcm[i] = sample
+		}
+		if err := h.Append(pcm[:]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	appendBlock(1)
+	out := make([]byte, 4*(block+1))
+	h.Render(out)
+	if out[0] != 1 || out[block*4] != 0 || h.cursor != block {
+		t.Fatal("did not drain existing audio before the gap")
+	}
+	for i := 0; i < startupFrames/block; i++ {
+		appendBlock(int16(2 + i))
+		h.Render(out)
+		if !bytes.Equal(out, make([]byte, len(out))) || h.cursor != block {
+			t.Fatal("played a fragment during recovery", i)
+		}
+	}
+	if s := r.snapshot(0, nil); s.Playing || s.State != "buffering" {
+		t.Fatal("premature playback", s.State)
+	}
+	appendBlock(99)
+	h.Render(out)
+	if out[0] != 2 || out[block*4] != 3 || h.played != 2*block+1 || !r.snapshot(0, nil).Playing {
+		t.Fatal("lost queued samples on recovery", h.played)
+	}
+
+	h.Render(make([]byte, 4*Rate))
+	if err := r.apply(request{Op: "live"}); err != nil {
+		t.Fatal(err)
+	}
+	h.Render(out)
+	if out[0] == 0 || h.rebuffering {
+		t.Fatal("explicit Go Live still waiting for the startup buffer")
+	}
+}
+
+func TestLiveOnlyBurstDoesNotRepeatedlyReencodeTail(t *testing.T) {
+	h := newTestPlayer(t, 5)
+	h.configureRewind(0)
+	var pcm stereo
+	appendBlocks := func(n int) {
+		t.Helper()
+		for range n {
+			if err := h.Append(pcm[:]); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	appendBlocks(recent/block - preroll)
+	if !h.deferred {
+		t.Fatal("encoded before PCM tail was full")
+	}
+	appendBlocks(1)
+	page := h.packets.pages[0]
+	if h.deferred || page == nil {
+		t.Fatal("did not preserve the burst")
+	}
+	out := make([]byte, 4*block*2)
+	for range 8 {
+		h.Render(out)
+		appendBlocks(2)
+		if h.deferred || h.packets.pages[0] != page {
+			t.Fatal("jitter forced another full tail encode")
+		}
+	}
+	h.Render(make([]byte, 4*Rate))
+	appendBlocks(1)
+	if !h.deferred || h.packets.pages[0] != nil || h.cursor != 16*block+Rate {
+		t.Fatal("did not return to low-cost live playback", h.cursor)
+	}
+}
+
+// Hold requests open until the owning tune cancels them. The transport is
+// shared with recording jobs, so a retune must leave its idle pool alone.
+type blockedRadioTransport struct {
+	started chan string
+	stopped chan string
+	flushes atomic.Int32
+}
+
+func (b *blockedRadioTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	b.started <- req.URL.Path
+	<-req.Context().Done()
+	b.stopped <- req.URL.Path
+	return nil, req.Context().Err()
+}
+
+func (b *blockedRadioTransport) CloseIdleConnections() { b.flushes.Add(1) }
+
+func TestRetuneJoinsBlockedReceiverWithoutFlushingPool(t *testing.T) {
+	tr := &blockedRadioTransport{started: make(chan string, 2), stopped: make(chan string, 2)}
+	old := client
+	client = &http.Client{Transport: tr}
+	defer func() { client = old }()
+	r := &radio{output: &player{}}
+	defer r.close()
+	for i, path := range []string{"/one", "/two"} {
+		if err := r.apply(request{Op: "tune", Station: "custom-test", Generation: uint64(i + 1), StreamURL: "https://radio.invalid" + path}); err != nil {
+			t.Fatal(err)
+		}
+		if i == 1 {
+			select {
+			case got := <-tr.stopped:
+				if got != "/one" {
+					t.Fatal(got)
+				}
+			default:
+				t.Fatal("retune returned before old receiver stopped")
+			}
+		}
+		select {
+		case got := <-tr.started:
+			if got != path {
+				t.Fatal(got)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("tune never reached transport", path)
+		}
+	}
+	r.close()
+	if len(tr.stopped) != 1 || <-tr.stopped != "/two" || tr.flushes.Load() != 0 {
+		t.Fatal("stop did not isolate the active request", tr.flushes.Load())
+	}
+}
