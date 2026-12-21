@@ -5,11 +5,13 @@ import (
 	"sync"
 
 	"github.com/gen2brain/malgo"
+	"github.com/joega/a-sports-app/audio/internal/cast"
 )
 
 // Only the control loop, the discovery worker and the output supervisor
 // share this state. The render callback never needs the routing lock.
 type outputRoutes struct {
+	receivers                               []cast.Receiver
 	mu                                      sync.Mutex
 	devices                                 []outputDevice
 	selected, pending, problem              string
@@ -33,10 +35,7 @@ func (o *outputRoutes) take() *outputSnapshot {
 		return nil
 	}
 	o.dirty = false
-	if o.devices == nil {
-		o.devices = []outputDevice{}
-	}
-	return &outputSnapshot{o.devices, o.selected, o.scanning || o.switching, o.problem}
+	return &outputSnapshot{o.visible(), o.selected, o.scanning || o.switching, o.problem}
 }
 
 func (o *outputRoutes) scan(list func() ([]outputDevice, error)) {
@@ -72,7 +71,7 @@ func (o *outputRoutes) choose(id *string, active bool) bool {
 	if o.scanning || o.switching {
 		return false
 	}
-	if id == nil || (*id != "" && !slices.ContainsFunc(o.devices, func(d outputDevice) bool { return d.ID == *id })) {
+	if id == nil || (*id != "" && !slices.ContainsFunc(o.visible(), func(d outputDevice) bool { return d.ID == *id })) {
 		o.problem = "Output unavailable. Refresh and choose another."
 		return false
 	}
@@ -133,6 +132,8 @@ func (o *outputRoutes) open(start func(string) error) error {
 			o.selected, o.switching = target, false
 		}
 		switch {
+		case err == cast.ErrUnavailable:
+			o.problem = "Cast stopped. Choose an output to resume."
 		case err != nil:
 			o.problem = "Audio output unavailable. Choose another output."
 		case rollback:

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gen2brain/malgo"
+	"github.com/joega/a-sports-app/audio/internal/cast"
 )
 
 type outputManager struct {
@@ -27,7 +28,7 @@ func (m *outputManager) refresh() {
 }
 func (m *outputManager) close() { m.cancel(); <-m.done }
 
-type deviceOpen func(malgo.DeviceCallbacks) (func(), error)
+type deviceOpen func(context.Context, malgo.DeviceCallbacks) (func(), error)
 
 // The OS handles normal default-route changes. When a backend stops calling
 // us, reopen the selected device from this goroutine, never from a callback.
@@ -41,7 +42,7 @@ func superviseOutput(ctx context.Context, render func([]byte), open deviceOpen, 
 		for ctx.Err() == nil {
 			stopped := make(chan struct{}, 1)
 			var active atomic.Bool
-			closeDevice, err := open(malgo.DeviceCallbacks{
+			closeDevice, err := open(ctx, malgo.DeviceCallbacks{
 				Data: func(out, _ []byte, _ uint32) { active.Store(true); render(out) },
 				Stop: func() {
 					select {
@@ -52,6 +53,14 @@ func superviseOutput(ctx context.Context, render func([]byte), open deviceOpen, 
 			})
 			if err != nil {
 				m.recovering.Store(true)
+				if err == cast.ErrUnavailable {
+					select {
+					case <-ctx.Done():
+						return
+					case <-m.reset:
+						continue
+					}
+				}
 				fmt.Fprintf(os.Stderr, "Audio output unavailable (%v). Retrying in %s.\n", err, delay)
 				select {
 				case <-ctx.Done():

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"sync/atomic"
 	"testing"
@@ -12,7 +13,7 @@ import (
 func TestOutputRecovery(t *testing.T) {
 	var attempts, open, rendered atomic.Int32
 	generations := make(chan malgo.DeviceCallbacks, 10)
-	m := superviseOutput(t.Context(), func([]byte) { rendered.Add(1) }, func(cb malgo.DeviceCallbacks) (func(), error) {
+	m := superviseOutput(t.Context(), func([]byte) { rendered.Add(1) }, func(_ context.Context, cb malgo.DeviceCallbacks) (func(), error) {
 		if attempts.Add(1) == 1 {
 			return nil, errors.New("no device")
 		}
@@ -49,7 +50,7 @@ func TestOutputRecovery(t *testing.T) {
 
 func TestNullDeviceReopen(t *testing.T) {
 	generations := make(chan chan struct{}, 8)
-	m := superviseOutput(t.Context(), func([]byte) {}, func(cb malgo.DeviceCallbacks) (func(), error) {
+	m := superviseOutput(t.Context(), func([]byte) {}, func(_ context.Context, cb malgo.DeviceCallbacks) (func(), error) {
 		events := make(chan struct{}, 1)
 		render := cb.Data
 		cb.Data = func(out, in []byte, n uint32) {

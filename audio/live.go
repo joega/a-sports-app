@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/gen2brain/malgo"
+	"github.com/joega/a-sports-app/audio/internal/cast"
 )
 
 type LiveFields struct {
@@ -87,6 +87,13 @@ func (r *radio) tuneAddress(c request) (string, error) {
 func (r *radio) apply(c request) error {
 	switch c.Op {
 	case "hello":
+		return nil
+	case "castOutputs":
+		if len(r.output.backends) == 1 && r.output.backends[0] == nullBackend {
+			r.output.routes.scanCast(nil)
+		} else {
+			r.output.routes.scanCast(cast.Discover)
+		}
 		return nil
 	case "outputs":
 		r.output.routes.scan(r.output.listOutputs)
@@ -224,12 +231,7 @@ func (r *radio) startOutput() {
 		} else {
 			clear(out)
 		}
-	}, func(cb malgo.DeviceCallbacks) (func(), error) {
-		if err := r.output.routes.open(func(id string) error { return r.output.openOutput(id, cb) }); err != nil {
-			return nil, err
-		}
-		return r.output.pause, nil
-	}, time.Second)
+	}, r.output.radioOpener(cast.Start), time.Second)
 }
 
 func (r *radio) snapshot(id uint64, err error) reply {
