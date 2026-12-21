@@ -30,7 +30,7 @@ go test -mod=readonly ./...
 
 In sample mode the device opens on Play and closes on Pause, Stop, Quit and input EOF.
 Linux uses PulseAudio or ALSA, Windows uses WASAPI, DirectSound or WinMM, and
-macOS uses Core Audio. Failure returns an error. The explicit
+macOS uses Core Audio. Device errors leave the picker available. The explicit
 `--null-output` option sends the same decoded audio to miniaudio's silent
 backend for tests. It verifies callback timing and state without proving
 audible output. The sample loops automatically.
@@ -73,9 +73,35 @@ A malformed request without a usable ID can also produce an ID-zero error.
 | `peaks` | 192 normalized absolute peaks across the complete decoded loop, before volume scaling |
 
 The Go process owns all PCM data. The audio callback advances the cursor.
-No desktop clock synthesizes the playback state. Device loss stops playback
-and emits an error. An owner can restart the helper and perform a new
-handshake.
+No desktop clock synthesizes the playback state. Losing the sample device
+pauses the loop at its current position. Choose an output and press Play.
+
+## Playback outputs
+
+In sample and live sessions send `{"v":1,"id":2,"op":"outputs"}` after
+`hello`. Use the returned ID in `{"v":1,"id":3,"op":"output","outputId":"silent"}`
+for the silent test backend. An explicit empty string selects System default.
+The helper accepts only the latest discovered IDs or the default and keeps
+the selection in memory across tunes. It starts on System default each time.
+
+Output commands and changes include an optional `output` object. Keep the
+previous state when this object is absent. During discovery or a live switch
+`busy` can be true. Wait for a later snapshot, including ID-zero updates
+while idle, before making another choice.
+
+```json
+{"devices":[{"id":"silent","name":"Silent test output"}],"selected":"silent","busy":false,"error":""}
+```
+
+Discovery uses a separate context. The list excludes System default and
+contains up to 32 outputs. Display names are limited to 128 UTF-8 bytes.
+Native IDs stay in the helper. A new context resolves the opaque ID again
+before opening the device. The selected ID can be missing after a disconnect.
+The picker refreshes on open or request. A failed active switch tries the
+previous route and reports a nonfatal `output.error`. Live playback retries
+a stopped or stalled output through the existing supervisor. The OS can
+also reroute a running stream independently. The recorder never needs a
+playback device.
 
 ## Live mode
 

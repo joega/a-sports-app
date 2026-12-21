@@ -36,6 +36,17 @@ artwork to return to Radio.
 Online programming depends on the broadcaster and can differ from the
 local game broadcast.
 
+Click the **headphones** beside volume in the full player, bottom bar or
+compact window to choose **Audio output**. Connect Bluetooth speakers in
+system settings first, then click **Refresh**. The picker lists outputs
+available to this computer. Choosing one affects only this app. Use
+**System default** to follow the desktop again. The choice lasts until the
+audio helper exits. Switching can briefly interrupt sound while the device
+opens. The station, rewind history, saved playback position and recording
+jobs stay in place. If the new device fails to open during playback, the
+player tries the previous output. After a disconnection the OS may move
+sound to another speaker. Refresh the list to check availability.
+
 Open **Settings → Background** to [compare treatments](docs/artwork/background-picker.png)
 on the current scene. **Soft dusk** is the default. Choose **Original** for the
 full sunset colors, or try **Dimmed**, **Warm sepia**, **Blue hour** or **Black & white**.
@@ -441,6 +452,14 @@ at zero volume with the local MP3, run
 ```sh
 ./build/a-sports-app --mode sample --audio-smoke-test
 ```
+
+To check native output routing on Linux without physical speakers, run
+`python3 tests/output_linux.py build/a-sports-audio`. This opt-in test
+requires PipeWire, pipewire-pulse, WirePlumber with its policy profile,
+pactl and dbus-daemon. It uses a private audio server, two virtual outputs,
+a loopback station and the local MP3. It checks the destination of the
+actual playback stream, the paused cursor and recovery when a device
+disappears between discovery and selection.
 
 For an optional Linux check of WEEI and 98.5 through a muted
 native device, use a temporary test profile with the following command.
