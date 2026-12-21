@@ -99,7 +99,7 @@ Native IDs stay in the helper. A new context resolves the opaque ID again
 before opening the device. The selected ID can be missing after a disconnect.
 The picker refreshes on open or request. A failed active switch tries the
 previous route and reports a nonfatal `output.error`. Live playback retries
-a stopped or stalled output through the existing supervisor. The OS can
+a stopped or stalled native output through the existing supervisor. The OS can
 also reroute a running stream independently. The recorder never needs a
 playback device.
 
@@ -125,7 +125,7 @@ external controls do not synchronize back to the desktop.
 
 Use trusted networks only. Discovery trusts local announcements. The TLS
 control channel accepts the receiver's self-signed certificate without
-verifying its identity. Audio is plain HTTP on a temporary port on the
+verifying its identity. Audio is plain HTTP on TCP 24783 on the
 interface facing the selected receiver. A fresh random URL and a source
 address check restrict access. The [relay](internal/relay/relay.go) accepts
 one streaming GET, plus probes, and closes when the session ends. The
@@ -143,6 +143,57 @@ with a temporary profile. Captures can contain household device names.
 SPORTS_CHECK_CAST=1 SPORTS_TEST_HELPER="$PWD/build/a-sports-audio" \
   QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
   ./build/live_audio_tests castDiscovery
+```
+
+## Sonos
+
+In live mode, `{"v":1,"id":2,"op":"sonosOutputs"}` starts a bounded
+[SSDP and Bonjour search](internal/sonos/discovery.go) for ZonePlayer
+and `_sonos._tcp.local.` services on private IPv4 interfaces. The helper
+queries the advertising peer on port 1400 for its group topology. Only
+visible coordinators appear, each with its room and grouped room names.
+A paired sub or surround speaker stays part of the room. Device addresses
+remain in the helper. The picker keeps up to 16 results per network service
+within its 32-row limit, reserving space for local devices. A native refresh
+doesn't search either network service.
+
+Selecting a `sonos-` ID through `output` uses the [local Sonos
+transport](internal/sonos/session.go). Before replacing the source, the
+helper verifies that the coordinator and visible group still match. It
+leaves group membership, speaker volume and mute untouched. The
+[MP3 encoder](sonos_stream.go) sends rendered stereo audio in 24 ms
+frames at 48 kHz and 128 kb/s. The app slider adjusts the mix before
+encoding. Receiver buffering adds delay to playback and changes.
+
+The coordinator gets a unique `x-rincon-mp3radio` URL. It may open a
+short GET to recognize the format before starting its radio GET. The
+[relay](internal/relay/relay.go) answers the probe with four silent MP3
+frames. Only one request can consume player audio. The helper confirms
+the stream request and a playing state, polls the source, and checks the
+session URL immediately before Stop. Checking and stopping are separate
+requests, so a simultaneous source change can still race teardown.
+A takeover ends the session. Choose an output explicitly to resume.
+
+Use a trusted local network. Both control and audio use plain HTTP.
+Discovery and volume control can work even if audio is blocked. The
+speaker must be able to connect **to the computer on TCP 24783**. The
+listener exists only during a network session, binds to the local
+interface facing the receiver and checks its source address and the
+random path. If a firewall blocks it, limit the exception to the speaker's
+address and the computer's LAN interface. An address change can invalidate
+the rule. The app does not change firewall settings.
+
+The default tests simulate the receiver, including format probes, failed
+starts, takeover and disconnects. To check discovery and group identity
+without issuing any playback commands, run
+`SPORTS_CHECK_SONOS=1 go test -count=1 -v ./internal/sonos` here.
+To check both picker sizes from the repository root with a temporary
+profile and at least one Sonos room available, run
+
+```sh
+SPORTS_CHECK_SONOS=1 SPORTS_TEST_HELPER="$PWD/build/a-sports-audio" \
+  QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+  ./build/live_audio_tests sonosDiscovery
 ```
 
 ## Live mode

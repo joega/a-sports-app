@@ -48,20 +48,31 @@ player tries the previous output. After a disconnection the OS may move
 sound to another speaker. Refresh the list to check availability.
 
 **Google Cast in live mode.** Open the headphones beside volume and click
-**Find Cast devices** (**Find Cast** in compact mode). This looks for
-receivers on the same private IPv4 network. Pick a speaker or TV marked with
-the Cast icon. During playback this can replace another session on that
+**Find Cast**. This looks for receivers on the same private IPv4 network.
+Pick a speaker or TV marked with the Cast icon. During playback this can replace another session on that
 device. If the player is stopped, casting begins on Play. Open the Cast
 icon beside volume and choose **System default** to bring playback back.
 
-Keep the app running and the computer awake. The computer streams the
-player's audio, including saved recordings, to the receiver. Use the app to
+**Sonos in live mode.** Open **Audio output → Find Sonos**. Check room
+volume in Sonos first. Pick a room or existing group. A paired soundbar
+and subwoofer share a row. Every room in a group will hear the stream.
+Choosing it during playback replaces the current source, and choosing it
+while stopped takes effect on Play. The app leaves room volume and grouping
+alone. If you regroup speakers, click **Find Sonos** again and reselect.
+Choose **System default** to return to the computer.
+
+**For both network outputs**, keep the app running and the computer awake.
+The computer streams the player's audio, including saved recordings, to
+the receiver. Use the app to
 pause, rewind and adjust volume. Receiver buffering can delay those changes
 by several seconds. Use a trusted home network. The local audio stream is
 unencrypted. If discovery works but playback fails, check local network and
-firewall permissions for the audio helper. A guest network can block traffic
-between devices. See the [Cast notes](audio/README.md#google-cast) for
-protocol details and test limits.
+firewall permissions for the audio helper. The receiver connects back to
+the computer on **TCP 24783**. Restrict any firewall exception to the
+chosen receiver or group coordinator on your private network. No router
+port forwarding is needed. Guest networks can block traffic between devices.
+See the [Cast](audio/README.md#google-cast) and [Sonos](audio/README.md#sonos)
+notes for setup and test details.
 
 Open **Settings → Background** to [compare treatments](docs/artwork/background-picker.png)
 on the current scene. **Soft dusk** is the default. Choose **Original** for the

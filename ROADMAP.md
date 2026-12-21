@@ -29,7 +29,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 9E · Maintainability (Linux verified) | Keep builds repeatable and diagnostics useful without exposing personal data | 9D |
 | 10A · Speaker selection (Linux virtual outputs verified, listening check pending) | Send live and saved audio to an output connected to this computer | 9E |
 | 10B · Google Cast (Linux discovery and simulator verified, listening check pending) | Discover nearby TVs and speakers and play the app’s audio through one of them | 10A |
-| 10C · Sonos (in progress) | Play live and saved audio on a Sonos room or existing group | 10B |
+| 10C · Sonos (Linux transport verified, listening check pending) | Play live and saved audio on a Sonos room or existing group | 10B |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -314,9 +314,12 @@ The Linux checks ran independently of 9A personal review. See the [measurements 
 - [x] `ad59a28` checks the relay request and transport state before confirming playback. Simulated speakers exercised rejection, takeover and targeted cleanup.
 - [x] `d4d030f`, `c5ea419` and `db8bf92` add **Find Sonos** and parallel SSDP and Bonjour discovery. SSDP alone missed this network. Both speakers reported one visible coordinator. The Linux full and compact pickers showed one Sonos destination and still found both Cast receivers.
 - [x] `269fc04` routes the shared player to Sonos. Two runs with Go’s race detector covered live rewind, saved playback, independent recording jobs and handoff back to local audio.
-- [x] Verify receiver ownership, failed starts and local handoff with simulated speakers. Recheck the coordinator and visible group membership before changing the source. The read-only check passed on Linux. The picker reminds listeners to check room volume before starting.
-- [x] Use one predictable LAN relay port, TCP 24783, for Cast and Sonos. Allow only the selected receiver’s address and a fresh per-session URL. After a blocked connection, the picker suggests checking that port. A source-specific firewall rule allowed the soundbar’s request through.
-- [ ] Confirm sustained playback on physical Sonos hardware. Check Windows and macOS natively.
+- [x] `79fbc19` checks receiver ownership, failed starts and local handoff with simulated speakers. The app rechecks the coordinator and visible group membership before changing the source. The read-only check passed on Linux. The picker reminds listeners to check room volume before starting.
+- [x] `4bdced2` uses one predictable LAN relay port, TCP 24783, for Cast and Sonos. The helper requires the selected receiver’s address and a fresh per-session URL. After a blocked connection, the picker suggests checking that port. A source-specific firewall rule allowed the soundbar’s request through.
+- [x] `f0eae7a` handles the short MP3 probe before the [Sonos radio stream](audio/README.md#sonos). A soundbar paired with a subwoofer fetched digital silence, reported PLAYING and returned to STOPPED. The final check used the production transport. Three race-test runs covered both GET patterns and verified that the probe decodes to silence.
+- [x] `b0f24b4` keeps the venue and TV listing centered above the team names on Following. The Pacers–Lakers fixture checks the complete listing and clearance at 920 × 800 and 760 × 560.
+- [x] All 18 Linux Qt 6.12.1 Release test groups passed with the layout and Sonos changes. Go vet, module verification and workflow lint passed. The Sonos transport tests cross-compiled for Windows x64 and Intel and Apple silicon Macs.
+- [ ] Listen to a live station and a saved recording on Sonos, check the delay and return to local audio. Test on native Windows and macOS builds.
 
 **Later work.** 10D covers AirPlay and 10E covers remembered devices, reconnection and delay adjustment.
 
