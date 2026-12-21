@@ -38,6 +38,7 @@ TestCase {
         function edit(a, kind, row) { action = a; fields = {kind, id: row.id}; }
         function openClip(kind, id) { action = "clip"; fields = {kind, id}; }
         property var schedules: []
+        property bool available: true
         property string error: ""
         property bool busy: false
         property string action: ""
@@ -268,7 +269,8 @@ TestCase {
         compare(dialog.toMs, 120000);
     }
     function test_edit_data() {
-        return ["rename", "bookmark", "locate", "remove", "delete"].map(action => ({tag: action, action}));
+        return ["rename", "bookmark", "locate", "remove", "delete"].map(action => ({tag: action, action}))
+            .concat([{tag: "timestamp", action: "bookmark", timestamp: true}]);
     }
     function test_edit(data) {
         dvr.editState = {action: data.action, kind: "recording", row: {id: "a", label: "Game"}};
@@ -279,9 +281,10 @@ TestCase {
         if (dialog.naming) {
             const title = findChild(dialog, "libraryEditTitle");
             title.text = " ";
-            verify(!dialog.valid);
-            expected.title = "New name";
-            title.text = expected.title;
+            compare(dialog.valid, data.action === "bookmark");
+            expected.title = data.timestamp ? "" : "New name";
+            if (!data.timestamp)
+                title.text = expected.title;
         }
         if (dialog.locating) {
             verify(!dialog.valid);
@@ -373,6 +376,12 @@ TestCase {
         tryVerify(() => !!list.itemAtIndex(0));
         tryVerify(() => !!list.itemAtIndex(1));
         compare(findChild(list.itemAtIndex(1), "scheduleStatus-miss").text, "Out of space");
+        const help = findChild(list.itemAtIndex(1), "missedAction-miss");
+        compare(help.text, "Details");
+        verify(help.enabled);
+        dvr.available = false;
+        verify(!help.enabled);
+        dvr.available = true;
         const title = findChild(list.itemAtIndex(0), "scheduleTitle-r");
         dvr.masked = true;
         compare(title.text, "Protected game   ·   Radio B");
