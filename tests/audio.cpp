@@ -184,11 +184,12 @@ class AudioTests : public QObject {
         QSignalSpy replies(&audio, &Audio::timelineChanged);
         for (int i = 0; i < 100; ++i) {
             audio.refreshOutputs();
+            QVERIFY(audio.outputBusy());
             audio.selectOutput("bad id");
             audio.selectOutput(QString(65, 'a'));
             audio.selectOutput(i == 99 ? "usb-1" : "other");
         }
-        QTRY_COMPARE(updates.count(), 3); // discovery, opening, then unsolicited completion
+        QTRY_COMPARE(updates.count(), 4); // scan start, list, opening, then unsolicited completion
         QCOMPARE(replies.count(), 2);
         QCOMPARE(audio.outputId(), "usb-1");
         QVERIFY(!audio.outputBusy());
@@ -198,7 +199,7 @@ class AudioTests : public QObject {
         QCOMPARE(device["name"].toString(), "USB speakers");
         audio.play();
         QTRY_VERIFY(audio.playing());
-        QCOMPARE(updates.count(), 3);
+        QCOMPARE(updates.count(), 4);
         QCOMPARE(audio.outputId(), "usb-1");
         audio.selectOutput("");
         QTRY_VERIFY(audio.outputId().isEmpty());
@@ -211,6 +212,7 @@ class AudioTests : public QObject {
         audio.tune("wbz-fm");
         QTRY_VERIFY(audio.playing());
         audio.discoverCast();
+        QVERIFY(audio.outputBusy());
         QTRY_COMPARE(audio.outputDevices().size(), 2);
         QCOMPARE(audio.outputDevices().last().toMap()["name"].toString(), "Study TV");
         audio.selectOutput("cast-test");

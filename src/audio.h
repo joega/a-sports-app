@@ -90,6 +90,7 @@ class Audio final : public QObject {
     void readFrames();
     void accept(const QJsonObject &frame);
     void acceptLibrary(const QJsonObject &frame);
+    void requestOutputs(const QString &operation);
     void acceptOutput(const QJsonValue &value);
     void fail(const QString &message);
     void shutdown();

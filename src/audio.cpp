@@ -190,23 +190,21 @@ void Audio::setVolume(double value) {
         enqueue({{"op", "volume"}, {"volume", qBound(0.0, value, 1.0)}});
 }
 
-void Audio::refreshOutputs() {
-    if (!connected || (pending && pendingOp == "outputs") || queue.size() >= maxCommands)
-        return;
-    for (const auto &command : std::as_const(queue))
-        if (command["op"] == "outputs")
-            return;
-    enqueue({{"op", "outputs"}});
-}
+void Audio::refreshOutputs() { requestOutputs("outputs"); }
 
 void Audio::discoverCast() {
-    if (!live || !connected || switching || nullOutput() || queue.size() >= maxCommands ||
-        (pending && pendingOp == "castOutputs"))
+    if (live && !nullOutput())
+        requestOutputs("castOutputs");
+}
+
+void Audio::requestOutputs(const QString &operation) {
+    if (!connected || switching || queue.size() >= maxCommands)
         return;
-    for (const auto &command : std::as_const(queue))
-        if (command["op"] == "castOutputs")
-            return;
-    enqueue({{"op", "castOutputs"}});
+    // A previous list can already be visible when the picker reopens.
+    // Mark it busy before the helper's first asynchronous acknowledgement.
+    switching = true;
+    emit outputChanged();
+    enqueue({{"op", operation}});
 }
 
 void Audio::selectOutput(const QString &id) {
@@ -334,13 +332,15 @@ void Audio::accept(const QJsonObject &frame) {
     if (frame["v"].toInt() != 1 || !frame["ok"].isBool() || id < 0 ||
         (id == 0 ? !connected : id != pending))
         return fail(tr("Invalid or incompatible audio reply."));
+    const bool outputReply = id && (pendingOp == "outputs" || pendingOp == "castOutputs" || pendingOp == "output");
+    const auto output = outputReply && !frame.contains("output") ? QJsonValue(QJsonValue::Null) : frame["output"];
     if (live) {
         const int received = frame["generation"].toInt(-1);
         if (received < 0 || received > issuedGeneration || (id && received != issuedGeneration))
             return fail(tr("Invalid audio generation."));
         if (received < generation) {
             // Tuning supersedes audio progress, never device or recording changes.
-            acceptOutput(frame["output"]);
+            acceptOutput(output);
             acceptLibrary(frame);
             // A superseded command still owns its reply slot. Progress events
             // can never release that slot or refresh its deadline.
@@ -351,7 +351,6 @@ void Audio::accept(const QJsonObject &frame) {
             return;
         }
     }
-    const bool outputReply = id && (pendingOp == "outputs" || pendingOp == "castOutputs" || pendingOp == "output");
     if (!frame["ok"].toBool() && !outputReply)
         return fail(tr("Audio unavailable. Check your output device."));
     const auto samples = frame["peaks"].toArray();
@@ -416,7 +415,7 @@ void Audio::accept(const QJsonObject &frame) {
     }
     if (oldError != streamError)
         emit errorChanged();
-    acceptOutput(frame["output"]);
+    acceptOutput(output);
     acceptLibrary(frame);
     if (first)
         emit readyChanged();

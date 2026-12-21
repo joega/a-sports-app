@@ -32,6 +32,7 @@ Rectangle {
         Accessible.name: cast ? "Google Cast · " + deviceName : deviceName
         Accessible.selected: selected
         height: picker.rowHeight
+        opacity: picker.busy ? 0.65 : 1
         focusPolicy: Qt.StrongFocus
         hoverEnabled: true
         HoverHandler { cursorShape: Qt.PointingHandCursor }
