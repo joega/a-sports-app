@@ -4,16 +4,16 @@ Item {
     id: browse
     LabelText {
         anchors.horizontalCenter: parent.horizontalCenter
-        y: stage.height * 0.097
-        px: 50
+        y: stage.pageHeader * 0.105
+        px: 42
         bold: true
         shadow: true
         text: app.page === 1 ? "Scores" : app.page === 2 ? "Standings" : "Library"
     }
     LabelText {
         anchors.horizontalCenter: parent.horizontalCenter
-        y: stage.height * 0.097 + 72
-        px: 24
+        y: stage.pageHeader * 0.55
+        px: 22
         shadow: true
         text: {
             if (app.page === 1)
@@ -26,18 +26,18 @@ Item {
     GameList {
         visible: app.page === 1
         allGames: true
-        x: 48
-        width: parent.width - 96
-        y: stage.height * 0.25
-        height: stage.height * 0.47
+        objectName: "browsePanel"
+        width: parent.width
+        y: stage.pageHeader
+        height: parent.height - y
     }
     GlassCard {
         id: standings
         visible: app.page === 2
-        x: 48
-        width: parent.width - 96
-        y: stage.height * 0.25
-        height: stage.height * 0.47
+        objectName: "browsePanel"
+        width: parent.width
+        y: stage.pageHeader
+        height: parent.height - y
         property bool baseball: !app.session.hockey
         Row {
             x: 28
@@ -122,10 +122,10 @@ Item {
     }
     GlassCard {
         visible: app.page === 4
-        x: 48
-        width: parent.width - 96
-        y: stage.height * 0.25
-        height: stage.height * 0.47
+        objectName: "browsePanel"
+        width: parent.width
+        y: stage.pageHeader
+        height: parent.height - y
         Column {
             anchors.centerIn: parent
             spacing: 25

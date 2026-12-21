@@ -78,7 +78,7 @@ GlassCard {
         height: 70
         px: 31
         bold: true
-        text: panel.allGames ? "All scores" : "Following"
+        text: panel.board ? "All scores" : panel.allGames ? "Games" : "Following"
     }
     ActionKey {
         visible: !panel.board
@@ -154,11 +154,14 @@ GlassCard {
             ActionKey {
                 required property string modelData
                 objectName: "filter-" + modelData
-                framed: true
+                readonly property bool selected: modelData === panel.league
+                fill: selected ? "#343ab49e" : "transparent"
+                Accessible.role: Accessible.RadioButton
+                Accessible.checked: selected
                 text: modelData ? panel.dataSource.leagueName(modelData) : "All leagues"
                 px: panel.dataSource.enabledLeagues.length > 6 ? 18 : 19
-                width: Math.max(61, implicitWidth - 9)
-                ink: modelData === panel.league ? app.mint : "white"
+                width: Math.max(61, implicitWidth + 12)
+                ink: selected ? app.mint : "#ebf3ff"
                 onClicked: panel.selectedLeague = modelData
             }
         }
@@ -284,7 +287,7 @@ GlassCard {
                 color: "#327df4d2"
             }
             width: games.width - 12
-            height: panel.allGames ? 82 : Math.max(54, Math.min(76, games.height / Math.min(3, Math.max(1, games.count))))
+            height: panel.allGames ? 82 : Math.max(52, Math.min(88, games.height / Math.min(3, Math.max(1, games.count))))
             ActionKey {
                 id: select
                 Keys.onPressed: event => {
@@ -311,9 +314,12 @@ GlassCard {
                 onClicked: panel.open(row.modelData, false)
                 LabelText {
                     x: 12
+                    width: parent.width * 0.10 - x - 6
                     height: parent.height
                     text: panel.dataSource.leagueName(row.game.league)
                     px: 21
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 16
                     color: "#d2ddea"
                 }
                 Repeater {
@@ -321,8 +327,8 @@ GlassCard {
                     Item {
                         required property int index
                         required property string modelData
-                        x: parent.width * (index ? 0.481 : 0.084)
-                        width: parent.width * 0.266
+                        x: parent.width * (index ? 0.49 : 0.10)
+                        width: parent.width * 0.251
                         height: parent.height
                         TeamMark {
                             id: logo
@@ -356,7 +362,9 @@ GlassCard {
                 LabelText {
                     objectName: "score-" + row.modelData
                     x: parent.width * 0.352
-                    width: parent.width * 0.12
+                    width: parent.width * 0.13
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 17
                     horizontalAlignment: Text.AlignHCenter
                     height: parent.height
                     bold: !!row.game.score

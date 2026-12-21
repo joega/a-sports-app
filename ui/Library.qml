@@ -4,25 +4,24 @@ import "RecordForms.js" as Forms
 Item {
     id: library
     readonly property var dvr: app.dvr
-    readonly property int gap: 30
-    readonly property int header: Math.max(100, Math.min(134, height * 0.15))
+    readonly property int header: stage.pageHeader
     LabelText {
-        x: library.gap
-        y: 6
-        height: library.header - 12
+        y: (library.header - height - libraryStatus.height - 6) / 2
+        id: title
         text: "Library"
         bold: true
         shadow: true
         px: 42
     }
     LabelText {
-        x: 216
-        width: Math.max(0, actions.x - x - 14)
-        height: library.header
+        id: libraryStatus
+        y: title.y + title.height + 6
+        width: Math.max(0, actions.x - 14)
         px: 19
         color: library.dvr.error ? "#ffccaa" : "#e3edf7"
         wrapMode: Text.Wrap
-        maximumLineCount: 3
+        maximumLineCount: 2
+        shadow: true
         objectName: "libraryStatus"
         text: library.dvr.error || (!library.dvr.available ? "Recorder unavailable"
             : library.dvr.activeCount + " of " + library.dvr.settings.concurrency + " slots in use   ·   "
@@ -31,7 +30,6 @@ Item {
     Row {
         id: actions
         anchors.right: parent.right
-        anchors.rightMargin: library.gap
         y: (library.header - height) / 2
         spacing: 12
         ActionKey {
@@ -80,10 +78,10 @@ Item {
         }
     }
     GlassCard {
-        x: library.gap
+        objectName: "libraryPanel"
         y: library.header
-        width: parent.width - 2 * x
-        height: parent.height - y - 10
+        width: parent.width
+        height: parent.height - y
         LibraryItems {
             anchors.fill: parent
             anchors.margins: 22

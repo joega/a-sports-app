@@ -3,7 +3,7 @@ import QtQuick
 Item {
     id: desktop
     Row {
-        x: 30
+        x: stage.gutter
         y: 18
         spacing: 24
         ActionKey {
@@ -54,7 +54,7 @@ Item {
     }
     Row {
         anchors.right: parent.right
-        anchors.rightMargin: 30
+        anchors.rightMargin: stage.gutter
         y: 18
         spacing: 14
         ActionKey {
@@ -86,17 +86,23 @@ Item {
         }
     }
     Loader {
+        objectName: "desktopPage"
         anchors.fill: parent
+        anchors.leftMargin: stage.gutter
+        anchors.rightMargin: stage.gutter
         anchors.topMargin: 82
-        anchors.bottomMargin: app.liveMode && app.page === 4 ? stage.height * 0.17 : 0
+        anchors.bottomMargin: stage.gutter + (app.page === 3 ? 0 : dock.height + stage.panelGap)
         source: app.liveMode && app.page === 4 ? "Library.qml" : app.liveMode && ![0,3].includes(app.page) ? "LiveBrowse.qml" : ["Following.qml", "Browse.qml", "Browse.qml", "Radio.qml", "Browse.qml"][app.page]
     }
     Player {
+        id: dock
+        objectName: "playerStrip"
         visible: app.page !== 3
         mode: "strip"
-        x: 22
-        width: parent.width - 44
-        height: parent.height * 0.119
-        y: parent.height * 0.846
+        x: stage.gutter
+        width: parent.width - 2 * x
+        height: Math.min(140, Math.max(120, parent.height * 0.115))
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: stage.gutter
     }
 }

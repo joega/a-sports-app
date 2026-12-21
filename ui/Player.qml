@@ -18,6 +18,11 @@ GlassCard {
     readonly property int center: full ? height * 0.74 : small ? height * 0.785 : height / 2
     readonly property int playSize: small ? 46 : full ? 80 : 68
     readonly property int labelSize: small ? 17 : 22
+    // Reserve space for both ends of the dock. Only the waveform stretches
+    // between the transport and the live/volume controls.
+    readonly property real titleWidth: small
+        ? Math.max(0, (live.visible ? live.x : sample ? width - 90 : width) - 102)
+        : Math.min(310, transport.x - identity.x - 68 - identity.spacing - 24)
     tint: app.highContrast ? "#f5102030" : backdrop.playerTint
     Row {
         id: identity
@@ -27,7 +32,7 @@ GlassCard {
         spacing: player.small ? 12 : 18
         Artwork {
             sample: player.sample
-            width: player.small ? 41 : 73
+            width: player.small ? 41 : 68
             height: width
         }
         Column {
@@ -37,7 +42,7 @@ GlassCard {
                 text: player.saved ? app.dvr.title(app.dvr.playingRow) : player.sample ? (player.source.silent ? "Silent sample" : "Ballpark") : app.session.station.name
                 bold: true
                 px: player.small ? 21 : 24
-                width: player.small ? 250 : Math.min(222, player.width * 0.344 - 234)
+                width: player.titleWidth
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 17
                 Glyph {
@@ -55,7 +60,7 @@ GlassCard {
                 objectName: player.sample && player.strip ? "samplePosition" : ""
                 text: player.saved ? player.savedTime : player.radio && player.showWave ? player.source.status : player.sample ? "Local audio   ·   " + player.elapsedLabel : app.session.station.call + "  ·  " + app.session.station.city.split(",")[0]
                 px: 20
-                width: player.small ? 250 : Math.min(222, player.width * 0.344 - 234)
+                width: player.titleWidth
                 color: "#ccdeee"
             }
         }
@@ -83,10 +88,10 @@ GlassCard {
         id: wave
         objectName: "waveform"
         visible: player.showWave
-        x: player.small ? 16 : player.strip ? parent.width * 0.465 : 34
+        x: player.small ? 16 : player.strip ? transport.x + transport.width + 36 : 34
         y: player.small ? parent.height * 0.365 : player.strip ? (parent.height - height) / 2 : 22
-        width: player.strip ? parent.width * 0.245 : parent.width - 2 * x
-        height: player.small ? 26 : player.strip ? 64 : parent.height * 0.29
+        width: player.strip ? Math.max(1, (live.visible ? live.x : volumeRow.x) - 22 - x) : parent.width - 2 * x
+        height: player.small ? 26 : player.strip ? 54 : parent.height * 0.29
     }
     LabelText {
         objectName: "audioError"
@@ -141,7 +146,7 @@ GlassCard {
         ink: app.mint
         px: player.radio && player.strip ? 17 : player.labelSize
         height: player.small ? 36 : 44
-        x: player.strip ? parent.width * 0.754 - width / 2 : parent.width - width - (player.small ? 13 : 27)
+        x: player.strip ? volumeRow.x - width - 24 : parent.width - width - (player.small ? 13 : 27)
         y: player.small ? 9 : player.full ? wave.y + wave.height - 6 : (parent.height - height) / 2
         onClicked: {
             if (player.failed)
@@ -156,7 +161,7 @@ GlassCard {
         id: transport
         enabled: app.session.ready
         opacity: enabled ? 1 : 0.50
-        x: player.strip ? parent.width * 0.344 - width / 2 : (parent.width - width) / 2
+        x: player.strip ? Math.max(338, Math.min(480, parent.width * 0.27)) : (parent.width - width) / 2
         y: player.center - height / 2
         spacing: player.small ? 14 : player.full ? 31 : 18
         ActionKey {
@@ -215,9 +220,10 @@ GlassCard {
         }
     }
     Row {
+        id: volumeRow
         enabled: app.session.ready
         opacity: enabled ? 1 : 0.50
-        x: player.strip ? parent.width * 0.812 : player.small ? 10 : 28
+        x: player.strip ? parent.width - width - 112 : player.small ? 10 : 28
         y: player.center - height / 2
         spacing: player.small ? 0 : 12
         ActionKey {
@@ -234,7 +240,7 @@ GlassCard {
             objectName: "volume"
             Accessible.name: "Volume"
             anchors.verticalCenter: parent.verticalCenter
-            width: player.small ? 80 : player.strip ? player.width * 0.087 : 220
+            width: player.small ? 80 : player.strip ? Math.min(160, player.width * 0.09) : 220
             height: player.small ? 32 : 44
             padding: 0
             value: app.session.volume
@@ -275,7 +281,7 @@ GlassCard {
     Row {
         visible: !player.strip || (player.radio && player.source.canStop)
         anchors.right: parent.right
-        anchors.rightMargin: player.small ? 14 : player.strip ? 12 : 31
+        anchors.rightMargin: player.small ? 14 : player.strip ? 22 : 31
         y: player.center - height / 2
         spacing: 19
         ActionKey {

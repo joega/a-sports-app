@@ -4,7 +4,9 @@ import "StationSearch.js" as StationSearch
 
 Item {
     id: radio
-    readonly property real h: stage.height
+    readonly property real playerHeight: Math.min(268, Math.max(218, stage.height * 0.212))
+    readonly property real stationsHeight: Math.max(300, height - heroHeight - playerHeight - stage.panelGap)
+    readonly property real heroHeight: Math.min(510, stage.height * 0.416 - 82)
     readonly property var linkedGame: app.session.radio.liveRows[app.session.radio.linkedId] ?? app.session.radio.rows[app.session.radio.linkedId]
     property bool favoritesOnly: !app.liveMode
     readonly property var matches: app.liveMode ? [] : StationSearch.matches(app.session.catalog.stations,
@@ -12,7 +14,6 @@ Item {
     ActionKey {
         visible: app.liveMode
         anchors.right: parent.right
-        anchors.rightMargin: 32
         y: 32
         objectName: "playbackOptions"
         framed: true
@@ -23,11 +24,11 @@ Item {
     }
     Column {
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.max(4, radio.h * 0.08 - 82)
-        spacing: 7
+        y: Math.max(8, (fullPlayer.y - height) * 0.32)
+        spacing: 10
         Artwork {
             sample: app.sampleMode
-            width: Math.min(150, radio.h * 0.135)
+            width: Math.min(150, stage.height * 0.13)
             height: width
             anchors.horizontalCenter: parent.horizontalCenter
         }
@@ -88,18 +89,19 @@ Item {
         }
     }
     Player {
+        id: fullPlayer
+        objectName: "radioPlayer"
         mode: "full"
-        x: 29
-        y: radio.h * 0.416 - 82
-        width: parent.width - 58
-        height: radio.h * 0.212
+        y: radio.height - radio.stationsHeight - stage.panelGap - height
+        width: parent.width
+        height: radio.playerHeight
     }
     GlassCard {
         visible: app.liveMode
-        x: 29
-        y: radio.h * 0.654 - 82
-        width: parent.width - 58
-        height: radio.h * 0.313
+        objectName: "radioDirectory"
+        anchors.bottom: parent.bottom
+        width: parent.width
+        height: radio.stationsHeight
         Loader {
             anchors.fill: parent
             anchors.margins: 14
@@ -112,10 +114,10 @@ Item {
     }
     GlassCard {
         visible: !app.liveMode
-        x: 29
-        width: parent.width - 58
-        y: radio.h * 0.654 - 82
-        height: radio.h * 0.313
+        objectName: "radioDirectory"
+        anchors.bottom: parent.bottom
+        width: parent.width
+        height: radio.stationsHeight
         Row {
             x: 26
             y: 11

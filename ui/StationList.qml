@@ -155,7 +155,8 @@ Item {
             readonly property var info: directory.catalog.stations[modelData]
             readonly property bool selected: modelData === directory.selected
             width: list.width - 16
-            height: directory.compact ? 53 : directory.pairing ? 62 : Math.max(60, Math.min(78, list.height / 3))
+            height: directory.compact ? 53 : directory.pairing ? 62
+                : list.height / Math.max(3, Math.round(list.height / 78))
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: 1

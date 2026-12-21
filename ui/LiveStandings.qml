@@ -32,9 +32,13 @@ GlassCard {
             ActionKey {
                 required property string modelData
                 objectName: "standings-" + modelData
-                framed: true
+                readonly property bool selected: modelData === page.league
+                width: implicitWidth + 22
+                fill: selected ? "#343ab49e" : "transparent"
+                Accessible.role: Accessible.RadioButton
+                Accessible.checked: selected
                 text: page.catalog.leagueName(modelData)
-                ink: modelData === page.league ? app.mint : "white"
+                ink: selected ? app.mint : "#ebf3ff"
                 onClicked: page.selection = modelData
             }
         }

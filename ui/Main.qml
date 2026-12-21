@@ -422,6 +422,9 @@ ApplicationWindow {
     Item {
         id: stage
         clip: true
+        readonly property int gutter: 36
+        readonly property int panelGap: 24
+        readonly property int pageHeader: Math.min(160, Math.round(height * 0.13))
         readonly property real unit: app.compact ? Math.min(app.width / 480, app.height / 320) : Math.min(app.width / 1310, app.height / 990, Math.sqrt(app.width * app.height / 1568000))
         transformOrigin: Item.TopLeft
         scale: unit
