@@ -1177,13 +1177,16 @@ class LiveAudioTests : public QObject {
         QVERIFY(!window->close());
         QVERIFY(!window->isVisible());
         QCOMPARE(desktop.station, "WEEI 93.7");
+        QTRY_VERIFY(item("waveform") && !item("waveform")->property("presenting").toBool());
         const auto edgeBeforeHide = audio.durationMs();
         QTRY_VERIFY(audio.durationMs() > edgeBeforeHide);
+        QCOMPARE(desktop.durationMs, audio.durationMs());
         emit desktop.command("pause");
         QTRY_COMPARE(desktop.state, "paused");
         const auto cursor = audio.positionMs();
         emit desktop.seekRequested(-5);
         QTRY_VERIFY(qAbs(audio.positionMs() - (cursor - 5000)) < 100);
+        QCOMPARE(desktop.positionMs, audio.positionMs());
         emit desktop.volumeRequested(0.24);
         QTRY_COMPARE(desktop.volume, 0.24);
         emit desktop.volumeRequested(0.32);
@@ -1192,6 +1195,8 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(audio.playing());
         emit desktop.command("show");
         QTRY_VERIFY(window->isVisible());
+        QTRY_VERIFY(item("waveform") && item("waveform")->property("presenting").toBool());
+        QCOMPARE(item("waveform")->property("peaks").toList(), audio.peaks());
         QCOMPARE(window->findChild<QObject *>("session"), session);
         QCOMPARE(weei, 1);
         QVERIFY(profile.save({{"background", false}}));

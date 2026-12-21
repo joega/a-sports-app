@@ -79,9 +79,15 @@ QtObject {
         // A metadata title can contain a result. Export only the station.
         const station = player.state === "idle" ? session.station : session.catalog.stations[player.stationId] ?? session.station;
         desktop.setPlayback(owner.dvr.saved ? "Saved audio" : station?.name ?? "", player.state, player.volume);
-        desktop.setTimeline(player.positionMs, player.durationMs);
     }
-    Component.onCompleted: publish()
+    function publishTimeline() {
+        if (desktop && owner.liveMode)
+            desktop.setTimeline(owner.audioService.positionMs, owner.audioService.durationMs);
+    }
+    Component.onCompleted: {
+        publish();
+        publishTimeline();
+    }
     readonly property Connections selection: Connections {
         target: daily.desktop && daily.owner.liveMode ? daily.owner.session : null
         function onStationChanged() {
@@ -92,6 +98,7 @@ QtObject {
     readonly property Connections transport: Connections {
         target: daily.desktop ? daily.owner.audioService : null
         function onStateChanged() { daily.publish(); }
+        function onTimelineChanged() { daily.publishTimeline(); }
         function onVolumeChanged() { daily.publish(); }
     }
     readonly property Connections controls: Connections {

@@ -7,6 +7,7 @@
 #include <QUrl>
 #include <algorithm>
 #include <cmath>
+#include <tuple>
 
 namespace {
 constexpr int maxFrame = 64 * 1024;
@@ -100,6 +101,7 @@ void Audio::fail(const QString &message) {
     emit readyChanged();
     emit errorChanged();
     emit stateChanged();
+    emit timelineChanged();
     emit peaksChanged();
 }
 
@@ -154,6 +156,7 @@ void Audio::startTune(const QString &id, const QString &url) {
         command.insert("streamUrl", url);
     enqueue(command);
     emit stateChanged();
+    emit timelineChanged();
     emit peaksChanged();
     emit errorChanged();
 }
@@ -261,6 +264,14 @@ void Audio::accept(const QJsonObject &frame) {
         !std::all_of(samples.constBegin(), samples.constEnd(), normalized))
         return fail(tr("Invalid audio state."));
 
+    // Progress arrives ten times a second. Keep it independent of the station,
+    // transport and library bindings that only change on actual transitions.
+    const auto state = [this] {
+        return std::tuple{transport, station, title, minutes, saved, kind, playbackRate,
+                          auditionMs, audition, active};
+    };
+    const auto previous = state();
+    const bool moved = cursor != position || end != duration;
     const auto oldError = streamError;
     if (live) {
         static const QStringList states{"idle", "connecting", "buffering", "playing",
@@ -310,7 +321,12 @@ void Audio::accept(const QJsonObject &frame) {
     acceptLibrary(frame);
     if (first)
         emit readyChanged();
-    emit stateChanged();
+    if (previous != state())
+        emit stateChanged();
+    // A command can acknowledge a seek clamped to the current position.
+    // The desktop still needs that acknowledgement to finish the seek.
+    if (moved || id > 0)
+        emit timelineChanged();
     // Unsolicited progress must never extend a pending command deadline.
     if (!pending) {
         if (active || (live && transport != "idle" && transport != "error"))

@@ -22,8 +22,8 @@ class Audio final : public QObject {
     Q_PROPERTY(int previewMs READ previewMs NOTIFY stateChanged)
     Q_PROPERTY(bool previewing READ previewing NOTIFY stateChanged)
     Q_PROPERTY(bool playing READ playing NOTIFY stateChanged)
-    Q_PROPERTY(int positionMs READ positionMs NOTIFY stateChanged)
-    Q_PROPERTY(int durationMs READ durationMs NOTIFY stateChanged)
+    Q_PROPERTY(int positionMs READ positionMs NOTIFY timelineChanged)
+    Q_PROPERTY(int durationMs READ durationMs NOTIFY timelineChanged)
     Q_PROPERTY(double volume READ volume NOTIFY volumeChanged)
     Q_PROPERTY(QVariantList peaks READ peaks NOTIFY peaksChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
@@ -66,6 +66,7 @@ class Audio final : public QObject {
     void libraryResult(const QVariantMap &result);
     void readyChanged();
     void stateChanged();
+    void timelineChanged();
     void volumeChanged();
     void peaksChanged();
     void errorChanged();

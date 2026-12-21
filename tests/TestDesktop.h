@@ -27,7 +27,11 @@ class TestDesktop : public QObject {
         state = transport;
         volume = level;
     }
-    Q_INVOKABLE void setTimeline(int, int) {}
+    int positionMs = 0, durationMs = 0;
+    Q_INVOKABLE void setTimeline(int position, int duration) {
+        positionMs = position;
+        durationMs = duration;
+    }
     Q_INVOKABLE void sendAlert(const QString &title, const QString &body, const QString &gameId,
                                const QString &day, const QString &type, bool banner = false) {
         Q_UNUSED(title)

@@ -160,11 +160,18 @@ class AudioTests : public QObject {
         QCOMPARE(audio.state(), "playing");
         QCOMPARE(audio.positionMs(), 65000);
         // The fake also emits an obsolete interruption after acknowledging WBZ.
+        QSignalSpy state(&audio, &Audio::stateChanged);
+        QSignalSpy timeline(&audio, &Audio::timelineChanged);
         audio.seek(35000);
         QTRY_COMPARE(audio.positionMs(), 35000);
+        QCOMPARE(timeline.count(), 1);
+        audio.seek(35000);
+        QTRY_COMPARE(timeline.count(), 2);
+        QCOMPARE(state.count(), 0);
         QCOMPARE(audio.stationId(), "wbz-fm");
         audio.pause();
         QTRY_COMPARE(audio.state(), "paused");
+        QCOMPARE(state.count(), 1);
         QVERIFY(!audio.playing());
         audio.goLive();
         QTRY_VERIFY(audio.playing());
