@@ -45,6 +45,9 @@ QtObject {
     // under global spoiler mode is private to this session, as in Sportray.
     readonly property var rows: project(games)
     readonly property var liveRows: owner.liveMode && catalog.dateKey ? project(liveGames) : rows
+    readonly property var linkedGame: liveRows[linkedId] ?? rows[linkedId]
+    readonly property string matchup: linkedGame
+        ? [catalog.teams[linkedGame.a]?.code, catalog.teams[linkedGame.b]?.code].filter(Boolean).join(" vs ") : ""
     function project(slate) {
         const result = {};
         for (const id of Object.keys(slate)) {

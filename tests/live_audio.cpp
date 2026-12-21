@@ -593,7 +593,12 @@ class LiveAudioTests : public QObject {
         QVERIFY(!item("watchGame"));
         click("rewind");
         QTRY_VERIFY(qAbs(audio.positionMs() - (cursor - 30000)) < 2);
+        const auto pairing = hockey ? "BOS vs TOR" : "BOS vs NYY";
+        QCOMPARE(label("playerContext"), QString("Paused  ·  ") + pairing);
         capture(league + "-protected");
+        click("tab1");
+        QCOMPARE(label("playerContext"), QString("Paused  ·  ") + pairing);
+        capture(league + "-scores");
         click("tab3");
         QVERIFY(label("pairedMatchup").contains("Score protected"));
         capture(league + "-radio");

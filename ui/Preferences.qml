@@ -3,7 +3,7 @@ import QtQuick.Controls.Basic
 
 Rectangle {
     id: picker
-    color: "#88061020"
+    color: app.dialogShade
     readonly property var dataSource: app.session.catalog
     property string league: "nhl"
     property bool favoritesOnly: false
@@ -24,7 +24,7 @@ Rectangle {
         anchors.centerIn: parent
         width: 1180
         height: Math.min(parent.height - 60, 880)
-        color: "#fa10263c"
+        color: app.dialogSurface
         border.color: "#65ffffff"
         radius: 24
         MouseArea {
@@ -32,23 +32,31 @@ Rectangle {
         }
         LabelText {
             x: 30
-            y: 24
-            px: 32
+            height: 76
+            px: 31
             bold: true
             text: "Manage Following"
         }
         ActionKey {
             anchors.right: parent.right
             anchors.rightMargin: 24
-            y: 18
+            y: 14
+            framed: true
             glyph: "close"
             objectName: "closeFollowing"
             hint: "Dismiss"
             onClicked: app.overlay = ""
         }
+        Rectangle {
+            x: 30
+            y: 75
+            width: parent.width - x * 2
+            height: 1
+            color: app.divider
+        }
         LabelText {
             x: 30
-            y: 79
+            y: 90
             px: 20
             color: "#d1dfec"
             text: picker.leagueOrder ? "Order followed leagues below favorites and watched games."

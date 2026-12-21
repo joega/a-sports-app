@@ -26,6 +26,26 @@ class PrototypeTests : public QObject {
 
     QQuickItem *find(const QString &name) { return lookup(window->contentItem(), name); }
 
+    QRectF bounds(const QString &name) {
+        auto *item = find(name);
+        return item ? item->mapRectToScene(item->boundingRect()) : QRectF();
+    }
+
+    void checkStack(const QStringList &names) {
+        QRectF previous;
+        const QRectF viewport(QPointF(), window->size());
+        for (const auto &name : names) {
+            const auto box = bounds(name);
+            QVERIFY2(box.isValid() && viewport.contains(box), qPrintable(name));
+            if (previous.isValid()) {
+                QVERIFY2(qAbs(box.left() - previous.left()) < 1, qPrintable(name));
+                QVERIFY2(qAbs(box.right() - previous.right()) < 1, qPrintable(name));
+                QVERIFY2(box.top() - previous.bottom() >= 10, qPrintable(name));
+            }
+            previous = box;
+        }
+    }
+
     void click(const QString &name) {
         QCoreApplication::processEvents();
         auto *item = find(name);
@@ -192,6 +212,7 @@ class PrototypeTests : public QObject {
         click("hideScore");
     }
     void radioAndCompact() {
+        const auto fullSize = window->size();
         click("tab3");
         QCOMPARE(state("scene").toString(), QString("boston"));
         click("station-wbz-fm");
@@ -203,13 +224,15 @@ class PrototypeTests : public QObject {
         click("compactButton");
         QTRY_COMPARE(window->size(), QSize(480, 320));
         QVERIFY(state("compact").toBool());
+        QVERIFY(bounds("compactMatchup").isValid());
+        QVERIFY(bounds("compactMatchup").bottom() < bounds("compactPlayer").top());
         QVERIFY(session->property("delay").toInt() >= 30);
         QCOMPARE(session->property("stationId").toString(), QString("wbz-fm"));
         click("liveButton");
         QCOMPARE(session->property("delay").toInt(), 0);
         QVERIFY(session->property("playing").toBool());
         click("restore");
-        QTRY_COMPARE(window->size(), QSize(1120, 896));
+        QTRY_COMPARE(window->size(), fullSize);
         QCOMPARE(state("page").toInt(), 3);
         click("searchStations");
         QTest::keyClick(window, Qt::Key_W);
@@ -250,11 +273,32 @@ class PrototypeTests : public QObject {
     void sizesAndTabs() {
         for (auto size : {QSize(760, 560), QSize(1400, 1120), QSize(1280, 720), QSize(800, 960)}) {
             window->resize(size);
+            QRectF dock;
             for (int i = 0; i < 5; i++) {
                 click(QString("tab%1").arg(i));
                 QCOMPARE(state("page").toInt(), i);
                 QVERIFY(find("play"));
-                QCOMPARE(window->grabWindow().deviceIndependentSize().toSize(), size);
+                // Software grabs are physical pixels even when the returned
+                // QImage carries a device pixel ratio of 1.
+                QCOMPARE(window->size(), size);
+                QCOMPARE(window->grabWindow().size(), size * window->devicePixelRatio());
+                if (i == 3) {
+                    checkStack({"radioPlayer", "radioDirectory"});
+                    QVERIFY(!find("playerStrip"));
+                    continue;
+                }
+                if (!i) {
+                    checkStack({"followingScores", "favoriteStations", "playerStrip"});
+                    QVERIFY(bounds("matchupActions").bottom() < bounds("followingScores").top());
+                    dock = bounds("playerStrip");
+                } else {
+                    checkStack({"browsePanel", "playerStrip"});
+                    QCOMPARE(bounds("playerStrip"), dock);
+                }
+                QVERIFY(bounds("playerContext").right() < bounds("rewind").left());
+                QVERIFY(bounds("forward").right() < bounds("waveform").left());
+                QVERIFY(bounds("waveform").right() < bounds("liveButton").left());
+                QVERIFY(bounds("liveButton").right() < bounds("mute").left());
             }
         }
     }

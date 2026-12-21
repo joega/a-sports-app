@@ -51,9 +51,20 @@ Item {
         shadow: true
         text: app.liveMode ? app.session.catalog.emptyTitle : ""
     }
+    component TeamCode: LabelText {
+        width: Math.min(implicitWidth, 68)
+        horizontalAlignment: Text.AlignHCenter
+        fontSizeMode: Text.HorizontalFit
+        minimumPixelSize: 15
+        px: 22
+        bold: true
+        shadow: true
+        height: 51
+    }
     Row {
+        objectName: "compactMatchup"
         visible: !parent.empty
-        y: parent.height * 0.093
+        y: parent.height * 0.108
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 13
         TeamMark {
@@ -61,27 +72,23 @@ Item {
             width: 51
             height: 51
         }
-        LabelText {
+        TeamCode {
             text: app.session.catalog.teams[app.session.game.a]?.code || ""
-            px: 22
-            bold: true
-            shadow: true
-            height: 51
         }
         LabelText {
             objectName: "compactScore"
+            width: Math.min(implicitWidth, 162)
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: 24
+            horizontalAlignment: Text.AlignHCenter
             text: app.session.game.score ? (app.session.hiddenScore ? "• – •" : app.session.game.score) : "vs"
             px: 40
             bold: true
             shadow: true
             height: 51
         }
-        LabelText {
+        TeamCode {
             text: app.session.catalog.teams[app.session.game.b]?.code || ""
-            px: 22
-            bold: true
-            shadow: true
-            height: 51
         }
         TeamMark {
             teamId: app.session.game.b
@@ -91,7 +98,7 @@ Item {
     }
     Row {
         anchors.horizontalCenter: parent.horizontalCenter
-        y: parent.height * 0.26
+        y: parent.height * 0.278
         spacing: 7
         Rectangle {
             width: 9
@@ -114,21 +121,23 @@ Item {
         visible: app.liveMode && !parent.empty
         objectName: "compactProtection"
         anchors.horizontalCenter: parent.horizontalCenter
-        y: parent.height * 0.35
+        y: parent.height * 0.37
         height: 33
         px: 15
         iconSize: 17
         framed: true
+        fill: "#90102134"
         glyph: app.session.hiddenScore ? "eye" : "hide"
         text: app.session.hiddenScore ? "Reveal score" : "Hide score"
         onClicked: app.session.toggleScore()
     }
     Player {
         mode: "compact"
-        x: 6
-        width: parent.width - 12
+        objectName: "compactPlayer"
+        x: 12
+        width: parent.width - 2 * x
         height: 134
-        y: parent.height - height - 7
+        y: parent.height - height - 12
     }
     MouseArea {
         width: 14

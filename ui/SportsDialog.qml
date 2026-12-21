@@ -6,7 +6,7 @@ Rectangle {
     property int panelWidth: 960
     property int panelHeight: 810
     default property alias contents: body.data
-    color: "#92061020"
+    color: app.dialogShade
     // Keep the dialog's own chrome outside the content alias.
     property Item backdrop: MouseArea {
         parent: dialog
@@ -17,13 +17,13 @@ Rectangle {
             width: dialog.panelWidth
             height: Math.min(parent.height - 60, dialog.panelHeight)
             radius: 24
-            color: "#fa10263c"
+            color: app.dialogSurface
             border.color: "#65ffffff"
             MouseArea { anchors.fill: parent }
             LabelText {
                 x: 32
                 width: parent.width - 116
-                height: 90
+                height: 76
                 bold: true
                 px: 31
                 text: dialog.title
@@ -32,11 +32,19 @@ Rectangle {
                 objectName: "closeSports"
                 anchors.right: parent.right
                 anchors.rightMargin: 24
-                y: 21
+                y: 14
+                framed: true
                 glyph: "close"
                 hint: "Dismiss"
                 onClicked: app.overlay = ""
                 Component.onCompleted: forceActiveFocus(Qt.TabFocusReason)
+            }
+            Rectangle {
+                x: 32
+                y: 75
+                width: parent.width - x * 2
+                height: 1
+                color: app.divider
             }
             Item {
                 id: body

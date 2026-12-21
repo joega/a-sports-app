@@ -2,9 +2,22 @@ import QtQuick
 
 Item {
     id: following
-    readonly property real hero: Math.min(520, Math.max(316, height * 0.445))
+    // A short slate gives the skyline more space. Keep the player and
+    // station shortcuts fixed when a game arrives or leaves the list.
+    readonly property real standardHero: Math.max(316, height * 0.445)
+    readonly property int slateRows: app.liveMode ? app.session.following.length : 3
+    readonly property real hero: {
+        const extra = slateRows === 1 ? 98 : slateRows === 2 ? 48 : 0;
+        const minList = slateRows === 1 ? 186 : 248;
+        return Math.min(520, standardHero + extra, height - stationHeight - 2 * stage.panelGap - minList);
+    }
     readonly property int stationHeight: 112
     readonly property bool empty: app.liveMode && !app.session.gameId
+    component GameAction: ActionKey {
+        framed: true
+        fill: "#80102134"
+        px: 21
+    }
     Column {
         visible: following.empty
         anchors.horizontalCenter: parent.horizontalCenter
@@ -125,6 +138,7 @@ Item {
             shadow: true
         }
         Row {
+            objectName: "matchupActions"
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 18
             y: parent.height - height - 26
@@ -147,54 +161,39 @@ Item {
                     app.overlay = "Pairing";
                 }
             }
-            ActionKey {
+            GameAction {
                 visible: app.liveMode || !!app.session.game.score
-                framed: true
-                fill: "#80102134"
-                px: 21
                 glyph: app.session.hiddenScore ? "eye" : "hide"
                 objectName: "hideScore"
                 text: app.session.hiddenScore ? (app.liveMode ? "Reveal score" : "Show score") : "Hide score"
                 onClicked: app.session.toggleScore()
             }
-            ActionKey {
+            GameAction {
                 visible: app.liveMode
                 text: "Details"
                 objectName: "heroDetails"
-                framed: true
-                fill: "#80102134"
-                px: 21
                 onClicked: {
                     app.previewId = app.session.gameId;
                     app.overlay = "Details";
                 }
             }
-            ActionKey {
+            GameAction {
                 visible: app.liveMode && !app.session.hiddenScore && app.session.catalog.canWatch(app.session.gameId)
                 text: app.liveMode && app.session.catalog.watches[app.session.gameId] ? "Watching" : "Watch game"
                 glyph: app.liveMode && app.session.catalog.watches[app.session.gameId] ? "heart" : "plus"
-                framed: true
-                fill: "#80102134"
-                px: 21
                 objectName: "watchGame"
                 onClicked: app.session.catalog.watch(app.session.gameId)
             }
-            ActionKey {
+            GameAction {
                 visible: app.liveMode && app.session.catalog.pinned === app.session.gameId
                 text: "Auto-select"
                 hint: "Return to automatic game selection"
-                framed: true
-                fill: "#80102134"
-                px: 21
                 objectName: "automatic"
                 onClicked: app.session.catalog.feature("")
             }
-            ActionKey {
+            GameAction {
                 visible: !app.sampleMode && !app.liveMode
                 dot: true
-                framed: true
-                fill: "#80102134"
-                px: 21
                 text: app.session.player.recordStart < 0 ? "Record" : "Stop  " + app.clock(app.session.player.elapsed - app.session.player.recordStart)
                 onClicked: app.session.player.record(app.session.stationId)
                 hint: "Simulate recording " + app.session.station.name
@@ -247,7 +246,6 @@ Item {
                 Repeater {
                     model: app.session.featuredStations
                     ActionKey {
-                        required property int index
                         required property string modelData
                         property var info: app.session.catalog.stations[modelData]
                         width: stationStrip.width / (app.liveMode ? Math.min(4, Math.max(2, app.session.featuredStations.length)) : 4)
@@ -271,13 +269,15 @@ Item {
                         Column {
                             x: art.x + art.width + 14
                             width: parent.width - x - (playingIcon.visible ? 32 : 10)
-                            spacing: 6
+                            spacing: 3
                             anchors.verticalCenter: parent.verticalCenter
                             LabelText {
                                 text: info.name
-                                px: 22
+                                px: 21
                                 bold: true
                                 width: parent.width
+                                wrapMode: Text.Wrap
+                                maximumLineCount: 2
                                 fontSizeMode: Text.HorizontalFit
                                 minimumPixelSize: 17
                             }

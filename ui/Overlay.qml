@@ -3,18 +3,18 @@ import QtQuick
 Rectangle {
     id: overlayLayer
     readonly property bool pairing: app.liveMode && app.overlay === "Pairing"
-    color: "#88061020"
+    color: app.dialogShade
     MouseArea {
         anchors.fill: parent
         onClicked: app.overlay = ""
     }
     Rectangle {
-        x: overlayLayer.pairing ? (parent.width - width) / 2 : 30
+        x: overlayLayer.pairing ? (parent.width - width) / 2 : stage.gutter
         y: overlayLayer.pairing ? (parent.height - height) / 2 : 82
         width: overlayLayer.pairing ? 740 : 540
         height: body.height + 56
         radius: 24
-        color: "#f613293e"
+        color: app.dialogSurface
         border.color: "#65ffffff"
         MouseArea {
             anchors.fill: parent
@@ -30,14 +30,20 @@ Rectangle {
                     width: body.width - 50
                     height: 48
                     text: overlayLayer.pairing ? "Choose station" : app.overlay
-                    px: 32
+                    px: 31
                     bold: true
                 }
                 ActionKey {
                     glyph: "close"
+                    framed: true
                     hint: "Dismiss"
                     onClicked: app.overlay = ""
                 }
+            }
+            Rectangle {
+                width: body.width
+                height: 1
+                color: app.divider
             }
             Loader {
                 width: body.width

@@ -57,9 +57,19 @@ GlassCard {
             }
             LabelText {
                 visible: player.strip
-                objectName: player.sample && player.strip ? "samplePosition" : ""
-                text: player.saved ? player.savedTime : player.radio && player.showWave ? player.source.status : player.sample ? "Local audio   ·   " + player.elapsedLabel : app.session.station.call + "  ·  " + app.session.station.city.split(",")[0]
+                objectName: player.sample && player.strip ? "samplePosition" : "playerContext"
+                text: {
+                    if (player.saved)
+                        return player.savedTime;
+                    if (player.radio && player.showWave)
+                        return [player.source.status, app.session.radio.matchup].filter(Boolean).join("  ·  ");
+                    if (player.sample)
+                        return "Local audio   ·   " + player.elapsedLabel;
+                    return app.session.station.call + "  ·  " + app.session.station.city.split(",")[0];
+                }
                 px: 20
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 16
                 width: player.titleWidth
                 color: "#ccdeee"
             }

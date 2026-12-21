@@ -7,7 +7,7 @@ Item {
     readonly property real playerHeight: Math.min(268, Math.max(218, stage.height * 0.212))
     readonly property real stationsHeight: Math.max(300, height - heroHeight - playerHeight - stage.panelGap)
     readonly property real heroHeight: Math.min(510, stage.height * 0.416 - 82)
-    readonly property var linkedGame: app.session.radio.liveRows[app.session.radio.linkedId] ?? app.session.radio.rows[app.session.radio.linkedId]
+    readonly property var linkedGame: app.session.radio.linkedGame
     property bool favoritesOnly: !app.liveMode
     readonly property var matches: app.liveMode ? [] : StationSearch.matches(app.session.catalog.stations,
         app.session.catalog.stationIds.filter(id => !favoritesOnly || app.session.favorites.includes(id)), "All", search.text)
@@ -69,8 +69,7 @@ Item {
                 const game = radio.linkedGame;
                 if (!game)
                     return "";
-                const teams = app.session.catalog.teams;
-                return app.session.station.city + "   ·   " + teams[game.a]?.code + " vs " + teams[game.b]?.code
+                return app.session.station.city + "   ·   " + app.session.radio.matchup
                     + (game.masked ? "   ·   Score protected" : "");
             }
             hint: "Open paired game"

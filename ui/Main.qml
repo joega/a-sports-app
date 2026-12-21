@@ -118,6 +118,9 @@ ApplicationWindow {
         : Scenes.resolveDemo(session.game, session.station, page, compact, browseLeague)
     readonly property string typeface: Qt.platform.os === "windows" ? "Segoe UI" : Qt.platform.os === "osx" ? Qt.application.font.family : "Adwaita Sans"
     readonly property color mint: "#7df4d2"
+    readonly property color dialogShade: "#ad061020"
+    readonly property color dialogSurface: "#fc10263c"
+    readonly property color divider: "#39ffffff"
     readonly property bool highContrast: session.highContrast
     readonly property bool motion: session.motion
     property string notice: ""

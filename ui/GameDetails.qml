@@ -30,6 +30,7 @@ SportsDialog {
         return catalog.teams[side === "away" ? game.a : game.b]?.code ?? "";
     }
     title: game.id ? catalog.leagueName(game.league) + "   ·   " + game.detail : "Game no longer on this slate"
+    panelWidth: 1000
     panelHeight: Math.min(900, content.height + 136)
     Flickable {
         anchors.fill: parent
@@ -39,17 +40,22 @@ SportsDialog {
         ScrollBar.vertical: ScrollBar {}
         Column {
             id: content
-            width: parent.width - 14
-            spacing: 19
+            width: parent.width - 24
+            x: 12
+            spacing: 18
             Item {
                 width: parent.width
-                height: 168
+                height: 178
                 visible: !!detail.game.id
                 LabelText {
                     objectName: "detailScore"
                     anchors.centerIn: parent
                     text: detail.game.score || "vs"
-                    px: 53
+                    width: parent.width * 0.29
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 32
+                    horizontalAlignment: Text.AlignHCenter
+                    px: 62
                     bold: true
                 }
                 Repeater {
@@ -69,13 +75,14 @@ SportsDialog {
                         }
                         TeamMark {
                             anchors.horizontalCenter: parent.horizontalCenter
+                            y: 8
                             width: 86
                             height: width
                             teamId: team.modelData
                         }
                         LabelText {
                             id: name
-                            y: 94
+                            y: 103
                             width: parent.width
                             text: detail.catalog.teams[team.modelData]?.name ?? ""
                             bold: true
@@ -84,7 +91,7 @@ SportsDialog {
                             minimumPixelSize: 16
                         }
                         LabelText {
-                            y: 130
+                            y: 141
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: "Team schedule  ›"
                             color: app.mint
@@ -110,7 +117,6 @@ SportsDialog {
                             .arg(detail.catalog.teams[modelData]?.name ?? modelData)
                         glyph: favorite ? "heart" : "plus"
                         ink: favorite ? app.mint : "white"
-                        framed: true
                         px: 20
                         onClicked: detail.catalog.favorite(modelData)
                     }
@@ -123,7 +129,8 @@ SportsDialog {
                     text: watching ? qsTr("Watching") : qsTr("Watch game")
                     hint: watching ? qsTr("Stop watching this game") : text
                     ink: watching ? app.mint : "white"
-                    framed: true
+                    glyph: watching ? "heart" : "plus"
+                    iconSize: 20
                     px: 20
                     onClicked: detail.catalog.watch(detail.gameId)
                 }
@@ -137,6 +144,12 @@ SportsDialog {
                 px: 20
                 color: detail.game.stale ? "#ffcf9a" : "#cad9ea"
             }
+            Rectangle {
+                visible: !!detail.game.id
+                width: parent.width
+                height: 1
+                color: app.divider
+            }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
                 visible: !!detail.game.id
@@ -144,12 +157,15 @@ SportsDialog {
                 ActionKey {
                     objectName: "detailProtection"
                     framed: true
+                    glyph: detail.protectedScore ? "eye" : "hide"
+                    px: 21
                     text: detail.protectedScore ? "Reveal score" : "Hide score"
                     onClicked: app.session.radio.toggleScore(detail.gameId)
                 }
                 ActionKey {
                     visible: !detail.protectedScore
                     objectName: "toggleOdds"
+                    px: 21
                     text: detail.showOdds ? "Odds on" : "Odds off"
                     ink: detail.showOdds ? app.mint : "white"
                     framed: true
@@ -158,6 +174,7 @@ SportsDialog {
                 ActionKey {
                     visible: app.dvr.available
                     objectName: "recordGame"
+                    px: 21
                     text: "Record game"
                     framed: true
                     dot: true
@@ -165,6 +182,9 @@ SportsDialog {
                 }
                 ActionKey {
                     text: "Feature game"
+                    px: 21
+                    fill: app.mint
+                    ink: "#10263c"
                     framed: true
                     onClicked: app.chooseGame(detail.gameId)
                 }
@@ -173,11 +193,19 @@ SportsDialog {
                 width: parent.width
                 active: !detail.protectedScore
                 sourceComponent: Column {
-                    spacing: 14
+                    spacing: 18
                     readonly property var lines: detail.game.lines
                     readonly property var stats: detail.game.stats
                     readonly property var situation: detail.game.situation
                     readonly property var odds: detail.showOdds ? detail.game.odds : null
+                    Rectangle {
+                        visible: !!(parent.lines || parent.stats || parent.situation || detail.showOdds
+                            || detail.links.length || detail.records || detail.recent.some(Boolean)
+                            || detail.game.goals?.goals?.length || detail.game.leaders?.length)
+                        width: parent.width
+                        height: 1
+                        color: app.divider
+                    }
                     Row {
                         anchors.horizontalCenter: parent.horizontalCenter
                         visible: detail.links.length > 0
