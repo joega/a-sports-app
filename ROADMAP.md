@@ -321,7 +321,15 @@ The Linux checks ran independently of 9A personal review. See the [measurements 
 - [x] All 18 Linux Qt 6.12.1 Release test groups passed with the layout and Sonos changes. Go vet, module verification and workflow lint passed. The Sonos transport tests cross-compiled for Windows x64 and Intel and Apple silicon Macs.
 - [ ] Listen to a live station and a saved recording on Sonos, check the delay and return to local audio. Test on native Windows and macOS builds.
 
-**Later work.** 10D covers AirPlay and 10E covers remembered devices, reconnection and delay adjustment.
+## 10D · AirPlay
+
+- [x] `9bea10e`, `f6f4b02` and `c9cf334` browse Bonjour for AirPlay audio receivers on demand and declare the service in the Mac bundle. Both Linux picker sizes found one receiver using a temporary profile. Discovery opened no playback or pairing session.
+- [x] `efd4919` adds **Find AirPlay**, the active output icon and masked four-digit code entry in full and compact views. Simulated input covered cancellation, invalid IDs and leading zeros.
+- [x] `a77f043` and `091b706` send stereo audio through an optional, isolated pyatv runtime. A local AirPlay v1 receiver verified the actual audio samples, the absence of receiver volume commands and session teardown.
+- [x] `2e24d12` keeps the previous output during verification, limits credentials to this helper session, and routes live, buffered and saved audio. Three focused race-test runs covered output loss, fallback, rewind and an independent recording.
+- [ ] With a receiver in sight, check a real four-digit code and low-volume playback on a compatible TV or Roku. Check return to System default and repeated connections. Verify Apple TV and native Windows and macOS builds when available.
+
+**Later work.** 10E covers remembered devices, reconnection and delay adjustment. Remembering AirPlay credentials across restarts needs secure OS storage and an explicit way to forget a receiver.
 
 ## Following and game radio
 
