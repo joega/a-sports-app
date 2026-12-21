@@ -12,6 +12,12 @@ import (
 	"time"
 )
 
+// Device is a network output. Only its opaque ID and display name go to Qt.
+type Device struct {
+	ID, Name string
+	Address  netip.AddrPort
+}
+
 // Stream writes the player's rendered audio as a paced stream.
 type Stream func(context.Context, io.Writer) error
 

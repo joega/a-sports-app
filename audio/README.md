@@ -127,7 +127,7 @@ Use trusted networks only. Discovery trusts local announcements. The TLS
 control channel accepts the receiver's self-signed certificate without
 verifying its identity. Audio is plain HTTP on a temporary port on the
 interface facing the selected receiver. A fresh random URL and a source
-address check restrict access. The [relay](internal/cast/relay.go) accepts
+address check restrict access. The [relay](internal/relay/relay.go) accepts
 one streaming GET, plus probes, and closes when the session ends. The
 sender waits for the GET and a playing status before confirming a switch.
 Failure during an active switch tries the previous route. Remote stop or
@@ -344,6 +344,12 @@ ffmpeg -i testdata/tone.aac -c:a copy -f mpegts testdata/tone.ts
 
 ## Dependencies
 
+- [Shine MP3](licenses/shine-mp3.txt) v0.2.0, GNU Library GPL v2, encodes
+  Sonos radio audio. The helper links the [Go port](https://github.com/braheezy/shine-mp3/tree/v0.2.0)
+  directly. To relink a modified copy, run
+  `go mod edit -replace=github.com/braheezy/shine-mp3=/absolute/path/to/shine-mp3`
+  here and rerun `bin/build` from the repository root. Remove the override
+  with `go mod edit -dropreplace=github.com/braheezy/shine-mp3` here.
 - [go-mp3](licenses/go-mp3.txt) v0.3.4, copyright 2017 Hajime Hoshi,
   Apache License 2.0, decodes the embedded MP3 into stereo signed PCM.
 - [malgo](licenses/malgo.txt) v0.11.24, public domain, provides native device

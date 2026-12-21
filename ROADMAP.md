@@ -310,7 +310,9 @@ The Linux checks ran independently of 9A personal review. See the [measurements 
 
 ## 10C · Sonos
 
-- [ ] Discover Sonos rooms and existing groups on demand from the audio output picker.
+- [x] `c41952a` shares the receiver-restricted relay with Cast. Sonos receives a paced 48 kHz stereo MP3 stream at 128 kb/s. A separate decoder checked stereo channels and silence after mute.
+- [x] `ad59a28` checks the relay request and transport state before confirming playback. Simulated speakers exercised rejection, takeover and targeted cleanup.
+- [ ] `d4d030f` and `c5ea419` add SSDP group discovery and **Find Sonos** to the output picker. The first Linux search received no SSDP responses. Two speakers advertised over Bonjour, so check that path too.
 - [ ] Send the shared player audio to the group coordinator. Preserve rewind, saved playback and independent recording jobs.
 - [ ] Verify receiver ownership, failed starts and handoff back to the computer without changing room groups or speaker volume.
 - [ ] Check playback on physical Sonos hardware and native Windows and macOS builds.
