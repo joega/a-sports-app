@@ -268,9 +268,9 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 
 - [x] Audited 170 Linux fixture captures across 36 topics at `97d8da3`. Keep the city artwork, Soft dusk, centered venue information and conditional player. Compare the same fixtures as each change lands.
 - [ ] Reflow small desktop windows, organize settings and make all import conflicts available before switching profiles.
-- [ ] Reduce repeated game information, make better use of short slates and keep standings and schedules easy to scan.
-- [ ] Distinguish the current audio, live destination and recording job on Radio, the dock and compact mode.
-- [ ] Consolidate Library controls and show changed game times together before saving a recording.
+- [x] `01ea356` collapses the duplicate game on short slates, consolidates the Scores toolbar, pins standings labels and shows seven dates at a time in team and favorites schedules. A quiet day offers Next day. Detached Scores remembers its height for the session.
+- [x] `2c5c176` names saved audio, live destinations and active recording jobs across Radio, the dock and compact mode. Stop playback is separate from the job in Library. Idle Radio shows more stations.
+- [x] `34ed699` gives the dock transport controls, puts recording settings together and places both game times beside the decision. Recording review includes padding, time zone and estimated space.
 - [ ] Verify the Qt build, compare original and revised captures, and review on a real listening day.
 
 ## 9C · Performance and reliability
