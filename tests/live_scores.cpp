@@ -1554,6 +1554,7 @@ class LiveScoreTests : public QObject {
         QVERIFY(item("listenGame")->property("hint").toString().contains("unconfirmed"));
         evaluate(engine, R"JS(
             var g = win.session.radio.games[baseball.id];
+            if (feed.radioDemand !== g.gameDay) throw new Error("Missing featured game demand");
             feed.radioDay = g.gameDay;
             feed.mlbRadio = [{a:g.a, b:g.b, start:g.start, radio:{home:["WEEI","WEEI 93.7"], away:["WFAN"]}}];
         )JS");
@@ -1582,7 +1583,10 @@ class LiveScoreTests : public QObject {
             win.session.radio.toggleScore(baseball.id);
             // The disabled fixture transport invalidates cached MLB data on the next tick.
             baseball.radio = {home:["WBZ-FM","WEEI"], away:["Unknown"]};
+            baseball.status = "live"; baseballUpdate();
+            if (feed.radioDemand !== g.gameDay) throw new Error("Missing protected live demand");
             baseball.status = "final"; baseball.awayScore = 8; baseball.homeScore = 3; baseballUpdate();
+            if (feed.radioDemand !== g.gameDay) throw new Error("Final revealed by listing demand");
         )JS");
         QCOMPARE(label("heroScore"), "• – •");
         const auto protectedHint = item("listenGame")->property("hint").toString();

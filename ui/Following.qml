@@ -186,7 +186,6 @@ Item {
                 readonly property var game: app.liveMode ? radio.games[gameId] : null
                 readonly property var report: game ? radio.report(gameId) : null
                 readonly property bool paired: !!gameId && gameId === radio.linkedId
-                onGameChanged: if (game) radio.requestListings(gameId)
                 visible: !!report?.feeds.length || paired
                 px: following.width < 1100 ? 18 : 23
                 glyph: paired ? "bars" : "play"

@@ -398,6 +398,7 @@ The goal is to tell a listener which team a station covers and why it appears. A
 - [x] Check provider type, market, date and freshness boundaries. All 33 LiveScores checks passed in an isolated Qt build. Typed ESPN markets use fixtures. MLB national simulcasts were checked against a real World Series listing.
 - [x] Verify real labels against the bundled catalog and app code. [Three MLB dates](docs/phase11b/evidence.md) matched 23 of 60 listed sides. The [NHL schedule check](docs/phase11b/evidence.md#reviewed-nhl-schedules) covers 75 games. Twenty Columbus and Rangers assignments move off the usual station.
 - [x] Show the evidence for Listen in Following and Details, including unavailable assignments and streaming limitations. Preserve one-click listening, manual pairing and score protection.
+- [x] Refresh visible MLB listings on their own deadline, including protected games. Unknown station names keep shared flagships out of inferred results. A saved game choice stays in place with a warning if the listed team moved to an alternate.
 - [ ] Compare published listings with the actual internet broadcast during a game. Record restrictions, location and alternate programming separately from automated matches.
 
 ## Platform checks throughout

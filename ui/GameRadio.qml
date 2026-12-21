@@ -119,10 +119,16 @@ QtObject {
         }
         return result;
     }
-    function requestListings(id) {
+    // A hidden result keeps the same listing demand before and after the game.
+    readonly property string listingDay: {
+        if (!owner.liveMode || !app.visible)
+            return "";
+        const id = app.overlay === "Details" ? app.previewId
+                 : ["Broadcasts", "Pairing"].includes(app.overlay) ? pairingId
+                 : !app.compact && app.page === 0 ? owner.gameId : "";
         const game = games[id];
-        if (game?.league === "MLB" && (game.live || game.status === "scheduled"))
-            catalog.source.requestRadio(game.gameDay);
+        return game?.league === "MLB" && (protectedGame(id) || game.live || game.status === "scheduled")
+            ? game.gameDay : "";
     }
     function resolve(id) {
         const game = games[id];

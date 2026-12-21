@@ -27,7 +27,6 @@ SportsDialog {
     readonly property var teams: [game.a, game.b]
     readonly property var radio: app.session.radio
     readonly property var report: radio.report(gameId)
-    onGameChanged: if (game?.id) app.session.radio.requestListings(gameId)
     readonly property bool canListen: report.feeds.length > 0 && radio.linkedId !== gameId
     readonly property bool showOdds: app.profile?.settings.showOdds ?? false
     function code(side) {

@@ -202,6 +202,8 @@ QtObject {
         if (!enabled || !Number.isFinite(time))
             return
         roll(time)
+        if (radioDemand && nowMs >= nextRadioCheck)
+            requestRadio(radioDemand)
         // A refresh covers every league on this date, including those that
         // must wait behind another league on the same host.
         if (manual)
@@ -297,8 +299,10 @@ QtObject {
     }
 
     // ESPN is normally the MLB scoreboard. Fetch the league's radio listings
-    // once per featured slate through the same paced queue as calendar reads.
-    // No extra scoreboard publishes, profile writes or alert baselines.
+    // for visible game controls through the same paced queue as calendar reads.
+    // A stable slate can outlive the listings, so poll() also checks the deadline.
+    property string radioDemand: ""
+    onRadioDemandChanged: if (radioDemand) requestRadio(radioDemand)
     property string radioDay: ""
     property double nextRadioCheck: 0
     property var mlbRadio: []

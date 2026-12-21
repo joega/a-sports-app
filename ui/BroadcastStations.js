@@ -119,7 +119,9 @@ function resolve(game, slate, schedule, available, favorites, prefs, override) {
     }
     add(override, "", "Saved for this game");
     if (feeds.length) {
-        if (listings.home && listings.away && !Object.values(listings).some(row => row.stations.includes(override)))
+        const covered = (listings.home && listings.away)
+            || sides.some(side => listings[side.key] && teams[side.team] === override);
+        if (covered && !Object.values(listings).some(row => row.stations.includes(override)))
             conflicts.push(override);
         return result;
     }
@@ -149,8 +151,14 @@ function resolve(game, slate, schedule, available, favorites, prefs, override) {
                     || !(g.live && game.live || g.start && game.start && Math.abs(g.start - game.start) < 2 * 3600000))
                 return false;
             const other = assignments(g, schedule);
+            // An unrecognized label could still be another spelling of the
+            // shared station. Only a reviewed or identified alternate frees it.
+            function mayUse(team, listing) {
+                return teams[team] === station && (!listing ||
+                    (listing.reason !== "Team listing" && !listed(listing.labels, available)));
+            }
             return Object.values(other).some(row => listed(row.labels, [station]))
-                || (!other.away && teams[g.a] === station) || (!other.home && teams[g.b] === station);
+                || mayUse(g.a, other.away) || mayUse(g.b, other.home);
         });
         if (!clash)
             add(station, side.key, "Team radio");

@@ -335,15 +335,19 @@ TestCase {
         scores.requestRadio(day)
         compare(scores.browse.pending.length, 0)
         scores.dateKey = day
+        scores.radioDemand = day
         scores.poll(start + 15 * 60000)
         compare(scores.mlbRadio, [])
-        scores.requestRadio(day)
-        scores.browse.advance()
         const retry = scores.calls.filter(c => c.route.kind === "mlb-radio")
         compare(retry.length, 2)
         retry[1].done({exitCode:0, body:localServer.fixture("stats/live"), completedAt:scores.nowMs})
         compare(scores.mlbRadio, [])
         compare(scores.nextRadioCheck, scores.nowMs + 60000)
+        scores.radioDemand = ""
+        scores.poll(start + 16 * 60000)
+        compare(scores.calls.filter(c => c.route.kind === "mlb-radio").length, 2)
+        scores.radioDemand = day
+        compare(scores.browse.pending.length, 1)
     }
 
     function test_mlbRadioNavigation() {

@@ -87,6 +87,9 @@ TestCase {
                      start:Date.UTC(2026, 11, 27, 22)}
         compare(report(nyr).feeds, [])
         compare(report(nyr).missing, [{side:"away", label:"ESPN 1050 AM"}])
+        const saved = Broadcasts.resolve(nyr, [nyr], [], ids, [], {}, "espn-new-york")
+        compare(saved.conflicts, ["espn-new-york"])
+        compare(saved.feeds[0].reason, "Saved for this game")
     }
 
     function test_published_club_schedules() {
@@ -109,7 +112,8 @@ TestCase {
         const bruins = {id:"nhl:1", a:"nhl:6", b:"nhl:10", live:true, start:game.start}
         const celtics = {id:"nba:1", a:"nba:2", b:"nba:13", live:true, start:game.start}
         compare(choices(bruins, [celtics]), [])
-        compare(choices(bruins, [Object.assign({}, celtics, {radio:{away:["Other"]}})]).length, 1)
+        compare(choices(bruins, [Object.assign({}, celtics, {radio:{away:["98.5 FM"]}})]), [])
+        compare(choices(bruins, [Object.assign({}, celtics, {radio:{away:["WEEI"]}})]).length, 1)
         compare(choices(bruins, [Object.assign({}, celtics, {a:"nba:99", radio:{home:["WBZ-FM"]}})]), [])
         compare(choices(bruins, [Object.assign({}, celtics, {status:"postponed"})]).length, 1)
         compare(choices(Object.assign({}, bruins, {radio:{away:["WBZ-FM"]}}), [celtics]).length, 1)

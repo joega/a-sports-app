@@ -56,6 +56,7 @@ QtObject {
         objectName: "scoreSource"
         enabled: catalog.polling
         keepLive: true
+        radioDemand: app.session?.radio?.listingDay ?? ""
         scheduleStorage: catalog.profile
         windowViews: app.scoreWindows.map(view => ({date: view.dateKey, league: view.leagueFilter}))
         leagues: catalog.enabledLeagues
