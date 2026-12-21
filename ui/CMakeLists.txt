@@ -16,7 +16,7 @@ if(APPLE AND SPORTS_BUILD_AUDIO)
     set(app_plist "$<TARGET_BUNDLE_DIR:a-sports-app>/Contents/Info.plist")
     add_custom_command(TARGET a-sports-app POST_BUILD
         COMMAND /usr/bin/plutil -replace NSLocalNetworkUsageDescription -string
-            "Find Google Cast speakers and TVs and play audio on the device you choose." "${app_plist}"
-        COMMAND /usr/bin/plutil -replace NSBonjourServices -json "[\"_googlecast._tcp\"]" "${app_plist}"
+            "Find Google Cast devices and Sonos rooms and play audio on the output you choose." "${app_plist}"
+        COMMAND /usr/bin/plutil -replace NSBonjourServices -json "[\"_googlecast._tcp\",\"_sonos._tcp\"]" "${app_plist}"
         VERBATIM)
 endif()

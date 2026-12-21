@@ -87,6 +87,8 @@ jobs:
             lipo "$helper" -verify_arch "$(uname -m)"
             plutil -extract NSLocalNetworkUsageDescription raw "$bundle/Contents/Info.plist" | grep -F "Google Cast"
             plutil -extract NSBonjourServices.0 raw "$bundle/Contents/Info.plist" | grep -Fx "_googlecast._tcp"
+            plutil -extract NSBonjourServices.1 raw "$bundle/Contents/Info.plist" | grep -Fx "_sonos._tcp"
+            plutil -extract NSLocalNetworkUsageDescription raw "$bundle/Contents/Info.plist" | grep -F "Sonos"
             codesign --force --sign - "$helper"
             codesign --force --deep --sign - "$bundle"
             codesign --verify --strict "$helper"

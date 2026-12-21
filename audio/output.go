@@ -10,6 +10,7 @@ import (
 
 	"github.com/gen2brain/malgo"
 	"github.com/joega/a-sports-app/audio/internal/cast"
+	"github.com/joega/a-sports-app/audio/internal/sonos"
 )
 
 type outputManager struct {
@@ -53,7 +54,7 @@ func superviseOutput(ctx context.Context, render func([]byte), open deviceOpen, 
 			})
 			if err != nil {
 				m.recovering.Store(true)
-				if err == cast.ErrUnavailable {
+				if err == cast.ErrUnavailable || err == sonos.ErrUnavailable {
 					select {
 					case <-ctx.Done():
 						return

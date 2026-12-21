@@ -6,12 +6,14 @@ import (
 
 	"github.com/gen2brain/malgo"
 	"github.com/joega/a-sports-app/audio/internal/cast"
+	"github.com/joega/a-sports-app/audio/internal/relay"
+	"github.com/joega/a-sports-app/audio/internal/sonos"
 )
 
 // Only the control loop, the discovery worker and the output supervisor
 // share this state. The render callback never needs the routing lock.
 type outputRoutes struct {
-	receivers                               []cast.Receiver
+	receivers, rooms                        []relay.Device
 	mu                                      sync.Mutex
 	devices                                 []outputDevice
 	selected, pending, problem              string
@@ -132,6 +134,8 @@ func (o *outputRoutes) open(start func(string) error) error {
 			o.selected, o.switching = target, false
 		}
 		switch {
+		case err == sonos.ErrUnavailable:
+			o.problem = "Sonos stopped. Choose an output to resume."
 		case err == cast.ErrUnavailable:
 			o.problem = "Cast stopped. Choose an output to resume."
 		case err != nil:

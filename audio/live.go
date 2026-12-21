@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/joega/a-sports-app/audio/internal/cast"
+	"github.com/joega/a-sports-app/audio/internal/sonos"
 )
 
 type LiveFields struct {
@@ -19,17 +20,17 @@ type LiveFields struct {
 }
 
 type radio struct {
-	startCast  castStart
-	override   func([]byte) bool
-	rewind     int
-	output     *player
-	station    string
-	generation uint64
-	failure    string
-	history    *Player
-	cancel     context.CancelFunc
-	done       chan struct{}
-	manager    *outputManager
+	startCast, startSonos networkStart
+	override              func([]byte) bool
+	rewind                int
+	output                *player
+	station               string
+	generation            uint64
+	failure               string
+	history               *Player
+	cancel                context.CancelFunc
+	done                  chan struct{}
+	manager               *outputManager
 }
 
 func newRadio(silent bool) (*radio, error) {
@@ -38,7 +39,7 @@ func newRadio(silent bool) (*radio, error) {
 		return nil, err
 	}
 	output.rate = Rate
-	return &radio{output: output, rewind: 30, startCast: cast.Start}, nil
+	return &radio{output: output, rewind: 30, startCast: cast.Start, startSonos: sonos.Start}, nil
 }
 
 func (r *radio) close() {
@@ -89,12 +90,15 @@ func (r *radio) apply(c request) error {
 	switch c.Op {
 	case "hello":
 		return nil
-	case "castOutputs":
-		if len(r.output.backends) == 1 && r.output.backends[0] == nullBackend {
-			r.output.routes.scanCast(nil)
-		} else {
-			r.output.routes.scanCast(cast.Discover)
+	case "castOutputs", "sonosOutputs":
+		scan, discover := r.output.routes.scanCast, cast.Discover
+		if c.Op == "sonosOutputs" {
+			scan, discover = r.output.routes.scanSonos, sonos.Discover
 		}
+		if len(r.output.backends) == 1 && r.output.backends[0] == nullBackend {
+			discover = nil
+		}
+		scan(discover)
 		return nil
 	case "outputs":
 		r.output.routes.scan(r.output.listOutputs)
@@ -232,7 +236,7 @@ func (r *radio) startOutput() {
 		} else {
 			clear(out)
 		}
-	}, r.output.radioOpener(r.startCast), time.Second)
+	}, r.output.radioOpener(r.startCast, r.startSonos), time.Second)
 }
 
 func (r *radio) snapshot(id uint64, err error) reply {

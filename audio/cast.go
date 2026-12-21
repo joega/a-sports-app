@@ -21,13 +21,10 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"slices"
-	"strings"
 	"time"
 	"unsafe"
 
 	"github.com/gen2brain/malgo"
-	"github.com/joega/a-sports-app/audio/internal/cast"
 	"github.com/joega/a-sports-app/audio/internal/relay"
 )
 
@@ -63,97 +60,5 @@ func castStream(render malgo.DataProc) relay.Stream {
 				}
 			}
 		}
-	}
-}
-
-// Keep addresses inside the helper. A normal device refresh never sends
-// multicast packets, and local enumeration cannot erase an active Cast route.
-func (o *outputRoutes) visible() []outputDevice {
-	out := make([]outputDevice, 0, 32)
-	for _, d := range o.receivers {
-		out = append(out, outputDevice{d.ID, d.Name})
-	}
-	return append(out, o.devices[:min(32-len(out), len(o.devices))]...)
-}
-
-func (o *outputRoutes) scanCast(discover func() ([]cast.Receiver, error)) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.dirty = true
-	if o.scanning || o.switching {
-		return
-	}
-	if discover == nil {
-		o.problem = "Cast is disabled for silent tests."
-		return
-	}
-	o.scanning = true
-	go func() {
-		devices, err := discover()
-		o.mu.Lock()
-		defer o.mu.Unlock()
-		o.scanning, o.dirty = false, true
-		if err != nil {
-			o.problem = "Cast discovery unavailable. Check your local network."
-			return
-		}
-		o.receivers = nil
-		for _, d := range devices {
-			d.Name = cleanOutputName(d.Name)
-			if d.Name == "" {
-				continue
-			}
-			o.receivers = append(o.receivers, d)
-			if len(o.receivers) == 16 {
-				break
-			}
-		}
-		o.problem = ""
-		if len(o.receivers) == 0 {
-			o.problem = "No Cast devices found. Check that you’re on the same network."
-		}
-	}()
-}
-
-func (o *outputRoutes) receiver(id string) (cast.Receiver, bool) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	i := slices.IndexFunc(o.receivers, func(d cast.Receiver) bool { return d.ID == id })
-	if i < 0 {
-		return cast.Receiver{}, false
-	}
-	return o.receivers[i], true
-}
-
-type castStart func(context.Context, cast.Receiver, relay.Stream, func()) (func(), error)
-
-func (p *player) radioOpener(start castStart) deviceOpen {
-	// If another sender takes over or stops playback, never relaunch the
-	// receiver behind their back. Wait for a new, explicit output change.
-	var lastCast string
-	return func(ctx context.Context, cb malgo.DeviceCallbacks) (func(), error) {
-		var stop func()
-		err := p.routes.open(func(id string) error {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			if !strings.HasPrefix(id, "cast-") {
-				lastCast = ""
-				stop = p.pause
-				return p.openOutput(id, cb)
-			}
-			p.routes.mu.Lock()
-			retry := p.routes.switching
-			p.routes.mu.Unlock()
-			device, ok := p.routes.receiver(id)
-			if !ok || lastCast == id && !retry {
-				return cast.ErrUnavailable
-			}
-			lastCast = id
-			var err error
-			stop, err = start(ctx, device, castStream(cb.Data), cb.Stop)
-			return err
-		})
-		return stop, err
 	}
 }
