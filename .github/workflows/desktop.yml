@@ -47,7 +47,9 @@ jobs:
         if: runner.os == 'Windows'
         shell: msys2 {0}
         run: |
-          echo "CC=$(cygpath -m "$(command -v gcc)")" >> "$GITHUB_ENV"
+          set -eu
+          test "$(/ucrt64/bin/gcc -dumpmachine)" = x86_64-w64-mingw32
+          echo "CC=$(cygpath -m /ucrt64/bin/gcc.exe)" >> "$GITHUB_ENV"
           echo "$(cygpath -w /ucrt64/bin)" >> "$GITHUB_PATH"
       - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
@@ -57,19 +59,43 @@ jobs:
       - name: Configure, build and test
         shell: bash
         run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSPORTS_DEPLOY_QT=ON
+          generator=()
+          if [[ "$RUNNER_OS" = Windows ]]; then
+            # Keep GCC and its runtime on PATH for cgo and the nested Ninja
+            # builds, while pinning the Qt project to the MSVC x64 kit.
+            generator=(-G "Visual Studio 17 2022" -A x64)
+            ninja --version
+            "$CC" --version
+          fi
+          cmake -S . -B build "${generator[@]}" -DCMAKE_BUILD_TYPE=Release \
+            -DSPORTS_DEPLOY_QT=ON -DCMAKE_REQUIRE_FIND_PACKAGE_Python3=ON
           cmake --build build --config Release --parallel 3
           ctest --test-dir build -C Release --output-on-failure --no-tests=error
       - name: Test the installed bundle away from the checkout
         shell: bash
         run: |
+          interpreter=python3
           stage="$RUNNER_TEMP/A Sports App"
+          if [[ "$RUNNER_OS" != Linux ]]; then
+            stage="$stage – Montréal"
+          fi
           cmake --install build --config Release --prefix "$stage"
           if [[ "$RUNNER_OS" = macOS ]]; then
-            codesign --force --deep --sign - "$stage/a-sports-app.app"
-            codesign --verify --deep --strict "$stage/a-sports-app.app"
+            bundle="$stage/a-sports-app.app"
+            helper="$bundle/Contents/MacOS/a-sports-audio"
+            lipo "$bundle/Contents/MacOS/a-sports-app" -verify_arch "$(uname -m)"
+            lipo "$helper" -verify_arch "$(uname -m)"
+            codesign --force --sign - "$helper"
+            codesign --force --deep --sign - "$bundle"
+            codesign --verify --strict "$helper"
+            codesign --verify --deep --strict "$bundle"
+          elif [[ "$RUNNER_OS" = Windows ]]; then
+            interpreter=python
+            for exe in a-sports-app.exe a-sports-audio.exe; do
+              (cd "$stage/bin" && "${CC%/*}/objdump.exe" -f "$exe") | grep 'file format pei-x86-64'
+            done
           fi
-          python bin/check-package "$stage"
+          "$interpreter" bin/check-package "$stage"
       - name: Check the demo without an audio target
         if: runner.os == 'Linux' && matrix.qt == '6.8.3'
         run: |
