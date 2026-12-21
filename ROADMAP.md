@@ -389,6 +389,16 @@ The [comparison and remaining gaps](docs/phase11a/README.md) cover listening, sp
 - [ ] **11D · Daily use.** Include the 9A personal review and 9C and 10A–E field checks in the weekly trial. Decide whether to restore Following filters, direct agenda details, clip re-editing, combined bookmarks and extra station fields.
 - [ ] **11E · Release.** Check native media controls, devices, background behavior, packaged upgrades and rollback on each target. Keep the optional Omarchy companion separate.
 
+## 11B · Game radio
+
+The goal is to tell a listener which team a station covers and why it appears. A published radio assignment is evidence for the broadcast. Only a listening check can establish what the online stream carries in a given market.
+
+- [x] Compare the existing matcher with the [June 19 MLB schedule](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2026-06-19&hydrate=team,linescore,broadcasts). Seattle and Los Angeles had usable stations missing from the results. The original matcher returned only one station per side.
+- [ ] Separate saved preferences, game listings, team defaults and inferred time slots. Resolve alternate feeds and suppress conflicting defaults without losing manual choices.
+- [ ] Check provider type, market, date and freshness boundaries. Verify real labels against the bundled catalog and app code.
+- [ ] Show the evidence for Listen in Following and Details, including unavailable assignments and streaming limitations. Preserve one-click listening, manual pairing and score protection.
+- [ ] Compare published listings with the actual internet broadcast during a game. Record restrictions, location and alternate programming separately from automated matches.
+
 ## Platform checks throughout
 
 | Target | Proposed package | Native checks before calling it supported |
