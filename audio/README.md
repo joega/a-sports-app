@@ -103,6 +103,48 @@ a stopped or stalled output through the existing supervisor. The OS can
 also reroute a running stream independently. The recorder never needs a
 playback device.
 
+## Google Cast
+
+Live mode supports an explicit `castOutputs` request. It browses
+`_googlecast._tcp.local.` for 1.8 seconds on multicast-capable private
+IPv4 interfaces. The helper combines up to 16 Cast receivers with local
+outputs under the existing 32-row limit. Choose the returned `cast-` ID
+through `output`. Ordinary `outputs` requests refresh local devices only.
+Sample, silent, recorder and migration sessions never browse the LAN.
+Receiver addresses stay in the helper. Names and opaque IDs are session
+state and stay out of the profile.
+
+The [Cast V2 sender](internal/cast/session.go) launches the Default Media
+Receiver and loads a single live Ogg Opus stream. The [encoder](cast.go)
+pulls the same 48 kHz stereo player output as a local device, including
+volume, mute, rewind, saved playback and clip previews. It uses 20 ms
+blocks at 128 kb/s. The receiver sees a generic app title. It receives
+neither station URLs nor recording paths. The desktop controls the timeline.
+Use the app for transport controls. Receiver buffering adds delay, and
+external controls do not synchronize back to the desktop.
+
+Use trusted networks only. Discovery trusts local announcements. The TLS
+control channel accepts the receiver's self-signed certificate without
+verifying its identity. Audio is plain HTTP on a temporary port on the
+interface facing the selected receiver. A fresh random URL and a source
+address check restrict access. The [relay](internal/cast/relay.go) accepts
+one streaming GET, plus probes, and closes when the session ends. The
+sender waits for the GET and a playing status before confirming a switch.
+Failure during an active switch tries the previous route. Remote stop or
+takeover leaves the helper waiting for an explicit output choice.
+
+The regular suite uses a loopback TLS receiver and a separate game fixture
+with the real encoder. For opt-in discovery without launching media, run
+`SPORTS_CHECK_CAST=1 go test -count=1 -v ./internal/cast` here. With a
+receiver present, the repo-root command below checks both picker sizes
+with a temporary profile. Captures can contain household device names.
+
+```sh
+SPORTS_CHECK_CAST=1 SPORTS_TEST_HELPER="$PWD/build/a-sports-audio" \
+  QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+  ./build/live_audio_tests castDiscovery
+```
+
 ## Live mode
 
 Use the same version, handshake, volume, pause, play, seek, stop and quit

@@ -28,7 +28,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 9D · Release and data protection (Linux package verified) | Upgrade a packaged installation, recover a damaged library and keep recording through a game | 9C |
 | 9E · Maintainability (Linux verified) | Keep builds repeatable and diagnostics useful without exposing personal data | 9D |
 | 10A · Speaker selection (Linux virtual outputs verified, listening check pending) | Send live and saved audio to an output connected to this computer | 9E |
-| 10B · Google Cast (in progress) | Discover nearby TVs and speakers and play the app’s audio through one of them | 10A |
+| 10B · Google Cast (Linux discovery and simulator verified, listening check pending) | Discover nearby TVs and speakers and play the app’s audio through one of them | 10A |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -302,9 +302,11 @@ The Linux checks ran independently of 9A personal review. See the [measurements 
 ## 10B · Google Cast
 
 - [x] `f18528f` discovered two distinct receivers on the Linux LAN in both checks. Discovery did not connect to them or start playback.
-
-- [ ] Browse Cast receivers on demand from Audio output. Keep addresses out of the profile and UI protocol.
-- [ ] Route live and saved playback through a short-lived local stream. Verify switching, disconnects, rewind and recording isolation.
+- [x] `5d9bfbe` adds a [Cast sender and local relay](audio/README.md#google-cast). The loopback TLS receiver checks launch, heartbeats, rejection, takeover, cancellation, targeted stop and HTTP access restrictions. The helper keeps receiver addresses out of the UI and profile.
+- [x] `fec2694` and `7eae2ab` send the shared player output as paced stereo Opus. The decoder read the resulting stream. Race tests exercised launch failure, remote stop, a game with independent recording and paused rewind, saved playback and a return to local speakers.
+- [x] `8d883cf` adds **Find Cast devices** beside **Refresh** in the output picker. A temporary live profile displayed two receivers at full and compact sizes without launching either. Short-lived station pickers stopped preloading offscreen rows after a teardown warning. Three consecutive hockey and baseball replay pairs passed.
+- [x] `50dadb7` adds macOS local network metadata and a packaging check. Workflow lint passed. The Cast transport tests cross-compiled for Windows x64 and both Mac architectures.
+- [x] `ac8df59` marks the picker busy as soon as a refresh starts. Five sample runs and a fresh two-receiver discovery check passed. All 18 Linux Qt 6.12.1 Release test groups passed, and the four demo views matched 10A byte for byte.
 - [ ] Listen on a physical Nest speaker and a Cast-enabled Sony TV, then check Windows and macOS.
 
 ## Platform checks throughout

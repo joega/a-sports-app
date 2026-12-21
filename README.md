@@ -47,6 +47,22 @@ jobs stay in place. If the new device fails to open during playback, the
 player tries the previous output. After a disconnection the OS may move
 sound to another speaker. Refresh the list to check availability.
 
+**Google Cast in live mode.** Open the headphones beside volume and click
+**Find Cast devices** (**Find Cast** in compact mode). This looks for
+receivers on the same private IPv4 network. Pick a speaker or TV marked with
+the Cast icon. During playback this can replace another session on that
+device. If the player is stopped, casting begins on Play. Open the Cast
+icon beside volume and choose **System default** to bring playback back.
+
+Keep the app running and the computer awake. The computer streams the
+player's audio, including saved recordings, to the receiver. Use the app to
+pause, rewind and adjust volume. Receiver buffering can delay those changes
+by several seconds. Use a trusted home network. The local audio stream is
+unencrypted. If discovery works but playback fails, check local network and
+firewall permissions for the audio helper. A guest network can block traffic
+between devices. See the [Cast notes](audio/README.md#google-cast) for
+protocol details and test limits.
+
 Open **Settings → Background** to [compare treatments](docs/artwork/background-picker.png)
 on the current scene. **Soft dusk** is the default. Choose **Original** for the
 full sunset colors, or try **Dimmed**, **Warm sepia**, **Blue hour** or **Black & white**.
