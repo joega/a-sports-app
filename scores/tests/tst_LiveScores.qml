@@ -41,6 +41,49 @@ TestCase {
         return scores
     }
 
+    function test_returnToInflightDate() {
+        const scores = make(["nhl"])
+        scores.dateKey = "20260928"
+        scores.dateKey = ""
+        verify(scores.statusByLeague.nhl.refreshing)
+        scores.reply(0, localServer.fixture("nhl/live"))
+        scores.poll(start + 3000)
+        compare(scores.calls.length, 1)
+        compare(scores.games[0].status, "live")
+    }
+
+    function test_offlineBackoffAndRecovery() {
+        const scores = make(["nhl"])
+        scores.dateKey = "20260929"
+        scores.reply(0, localServer.fixture("nhl/live"))
+        let time = start + 20000
+        for (const [i, delay] of [60, 120, 240, 480, 960, 1800, 1800].entries()) {
+            scores.poll(time)
+            scores.poll(time, true)
+            compare(scores.calls.length, i + 2)
+            scores.reply(i + 1, JSON.stringify({sportrayTransport: 1, code: "offline", status: 0}), 4)
+            time += delay * 1000
+            const state = scores.statusByLeague.nhl
+            compare(state.state, "stale")
+            compare(state.errorCode, "offline")
+            compare(state.updatedAt, start)
+            compare(state.retryAt, time)
+            compare(scores.games[0].homeScore, 2)
+            scores.poll(time - 1)
+            compare(scores.calls.length, i + 2)
+        }
+        // Resume after a missed deadline without replaying missed polls.
+        time += 3600000
+        scores.poll(time)
+        scores.poll(time)
+        compare(scores.calls.length, 9)
+        scores.reply(8, localServer.fixture("nhl/live"))
+        compare(scores.statusByLeague.nhl.state, "fresh")
+        compare(scores.statusByLeague.nhl.failures, 0)
+        compare(scores.statusByLeague.nhl.updatedAt, time)
+        compare(scores.statusByLeague.nhl.retryAt, time + 20000)
+    }
+
     function test_detachedSlatesShareOneQueue() {
         const scores = make(["nhl"])
         scores.keepLive = true
@@ -154,6 +197,24 @@ TestCase {
         compare(scores.calls[3].route.league, "nfl")
         scores.reply(3, localServer.fixture("espn/nfl-live"))
         compare(scores.games[1].league, "nfl")
+    }
+
+    function test_refreshWhileAnotherDateIsPending() {
+        const scores = make(["nhl"])
+        scores.keepLive = true
+        scores.dateKey = "20260928"
+        scores.reply(0, localServer.fixture("nhl/live"))
+        scores.poll(start + 3000)
+        scores.reply(1, localServer.fixture("nhl/final"))
+        scores.poll(start + 20000)
+        compare(scores.calls[2].route.date, "20260929")
+        scores.poll(start + 20000, true)
+        scores.reply(2, localServer.fixture("nhl/live"))
+        scores.poll(start + 22999)
+        compare(scores.calls.length, 3)
+        scores.poll(start + 23000)
+        compare(scores.calls.length, 4)
+        compare(scores.calls[3].route.date, "20260928")
     }
 
     function test_refreshQueuesAllLeagues() {

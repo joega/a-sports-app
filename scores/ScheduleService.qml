@@ -46,6 +46,13 @@ QtObject {
 
     readonly property double nextChange: {
         let next = Infinity
+        // Daily views can borrow a slate without creating a schedule entry.
+        for (const slate of Object.values(scores.cache)) {
+            const updated = Date.parse(slate.lastSuccessAt)
+            for (const time of [updated + freshMs, updated + retryMs])
+                if (time > clock)
+                    next = Math.min(next, time)
+        }
         for (const item of Object.values(cache)) {
             for (const time of [item.updated + freshMs, item.checked + retryMs])
                 if (time > clock)

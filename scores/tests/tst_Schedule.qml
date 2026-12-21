@@ -123,6 +123,19 @@ TestCase {
         compare(disk, "")
     }
 
+    function test_sharePendingDay() {
+        const scores = make(["nfl"])
+        scores.dateKey = "20261124"
+        scores.poll(start)
+        verify(scores.schedule.loadDay("2026-11-24"))
+        compare(scores.browse.pending[0].route.url, scores.calls[0].route.url)
+        scores.reply(localServer.fixture("globalcalendar/daily-nfl"))
+        scores.poll(start + 3000)
+        compare(scores.calls.length, 1)
+        verify(!scores.schedule.day("2026-11-24").loading)
+        verify(scores.schedule.day("2026-11-24").hasData)
+    }
+
     function test_reuseActiveDay() {
         const scores = make(["nhl"])
         const date = scores.today
@@ -135,6 +148,10 @@ TestCase {
         verify(!scores.schedule.loadDay(date))
         compare(scores.browse.pending.length, 0)
         verify(!scores.games[0].dateKey)
+        scores.roll(start + 60000)
+        verify(scores.schedule.day(date).canRefresh)
+        scores.roll(start + 900000)
+        verify(scores.schedule.day(date).stale)
         scores.schedule.masked = true
         compare(scores.schedule.day(date).games.length, 0)
     }

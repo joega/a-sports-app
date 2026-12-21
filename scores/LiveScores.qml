@@ -117,7 +117,11 @@ QtObject {
             if (enabled && wanted(request.league, request.date))
                 continue
             // A transfer already on the wire must still establish its host's gap.
-            request.discard = true
+            // Date navigation can return before this transfer completes.
+            // finish() checks current demand again. Explicitly disabling the
+            // feed or league still invalidates the old transfer permanently.
+            if (!enabled || !selected.includes(request.league))
+                request.discard = true
             if (transport.cancelPending?.(request.id))
                 clearPending(request.league)
         }
@@ -199,7 +203,8 @@ QtObject {
         // A refresh covers every league on this date, including those that
         // must wait behind another league on the same host.
         if (manual)
-            manualKeys = selected.filter(id => !pending[id]).map(id => key(id))
+            manualKeys = selected.filter(id => pending[id]?.date !== day(id) || pending[id].discard)
+                .map(id => key(id))
         browse.advance(true)
         // Share pending slots, host pacing and cooldowns. Oldest deadline
         // wins, with live games first on a tie. No duplicate overnight reads.
@@ -252,6 +257,8 @@ QtObject {
         clearPending(id)
         const outcome = releaseHost(request, response)
         const time = nowMs
+        if (!request.discard && enabled && selected.includes(id))
+            browse.completeMatchingDay(request, response)
         if (request.discard || !enabled || !wanted(id, request.date))
             return
         const parsed = outcome.code ? null : parse(request.provider, response.body, id)

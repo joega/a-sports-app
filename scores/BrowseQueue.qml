@@ -58,6 +58,17 @@ QtObject {
         }
     }
 
+    // A calendar day queued behind a scoreboard read can validate the
+    // same response itself. Share failures too, so retries stay paced.
+    function completeMatchingDay(request, response) {
+        const job = pending.find(item => item.route.url === request.url
+            && item.route.league === request.league && item.route.dateKey === request.dateKey)
+        if (job) {
+            cancel(job.key)
+            job.callback(response)
+        }
+    }
+
     function finish(id, response) {
         if (active?.id !== id)
             return
