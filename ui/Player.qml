@@ -285,7 +285,8 @@ GlassCard {
         ActionKey {
             visible: !!app.audioService
             objectName: visible ? "outputButton" : ""
-            glyph: app.audioService?.outputId.startsWith("cast-") ? "cast" : "headphones"
+            glyph: app.audioService?.outputId.startsWith("cast-") ? "cast"
+                   : app.audioService?.outputId.startsWith("sonos-") ? "speaker" : "headphones"
             ink: app.audioService?.outputId ? app.mint : "white"
             iconSize: player.small ? 21 : 28
             width: player.small ? 38 : 46

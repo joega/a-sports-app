@@ -313,8 +313,8 @@ The Linux checks ran independently of 9A personal review. See the [measurements 
 - [x] `c41952a` shares the receiver-restricted relay with Cast. `93fb5b0` adds a paced 48 kHz stereo MP3 stream at 128 kb/s for Sonos. A separate decoder checked stereo channels and silence after mute.
 - [x] `ad59a28` checks the relay request and transport state before confirming playback. Simulated speakers exercised rejection, takeover and targeted cleanup.
 - [x] `d4d030f`, `c5ea419` and `db8bf92` add **Find Sonos** and parallel SSDP and Bonjour discovery. SSDP alone missed this network. Both speakers reported one visible coordinator. The Linux full and compact pickers showed one Sonos destination and still found both Cast receivers.
-- [x] Switch the shared player to Sonos. Two runs with Go’s race detector covered live rewind, saved playback, independent recording jobs and handoff back to local audio.
-- [ ] Verify receiver ownership, failed starts and handoff back to the computer without changing room groups or speaker volume.
+- [x] `269fc04` routes the shared player to Sonos. Two runs with Go’s race detector covered live rewind, saved playback, independent recording jobs and handoff back to local audio.
+- [x] Verify receiver ownership, failed starts and local handoff with simulated speakers. Recheck the coordinator and visible group membership before changing the source. The read-only check passed on Linux. The picker reminds listeners to check room volume before starting.
 - [ ] Check playback on physical Sonos hardware and native Windows and macOS builds.
 
 **Later work.** 10D covers AirPlay and 10E covers remembered devices, reconnection and delay adjustment.

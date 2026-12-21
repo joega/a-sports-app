@@ -50,11 +50,20 @@ func (t transport) stop() {
 	}
 }
 
+// A user can regroup speakers or change networks after opening the picker.
+// Re-read the group at the selected address before changing its source.
+func stillSelected(ctx context.Context, room Room) bool {
+	client := newClient(2 * time.Second)
+	defer client.CloseIdleConnections()
+	current, ok := (player{address: room.Address}).lookup(ctx, client)
+	return ok && current.ID == room.ID
+}
+
 // Start waits for both the speaker's GET and confirmed playback. The caller
 // must join the session with the returned function even after a remote stop.
 func Start(ctx context.Context, room Room, stream relay.Stream, stopped func()) (func(), error) {
 	addr := room.Address
-	if !addr.Addr().Is4() || !addr.Addr().IsPrivate() || addr.Port() != 1400 {
+	if !addr.Addr().Is4() || !addr.Addr().IsPrivate() || addr.Port() != 1400 || !stillSelected(ctx, room) {
 		return nil, ErrUnavailable
 	}
 	return start(ctx, addr, stream, stopped)

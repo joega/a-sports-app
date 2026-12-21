@@ -53,6 +53,15 @@ func TestGroupCoordinator(t *testing.T) {
 	if !ok || r.Name != "Den & Loft + Kitchen + Patio" || r.Address != p.address || !strings.HasPrefix(r.ID, "sonos-") || len(r.ID) != 38 {
 		t.Fatal(r)
 	}
+	for _, change := range []string{
+		strings.Replace(state, "Patio", "Library", 1),
+		strings.Replace(state, "other", "new-member", 1),
+		strings.Replace(state, `Invisible="1"`, `Invisible="0"`, 1),
+	} {
+		if changed, ok := p.room(change); !ok || r.ID == changed.ID {
+			t.Error("changed group kept its selection")
+		}
+	}
 	if _, err := hex.DecodeString(r.ID[6:]); err != nil {
 		t.Fatal(err)
 	}
@@ -81,8 +90,13 @@ func TestReadOnlyTopology(t *testing.T) {
 	}))
 	defer server.Close()
 	p := player{netip.MustParseAddrPort(server.Listener.Addr().String()), testUUID}
-	if r, ok := p.lookup(t.Context(), newClient(time.Second)); !ok || r.Name != "Office" {
+	r, ok := p.lookup(t.Context(), newClient(time.Second))
+	if !ok || r.Name != "Office" || !stillSelected(t.Context(), r) {
 		t.Fatal(r)
+	}
+	r.ID = "sonos-stale"
+	if stillSelected(t.Context(), r) {
+		t.Fatal("accepted stale selection")
 	}
 }
 
@@ -93,6 +107,11 @@ func TestLocalDiscovery(t *testing.T) {
 	rooms, err := Discover()
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, r := range rooms {
+		if !stillSelected(t.Context(), r) {
+			t.Fatal("room changed before playback preflight")
+		}
 	}
 	t.Logf("Unique Sonos rooms or groups found: %d", len(rooms))
 }

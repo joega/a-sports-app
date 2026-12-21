@@ -135,11 +135,11 @@ func (p player) room(state string) (Room, bool) {
 		return Room{}, false
 	}
 	for _, g := range append(topology.Groups, topology.Legacy...) {
-		if g.Coordinator != p.uuid {
+		if !validUUID(g.Coordinator) || (p.uuid != "" && g.Coordinator != p.uuid) {
 			continue
 		}
 		var coordinator string
-		var others []string
+		var others, members []string
 		for _, m := range g.Members {
 			if m.Invisible != "" && m.Invisible != "0" {
 				continue
@@ -148,18 +148,20 @@ func (p player) room(state string) (Room, bool) {
 			if name == "" {
 				continue
 			}
-			if m.UUID == p.uuid {
-				if m.Location != description(p.address) {
-					return Room{}, false
+			members = append(members, m.UUID+"\x00"+name)
+			if m.UUID == g.Coordinator {
+				if m.Location == description(p.address) {
+					coordinator = name
 				}
-				coordinator = name
 			} else if m.UUID != "" {
 				others = append(others, name)
 			}
 		}
 		if coordinator != "" {
 			slices.Sort(others)
-			sum := sha256.Sum256([]byte(p.uuid))
+			// Invalidate a cached selection if a different room would hear it.
+			slices.Sort(members)
+			sum := sha256.Sum256([]byte(g.Coordinator + "\x00" + strings.Join(members, "\x00")))
 			name := strings.Join(append([]string{coordinator}, others...), " + ")
 			return Room{ID: "sonos-" + hex.EncodeToString(sum[:16]), Name: name, Address: p.address}, true
 		}

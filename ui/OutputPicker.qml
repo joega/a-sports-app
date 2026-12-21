@@ -251,7 +251,7 @@ Rectangle {
                 color: "#c4d5e2"
                 px: picker.small ? 15 : 20
                 text: (picker.hasSonos && !picker.service.outputId.startsWith("cast-")
-                       ? "Grouped Sonos rooms play together."
+                       ? "Check Sonos volume. Groups play together."
                        : "Keep this computer awake for Cast.")
                       + "\nChoose System default to play on this computer."
                 wrapMode: Text.Wrap
