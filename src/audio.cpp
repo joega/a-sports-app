@@ -197,6 +197,11 @@ void Audio::discoverCast() {
         requestOutputs("castOutputs");
 }
 
+void Audio::discoverSonos() {
+    if (live && !nullOutput())
+        requestOutputs("sonosOutputs");
+}
+
 void Audio::requestOutputs(const QString &operation) {
     if (!connected || switching || queue.size() >= maxCommands)
         return;
@@ -332,7 +337,8 @@ void Audio::accept(const QJsonObject &frame) {
     if (frame["v"].toInt() != 1 || !frame["ok"].isBool() || id < 0 ||
         (id == 0 ? !connected : id != pending))
         return fail(tr("Invalid or incompatible audio reply."));
-    const bool outputReply = id && (pendingOp == "outputs" || pendingOp == "castOutputs" || pendingOp == "output");
+    const bool outputReply = id && (pendingOp == "outputs" || pendingOp == "castOutputs" ||
+                                    pendingOp == "sonosOutputs" || pendingOp == "output");
     const auto output = outputReply && !frame.contains("output") ? QJsonValue(QJsonValue::Null) : frame["output"];
     if (live) {
         const int received = frame["generation"].toInt(-1);

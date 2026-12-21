@@ -7,7 +7,9 @@ Rectangle {
     objectName: "outputPicker"
     color: app.dialogShade
     readonly property var service: app.audioService
-    readonly property bool canCast: app.liveMode && !service.nullOutput
+    readonly property bool canDiscover: app.liveMode && !service.nullOutput
+    readonly property bool hasSonos: service.outputId.startsWith("sonos-") || service.outputDevices.some(d => d.id.startsWith("sonos-"))
+    readonly property bool hasCast: service.outputId.startsWith("cast-") || service.outputDevices.some(d => d.id.startsWith("cast-"))
     readonly property bool small: app.compact
     readonly property int rowHeight: small ? 40 : 56
     readonly property int inset: small ? 14 : 26
@@ -23,13 +25,23 @@ Rectangle {
         Keys.onEnterPressed: clicked()
     }
 
+    component DiscoveryKey: OutputKey {
+        width: (discovery.width - discovery.spacing) / 2
+        height: picker.small ? 34 : 44
+        px: picker.small ? 15 : 19
+        iconSize: picker.small ? 17 : 21
+        ink: picker.busy ? "#b1c5d5" : app.mint
+        framed: true
+    }
+
     component Choice: AbstractButton {
         id: choice
         required property string deviceId
         required property string deviceName
         readonly property bool selected: picker.service.outputId === deviceId
         readonly property bool cast: deviceId.startsWith("cast-")
-        Accessible.name: cast ? "Google Cast · " + deviceName : deviceName
+        readonly property bool sonos: deviceId.startsWith("sonos-")
+        Accessible.name: (cast ? "Google Cast · " : sonos ? "Sonos · " : "") + deviceName
         Accessible.selected: selected
         height: picker.rowHeight
         opacity: picker.busy ? 0.65 : 1
@@ -50,20 +62,20 @@ Rectangle {
         ToolTip.text: "<span>" + deviceName.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</span>"
         contentItem: Item {
             Glyph {
-                visible: choice.cast
+                visible: choice.cast || choice.sonos
                 x: 12
                 width: picker.small ? 20 : 24
                 height: width
                 anchors.verticalCenter: parent.verticalCenter
-                name: "cast"
+                name: choice.sonos ? "speaker" : "cast"
                 ink: choice.selected ? app.mint : "white"
             }
             LabelText {
                 id: nameLabel
-                x: choice.cast ? (picker.small ? 42 : 50) : 12
+                x: choice.cast || choice.sonos ? (picker.small ? 42 : 50) : 12
                 height: parent.height
                 width: parent.width - x - 42
-                text: choice.deviceName
+                text: (choice.sonos ? "Sonos · " : choice.cast ? "Cast · " : "") + choice.deviceName
                 color: choice.selected ? app.mint : "white"
                 bold: choice.selected
                 px: picker.small ? 16 : 22
@@ -104,20 +116,27 @@ Rectangle {
             px: picker.small ? 20 : 30
             text: "Audio output"
         }
-        OutputKey {
-            visible: picker.canCast
-            objectName: "discoverCast"
-            anchors.right: refreshButton.left
-            anchors.rightMargin: 8
-            y: closeButton.y
-            height: closeButton.height
-            px: picker.small ? 15 : 19
-            iconSize: picker.small ? 17 : 21
-            glyph: "cast"
-            text: picker.small ? "Find Cast" : "Find Cast devices"
-            hint: "Find Google Cast devices on this network"
-            ink: picker.busy ? "#b1c5d5" : app.mint
-            onClicked: if (!picker.busy) picker.service.discoverCast()
+        Row {
+            id: discovery
+            visible: picker.canDiscover
+            x: picker.inset
+            y: closeButton.height + 2 * closeButton.y
+            width: parent.width - 2 * x
+            spacing: picker.small ? 8 : 12
+            DiscoveryKey {
+                objectName: "discoverCast"
+                glyph: "cast"
+                text: "Find Cast"
+                hint: "Find Google Cast devices on this network"
+                onClicked: if (!picker.busy) picker.service.discoverCast()
+            }
+            DiscoveryKey {
+                objectName: "discoverSonos"
+                glyph: "speaker"
+                text: "Find Sonos"
+                hint: "Find Sonos rooms and groups on this network"
+                onClicked: if (!picker.busy) picker.service.discoverSonos()
+            }
         }
         OutputKey {
             id: refreshButton
@@ -153,7 +172,7 @@ Rectangle {
             deviceName: "System default"
             deviceId: ""
             x: picker.inset
-            y: closeButton.height + 2 * closeButton.y
+            y: discovery.y + (discovery.visible ? discovery.height + 6 : 0)
             width: parent.width - 2 * x
             KeyNavigation.down: devices.count ? devices : null
         }
@@ -208,6 +227,7 @@ Rectangle {
             anchors.bottomMargin: picker.inset
             Rectangle { width: parent.width; height: 1; color: app.divider }
             LabelText {
+                id: outputProblem
                 visible: text !== ""
                 width: parent.width
                 color: "#ffd0c9"
@@ -222,9 +242,18 @@ Rectangle {
                 width: parent.width
                 color: "#c4d5e2"
                 px: picker.small ? 15 : 20
-                text: picker.service.outputDevices.some(d => d.id.startsWith("cast-")) || picker.service.outputId.startsWith("cast-")
-                      ? "Cast uses your local network. Keep this computer awake."
-                      : "Connect Bluetooth speakers in system settings, then refresh."
+                text: "Pair Bluetooth in system settings, then refresh."
+                wrapMode: Text.Wrap
+            }
+            LabelText {
+                visible: (picker.hasSonos || picker.hasCast) && !(picker.small && outputProblem.visible)
+                width: parent.width
+                color: "#c4d5e2"
+                px: picker.small ? 15 : 20
+                text: (picker.hasSonos && !picker.service.outputId.startsWith("cast-")
+                       ? "Grouped Sonos rooms play together."
+                       : "Keep this computer awake for Cast.")
+                      + "\nChoose System default to play on this computer."
                 wrapMode: Text.Wrap
             }
         }

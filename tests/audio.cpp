@@ -71,7 +71,7 @@ static int fakeHelper(QString mode) {
         }
         if (mode == "peaks")
             reply["peaks"] = QJsonArray{1.1};
-        if (op == "output" || op == "outputs" || op == "castOutputs") {
+        if (op == "output" || op == "outputs" || op == "castOutputs" || op == "sonosOutputs") {
             if (op == "output") {
                 if (!request["outputId"].isString())
                     return 5;
@@ -81,6 +81,8 @@ static int fakeHelper(QString mode) {
             QJsonArray devices{device};
             if (op == "castOutputs" || selected == "cast-test")
                 devices.append(QJsonObject{{"id", "cast-test"}, {"name", "Study TV"}});
+            if (op == "sonosOutputs" || selected == "sonos-abcdef0123456789")
+                devices.append(QJsonObject{{"id", "sonos-abcdef0123456789"}, {"name", "Study + Kitchen"}});
             QJsonObject output{{"selected", selected}, {"busy", op == "output"},
                                {"error", ""}};
             if (selected == "offline") {
@@ -221,6 +223,36 @@ class AudioTests : public QObject {
         audio.selectOutput("");
         QTRY_VERIFY(audio.outputId().isEmpty());
         QCOMPARE(audio.stationId(), "wbz-fm");
+    }
+    void sonosOutputs() {
+        Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "live", "--live"});
+        audio.retry();
+        QTRY_VERIFY(audio.ready());
+        audio.refreshOutputs();
+        QTRY_COMPARE(audio.outputDevices().size(), 1);
+        audio.discoverSonos();
+        QVERIFY(audio.outputBusy());
+        QTRY_COMPARE(audio.outputDevices().size(), 2);
+        const auto group = audio.outputDevices().last().toMap();
+        QCOMPARE(group["name"].toString(), "Study + Kitchen");
+        QVERIFY(audio.outputId().isEmpty());
+        audio.selectOutput(group["id"].toString());
+        QTRY_COMPARE(audio.outputId(), "sonos-abcdef0123456789");
+        audio.selectOutput("");
+        QTRY_VERIFY(audio.outputId().isEmpty());
+        QCOMPARE(audio.state(), "idle");
+    }
+    void noNetworkDiscovery() {
+        for (const auto &args : {QStringList{"--fake", "sample"},
+                                 QStringList{"--fake", "live", "--live", "--null-output"}}) {
+            Audio audio(QCoreApplication::applicationFilePath(), args);
+            audio.retry();
+            QTRY_VERIFY(audio.ready());
+            audio.discoverSonos();
+            audio.discoverCast();
+            QVERIFY(!audio.outputBusy());
+            QVERIFY(audio.outputDevices().isEmpty());
+        }
     }
     void outputDuringTune() {
         Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "live", "--live"});

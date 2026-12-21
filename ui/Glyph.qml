@@ -37,6 +37,11 @@ Canvas {
                 c.stroke();
         }
         switch (name) {
+        case "speaker":
+            c.strokeRect(5, 2, 14, 20);
+            ring(12, 7, 1.4);
+            ring(12, 15, 3.8);
+            break;
         case "cast":
             line([2, 8, 2, 4, 22, 4, 22, 20, 15, 20]);
             ring(2, 20, 10, -Math.PI / 2, 0);

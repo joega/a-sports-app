@@ -657,6 +657,7 @@ class LiveAudioTests : public QObject {
         checkRecording();
         click("outputButton");
         QTRY_VERIFY(item("outputDevice-silent") && !audio.outputBusy());
+        QVERIFY(!item("discoverSonos") && !item("discoverCast"));
         click("outputDevice-silent");
         QTRY_COMPARE(audio.outputId(), "silent");
         QTRY_VERIFY(audio.playing());
@@ -1020,6 +1021,18 @@ class LiveAudioTests : public QObject {
     void castDiscovery() {
         if (qEnvironmentVariable("SPORTS_CHECK_CAST") != "1")
             QSKIP("Opt-in local network discovery without playback");
+        checkDiscovery("Cast");
+    }
+
+    void sonosDiscovery() {
+        if (qEnvironmentVariable("SPORTS_CHECK_SONOS") != "1")
+            QSKIP("Opt-in local network discovery without playback");
+        checkDiscovery("Sonos");
+    }
+
+  private:
+    void checkDiscovery(const QString &kind) {
+        const auto prefix = kind.toLower();
         warnings.clear();
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
@@ -1043,27 +1056,28 @@ class LiveAudioTests : public QObject {
         audio.retry();
         QTRY_VERIFY_WITH_TIMEOUT(audio.ready(), 10000);
         click("outputButton");
-        QTRY_VERIFY(!audio.outputDevices().isEmpty() && !audio.outputBusy());
-        click("discoverCast");
+        QTRY_VERIFY(item("outputDefault") && !audio.outputBusy());
+        QVERIFY(item("discoverCast") && item("discoverSonos"));
+        click("discover" + kind);
         QTRY_VERIFY(audio.outputBusy());
         QTRY_VERIFY(!audio.outputBusy());
         QVERIFY2(audio.outputError().isEmpty(), qPrintable(audio.outputError()));
         QStringList ids;
         for (const auto &row : audio.outputDevices()) {
             const auto id = row.toMap()["id"].toString();
-            if (id.startsWith("cast-"))
+            if (id.startsWith(prefix + "-"))
                 ids << id;
         }
+        qInfo().noquote() << kind << "receivers found" << ids.size();
         QVERIFY(!ids.isEmpty());
-        qInfo() << "Cast receivers found" << ids.size();
         QTRY_VERIFY(item("outputDevice-" + ids.first()));
-        capture("cast-picker");
+        capture(prefix + "-picker");
         click("closeOutputs");
         click("compactButton");
         QTRY_COMPARE(window->size(), QSize(480, 320));
         click("outputButton");
         QTRY_VERIFY(item("outputDevice-" + ids.first()) && !audio.outputBusy());
-        capture("cast-compact");
+        capture(prefix + "-compact");
         click("closeOutputs");
         QCOMPARE(audio.state(), "idle");
         QVERIFY(!audio.playing() && audio.outputId().isEmpty());
@@ -1071,6 +1085,7 @@ class LiveAudioTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+  private slots:
     void publicStations() {
         if (qEnvironmentVariable("SPORTS_CHECK_STATIONS") != "1")
             QSKIP("Opt in to the muted public station check with SPORTS_CHECK_STATIONS=1.");
