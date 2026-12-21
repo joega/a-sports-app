@@ -37,6 +37,12 @@ Canvas {
                 c.stroke();
         }
         switch (name) {
+        case "cast":
+            line([2, 8, 2, 4, 22, 4, 22, 20, 15, 20]);
+            ring(2, 20, 10, -Math.PI / 2, 0);
+            ring(2, 20, 6, -Math.PI / 2, 0);
+            ring(3, 19, 1.5, 0, 2 * Math.PI, true);
+            break;
         case "panel":
             c.strokeRect(2, 4, 20, 16);
             line([9, 4, 9, 20]);

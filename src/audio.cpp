@@ -199,6 +199,16 @@ void Audio::refreshOutputs() {
     enqueue({{"op", "outputs"}});
 }
 
+void Audio::discoverCast() {
+    if (!live || !connected || switching || nullOutput() || queue.size() >= maxCommands ||
+        (pending && pendingOp == "castOutputs"))
+        return;
+    for (const auto &command : std::as_const(queue))
+        if (command["op"] == "castOutputs")
+            return;
+    enqueue({{"op", "castOutputs"}});
+}
+
 void Audio::selectOutput(const QString &id) {
     if (!connected || (!id.isEmpty() && !validOutputId(id)))
         return;
@@ -341,7 +351,7 @@ void Audio::accept(const QJsonObject &frame) {
             return;
         }
     }
-    const bool outputReply = id && (pendingOp == "outputs" || pendingOp == "output");
+    const bool outputReply = id && (pendingOp == "outputs" || pendingOp == "castOutputs" || pendingOp == "output");
     if (!frame["ok"].toBool() && !outputReply)
         return fail(tr("Audio unavailable. Check your output device."));
     const auto samples = frame["peaks"].toArray();

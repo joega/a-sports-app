@@ -1017,6 +1017,60 @@ class LiveAudioTests : public QObject {
     }
 
     // Explicit manual check only. CI exercises the same controls on loopback.
+    void castDiscovery() {
+        if (qEnvironmentVariable("SPORTS_CHECK_CAST") != "1")
+            QSKIP("Opt-in local network discovery without playback");
+        warnings.clear();
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Profile profile(tmp.path());
+        TestDesktop desktop;
+        Audio audio(qEnvironmentVariable("SPORTS_TEST_HELPER"), {"--live"});
+        QQmlApplicationEngine engine;
+        connect(&engine, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
+            for (const auto &e : errors)
+                warnings << e.toString();
+        });
+        loadSportsWindow(engine, "radio", {{"liveMode", true}, {"scorePolling", false},
+                         {"desktopService", QVariant::fromValue(&desktop)},
+                         {"audioService", QVariant::fromValue(&audio)},
+                         {"profile", QVariant::fromValue(&profile)}});
+        QVERIFY(!engine.rootObjects().isEmpty());
+        window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(1120, 896);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        audio.retry();
+        QTRY_VERIFY_WITH_TIMEOUT(audio.ready(), 10000);
+        click("outputButton");
+        QTRY_VERIFY(!audio.outputDevices().isEmpty() && !audio.outputBusy());
+        click("discoverCast");
+        QTRY_VERIFY(audio.outputBusy());
+        QTRY_VERIFY(!audio.outputBusy());
+        QVERIFY2(audio.outputError().isEmpty(), qPrintable(audio.outputError()));
+        QStringList ids;
+        for (const auto &row : audio.outputDevices()) {
+            const auto id = row.toMap()["id"].toString();
+            if (id.startsWith("cast-"))
+                ids << id;
+        }
+        QVERIFY(!ids.isEmpty());
+        qInfo() << "Cast receivers found" << ids.size();
+        QTRY_VERIFY(item("outputDevice-" + ids.first()));
+        capture("cast-picker");
+        click("closeOutputs");
+        click("compactButton");
+        QTRY_COMPARE(window->size(), QSize(480, 320));
+        click("outputButton");
+        QTRY_VERIFY(item("outputDevice-" + ids.first()) && !audio.outputBusy());
+        capture("cast-compact");
+        click("closeOutputs");
+        QCOMPARE(audio.state(), "idle");
+        QVERIFY(!audio.playing() && audio.outputId().isEmpty());
+        window->close();
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void publicStations() {
         if (qEnvironmentVariable("SPORTS_CHECK_STATIONS") != "1")
             QSKIP("Opt in to the muted public station check with SPORTS_CHECK_STATIONS=1.");

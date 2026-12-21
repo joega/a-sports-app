@@ -71,7 +71,7 @@ static int fakeHelper(QString mode) {
         }
         if (mode == "peaks")
             reply["peaks"] = QJsonArray{1.1};
-        if (op == "output" || op == "outputs") {
+        if (op == "output" || op == "outputs" || op == "castOutputs") {
             if (op == "output") {
                 if (!request["outputId"].isString())
                     return 5;
@@ -79,6 +79,8 @@ static int fakeHelper(QString mode) {
             }
             const QJsonObject device{{"id", "usb-1"}, {"name", "USB speakers"}};
             QJsonArray devices{device};
+            if (op == "castOutputs" || selected == "cast-test")
+                devices.append(QJsonObject{{"id", "cast-test"}, {"name", "Study TV"}});
             QJsonObject output{{"selected", selected}, {"busy", op == "output"},
                                {"error", ""}};
             if (selected == "offline") {
@@ -201,6 +203,22 @@ class AudioTests : public QObject {
         audio.selectOutput("");
         QTRY_VERIFY(audio.outputId().isEmpty());
         QVERIFY(audio.ready());
+    }
+    void castOutputs() {
+        Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "live", "--live"});
+        audio.retry();
+        QTRY_VERIFY(audio.ready());
+        audio.tune("wbz-fm");
+        QTRY_VERIFY(audio.playing());
+        audio.discoverCast();
+        QTRY_COMPARE(audio.outputDevices().size(), 2);
+        QCOMPARE(audio.outputDevices().last().toMap()["name"].toString(), "Study TV");
+        audio.selectOutput("cast-test");
+        QTRY_COMPARE(audio.outputId(), "cast-test");
+        QVERIFY(audio.playing());
+        audio.selectOutput("");
+        QTRY_VERIFY(audio.outputId().isEmpty());
+        QCOMPARE(audio.stationId(), "wbz-fm");
     }
     void outputDuringTune() {
         Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "live", "--live"});

@@ -59,6 +59,7 @@ class Audio final : public QObject {
     bool outputBusy() const { return switching; }
     QString outputError() const { return deviceError; }
     Q_INVOKABLE void refreshOutputs();
+    Q_INVOKABLE void discoverCast();
     Q_INVOKABLE void selectOutput(const QString &id);
     Q_INVOKABLE void retry();
     Q_INVOKABLE void tune(const QString &id);

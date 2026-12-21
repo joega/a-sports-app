@@ -143,6 +143,8 @@ GlassCard {
                 return "Stop";
             if (player.saved)
                 return player.small ? player.savedTime : "Go live";
+            if (player.radio && player.source.state === "recovering" && app.audioService?.outputError)
+                return "Output";
             if (player.radio && player.source.state === "recovering")
                 return player.strip ? "Audio…" : "Reopening…";
             if (player.radio && player.source.state === "interrupted")
@@ -159,7 +161,9 @@ GlassCard {
         x: player.strip ? volumeRow.x - width - 24 : parent.width - width - (player.small ? 13 : 27)
         y: player.small ? 9 : player.full ? wave.y + wave.height - 6 : (parent.height - height) / 2
         onClicked: {
-            if (player.failed)
+            if (player.radio && player.source.state === "recovering" && app.audioService?.outputError)
+                app.overlay = "Outputs";
+            else if (player.failed)
                 player.source.retry();
             else if (!player.sample)
                 player.source.goLive();
@@ -281,12 +285,16 @@ GlassCard {
         ActionKey {
             visible: !!app.audioService
             objectName: visible ? "outputButton" : ""
-            glyph: "headphones"
+            glyph: app.audioService?.outputId.startsWith("cast-") ? "cast" : "headphones"
             ink: app.audioService?.outputId ? app.mint : "white"
             iconSize: player.small ? 21 : 28
             width: player.small ? 38 : 46
             height: width
-            hint: "Choose audio output"
+            hint: {
+                const service = app.audioService;
+                const selected = service?.outputDevices.find(d => d.id === service.outputId);
+                return selected ? "Audio output · " + selected.name.replace(/</g, "‹") : "Choose audio output";
+            }
             onClicked: {
                 app.outputOrigin = this;
                 app.overlay = "Outputs";

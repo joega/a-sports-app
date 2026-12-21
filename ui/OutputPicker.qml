@@ -7,6 +7,7 @@ Rectangle {
     objectName: "outputPicker"
     color: app.dialogShade
     readonly property var service: app.audioService
+    readonly property bool canCast: app.liveMode && !service.nullOutput
     readonly property bool small: app.compact
     readonly property int rowHeight: small ? 40 : 56
     readonly property int inset: small ? 14 : 26
@@ -27,7 +28,8 @@ Rectangle {
         required property string deviceId
         required property string deviceName
         readonly property bool selected: picker.service.outputId === deviceId
-        Accessible.name: deviceName
+        readonly property bool cast: deviceId.startsWith("cast-")
+        Accessible.name: cast ? "Google Cast · " + deviceName : deviceName
         Accessible.selected: selected
         height: picker.rowHeight
         focusPolicy: Qt.StrongFocus
@@ -46,11 +48,20 @@ Rectangle {
         ToolTip.delay: 600
         ToolTip.text: "<span>" + deviceName.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</span>"
         contentItem: Item {
+            Glyph {
+                visible: choice.cast
+                x: 12
+                width: picker.small ? 20 : 24
+                height: width
+                anchors.verticalCenter: parent.verticalCenter
+                name: "cast"
+                ink: choice.selected ? app.mint : "white"
+            }
             LabelText {
                 id: nameLabel
-                x: 12
+                x: choice.cast ? (picker.small ? 42 : 50) : 12
                 height: parent.height
-                width: parent.width - 54
+                width: parent.width - x - 42
                 text: choice.deviceName
                 color: choice.selected ? app.mint : "white"
                 bold: choice.selected
@@ -93,6 +104,22 @@ Rectangle {
             text: "Audio output"
         }
         OutputKey {
+            visible: picker.canCast
+            objectName: "discoverCast"
+            anchors.right: refreshButton.left
+            anchors.rightMargin: 8
+            y: closeButton.y
+            height: closeButton.height
+            px: picker.small ? 15 : 19
+            iconSize: picker.small ? 17 : 21
+            glyph: "cast"
+            text: picker.small ? "Find Cast" : "Find Cast devices"
+            hint: "Find Google Cast devices on this network"
+            ink: picker.busy ? "#b1c5d5" : app.mint
+            onClicked: if (!picker.busy) picker.service.discoverCast()
+        }
+        OutputKey {
+            id: refreshButton
             objectName: "refreshOutputs"
             anchors.right: closeButton.left
             anchors.rightMargin: 8
@@ -102,7 +129,7 @@ Rectangle {
             iconSize: picker.small ? 17 : 21
             glyph: "refresh"
             text: picker.busy ? "Working…" : "Refresh"
-            hint: "Refresh audio outputs"
+            hint: "Refresh local audio outputs"
             ink: picker.busy ? "#b1c5d5" : app.mint
             onClicked: if (!picker.busy) picker.service.refreshOutputs()
         }
@@ -141,6 +168,7 @@ Rectangle {
             boundsBehavior: Flickable.StopAtBounds
             activeFocusOnTab: count > 0
             keyNavigationEnabled: true
+            cacheBuffer: 0
             model: picker.service.outputDevices
             onModelChanged: {
                 const selected = model.findIndex(device => device.id === picker.service.outputId);
@@ -193,7 +221,9 @@ Rectangle {
                 width: parent.width
                 color: "#c4d5e2"
                 px: picker.small ? 15 : 20
-                text: "Connect Bluetooth speakers in system settings, then refresh."
+                text: picker.service.outputDevices.some(d => d.id.startsWith("cast-")) || picker.service.outputId.startsWith("cast-")
+                      ? "Cast uses your local network. Keep this computer awake."
+                      : "Connect Bluetooth speakers in system settings, then refresh."
                 wrapMode: Text.Wrap
             }
         }
