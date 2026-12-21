@@ -29,11 +29,12 @@ var (
 	ErrConnect     = errors.New("AirPlay connection failed. Check the receiver and network.")
 )
 
-// Credentials never enter Qt or a command line. Limit their lifetime to this
-// audio helper and scope them to the selected ID and network endpoint.
+// Session credentials are scoped to the selected ID and network endpoint.
+// Only explicit Remember, Restore and Forget operations access OS storage.
 type Client struct {
-	mu       sync.Mutex
-	sessions map[string]string
+	mu        sync.Mutex
+	sessions  map[string]string
+	storageMu sync.Mutex
 }
 
 func key(d relay.Device) string { return d.ID + "@" + d.Address.String() }
@@ -41,6 +42,10 @@ func key(d relay.Device) string { return d.ID + "@" + d.Address.String() }
 func (c *Client) remember(d relay.Device, secret string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.rememberLocked(d, secret)
+}
+
+func (c *Client) rememberLocked(d relay.Device, secret string) {
 	if c.sessions == nil || len(c.sessions) >= 32 {
 		c.sessions = make(map[string]string)
 	}
@@ -222,7 +227,7 @@ func (c *Client) Start(ctx context.Context, d relay.Device, stream relay.Stream,
 // Problem allows only fixed user-facing messages to cross the helper boundary.
 func Problem(err error) string {
 	switch err {
-	case ErrRuntime, ErrConnect, ErrFormat, ErrRestricted, ErrPair, ErrUnavailable:
+	case ErrStorage, ErrRuntime, ErrConnect, ErrFormat, ErrRestricted, ErrPair, ErrUnavailable:
 		return err.Error()
 	}
 	return ""

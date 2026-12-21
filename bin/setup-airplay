@@ -13,7 +13,10 @@ def main():
     parser.add_argument("--directory", type=Path,
                         default=Path(__file__).resolve().parents[1] / "build" / "airplay",
                         help="private environment directory (default: build/airplay)")
-    base = parser.parse_args().directory.absolute()
+    parser.add_argument("--without-keyring", action="store_true",
+                        help="skip installing optional OS credential storage support")
+    args = parser.parse_args()
+    base = args.directory.absolute()
     python = base / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     uv = shutil.which("uv")
     if not (base / "pyvenv.cfg").is_file():
@@ -24,7 +27,10 @@ def main():
         parser.error("Virtual environment has no Python interpreter.")
     installer = ([uv, "pip", "install", "--python", python] if uv else
                  [python, "-I", "-m", "pip", "install"])
-    subprocess.run([*installer, "pyatv==0.18.0"], check=True)
+    packages = ["pyatv==0.18.0"]
+    if not args.without_keyring:
+        packages.append("keyring==25.6.0")
+    subprocess.run([*installer, *packages], check=True)
     subprocess.run([python, "-I", "-c",
                     "import pyatv; from pyatv.protocols.raop.stream_client import StreamClient"],
                    check=True)
