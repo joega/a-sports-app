@@ -85,7 +85,7 @@ All ten suites passed on Linux with Qt 6.12.1 and 6.8.3. The separate Qt-only bu
 
 ## 3 · Combine the experiences
 
-**Try it on Linux** · Open [live mode](README.md#try-it) and choose a matchup. Use **Choose station** to listen to WEEI or 98.5, for this game or as a team preference. Protection starts immediately by default. Turn on **Settings → Spoiler mode for all games** before browsing if you want every score hidden.
+**Try it on Linux** · Open [live mode](README.md#try-it) and choose a matchup. Use **Listen** for a matched station or **Details → Radio** to save a game or team preference. Turn on **Settings → Spoiler mode for all games** before browsing if you want every score hidden.
 
 - [x] `89d5c96` and `8d24392` added validated profile settings and [game-to-station pairing](ui/GameRadio.qml). A game override takes precedence over team choices. The app suggests a station and waits for confirmation. It makes no claim that the online stream carries the game. Station-only listening still works.
 - [x] `8d24392` adapted Sportray’s [spoiler presentation](scores/model/SpoilerPresentation.js). Following, Scores and Compact use the same safe matchup fields. Protected games omit the score, clock, period, live indicator, terminal status and status-dependent Watch controls. Unrelated games stay readable. Global mode allows session-only reveals.
@@ -322,6 +322,14 @@ The Linux checks ran independently of 9A personal review. See the [measurements 
 - [ ] Listen to a live station and a saved recording on Sonos, check the delay and return to local audio. Test on native Windows and macOS builds.
 
 **Later work.** 10D covers AirPlay and 10E covers remembered devices, reconnection and delay adjustment.
+
+## Following and game radio
+
+- [x] `d9c08ee` gives Following's list area to games and keeps favorite stations in Radio. Following, Scores, Standings and Library share a bottom player while listening, paused, reconnecting or recording. A recording by itself links to Library.
+- [x] `529bec7` separates typed ESPN radio listings from television and checks the daily MLB broadcast schedule for featured games. A match requires both teams and the start time.
+- [x] `8aeed5a` offers **Listen** for a single station or a short feed list with home and away labels. It uses available stations, saved choices, game listings and [researched fallbacks](docs/radio-coverage.md) covering 40 team and sport combinations plus selected Premier League slots. **Details → Radio** keeps manual pairing available.
+- [x] All 18 Linux Qt 6.12.1 Release groups passed. Fixtures covered a tall eight-game slate, idle and recording-only layouts, direct tuning, two feeds, unavailable stations, conflicting schedules, doubleheaders and spoiler protection. Audio tests used local streams and silent output.
+- [ ] Check actual online play-by-play during a game in each market. Record alternate stations and streaming restrictions as they turn up. Revisit team assignments when rights change.
 
 ## Platform checks throughout
 

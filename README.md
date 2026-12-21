@@ -22,9 +22,12 @@ favorites. Open **Teams** to reorder them, pick other teams, follow a whole
 league or turn a league off. Browse dates with the arrows and click the
 date to return to today. **Watch** adds an individual game to Following.
 Click a matchup to feature it, then **Auto-select** to resume automatic
-selection.
+selection. Following gives the full list area to games. Find favorite stations
+in **Radio**. The player docks below the other tabs when you start listening
+or recording. It stays visible during pauses and reconnection. When only a
+recording is active, click its status to open **Library**.
 
-Press **Play** for the selected station, initially WEEI. While stopped, choosing
+In **Radio**, press **Play** for the selected station, initially WEEI. While stopped, choosing
 a station queues it for Play. During playback, choosing one retunes immediately.
 Switch tabs or press **Ctrl+E** for compact mode. Pause, skip
 30 seconds, drag the waveform or click the delay to return to live.
@@ -357,16 +360,20 @@ The screenshots use test games and example settings.
 
 ## Listen alongside a game
 
-1. Feature a matchup in Following or Scores. Click **Choose station** or
-   the suggested **Listen to** button. Search for a station, then select
-   **This game only** or either team. Press **Listen** to confirm.
-2. The app prefers a game-specific choice, then your highest-ranked favorite
-   with a saved station, then the home team and finally the away team.
-   Reopen the pairing dialog to change or clear a choice. Choosing a team
-   replaces the override for that game. The station never starts on launch.
-3. **Protect this game from the start** is on by default. You can turn it
-   off for an unprotected game. Pausing, rewinding or dragging backward then
-   protects the linked game, even if you are browsing another matchup.
+1. Feature a matchup from Following or Scores. **Listen** starts the station
+   immediately if there's one match. With multiple matches, pick a feed by
+   team or station. Hover over **Listen** to see the station names. If there
+   is no match, the button stays hidden.
+2. The app checks saved choices, game-specific radio listings and then
+   [documented team stations and UK rights](docs/radio-coverage.md).
+   **Listen** tunes the current stream, even before kickoff. Online coverage
+   can differ from the local broadcast. Tuning this way leaves preferences
+   and score visibility alone when starting at the live edge.
+3. For a manual choice, open **Details → Radio** even when there's no match.
+   Choose **This game only** or either team, check **Protect this game from
+   the start** and press **Listen**. Protection defaults to on in this dialog.
+   Pausing or rewinding protects the linked game even if you opted out of
+   initial protection. Choosing a team replaces the override for that game.
 4. Click the matchup under the station name in Radio to return to it while
    it is on the selected slate. The **Paired** button reopens preferences.
    Stop or select another station to unlink. Saved choices and protection
