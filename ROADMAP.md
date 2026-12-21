@@ -33,6 +33,11 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 10C · Sonos (Linux transport verified, listening check pending) | Play live and saved audio on a Sonos room or existing group | 10B |
 | 10D · AirPlay (Linux discovery and simulator verified, TV check pending) | Find compatible audio receivers and enter an on-screen pairing code | 10A |
 | 10E · Saved speakers and live delay (Linux isolated checks passed, listening check pending) | Reconnect a saved speaker and match the radio broadcast to the TV picture | 10A–10D |
+| 11A · Functional parity audit | Compare everyday tasks against Yakker and Sportray and identify what still matters before switching | 7 + 9B + 10E |
+| 11B · Game radio | Check the Listen choices against game broadcasts and online restrictions | 11A |
+| 11C · Performance and endurance | Exercise extended listening, simultaneous recording and recovery from interruptions | 11A + 9C |
+| 11D · Real-world qualification | Complete the weekly trial with speakers, alerts and unattended recordings | 11B + 11C |
+| 11E · Cross-platform release | Verify native packages, upgrades and rollback on the target systems | 11D |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -361,6 +366,15 @@ The Linux checks ran independently of 9A personal review. See the [measurements 
 - [x] `8aeed5a` offers **Listen** for a single station or a short feed list with home and away labels. It uses available stations, saved choices, game listings and [researched fallbacks](docs/radio-coverage.md) covering 40 team and sport combinations plus selected Premier League slots. **Details → Radio** keeps manual pairing available.
 - [x] All 18 Linux Qt 6.12.1 Release groups passed. Fixtures covered a tall eight-game slate, idle and recording-only layouts, direct tuning, two feeds, unavailable stations, conflicting schedules, doubleheaders and spoiler protection. Audio tests used local streams and silent output.
 - [ ] Check actual online play-by-play during a game in each market. Record alternate stations and streaming restrictions as they turn up. Revisit team assignments when rights change.
+
+## 11A · Functional parity audit
+
+Compare daily tasks in the desktop apps first. Track widget features, platform-specific integrations and features superseded by the combined design separately. A verified migration or a passing fixture cannot establish physical playback or a successful week of recording.
+
+- [x] Use A Sports App `08f145f`, Yakker `d1449db` and Sportray `546a494` as the comparison baseline. Inspect the sibling checkouts without changing their files, profiles or running services.
+- [ ] Trace listening, sports, recordings, migration and desktop behavior from the legacy controls through the combined app and its tests.
+- [ ] Correct confirmed everyday regressions and exercise the affected paths with isolated profiles.
+- [ ] Rank remaining gaps, record intentional differences and assign real-world checks to the appropriate milestone.
 
 ## Platform checks throughout
 
