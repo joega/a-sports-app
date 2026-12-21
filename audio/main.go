@@ -18,6 +18,7 @@ const (
 )
 
 type request struct {
+	PIN        *string         `json:"pin,omitempty"`
 	OutputID   *string         `json:"outputId,omitempty"`
 	DVR        *libraryRequest `json:"dvr,omitempty"`
 	StreamURL  string          `json:"streamUrl,omitempty"`

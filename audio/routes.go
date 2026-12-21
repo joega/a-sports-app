@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/gen2brain/malgo"
+	"github.com/joega/a-sports-app/audio/internal/airplay"
 	"github.com/joega/a-sports-app/audio/internal/cast"
 	"github.com/joega/a-sports-app/audio/internal/relay"
 	"github.com/joega/a-sports-app/audio/internal/sonos"
@@ -14,14 +15,15 @@ import (
 // Only the control loop, the discovery worker and the output supervisor
 // share this state. The render callback never needs the routing lock.
 type outputRoutes struct {
-	receivers, rooms                        []relay.Device
+	receivers, rooms, airplayDevices        []relay.Device
 	mu                                      sync.Mutex
 	devices                                 []outputDevice
-	selected, pending, problem              string
+	selected, pending, problem, pairing     string
 	scanning, switching, unavailable, dirty bool
 }
 
 type outputSnapshot struct {
+	Pairing  string         `json:"pairing,omitempty"`
 	Devices  []outputDevice `json:"devices"`
 	Selected string         `json:"selected"`
 	Busy     bool           `json:"busy"`
@@ -38,7 +40,7 @@ func (o *outputRoutes) take() *outputSnapshot {
 		return nil
 	}
 	o.dirty = false
-	return &outputSnapshot{o.visible(), o.selected, o.scanning || o.switching, o.problem}
+	return &outputSnapshot{Pairing: o.pairing, Devices: o.visible(), Selected: o.selected, Busy: o.scanning || o.switching, Error: o.problem}
 }
 
 func (o *outputRoutes) scan(list func() ([]outputDevice, error)) {
@@ -122,6 +124,7 @@ func (o *outputRoutes) open(start func(string) error) error {
 
 	err := start(target)
 	noStream := err == sonos.ErrNoStream
+	airplayProblem := airplay.Problem(err)
 	rollback := err != nil && switching && target != previous
 	if rollback {
 		target = previous
@@ -136,6 +139,11 @@ func (o *outputRoutes) open(start func(string) error) error {
 			o.selected, o.switching = target, false
 		}
 		switch {
+		case airplayProblem != "" && (err == nil || !rollback):
+			o.problem = airplayProblem
+			if rollback {
+				o.problem += " Previous output restored."
+			}
 		case noStream && (err == nil || !rollback):
 			o.problem = fmt.Sprintf("Sonos didn’t connect. Check firewall access to TCP %d.", relay.Port)
 			if rollback {

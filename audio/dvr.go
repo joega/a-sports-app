@@ -163,6 +163,7 @@ func (d *dvrSession) tick() (bool, error) {
 		d.finish("playSaved", errors.New("A recording part could not be read."))
 	}
 	if head.ID != "" {
+		d.radio.finishVerification()
 		return true, nil
 	}
 	active, err := d.radio.tick()

@@ -218,3 +218,12 @@ func (c *Client) Start(ctx context.Context, d relay.Device, stream relay.Stream,
 		timeout.Stop()
 	}, nil
 }
+
+// Problem allows only fixed user-facing messages to cross the helper boundary.
+func Problem(err error) string {
+	switch err {
+	case ErrRuntime, ErrConnect, ErrFormat, ErrRestricted, ErrPair, ErrUnavailable:
+		return err.Error()
+	}
+	return ""
+}

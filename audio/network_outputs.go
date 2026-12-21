@@ -5,21 +5,25 @@ import (
 	"strings"
 
 	"github.com/gen2brain/malgo"
+	"github.com/joega/a-sports-app/audio/internal/airplay"
 	"github.com/joega/a-sports-app/audio/internal/cast"
 	"github.com/joega/a-sports-app/audio/internal/relay"
 	"github.com/joega/a-sports-app/audio/internal/sonos"
 )
 
-// Keep addresses inside the helper. When all three lists are large, leave
+// Keep addresses inside the helper. When all four lists are large, leave
 // room for local outputs and keep the current selection visible.
 func (o *outputRoutes) visible() []outputDevice {
 	out := make([]outputDevice, 0, 32)
-	c, s := len(o.receivers), len(o.rooms)
-	for c+s+min(len(o.devices), 8) > cap(out) {
-		if c > s {
-			c--
-		} else {
+	c, s, a := len(o.receivers), len(o.rooms), len(o.airplayDevices)
+	for c+s+a+min(len(o.devices), 8) > cap(out) {
+		switch max(c, s, a) {
+		case a:
+			a--
+		case s:
 			s--
+		default:
+			c--
 		}
 	}
 	// If a list is truncated, reserve its last slot for the active row.
@@ -36,6 +40,9 @@ func (o *outputRoutes) visible() []outputDevice {
 	for _, d := range o.rooms {
 		appendRow(outputDevice{d.ID, d.Name}, c+s)
 	}
+	for _, d := range o.airplayDevices {
+		appendRow(outputDevice{d.ID, d.Name}, c+s+a)
+	}
 	for _, d := range o.devices {
 		appendRow(d, cap(out))
 	}
@@ -43,6 +50,10 @@ func (o *outputRoutes) visible() []outputDevice {
 }
 
 type discoverOutputsFunc func() ([]relay.Device, error)
+
+func (o *outputRoutes) scanAirplay(discover discoverOutputsFunc) {
+	o.scanNetwork("AirPlay", &o.airplayDevices, discover)
+}
 
 func (o *outputRoutes) scanCast(discover discoverOutputsFunc) {
 	o.scanNetwork("Cast", &o.receivers, discover)
@@ -96,7 +107,7 @@ func (o *outputRoutes) scanNetwork(provider string, target *[]relay.Device, disc
 func (o *outputRoutes) receiver(id string) (relay.Device, bool) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	for _, list := range [][]relay.Device{o.receivers, o.rooms} {
+	for _, list := range [][]relay.Device{o.receivers, o.rooms, o.airplayDevices} {
 		for _, d := range list {
 			if d.ID == id {
 				return d, o.switching
@@ -108,7 +119,7 @@ func (o *outputRoutes) receiver(id string) (relay.Device, bool) {
 
 type networkStart func(context.Context, relay.Device, relay.Stream, func()) (func(), error)
 
-func (p *player) radioOpener(startCast, startSonos networkStart) deviceOpen {
+func (p *player) radioOpener(startCast, startSonos, startAirplay networkStart) deviceOpen {
 	// A remote stop or takeover must wait for an explicit output change.
 	var lastRemote string
 	return func(ctx context.Context, cb malgo.DeviceCallbacks) (func(), error) {
@@ -121,6 +132,8 @@ func (p *player) radioOpener(startCast, startSonos networkStart) deviceOpen {
 			var stream relay.Stream
 			var unavailable error
 			switch {
+			case strings.HasPrefix(id, "airplay-"):
+				start, stream, unavailable = startAirplay, airplayStream(cb.Data), airplay.ErrUnavailable
 			case strings.HasPrefix(id, "cast-"):
 				start, stream, unavailable = startCast, castStream(cb.Data), cast.ErrUnavailable
 			case strings.HasPrefix(id, "sonos-"):
@@ -131,7 +144,7 @@ func (p *player) radioOpener(startCast, startSonos networkStart) deviceOpen {
 				return p.openOutput(id, cb)
 			}
 			device, retry := p.routes.receiver(id)
-			if device.ID == "" || lastRemote == id && !retry {
+			if start == nil || device.ID == "" || lastRemote == id && !retry {
 				return unavailable
 			}
 			lastRemote = id

@@ -395,6 +395,10 @@ type converter struct {
 }
 
 func (c *converter) push(write func([]int16) error, pcm []int16, rate int) error {
+	return c.convert(write, pcm, rate, Rate)
+}
+
+func (c *converter) convert(write func([]int16) error, pcm []int16, rate, target int) error {
 	if rate < 8000 || rate > 192000 {
 		return fmt.Errorf("unsupported sample rate %d", rate)
 	}
@@ -402,7 +406,7 @@ func (c *converter) push(write func([]int16) error, pcm []int16, rate int) error
 		c.rate = rate
 		c.have = false
 	}
-	if rate == Rate {
+	if rate == target {
 		return write(pcm)
 	}
 	c.buf = c.buf[:0]
@@ -412,15 +416,15 @@ func (c *converter) push(write func([]int16) error, pcm []int16, rate int) error
 			c.have = true
 			c.phase = rate
 		} else {
-			for c.phase <= Rate {
+			for c.phase <= target {
 				for k := 0; k < 2; k++ {
 					a := int64(c.previous[k])
 					b := int64(pcm[i+k])
-					c.buf = append(c.buf, int16(a+(b-a)*int64(c.phase)/Rate))
+					c.buf = append(c.buf, int16(a+(b-a)*int64(c.phase)/int64(target)))
 				}
 				c.phase += rate
 			}
-			c.phase -= Rate
+			c.phase -= target
 		}
 		c.previous = [2]int16{pcm[i], pcm[i+1]}
 	}

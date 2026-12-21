@@ -3,6 +3,7 @@ package airplay
 import (
 	"encoding/json"
 	"net/netip"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -74,4 +75,15 @@ func TestRAOPInfo(t *testing.T) {
 	if airPlayInfo(nil) != "{}" {
 		t.Fatal("missing TXT should produce an empty object")
 	}
+}
+
+func TestDiscoverAirPlayLAN(t *testing.T) {
+	if os.Getenv("SPORTS_CHECK_AIRPLAY") != "1" {
+		t.Skip("set SPORTS_CHECK_AIRPLAY=1 for one Bonjour browse")
+	}
+	devices, err := Discover()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%d AirPlay audio receiver(s) advertised, no connections opened", len(devices))
 }

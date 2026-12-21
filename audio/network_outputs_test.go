@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/gen2brain/malgo"
+	"github.com/joega/a-sports-app/audio/internal/airplay"
 	"github.com/joega/a-sports-app/audio/internal/cast"
 	"github.com/joega/a-sports-app/audio/internal/recording"
 	"github.com/joega/a-sports-app/audio/internal/relay"
@@ -61,6 +62,9 @@ func TestCastDiscoveryAndPrivacy(t *testing.T) {
 	}
 }
 
+func TestAirplayRouteAndLoss(t *testing.T) {
+	testNetworkRouteAndLoss(t, "airplay-test", airplay.ErrUnavailable)
+}
 func TestCastRouteAndLoss(t *testing.T) { testNetworkRouteAndLoss(t, "cast-test", cast.ErrUnavailable) }
 func TestSonosRouteAndLoss(t *testing.T) {
 	testNetworkRouteAndLoss(t, "sonos-test", sonos.ErrUnavailable)
@@ -89,10 +93,13 @@ func testNetworkRouteAndLoss(t *testing.T, id string, unavailable error) {
 	var open deviceOpen
 	if id == "cast-test" {
 		o.receivers = []cast.Receiver{{ID: id}}
-		open = p.radioOpener(start, nil)
+		open = p.radioOpener(start, nil, nil)
+	} else if id == "airplay-test" {
+		o.airplayDevices = []relay.Device{{ID: id}}
+		open = p.radioOpener(nil, nil, start)
 	} else {
 		o.rooms = []sonos.Room{{ID: id}}
-		open = p.radioOpener(nil, start)
+		open = p.radioOpener(nil, start, nil)
 	}
 	// A refused launch reopens the native speaker. A later intentional
 	// remote stop waits for the user's choice instead of stealing it back.
@@ -134,8 +141,9 @@ func testNetworkRouteAndLoss(t *testing.T, id string, unavailable error) {
 	}
 }
 
-func TestCastGameNight(t *testing.T)  { testNetworkGameNight(t, "cast-test") }
-func TestSonosGameNight(t *testing.T) { testNetworkGameNight(t, "sonos-test") }
+func TestAirplayGameNight(t *testing.T) { testNetworkGameNight(t, "airplay-test") }
+func TestCastGameNight(t *testing.T)    { testNetworkGameNight(t, "cast-test") }
+func TestSonosGameNight(t *testing.T)   { testNetworkGameNight(t, "sonos-test") }
 
 // Keep the production decoder, recorder, rewind ring and selected encoder in
 // the loop. Only the receiver transport and station are fixtures.
@@ -164,8 +172,14 @@ func testNetworkGameNight(t *testing.T, output string) {
 		d.startCast = start
 		d.output.routes.receivers = []cast.Receiver{{ID: output, Name: "TV"}}
 	} else {
-		d.startSonos = start
-		d.output.routes.rooms = []sonos.Room{{ID: output, Name: "Den + Kitchen"}}
+		if output == "airplay-test" {
+			d.startAirplay = start
+			d.prepareAirplay = func(context.Context, relay.Device, func() string) error { return nil }
+			d.output.routes.airplayDevices = []relay.Device{{ID: output, Name: "TV"}}
+		} else {
+			d.startSonos = start
+			d.output.routes.rooms = []sonos.Room{{ID: output, Name: "Den + Kitchen"}}
+		}
 	}
 	apply := func(cmd request) {
 		t.Helper()
@@ -176,6 +190,9 @@ func testNetworkGameNight(t *testing.T, output string) {
 	route := func(id string) {
 		t.Helper()
 		apply(request{Op: "output", OutputID: &id})
+		if d.verification != nil {
+			waitDVR(t, d, func(s reply) bool { return d.verification == nil })
+		}
 		if s := awaitOutputs(t, d.routeState()); s.Selected != id || s.Error != "" {
 			t.Fatal(s)
 		}

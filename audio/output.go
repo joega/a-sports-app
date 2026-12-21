@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gen2brain/malgo"
+	"github.com/joega/a-sports-app/audio/internal/airplay"
 	"github.com/joega/a-sports-app/audio/internal/cast"
 	"github.com/joega/a-sports-app/audio/internal/sonos"
 )
@@ -54,7 +55,7 @@ func superviseOutput(ctx context.Context, render func([]byte), open deviceOpen, 
 			})
 			if err != nil {
 				m.recovering.Store(true)
-				if err == cast.ErrUnavailable || err == sonos.ErrUnavailable || err == sonos.ErrNoStream {
+				if airplay.Problem(err) != "" || err == cast.ErrUnavailable || err == sonos.ErrUnavailable || err == sonos.ErrNoStream {
 					select {
 					case <-ctx.Done():
 						return

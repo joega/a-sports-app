@@ -5,8 +5,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
+	"github.com/joega/a-sports-app/audio/internal/airplay"
 	"github.com/joega/a-sports-app/audio/internal/cast"
 	"github.com/joega/a-sports-app/audio/internal/sonos"
 )
@@ -20,17 +22,19 @@ type LiveFields struct {
 }
 
 type radio struct {
-	startCast, startSonos networkStart
-	override              func([]byte) bool
-	rewind                int
-	output                *player
-	station               string
-	generation            uint64
-	failure               string
-	history               *Player
-	cancel                context.CancelFunc
-	done                  chan struct{}
-	manager               *outputManager
+	startCast, startSonos, startAirplay networkStart
+	prepareAirplay                      airplayPrepare
+	verification                        *verification
+	override                            func([]byte) bool
+	rewind                              int
+	output                              *player
+	station                             string
+	generation                          uint64
+	failure                             string
+	history                             *Player
+	cancel                              context.CancelFunc
+	done                                chan struct{}
+	manager                             *outputManager
 }
 
 func newRadio(silent bool) (*radio, error) {
@@ -39,10 +43,12 @@ func newRadio(silent bool) (*radio, error) {
 		return nil, err
 	}
 	output.rate = Rate
-	return &radio{output: output, rewind: 30, startCast: cast.Start, startSonos: sonos.Start}, nil
+	client := &airplay.Client{}
+	return &radio{output: output, rewind: 30, startCast: cast.Start, startSonos: sonos.Start, startAirplay: client.Start, prepareAirplay: client.Prepare}, nil
 }
 
 func (r *radio) close() {
+	r.cancelVerification()
 	if r.history != nil {
 		r.cancel()
 	}
@@ -90,9 +96,14 @@ func (r *radio) apply(c request) error {
 	switch c.Op {
 	case "hello":
 		return nil
-	case "castOutputs", "sonosOutputs":
+	case "pairAirplay":
+		r.answerAirplay(c)
+		return nil
+	case "castOutputs", "sonosOutputs", "airplayOutputs":
 		scan, discover := r.output.routes.scanCast, cast.Discover
-		if c.Op == "sonosOutputs" {
+		if c.Op == "airplayOutputs" {
+			scan, discover = r.output.routes.scanAirplay, airplay.Discover
+		} else if c.Op == "sonosOutputs" {
 			scan, discover = r.output.routes.scanSonos, sonos.Discover
 		}
 		if len(r.output.backends) == 1 && r.output.backends[0] == nullBackend {
@@ -104,6 +115,10 @@ func (r *radio) apply(c request) error {
 		r.output.routes.scan(r.output.listOutputs)
 		return nil
 	case "output":
+		if c.OutputID != nil && strings.HasPrefix(*c.OutputID, "airplay-") {
+			r.verifyAirplay(*c.OutputID)
+			return nil
+		}
 		if r.output.routes.choose(c.OutputID, r.manager != nil) {
 			r.manager.refresh()
 		}
@@ -208,6 +223,7 @@ func (r *radio) apply(c request) error {
 // Device generations are independent of the station generation. Reopening an
 // output must preserve the stream, cursor, volume and any pause in progress.
 func (r *radio) tick() (bool, error) {
+	r.finishVerification()
 	h := r.history
 	if h == nil {
 		return false, nil
@@ -236,7 +252,7 @@ func (r *radio) startOutput() {
 		} else {
 			clear(out)
 		}
-	}, r.output.radioOpener(r.startCast, r.startSonos), time.Second)
+	}, r.output.radioOpener(r.startCast, r.startSonos, r.startAirplay), time.Second)
 }
 
 func (r *radio) snapshot(id uint64, err error) reply {
