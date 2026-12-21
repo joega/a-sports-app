@@ -28,11 +28,12 @@ import (
 
 	"github.com/gen2brain/malgo"
 	"github.com/joega/a-sports-app/audio/internal/cast"
+	"github.com/joega/a-sports-app/audio/internal/relay"
 )
 
 // Pull the same post-volume stereo samples as the native device. The
 // receiver's buffering never drives the rewind cursor faster than real time.
-func castStream(render malgo.DataProc) cast.Stream {
+func castStream(render malgo.DataProc) relay.Stream {
 	return func(ctx context.Context, w io.Writer) error {
 		var rc C.int
 		enc := C.cast_encoder(Rate, &rc)
@@ -124,7 +125,7 @@ func (o *outputRoutes) receiver(id string) (cast.Receiver, bool) {
 	return o.receivers[i], true
 }
 
-type castStart func(context.Context, cast.Receiver, cast.Stream, func()) (func(), error)
+type castStart func(context.Context, cast.Receiver, relay.Stream, func()) (func(), error)
 
 func (p *player) radioOpener(start castStart) deviceOpen {
 	// If another sender takes over or stops playback, never relaunch the

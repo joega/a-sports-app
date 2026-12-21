@@ -29,6 +29,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 9E · Maintainability (Linux verified) | Keep builds repeatable and diagnostics useful without exposing personal data | 9D |
 | 10A · Speaker selection (Linux virtual outputs verified, listening check pending) | Send live and saved audio to an output connected to this computer | 9E |
 | 10B · Google Cast (Linux discovery and simulator verified, listening check pending) | Discover nearby TVs and speakers and play the app’s audio through one of them | 10A |
+| 10C · Sonos (in progress) | Play live and saved audio on a Sonos room or existing group | 10B |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -297,8 +298,6 @@ The Linux checks ran independently of 9A personal review. See the [measurements 
 - [x] `a115825` adds a [private Linux audio test](tests/output_linux.py). Three runs verified actual stream destinations on two virtual PipeWire outputs, unchanged desktop default, stale-device rollback and return to System default with a single loopback station connection. A separate desktop scan listed an output without starting playback.
 - [ ] Listen on physical speakers and a connected Bluetooth device, disconnect and reconnect it, then try System default. Repeat on Windows and macOS.
 
-**Later work.** 10C covers Sonos, 10D covers AirPlay and 10E covers remembered devices, reconnection and delay adjustment. The system picker can use speakers already exposed by the OS.
-
 ## 10B · Google Cast
 
 - [x] `f18528f` discovered two distinct receivers on the Linux LAN in both checks. Discovery did not connect to them or start playback.
@@ -308,6 +307,15 @@ The Linux checks ran independently of 9A personal review. See the [measurements 
 - [x] `50dadb7` adds macOS local network metadata and a packaging check. Workflow lint passed. The Cast transport tests cross-compiled for Windows x64 and both Mac architectures.
 - [x] `ac8df59` marks the picker busy as soon as a refresh starts. Five sample runs and a fresh two-receiver discovery check passed. All 18 Linux Qt 6.12.1 Release test groups passed, and the four demo views matched 10A byte for byte.
 - [ ] Listen on a physical Nest speaker and a Cast-enabled Sony TV, then check Windows and macOS.
+
+## 10C · Sonos
+
+- [ ] Discover Sonos rooms and existing groups on demand from the audio output picker.
+- [ ] Send the shared player audio to the group coordinator. Preserve rewind, saved playback and independent recording jobs.
+- [ ] Verify receiver ownership, failed starts and handoff back to the computer without changing room groups or speaker volume.
+- [ ] Check playback on physical Sonos hardware and native Windows and macOS builds.
+
+**Later work.** 10D covers AirPlay and 10E covers remembered devices, reconnection and delay adjustment.
 
 ## Platform checks throughout
 

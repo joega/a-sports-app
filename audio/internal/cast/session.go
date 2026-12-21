@@ -8,6 +8,8 @@ import (
 	"errors"
 	"net"
 	"time"
+
+	"github.com/joega/a-sports-app/audio/internal/relay"
 )
 
 var ErrUnavailable = errors.New("Cast receiver unavailable")
@@ -16,7 +18,7 @@ type payload map[string]any
 
 // Start waits for both a media session and the receiver's HTTP request.
 // The caller owns the returned stop function even after a remote disconnect.
-func Start(parent context.Context, device Receiver, stream Stream, stopped func()) (func(), error) {
+func Start(parent context.Context, device Receiver, stream relay.Stream, stopped func()) (func(), error) {
 	ctx, cancel := context.WithCancel(parent)
 	done := make(chan struct{})
 	ready := make(chan struct{})
@@ -42,7 +44,7 @@ func Start(parent context.Context, device Receiver, stream Stream, stopped func(
 	}
 }
 
-func session(ctx context.Context, d Receiver, stream Stream, ready chan struct{}) {
+func session(ctx context.Context, d Receiver, stream relay.Stream, ready chan struct{}) {
 	// Cast devices use self-signed certificates. This channel encrypts
 	// traffic but doesn't authenticate the device. Only use a trusted LAN.
 	dial := tls.Dialer{NetDialer: &net.Dialer{Timeout: 5 * time.Second}, Config: &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true}}
@@ -52,11 +54,11 @@ func session(ctx context.Context, d Receiver, stream Stream, ready chan struct{}
 	}
 	defer conn.Close()
 	local := conn.LocalAddr().(*net.TCPAddr).AddrPort().Addr().Unmap()
-	relay, err := serve(local, d.Address.Addr(), stream)
+	feed, err := relay.Serve(local, d.Address.Addr(), stream, relay.OggOpus)
 	if err != nil {
 		return
 	}
-	defer relay.close()
+	defer feed.Close()
 
 	src := "sender-" + rand.Text()
 	write := func(dst, ns string, data payload) bool { return send(conn, src, dst, ns, data) == nil }
@@ -87,7 +89,7 @@ func session(ctx context.Context, d Receiver, stream Stream, ready chan struct{}
 	ping := time.NewTicker(5 * time.Second)
 	defer ping.Stop()
 	last := time.Now()
-	request := relay.ready
+	request := feed.Ready
 	var transport string
 	var mediaID int64
 	started, playing := false, false
@@ -107,7 +109,7 @@ func session(ctx context.Context, d Receiver, stream Stream, ready chan struct{}
 			return
 		case <-request:
 			request = nil
-		case <-relay.ended:
+		case <-feed.Ended:
 			return
 		case <-launch.C:
 			return
@@ -170,7 +172,7 @@ func session(ctx context.Context, d Receiver, stream Stream, ready chan struct{}
 					continue
 				}
 				transport = app
-				info := payload{"contentId": relay.url, "contentType": "audio/ogg", "streamType": "LIVE",
+				info := payload{"contentId": feed.URL, "contentType": "audio/ogg", "streamType": "LIVE",
 					"metadata": payload{"metadataType": 3, "title": "A Sports App"}}
 				if !connect(app) || !write(app, media, payload{"type": "LOAD", "requestId": 2, "autoplay": true, "media": info}) {
 					return
@@ -199,7 +201,7 @@ func session(ctx context.Context, d Receiver, stream Stream, ready chan struct{}
 					}
 					s := states[0]
 					if mediaID == 0 {
-						if s.Media.ContentID != relay.url && !(reply.RequestID == 2 && s.Media.ContentID == "") {
+						if s.Media.ContentID != feed.URL && !(reply.RequestID == 2 && s.Media.ContentID == "") {
 							continue
 						}
 						if s.PlayerState == "IDLE" {
@@ -208,7 +210,7 @@ func session(ctx context.Context, d Receiver, stream Stream, ready chan struct{}
 						if s.PlayerState == "PLAYING" || s.PlayerState == "BUFFERING" {
 							mediaID = s.MediaSessionID
 						}
-					} else if s.MediaSessionID != mediaID || s.PlayerState == "IDLE" || (s.Media.ContentID != "" && s.Media.ContentID != relay.url) {
+					} else if s.MediaSessionID != mediaID || s.PlayerState == "IDLE" || (s.Media.ContentID != "" && s.Media.ContentID != feed.URL) {
 						return
 					}
 					playing = s.PlayerState == "PLAYING"

@@ -1,4 +1,5 @@
-package cast
+// Package relay serves one short-lived audio stream to one chosen LAN player.
+package relay
 
 import (
 	"context"
@@ -11,25 +12,36 @@ import (
 	"time"
 )
 
-// Stream writes the player's rendered audio as a paced Ogg Opus stream.
+// Stream writes the player's rendered audio as a paced stream.
 type Stream func(context.Context, io.Writer) error
 
-type relay struct {
-	url             string
+type Format int
+
+const (
+	OggOpus Format = iota
+	MP3
+)
+
+type Relay struct {
+	URL             string
 	server          *http.Server
 	cancel          context.CancelFunc
-	ready, ended    chan struct{}
+	Ready, Ended    chan struct{}
 	mu              sync.Mutex
 	started, closed bool
 }
 
-func serve(local, peer netip.Addr, stream Stream) (*relay, error) {
+func Serve(local, peer netip.Addr, stream Stream, format Format) (*Relay, error) {
+	extension, mime := ".ogg", "audio/ogg"
+	if format == MP3 {
+		extension, mime = ".mp3", "audio/mpeg"
+	}
 	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: local.AsSlice()})
 	if err != nil {
 		return nil, err
 	}
-	path := "/" + rand.Text() + ".ogg"
-	r := &relay{url: "http://" + listener.Addr().String() + path, ready: make(chan struct{}), ended: make(chan struct{})}
+	path := "/" + rand.Text() + extension
+	r := &Relay{URL: "http://" + listener.Addr().String() + path, Ready: make(chan struct{}), Ended: make(chan struct{})}
 	ctx, cancel := context.WithCancel(context.Background())
 	r.cancel = cancel
 	r.server = &http.Server{BaseContext: func(net.Listener) context.Context { return ctx }, ReadHeaderTimeout: 3 * time.Second, IdleTimeout: 5 * time.Second, MaxHeaderBytes: 8192}
@@ -44,7 +56,13 @@ func serve(local, peer netip.Addr, stream Stream) (*relay, error) {
 		h.Set("Access-Control-Allow-Headers", "Range, Content-Type")
 		h.Set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
 		h.Set("Access-Control-Allow-Private-Network", "true")
-		h.Set("Content-Type", "audio/ogg")
+		h.Set("Content-Type", mime)
+		if format == MP3 {
+			// Serve a continuous radio stream. Some players interpret
+			// chunk lengths in an HTTP/1.1 response as MPEG frame data.
+			h.Set("Connection", "close")
+			h.Set("Transfer-Encoding", "identity")
+		}
 		h.Set("Cache-Control", "no-store")
 		h.Set("Accept-Ranges", "none")
 		switch req.Method {
@@ -64,10 +82,10 @@ func serve(local, peer netip.Addr, stream Stream) (*relay, error) {
 		}
 		r.started = true
 		r.mu.Unlock()
-		defer close(r.ended)
+		defer close(r.Ended)
 		w.WriteHeader(http.StatusOK)
 		w.(http.Flusher).Flush()
-		close(r.ready)
+		close(r.Ready)
 		_ = stream(req.Context(), w)
 	})
 	go func() { _ = r.server.Serve(listener) }()
@@ -75,7 +93,7 @@ func serve(local, peer netip.Addr, stream Stream) (*relay, error) {
 }
 
 // Join the render loop before another output can touch the same timeline.
-func (r *relay) close() {
+func (r *Relay) Close() {
 	r.mu.Lock()
 	r.closed = true
 	started := r.started
@@ -83,6 +101,6 @@ func (r *relay) close() {
 	r.cancel()
 	_ = r.server.Close()
 	if started {
-		<-r.ended
+		<-r.Ended
 	}
 }

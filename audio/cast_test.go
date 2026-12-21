@@ -18,6 +18,7 @@ import (
 	"github.com/gen2brain/malgo"
 	"github.com/joega/a-sports-app/audio/internal/cast"
 	"github.com/joega/a-sports-app/audio/internal/recording"
+	"github.com/joega/a-sports-app/audio/internal/relay"
 )
 
 func TestCastAudio(t *testing.T) {
@@ -113,7 +114,7 @@ func TestCastRouteAndLoss(t *testing.T) {
 	o.receivers = []cast.Receiver{{ID: id}}
 	var attempts atomic.Int32
 	var remoteStop func()
-	open := p.radioOpener(func(ctx context.Context, d cast.Receiver, stream cast.Stream, stop func()) (func(), error) {
+	open := p.radioOpener(func(ctx context.Context, d cast.Receiver, stream relay.Stream, stop func()) (func(), error) {
 		if d.ID != id {
 			t.Error("bad receiver")
 		}
@@ -175,7 +176,7 @@ func TestCastGameNight(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	d := testDVR(t, t.TempDir())
-	d.startCast = func(ctx context.Context, _ cast.Receiver, stream cast.Stream, stopped func()) (func(), error) {
+	d.startCast = func(ctx context.Context, _ cast.Receiver, stream relay.Stream, stopped func()) (func(), error) {
 		sessions.Add(1)
 		ctx, cancel := context.WithCancel(ctx)
 		done := make(chan struct{})

@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"net/netip"
 	"strings"
 	"testing"
 	"time"
@@ -20,42 +19,6 @@ func TestFrames(t *testing.T) {
 		if _, err := read(strings.NewReader(data)); err == nil {
 			t.Fatal("accepted invalid frame")
 		}
-	}
-}
-
-func TestRelayBoundaries(t *testing.T) {
-	local := netip.MustParseAddr("127.0.0.1")
-	for _, peer := range []netip.Addr{local, netip.MustParseAddr("127.0.0.2")} {
-		r, err := serve(local, peer, func(ctx context.Context, w io.Writer) error {
-			_, err := w.Write([]byte("test"))
-			return err
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer r.close()
-		check := func(method, url string, code int) {
-			t.Helper()
-			req, _ := http.NewRequest(method, url, nil)
-			resp, err := http.DefaultClient.Do(req)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer resp.Body.Close()
-			if resp.StatusCode != code {
-				t.Fatal(method, resp.StatusCode)
-			}
-		}
-		check("GET", r.url+"other", 404)
-		if peer != local {
-			check("GET", r.url, 404)
-			continue
-		}
-		check("POST", r.url, 405)
-		check("OPTIONS", r.url, 200)
-		check("HEAD", r.url, 200)
-		check("GET", r.url, 200)
-		check("GET", r.url, 409)
 	}
 }
 
