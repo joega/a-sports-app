@@ -2,9 +2,9 @@ import QtQuick
 
 SportsDialog {
     id: settings
-    title: "Desktop and alerts"
+    title: "Alerts, ticker & desktop"
     panelWidth: 820
-    panelHeight: 806
+    panelHeight: page === 3 ? 442 : page === 4 ? 760 : 682
     property int page: 0
     readonly property var catalog: app.session.catalog
     readonly property var favorites: catalog.favoriteTeams
@@ -16,6 +16,10 @@ SportsDialog {
         ["closeAlerts", "Close games"], ["finalAlerts", "Final scores"],
         ["reminders", "Pregame reminders"]
     ]
+
+    function time(minutes) {
+        return Qt.formatTime(new Date(2000, 0, 1, 0, minutes), "h:mm AP");
+    }
 
     function changeTeam(options) {
         const teams = Object.assign({}, app.daily.prefs.teamAlerts ?? {});
@@ -86,7 +90,7 @@ SportsDialog {
         LabelText {
             width: 130
             height: 48
-            text: Qt.formatTime(new Date(2000, 0, 1, 0, parent.minute), "h:mm AP")
+            text: settings.time(parent.minute)
             horizontalAlignment: Text.AlignHCenter
             color: app.mint
         }
@@ -105,37 +109,14 @@ SportsDialog {
         Row {
             spacing: 12
             Repeater {
-                model: [["ticker", "Ticker"], ["background", "Run in tray"], ["alerts", "Alerts"]]
-                Choice {
-                    required property var modelData
-                    objectName: "toggle-" + modelData[0]
-                    selected: app.daily[modelData[0]] || (modelData[0] === "background" && app.daily.keepIfBusy)
-                    width: 244
-                    text: modelData[0] === "background"
-                        ? (app.daily.keepIfBusy ? "Keep if busy" : app.daily.background ? "Always use tray" : "Exit on close")
-                        : modelData[1] + (selected ? "  ·  On" : "  ·  Off")
-                    hint: modelData[0] === "background" ? text + " · Change what happens on close" : text
-                    enabled: modelData[0] !== "background" || app.daily.available
-                    opacity: enabled ? 1 : 0.55
-                    onClicked: modelData[0] === "background" ? app.daily.cycleCloseMode() : app.daily.setOption(modelData[0], !selected)
-                }
-            }
-        }
-        Note {
-            text: !app.daily.available ? "No tray detected. Closing the window quits the app."
-                : app.daily.keepIfBusy ? "Stay in the tray for playback, local recordings or enabled schedules."
-                : "Choose Exit, Always use tray or Keep if busy. Ctrl+Q quits the app."
-        }
-        Row {
-            spacing: 12
-            Repeater {
-                model: ["Alerts", "Teams", "Ticker", "Sportray"]
+                model: ["Alerts", "Teams", "Ticker", "Desktop", "Sportray"]
                 ActionKey {
                     required property int index
                     required property string modelData
                     objectName: "daily" + modelData
-                    width: 180
-                    text: modelData
+                    width: 141
+                    px: 21
+                    text: index === 1 ? "Team alerts" : modelData
                     ink: settings.page === index ? app.mint : "#c4d5e2"
                     onClicked: settings.page = index
                     Rectangle {
@@ -145,6 +126,24 @@ SportsDialog {
                         color: settings.page === parent.index ? app.mint : "#50ffffff"
                     }
                 }
+            }
+        }
+        Row {
+            visible: settings.page !== 2 && settings.page !== 3
+            spacing: 18
+            Choice {
+                objectName: "toggle-alerts"
+                selected: app.daily.alerts
+                text: selected ? "Alerts on" : "Alerts off"
+                width: 164
+                onClicked: app.daily.setOption("alerts", !selected)
+            }
+            Note {
+                width: 570
+                height: 48
+                text: (app.daily.desktopAlerts ? "Desktop" : "In app") + "   ·   "
+                    + (app.daily.quietHours ? "Quiet from " + settings.time(app.daily.quietStart) + " to " + settings.time(app.daily.quietEnd)
+                                            : "Quiet hours off")
             }
         }
         Column {
@@ -296,6 +295,7 @@ SportsDialog {
             visible: settings.page === 2
             width: parent.width
             spacing: 18
+            Toggle { option: "ticker"; caption: "Show ticker" }
             Note { text: "The ticker shows today’s games in Following. Select a matchup to open it, even while browsing another day." }
             LabelText { text: "Screen edge"; bold: true }
             Row {
@@ -335,9 +335,32 @@ SportsDialog {
                 text: "If your desktop manages placement, drag the ticker by its grip."
             }
         }
+        Column {
+            visible: settings.page === 3
+            width: parent.width
+            spacing: 20
+            LabelText { text: "When closing the main window"; bold: true }
+            Choice {
+                objectName: "toggle-background"
+                selected: app.daily.available && (app.daily.background || app.daily.keepIfBusy)
+                text: !app.daily.available ? "Exit on close" : app.daily.keepIfBusy ? "Keep if busy"
+                    : app.daily.background ? "Always use tray" : "Exit on close"
+                hint: text + " · Change what happens on close"
+                enabled: app.daily.available
+                opacity: enabled ? 1 : 0.55
+                onClicked: app.daily.cycleCloseMode()
+            }
+            Note {
+                text: !app.daily.available ? "No tray detected. Closing the window quits the app."
+                    : app.daily.keepIfBusy ? "Stay in the tray for playback, local recordings or enabled schedules."
+                    : app.daily.background ? "Closing the window keeps the app running in the tray."
+                    : "Closing the window quits the app."
+            }
+            Note { text: "Ctrl+Q quits the app in any mode." }
+        }
         Loader {
             width: parent.width
-            active: settings.page === 3
+            active: settings.page === 4
             visible: active
             source: "SportrayReview.qml"
         }

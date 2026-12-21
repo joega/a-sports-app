@@ -573,6 +573,37 @@ class LiveScoreTests : public QObject {
         QVERIFY(frame.wait());
     }
 
+    void smallDesktopSettings() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        TestDesktop desktop;
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile, &desktop);
+        window->resize(760, 560);
+        click("settings");
+        capture("settings-min");
+        click("settingsTeams");
+        capture("preferences-min");
+        click("panelBack");
+        click("settingsPlayback");
+        QVERIFY(item("listeningRecorder"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(item("settingsOutputs"));
+        click("settingsOutputs");
+        QTRY_VERIFY(item("outputPicker"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(item("dailySettings"));
+        click("dailySettings");
+        capture("alerts-min");
+        click("panelBack");
+        click("openDiagnostics");
+        QVERIFY(item("diagnosticsPreview"));
+        click("closeSports");
+        QVERIFY(window->property("overlay").toString().isEmpty());
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void dailyPreferences() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());
@@ -585,12 +616,14 @@ class LiveScoreTests : public QObject {
         fixtures(engine, QDateTime::currentMSecsSinceEpoch());
         click("settings");
         click("dailySettings");
+        settingsTab("dailyDesktop");
         click("toggle-background");
         click("toggle-background");
         QCOMPARE(profile.settings()["background"].toString(), "busy");
         QVERIFY(!engine.evaluate("win.daily.keepOnClose").toBool());
         click("toggle-background");
         QCOMPARE(profile.settings()["background"], false);
+        settingsTab("dailyAlerts");
         click("reminder60");
         click("toggle-reminders");
         click("toggle-startAlerts");
@@ -818,20 +851,26 @@ class LiveScoreTests : public QObject {
                 QVERIFY(!engine.evaluate("win.daily.alerts || win.daily.background").toBool());
                 click("settings");
                 click("dailySettings");
-                // Tab from Dismiss into the first option, then use only Space
-                // and Tab. Focus must stay in the dialog, off the main player.
+                // Focus stays in the panel, away from the main player.
                 QTest::keyClick(window, Qt::Key_Tab);
-                QTRY_VERIFY(window->activeFocusItem() && window->activeFocusItem()->objectName() == "toggle-ticker");
+                QTRY_VERIFY(window->activeFocusItem() && window->activeFocusItem()->objectName() == "dailyAlerts");
+                QTest::keyClick(window, Qt::Key_Tab);
+                QTRY_VERIFY(window->activeFocusItem() && window->activeFocusItem()->objectName() == "dailyTeams");
+                QTest::keyClick(window, Qt::Key_Tab);
+                QTest::keyClick(window, Qt::Key_Space);
+                QTRY_VERIFY(item("toggle-ticker"));
+                // Tab through Desktop and Sportray to the active pane.
+                for (int i = 0; i < 3; ++i)
+                    QTest::keyClick(window, Qt::Key_Tab);
+                QTRY_COMPARE(window->activeFocusItem()->objectName(), "toggle-ticker");
                 QTest::keyClick(window, Qt::Key_Space);
                 QTRY_VERIFY(profile.settings()["ticker"].toBool());
                 window->requestActivate();
                 QTRY_VERIFY(window->isActive());
-                QTest::keyClick(window, Qt::Key_Tab);
-                QTRY_VERIFY(window->activeFocusItem() && window->activeFocusItem()->objectName() == "toggle-background");
-                QTest::keyClick(window, Qt::Key_Space);
-                QTest::keyClick(window, Qt::Key_Tab);
-                QTRY_VERIFY(window->activeFocusItem() && window->activeFocusItem()->objectName() == "toggle-alerts");
-                QTest::keyClick(window, Qt::Key_Space);
+                settingsTab("dailyDesktop");
+                click("toggle-background");
+                settingsTab("dailyAlerts");
+                click("toggle-alerts");
                 QTRY_VERIFY(ticker());
                 click("reminder5");
                 click("toggle-quietHours");

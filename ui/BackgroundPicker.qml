@@ -1,26 +1,35 @@
 import QtQuick
 
-// Keep the skyline at its real brightness while comparing treatments.
+// Replace the navigation while previewing. Leave the actual scene, player
+// and station list in place at their normal brightness.
 MouseArea {
     onClicked: app.overlay = ""
     Rectangle {
-        anchors.bottom: parent.bottom
+        id: strip
+        readonly property bool inHeader: app.liveMode
+        readonly property bool narrow: width < 1100
+        anchors.top: inHeader ? parent.top : undefined
+        anchors.topMargin: 5
+        anchors.bottom: inHeader ? undefined : parent.bottom
         anchors.bottomMargin: 30
         anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(parent.width - 60, 1260)
-        height: 164
-        radius: 24
+        width: inHeader ? parent.width - 24 : Math.min(parent.width - 60, 1260)
+        height: inHeader ? 60 : 164
+        radius: inHeader ? 16 : 24
         color: "#fa10263c"
         border.color: "#65ffffff"
         MouseArea { anchors.fill: parent }
         ActionKey {
-            x: 20
-            y: 12
-            text: "‹  Settings"
+            id: back
+            x: strip.narrow ? 5 : 16
+            y: strip.inHeader ? 6 : 12
+            text: strip.inHeader && strip.narrow ? "‹" : "‹  Settings"
+            hint: "Back to Settings"
             objectName: "backToSettings"
             onClicked: app.overlay = "Settings"
         }
         LabelText {
+            visible: !strip.inHeader
             anchors.horizontalCenter: parent.horizontalCenter
             y: 12
             height: 48
@@ -29,9 +38,11 @@ MouseArea {
             px: 27
         }
         ActionKey {
+            id: done
             anchors.right: parent.right
-            anchors.rightMargin: 20
-            y: 12
+            anchors.rightMargin: strip.narrow ? 6 : 16
+            y: strip.inHeader ? 6 : 12
+            px: strip.narrow ? 19 : 23
             text: "Done"
             ink: app.mint
             objectName: "closeBackground"
@@ -39,10 +50,10 @@ MouseArea {
         }
         Row {
             id: choices
-            x: 24
-            y: 76
-            width: parent.width - 48
-            spacing: 12
+            x: strip.inHeader ? back.x + back.width + 8 : 24
+            y: strip.inHeader ? 6 : 76
+            width: strip.inHeader ? done.x - x - 8 : parent.width - 48
+            spacing: strip.inHeader ? 6 : 12
             Repeater {
                 id: looks
                 model: app.session.treatments
@@ -52,9 +63,9 @@ MouseArea {
                     readonly property bool selected: modelData.id === app.session.sceneTreatment
                     objectName: "treatment-" + modelData.id
                     width: (choices.width + choices.spacing) / looks.count - choices.spacing
-                    height: 62
+                    height: strip.inHeader ? 48 : 62
                     text: modelData.label
-                    px: 22
+                    px: choices.width < 980 ? 17 : 21
                     framed: !selected
                     fill: selected ? app.mint : "transparent"
                     ink: selected ? "#10263c" : "white"

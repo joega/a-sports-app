@@ -22,16 +22,32 @@ Rectangle {
     }
     Rectangle {
         anchors.centerIn: parent
-        width: 1180
-        height: Math.min(parent.height - 60, 880)
+        id: panel
+        width: Math.min(parent.width - 28, 1180)
+        height: Math.min(parent.height - 28, 880)
+        readonly property real leagueWidth: Math.round((width - 72) * 0.49)
+        readonly property real rightX: leagueWidth + 48
+        readonly property real rowHeight: Math.floor((height - 224) / 8) - 6
         color: app.dialogSurface
         border.color: "#65ffffff"
         radius: 24
         MouseArea {
             anchors.fill: parent
         }
+        ActionKey {
+            id: back
+            visible: app.fromSettings
+            objectName: "panelBack"
+            hint: "Back to Settings"
+            x: 14
+            y: 14
+            width: 48
+            text: "‹"
+            px: 32
+            onClicked: app.backFromPanel()
+        }
         LabelText {
-            x: 30
+            x: back.visible ? 70 : 30
             height: 76
             px: 31
             bold: true
@@ -54,18 +70,32 @@ Rectangle {
             height: 1
             color: app.divider
         }
-        LabelText {
-            x: 30
-            y: 90
-            px: 20
-            color: "#d1dfec"
-            text: picker.leagueOrder ? "Order followed leagues below favorites and watched games."
-                 : "Enable scores for each league, then follow all games or pick teams."
+        Row {
+            x: 24
+            y: 88
+            Repeater {
+                model: picker.leagueOrder ? ["League priority"] : panel.leagueWidth < 506
+                    ? ["League", "Show in\nScores", "Follow every\ngame"]
+                    : ["League", "Show in Scores", "Follow every game"]
+                LabelText {
+                    required property string modelData
+                    required property int index
+                    width: panel.leagueWidth * (index === 0 ? 0.39 : index === 1 ? 0.28 : 0.33)
+                    height: 46
+                    px: 18
+                    leftPadding: index === 0 ? 12 : 0
+                    horizontalAlignment: index === 0 ? Text.AlignLeft : Text.AlignHCenter
+                    color: "#c4d5e2"
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 16
+                    text: modelData
+                }
+            }
         }
         Column {
-            x: 30
-            y: 137
-            spacing: 8
+            x: 24
+            y: 143
+            spacing: 6
             Repeater {
                 model: !picker.leagueOrder ? picker.dataSource.leagues
                     : picker.dataSource.followedLeagues.map(id => picker.dataSource.leagues.find(row => row.id === id))
@@ -77,8 +107,8 @@ Rectangle {
                     readonly property bool included: picker.dataSource.enabledLeagues.includes(code)
                     readonly property bool following: picker.dataSource.followedLeagues.includes(code)
                     readonly property bool selected: !picker.favoritesOnly && picker.league === code
-                    width: 558
-                    height: 72
+                    width: panel.leagueWidth
+                    height: panel.rowHeight
                     radius: 13
                     color: selected ? "#247df4d2" : "#13ffffff"
                     border.color: selected ? app.mint : "transparent"
@@ -106,7 +136,7 @@ Rectangle {
                     }
                     ActionKey {
                         objectName: "teams-" + leagueRow.code
-                        width: 260
+                        width: parent.width * 0.39
                         height: parent.height
                         hint: "Pick teams in " + leagueRow.modelData.displayName
                         onClicked: {
@@ -119,7 +149,7 @@ Rectangle {
                             x: 16
                             width: parent.width - 20
                             height: parent.height
-                            text: leagueRow.modelData.displayName
+                            text: leagueRow.code === "mens-college-basketball" ? "NCAAM" : leagueRow.modelData.displayName
                             fontSizeMode: Text.HorizontalFit
                             minimumPixelSize: 18
                             bold: true
@@ -128,11 +158,11 @@ Rectangle {
                     }
                     ActionKey {
                         visible: !picker.leagueOrder
-                        x: 262
-                        width: 124
+                        x: parent.width * 0.39
+                        width: parent.width * 0.28
                         anchors.verticalCenter: parent.verticalCenter
                         objectName: "enable-" + leagueRow.code
-                        text: leagueRow.included ? "Enabled" : "Disabled"
+                        text: leagueRow.included ? "On" : "Off"
                         px: 20
                         ink: leagueRow.included ? app.mint : "#aec1d6"
                         hint: "Toggle " + leagueRow.modelData.displayName + " scores"
@@ -140,13 +170,13 @@ Rectangle {
                     }
                     ActionKey {
                         visible: !picker.leagueOrder
-                        x: 387
-                        width: 164
+                        x: parent.width * 0.67
+                        width: parent.width * 0.33
                         anchors.verticalCenter: parent.verticalCenter
                         enabled: leagueRow.included
                         opacity: enabled ? 1 : 0.5
                         objectName: "follow-" + leagueRow.code
-                        text: leagueRow.following ? "Following" : "Follow all"
+                        text: leagueRow.following ? "On" : "Off"
                         ink: leagueRow.following ? app.mint : "white"
                         glyph: leagueRow.following ? "heart" : "outline"
                         px: 20
@@ -158,8 +188,9 @@ Rectangle {
         }
         ActionKey {
             objectName: "leagueOrder"
-            x: 320
-            y: 785
+            x: 24 + panel.leagueWidth - width
+            y: panel.height - 66
+            px: 19
             visible: picker.dataSource.followedLeagues.length > 1
             framed: true
             text: picker.leagueOrder ? "Done ordering" : "Order leagues"
@@ -168,10 +199,11 @@ Rectangle {
         }
         ActionKey {
             objectName: "teams-2"
-            x: 30
-            y: 785
+            x: 24
+            y: panel.height - 66
+            px: 19
             framed: true
-            text: "Favorites  ·  " + picker.dataSource.favoriteTeams.length
+            text: "Order favorites  ·  " + picker.dataSource.favoriteTeams.length
             ink: picker.favoritesOnly ? app.mint : "white"
             onClicked: {
                 search.clear();
@@ -180,8 +212,9 @@ Rectangle {
             }
         }
         LabelText {
-            x: 620
-            y: 137
+            x: panel.rightX
+            width: search.x - x - 8
+            y: 84
             height: 51
             px: 22
             bold: true
@@ -190,9 +223,9 @@ Rectangle {
         TextField {
             id: search
             objectName: "searchTeams"
-            x: 780
-            y: 137
-            width: 365
+            x: panel.rightX + 165
+            y: 84
+            width: parent.width - x - 24
             height: 51
             leftPadding: 18
             placeholderText: "Find a team"
@@ -214,14 +247,16 @@ Rectangle {
         }
         ListView {
             id: teams
-            x: 610
-            y: 208
-            width: parent.width - x - 20
-            height: parent.height - y - 75
+            x: panel.rightX
+            y: 143
+            width: parent.width - x - 14
+            height: 8 * (panel.rowHeight + 6) - 6
+            readonly property real rowHeight: height / (panel.height < 780 ? 7 : 9)
+            snapMode: ListView.SnapToItem
             model: picker.teamIds
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar {}
+            ScrollBar.vertical: ScrollBar { policy: teams.contentHeight > teams.height ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded }
             delegate: Item {
                 id: teamRow
                 required property string modelData
@@ -229,7 +264,7 @@ Rectangle {
                 readonly property var team: picker.dataSource.teams[modelData]
                 readonly property bool favorite: picker.dataSource.favoriteTeams.includes(modelData)
                 width: teams.width - 15
-                height: 70
+                height: teams.rowHeight
                 Rectangle {
                     width: parent.width
                     height: 1
@@ -242,22 +277,24 @@ Rectangle {
                     width: parent.width - (picker.favoritesOnly ? 124 : 122)
                     onClicked: picker.dataSource.favorite(teamRow.modelData)
                     TeamMark {
-                        x: 12
-                        y: 10
-                        width: 50
+                        x: 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(50, parent.height - 12)
                         height: 50
                         teamId: teamRow.modelData
                     }
                     LabelText {
-                        x: 78
+                        x: 64
                         height: parent.height
-                        width: parent.width - x - 65
-                        px: 23
+                        width: parent.width - x - 48
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: 18
+                        px: 22
                         text: teamRow.team?.name || ""
                     }
                     Glyph {
                         x: parent.width - 48
-                        y: 21
+                        anchors.verticalCenter: parent.verticalCenter
                         height: 28
                         width: 28
                         name: teamRow.favorite ? "heart" : "outline"
@@ -300,8 +337,9 @@ Rectangle {
             }
         }
         LabelText {
-            x: 620
-            y: parent.height - 58
+            x: panel.rightX
+            width: parent.width - x - 24
+            y: parent.height - 54
             text: picker.favoritesOnly ? "Use the arrows to set team priority." : picker.dataSource.enabledLeagues.includes(picker.league) ? picker.dataSource.status(picker.league) : "Enable this league to see scores and schedules."
             px: 20
             color: "#bdcfe2"

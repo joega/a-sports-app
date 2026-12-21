@@ -5,6 +5,7 @@ SportsDialog {
     id: help
     objectName: "shortcutHelp"
     title: "Keyboard shortcuts"
+    compactHeader: app.compact
     panelWidth: app.compact ? 452 : 920
     panelHeight: app.compact ? 304 : 910
     readonly property string modifier: Qt.platform.os === "osx" ? "⌘" : "Ctrl+"
@@ -15,7 +16,19 @@ SportsDialog {
         boundsBehavior: Flickable.StopAtBounds
         activeFocusOnTab: true
         ScrollBar.vertical: ScrollBar { policy: app.compact ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded }
-        model: [
+        snapMode: app.compact ? ListView.SnapToItem : ListView.NoSnap
+        model: app.compact ? [
+            ["P / Space", "Play or pause"],
+            ["M   ·   ← / →", "Mute   ·   Volume ±5%"],
+            ["[ / ]", "Skip 30 seconds"],
+            ["G / R", "Go live / Retry radio"],
+            ["Ctrl+K", "Find a station"],
+            ["Ctrl+E", "Full view"],
+            ["Ctrl+4", "Library"],
+            ["Ctrl+R", "Open recording form"],
+            ["C", "Clip playing audio"],
+            ["Esc", "Dismiss panel"]
+        ] : [
             ["Navigation"],
             ["Ctrl+E", "Switch player size"],
             ["Ctrl+3 / Ctrl+4", "Radio / Library"],
@@ -44,7 +57,7 @@ SportsDialog {
             required property int index
             readonly property bool heading: modelData.length === 1
             width: list.width - 18
-            height: heading && index ? 44 : Math.max(33, description.implicitHeight + 6)
+            height: app.compact ? list.height / 6 : heading && index ? 44 : Math.max(33, description.implicitHeight + 6)
             LabelText {
                 width: parent.heading ? parent.width : description.x
                 anchors.bottom: parent.bottom

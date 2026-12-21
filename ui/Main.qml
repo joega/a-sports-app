@@ -150,9 +150,20 @@ ApplicationWindow {
         clearGameAlerts();
     }
     property string overlay: ""
+    // The same panels are also opened from the player and Library.
+    property bool fromSettings: false
+    function openSetting(panel) {
+        fromSettings = true;
+        overlay = panel;
+    }
+    function backFromPanel() {
+        overlay = fromSettings ? "Settings" : "";
+    }
     property bool clipOpen: false
     property Item outputOrigin: null
     onOverlayChanged: {
+        if (!overlay || overlay === "Settings" || overlay === "Quit")
+            fromSettings = false;
         if (outputOrigin && overlay !== "Outputs") {
             if (pairingId)
                 audioService.pairAirplay(pairingId, "");
@@ -432,7 +443,7 @@ ApplicationWindow {
         sequence: "Escape"
         onActivated: {
             if (app.overlay)
-                app.overlay = "";
+                app.backFromPanel();
             else if (app.compact)
                 app.switchSize();
             else
@@ -449,10 +460,18 @@ ApplicationWindow {
     Item {
         id: stage
         clip: true
-        readonly property int gutter: 36
-        readonly property int panelGap: 24
-        readonly property int pageHeader: Math.min(160, Math.round(height * 0.13))
-        readonly property real unit: app.compact ? Math.min(app.width / 480, app.height / 320) : Math.min(app.width / 1310, app.height / 990, Math.sqrt(app.width * app.height / 1568000))
+        readonly property bool narrow: app.liveMode && !app.compact && width < 1290
+        readonly property bool shortWindow: app.liveMode && !app.compact && height < 900
+        readonly property int gutter: narrow || shortWindow ? 20 : 36
+        readonly property int panelGap: narrow || shortWindow ? 14 : 24
+        readonly property int pageHeader: shortWindow ? 84 : Math.min(160, Math.round(height * 0.13))
+        // Keep the live desktop readable at the 760 × 560 minimum.
+        // Pages reflow down to 950 × 700 logical units. The offline study
+        // retains its original fixed grid.
+        readonly property real desktopScale: Math.min(app.width / 1310, app.height / 990,
+            Math.sqrt(app.width * app.height / 1568000))
+        readonly property real unit: app.compact ? Math.min(app.width / 480, app.height / 320)
+            : app.liveMode ? Math.max(0.8, desktopScale) : desktopScale
         transformOrigin: Item.TopLeft
         scale: unit
         width: app.width / unit
@@ -497,6 +516,7 @@ ApplicationWindow {
         }
         Loader {
             anchors.fill: parent
+            id: pageLoader
             // Keep keyboard traversal inside a modal panel while it is open.
             enabled: !app.overlay
             source: app.compact ? "Compact.qml" : "Desktop.qml"
@@ -504,7 +524,7 @@ ApplicationWindow {
         Loader {
             anchors.fill: parent
             active: app.overlay !== ""
-            source: ({"Broadcasts": "GameBroadcasts.qml", "Background": "BackgroundPicker.qml", "Providers": "ProviderStatus.qml", "Outputs": "OutputPicker.qml",
+            source: ({"Settings": app.liveMode ? "SettingsIndex.qml" : "Overlay.qml", "Broadcasts": "GameBroadcasts.qml", "Background": "BackgroundPicker.qml", "Providers": "ProviderStatus.qml", "Outputs": "OutputPicker.qml",
                       "Recorder": "RecorderDialog.qml", "Metadata": "MetadataDialog.qml",
                       "Import": "ImportDialog.qml", "Record": "RecordDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",
                       "LibraryEdit": "LibraryEdit.qml", "Clip": "ClipDialog.qml", "Following": "Preferences.qml", "Details": "GameDetails.qml",
@@ -529,7 +549,9 @@ ApplicationWindow {
         Rectangle {
             visible: app.notice !== "" || app.session.radio.protectionUnsaved
             anchors.horizontalCenter: parent.horizontalCenter
-            y: app.overlay ? parent.height - height - 24 : app.compact ? parent.height * 0.4 : parent.height * 0.32
+            y: app.overlay ? parent.height - height - 24 : app.compact ? parent.height * 0.4
+                : app.liveMode && app.page === 3 ? (pageLoader.item?.noticeY ?? parent.height * 0.416) - height / 2
+                : parent.height * 0.32
             width: Math.min(parent.width - 24, message.implicitWidth + 44)
             height: message.height + 22
             radius: height / 2

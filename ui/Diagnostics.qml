@@ -4,7 +4,7 @@ import QtQuick.Controls.Basic
 SportsDialog {
     id: form
     panelWidth: 880
-    panelHeight: 720
+    panelHeight: 632
     title: "Diagnostics"
     property string report: ""
     property string feedback: ""
@@ -42,7 +42,7 @@ SportsDialog {
         }
         Rectangle {
             width: parent.width
-            height: 294
+            height: 206
             color: "#48122131"
             radius: 14
             ScrollView {

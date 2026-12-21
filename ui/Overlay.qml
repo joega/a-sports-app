@@ -13,6 +13,7 @@ Rectangle {
         y: overlayLayer.pairing ? (parent.height - height) / 2 : 82
         width: overlayLayer.pairing ? 740 : 540
         height: body.height + 56
+        scale: Math.min(1, (parent.height - 24) / height)
         radius: 24
         color: app.dialogSurface
         border.color: "#65ffffff"
@@ -84,13 +85,13 @@ Rectangle {
                 }
             }
             Repeater {
-                model: overlayLayer.pairing || app.overlay === "Upcoming" ? [] : app.overlay === "Scenes" ? ["Fenway Park", "Hockey arena", "Boston radio"] : app.liveMode ? ["High contrast", "Motion", "Spoiler mode for all games"] : ["High contrast", "Motion"]
+                model: overlayLayer.pairing || app.overlay === "Upcoming" ? [] : app.overlay === "Scenes" ? ["Fenway Park", "Hockey arena", "Boston radio"] : ["High contrast", "Motion"]
                 ActionKey {
                     required property int index
                     required property string modelData
                     width: body.width
                     height: app.overlay === "Scenes" ? 98 : 66
-                    objectName: app.overlay === "Settings" && index === 2 ? "spoilerMode" : "option" + index
+                    objectName: "option" + index
                     hint: modelData
                     onClicked: {
                         if (app.overlay === "Scenes") {
@@ -100,10 +101,8 @@ Rectangle {
                                 app.chooseGame(index === 0 ? app.session.catalog.baseball : app.session.catalog.hockey);
                         } else if (index === 0)
                             app.session.toggleContrast();
-                        else if (index === 1)
-                            app.session.toggleMotion();
                         else
-                            app.session.radio.toggleSpoilerMode();
+                            app.session.toggleMotion();
                     }
                     Image {
                         visible: app.overlay === "Scenes"
@@ -126,7 +125,7 @@ Rectangle {
                         anchors.right: parent.right
                         anchors.rightMargin: 8
                         height: parent.height
-                        text: (index === 0 ? app.highContrast : index === 1 || !app.liveMode ? app.motion : app.session.radio.spoilerMode) ? "On" : "Off"
+                        text: (index === 0 ? app.highContrast : app.motion) ? "On" : "Off"
                         color: app.mint
                     }
                 }
@@ -151,42 +150,6 @@ Rectangle {
                     color: app.mint
                     text: app.session.treatmentLabel + "  ›"
                 }
-            }
-            ActionKey {
-                visible: app.liveMode && app.overlay === "Settings"
-                objectName: "dailySettings"
-                width: body.width
-                height: 60
-                framed: true
-                text: "Desktop and alerts  ›"
-                onClicked: app.overlay = "Daily"
-            }
-            ActionKey {
-                visible: app.liveMode && !!app.migration && app.overlay === "Settings"
-                objectName: "importData"
-                width: body.width
-                height: 60
-                framed: true
-                text: "Import from Sportray and Yakker  ›"
-                onClicked: app.overlay = "Import"
-            }
-            ActionKey {
-                visible: app.liveMode && app.overlay === "Settings"
-                objectName: "openShortcuts"
-                width: body.width
-                height: 60
-                framed: true
-                text: "Keyboard shortcuts   ·   F1"
-                onClicked: app.overlay = "Shortcuts"
-            }
-            ActionKey {
-                visible: app.liveMode && !!app.desktopService && app.overlay === "Settings"
-                objectName: "openDiagnostics"
-                width: body.width
-                height: 60
-                framed: true
-                text: "Diagnostics  ›"
-                onClicked: app.overlay = "Diagnostics"
             }
             LabelText {
                 visible: !overlayLayer.pairing

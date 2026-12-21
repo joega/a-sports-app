@@ -1,10 +1,12 @@
 import QtQuick
+import QtQuick.Controls.Basic
 
 Rectangle {
     id: dialog
     required property string title
     property int panelWidth: 960
     property int panelHeight: 810
+    property bool compactHeader: false
     default property alias contents: body.data
     color: app.dialogShade
     // Keep the dialog's own chrome outside the content alias.
@@ -13,26 +15,44 @@ Rectangle {
         anchors.fill: parent
         onClicked: app.overlay = ""
         Rectangle {
+            id: surface
             anchors.centerIn: parent
             width: dialog.panelWidth
-            height: Math.min(parent.height - 60, dialog.panelHeight)
+            // Fit wide two-column forms horizontally. On short screens let
+            // the body scroll, keeping the heading and dismiss action fixed.
+            scale: Math.min(1, Math.max(1, parent.width - 24) / width)
+            height: Math.min(Math.max(1, parent.height - 16) / scale, dialog.panelHeight)
+            readonly property int header: dialog.compactHeader ? 48 : 76
             radius: 24
             color: app.dialogSurface
             border.color: "#65ffffff"
             MouseArea { anchors.fill: parent }
+            ActionKey {
+                id: back
+                visible: !!app.fromSettings
+                objectName: "panelBack"
+                hint: "Back to Settings"
+                x: 14
+                y: 14
+                width: 48
+                text: "‹"
+                px: 32
+                onClicked: app.backFromPanel()
+            }
             LabelText {
-                x: 32
-                width: parent.width - 116
-                height: 76
+                x: back.visible ? 70 : dialog.compactHeader ? 18 : 32
+                width: parent.width - x - 84
+                height: surface.header
                 bold: true
-                px: 31
+                px: dialog.compactHeader ? 20 : 31
                 text: dialog.title
             }
             ActionKey {
                 objectName: "closeSports"
                 anchors.right: parent.right
-                anchors.rightMargin: 24
-                y: 14
+                anchors.rightMargin: dialog.compactHeader ? 12 : 24
+                height: dialog.compactHeader ? 36 : 48
+                y: (surface.header - height) / 2
                 framed: true
                 glyph: "close"
                 hint: "Dismiss"
@@ -40,18 +60,51 @@ Rectangle {
                 Component.onCompleted: forceActiveFocus(Qt.TabFocusReason)
             }
             Rectangle {
-                x: 32
-                y: 75
-                width: parent.width - x * 2
+                x: viewport.x
+                y: surface.header - 1
+                width: viewport.width
                 height: 1
                 color: app.divider
             }
-            Item {
-                id: body
-                x: 32
-                y: 90
-                width: parent.width - 64
-                height: parent.height - y - 28
+            Flickable {
+                id: viewport
+                x: dialog.compactHeader ? 16 : 32
+                y: surface.header + (dialog.compactHeader ? 6 : 14)
+                width: parent.width - 2 * x
+                height: Math.max(0, parent.height - y - (dialog.compactHeader ? 10 : 28))
+                contentWidth: width
+                contentHeight: body.height
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                interactive: contentHeight > height
+                ScrollBar.vertical: ScrollBar {
+                    parent: surface
+                    x: viewport.x + viewport.width + 4
+                    y: viewport.y
+                    height: viewport.height
+                    policy: viewport.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                }
+                Item {
+                    id: body
+                    width: viewport.width
+                    height: dialog.panelHeight - viewport.y - (dialog.compactHeader ? 10 : 28)
+                }
+                Connections {
+                    target: dialog.Window.window
+                    function onActiveFocusItemChanged() {
+                        const focus = dialog.Window.window.activeFocusItem;
+                        let ancestor = focus;
+                        while (ancestor && ancestor !== body)
+                            ancestor = ancestor.parent;
+                        if (!viewport.interactive || !ancestor)
+                            return;
+                        const y = focus.mapToItem(body, 0, 0).y;
+                        if (y < viewport.contentY)
+                            viewport.contentY = Math.max(0, y);
+                        else if (y + focus.height > viewport.contentY + viewport.height)
+                            viewport.contentY = Math.min(body.height, y + focus.height) - viewport.height;
+                    }
+                }
             }
         }
     }
