@@ -1,6 +1,6 @@
 # A Sports App
 
-![The native Following screen showing the Red Sox at Fenway](docs/following.png)
+![Following with the Yankees at the Red Sox and WEEI ready to play](docs/phase9a/fenway.png)
 
 A Qt Quick and C++20 dashboard for eight leagues and 37 radio stations,
 including WEEI 93.7 and 98.5 The Sports Hub. One [score service](scores/README.md)
@@ -8,7 +8,7 @@ adapted from Sportray supplies the main window, compact view, ticker and alerts.
 One [audio helper](audio/README.md) keeps Yakker’s rewind history across all
 views. Neither original app needs to be installed.
 
-[Roadmap](ROADMAP.md) · [Live Scores](docs/live-scores.png) · [Hockey](docs/hockey.png) · [Boston radio](docs/radio.png) · [Compact player](docs/compact.png) · [Local audio](docs/sample.png)
+[Roadmap](ROADMAP.md) · [Scores](docs/phase9a/nhl-scores.png) · [Game details](docs/phase9a/details.png) · [Paired hockey](docs/phase9a/nhl-protected.png) · [Boston radio](docs/phase9a/mlb-radio.png) · [Compact player](docs/phase9a/mlb-compact.png) · [Local audio](docs/sample.png)
 
 ## Try it
 
@@ -30,6 +30,9 @@ Switch tabs or press **Ctrl+E** for compact mode. Pause, skip
 30 seconds, drag the waveform or click the delay to return to live.
 Pause holds your place until it ages out of the selected history window.
 Stop and retuning clear that history. Changing games leaves the radio alone.
+When you pair a game, the player shows its team abbreviations next to the
+playback status, even while you browse another league. Click the station
+artwork to return to Radio.
 Online programming depends on the broadcaster and can differ from the
 local game broadcast.
 

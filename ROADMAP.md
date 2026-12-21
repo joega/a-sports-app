@@ -23,6 +23,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 7C · Scores and schedules (Linux verified) | Browse a combined agenda, open separate score windows, check the feeds and inspect pregame form | 4 + 7A |
 | 7D · Radio and Library (Linux verified) | Pick stations in compact mode, trim clips precisely and diagnose playback privately | 5 + 7B |
 | 8 · City and venue artwork (station coverage and 8D verified on Linux) | See local scenery for all 37 stations and games across 19 markets | 7D |
+| 9A · Layout and visual consistency (Linux verified, personal review pending) | Move between games, radio and saved audio with consistent spacing and a visible paired matchup | 8 |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -247,6 +248,13 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 - [ ] **8D · Native follow-up** · Repeat the installed checks on Windows and macOS, and monitor GPU memory and frame delivery during a multi-hour desktop session.
 - [x] **Background treatments** · `712d736` makes Soft dusk the default at 45% saturation and 72% opacity over navy. [Settings → Background](docs/artwork/background-picker.png) switches between six treatments while audio continues. Each profile remembers its selection. The same treatment applies to scenery and glass in the main window, compact player and detached scores. Linux checks covered 150% scaling and three passes through all 28 scenes with motion off. Median scene readiness was 21–22 ms per pass in the local Qt 6.12.1 build.
 
+## 9A · Review the player, games and scenery together
+
+- [x] `7f18218` gives the five desktop tabs common margins and consistent gaps. Following, Scores, Standings and Library reserve the same space for playback. Radio keeps its larger player and shows whole station rows.
+- [x] `baae7ca` gives short slates more room for the scene, keeps the paired teams visible during playback and separates matchup actions from statistics. Compact mode fits longer team codes and scores. The information dialogs share a darker backdrop and clearer headings.
+- [x] Linux Qt 6.12.1 passed all 18 test groups. The prototype suite also passed at 150% scale. Checked the player and card bounds at 760 × 560, 1400 × 1120, 1280 × 720 and 800 × 960. Captured all 19 radio markets, four dedicated venues or configurations and five sport backgrounds using test data.
+- [ ] **Personal review.** Compare a [short Fenway slate](docs/phase9a/fenway.png) with a busy day. Pause a paired game, move from [Following](docs/phase9a/nhl-protected.png) to [Scores](docs/phase9a/nhl-scores.png) and open [game details](docs/phase9a/details.png). Check whether the player, game actions and station shortcuts feel distinct. Compare [Radio](docs/phase9a/mlb-radio.png) with [compact mode](docs/phase9a/mlb-compact.png) on your usual display. These captures use fixtures.
+
 ## Platform checks throughout
 
 | Target | Proposed package | Native checks before calling it supported |
@@ -268,5 +276,7 @@ Run fixture and contract tests on every change. Test clean packages without deve
 | Visual quality | Compare the four baseline captures on every visual change, including 1400 × 1120, 480 × 320, a narrow tiled window and high DPI. Check real long names, missing logos, offline information, masked results, contrast and resizing. Measure startup, idle CPU, memory and playback stability before adding more art or animation. |
 
 ## Next implementation steps
+
+Review 9A on a real listening day before changing more artwork. Use that feedback to prioritize navigation, settings and compact controls for 9B.
 
 Review the [Phase 8C shortlist](docs/artwork/venue-sprint.md#first-sprint) against the new city views. Check native rendering and memory over a full game with the optimized artwork. Repeat the Linux recording workflow on a real broadcast. Verify physical output changes and the portal chooser. Continue the weekly trial on the active import. Field-test 7B with a real Linux login, notification delivery and sleep protection. Try the compact picker, loop preview and Play original during the trial. Decide which optional legacy controls still matter after daily use. Run native Windows and macOS builds, packaged import, playback, switching and rollback as hosts become available.
