@@ -516,8 +516,49 @@ The candidate then opens it, checks favorites and schedules, recovers the
 library and rolls back. Both installations remain in place.
 
 On Linux, measure startup and cycle the artwork using the same build’s
-test driver and the installed Qt libraries. Add `--motion` for crossfades.
+test driver and the installed Qt libraries. Keep the matching SDK available
+for the driver's Qt Test library. The app package excludes test modules.
+Add `--motion` for crossfades.
 
 ```sh
 bin/benchmark-artwork build/stage --tests build/package/live_score_tests
 ```
+
+### Make a Linux test archive
+
+On Linux x86-64, use the Release build from the previous section. The
+[packaging script](bin/package-linux) stages into an empty directory,
+archives the tree with normalized timestamps and ownership, then extracts it
+under a path with spaces and accented characters. It runs the installed
+checks on that copy before saving the archive and SHA-256 file. Supply a new
+output directory for every run.
+
+```sh
+bin/package-linux build/package build/release-1
+(cd build/release-1 && sha256sum -c a-sports-app-linux-x86_64.tar.gz.sha256)
+```
+
+Add `--previous /path/to/previous-install` to rehearse an upgrade. The
+default archive timestamp is the Unix epoch. Set `SOURCE_DATE_EPOCH` for
+a fixed release timestamp. Repeat packaging from the same binaries with
+the same GNU tar, gzip and file modes to compare checksums. A checksum
+detects changes to a local copy. Public distribution still needs signing,
+license review and testing on other systems.
+
+### Where to make changes
+
+- [Window setup](src/backend.cpp) registers the QML types and installs
+  per-window image providers. The [UI build rules](ui/CMakeLists.txt) keep
+  the deployment scan focused on production views. The original demo and
+  local MP3 remain offline tests for layout and audio.
+- [Score fixtures](scores/tests) exercise providers, imported preferences
+  and dialogs. Keep their mock window properties in sync with
+  [Main.qml](ui/Main.qml). [QuickItems](tests/QuickItems.h) finds the visible
+  player when both the dock and Radio have controls with the same name.
+- [Recorder fixtures](tests/recorder_helper.py) share a bounded client for
+  the audio helper. Keep stream URLs, library contents and full protocol
+  replies out of failure logs. [Diagnostics](src/diagnostics.cpp) exports
+  only a reviewed list of status messages.
+- [Profile](src/profile.h) and [station](src/stations.h) limits apply to
+  both live writes and import checks. The legacy adapters handle source
+  formats separately. Run `bin/test` after changes to either path.
