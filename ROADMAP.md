@@ -301,6 +301,8 @@ The Linux checks ran independently of 9A personal review. See the [measurements 
 
 ## 10B · Google Cast
 
+- [x] `f18528f` discovered two distinct receivers on the Linux LAN in both checks. Discovery did not connect to them or start playback.
+
 - [ ] Browse Cast receivers on demand from Audio output. Keep addresses out of the profile and UI protocol.
 - [ ] Route live and saved playback through a short-lived local stream. Verify switching, disconnects, rewind and recording isolation.
 - [ ] Listen on a physical Nest speaker and a Cast-enabled Sony TV, then check Windows and macOS.
