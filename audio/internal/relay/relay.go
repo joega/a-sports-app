@@ -14,8 +14,9 @@ import (
 
 // Device is a network output. Only its opaque ID and display name go to Qt.
 type Device struct {
-	ID, Name string
-	Address  netip.AddrPort
+	ID, Name    string
+	Address     netip.AddrPort
+	AirPlayInfo string `json:"-"` // Bounded RAOP capabilities, private to the sender.
 }
 
 // Stream writes the player's rendered audio as a paced stream.
