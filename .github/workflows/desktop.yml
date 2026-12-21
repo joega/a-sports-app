@@ -85,6 +85,8 @@ jobs:
             helper="$bundle/Contents/MacOS/a-sports-audio"
             lipo "$bundle/Contents/MacOS/a-sports-app" -verify_arch "$(uname -m)"
             lipo "$helper" -verify_arch "$(uname -m)"
+            plutil -extract NSLocalNetworkUsageDescription raw "$bundle/Contents/Info.plist" | grep -F "Google Cast"
+            plutil -extract NSBonjourServices.0 raw "$bundle/Contents/Info.plist" | grep -Fx "_googlecast._tcp"
             codesign --force --sign - "$helper"
             codesign --force --deep --sign - "$bundle"
             codesign --verify --strict "$helper"

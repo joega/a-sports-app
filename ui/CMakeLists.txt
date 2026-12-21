@@ -9,3 +9,14 @@ set_target_properties(a-sports-app PROPERTIES
 file(GLOB score_views CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/scores/*.qml")
 set_property(TARGET a-sports-app PROPERTY QT_QML_IMPORT_SCANNER_EXTRA_ARGS
     -qmlFiles ${score_views})
+
+if(APPLE AND SPORTS_BUILD_AUDIO)
+    # Keep the toolchain's bundle metadata and describe why the embedded
+    # helper requests LAN access. Packaging signs the completed bundle.
+    set(app_plist "$<TARGET_BUNDLE_DIR:a-sports-app>/Contents/Info.plist")
+    add_custom_command(TARGET a-sports-app POST_BUILD
+        COMMAND /usr/bin/plutil -replace NSLocalNetworkUsageDescription -string
+            "Find Google Cast speakers and TVs and play audio on the device you choose." "${app_plist}"
+        COMMAND /usr/bin/plutil -replace NSBonjourServices -json "[\"_googlecast._tcp\"]" "${app_plist}"
+        VERBATIM)
+endif()
