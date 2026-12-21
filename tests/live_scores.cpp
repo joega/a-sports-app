@@ -228,6 +228,46 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void matchupSpacing() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        const QStringList leagues{"nba"};
+        QVERIFY(profile.save({{"enabledLeagues", leagues}, {"followedLeagues", leagues},
+                              {"favoriteTeams", QStringList{}}, {"motion", false}}));
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        evaluate(engine, R"JS(
+            const games = [11, 2, 3].map((away, i) => ({
+                id:"nba:"+(345+i), providerGameId:String(345+i), league:"nba", status:"scheduled",
+                awayTeam:{id:"nba:"+away}, homeTeam:{id:"nba:"+(13+i)},
+                venue:"crypto.com Arena", broadcasts:["NBA TV","Spectrum"],
+                startTime:new Date(Date.now()+3600000).toISOString()
+            }));
+            feed.applyFixture("nba", games, Date.now(), "");
+            win.session.catalog.feature("nba:345");
+        )JS");
+        QTRY_COMPARE(label("heroVenue"), "crypto.com Arena   ·   TV  NBA TV, Spectrum");
+        QCOMPARE(label("heroName-nba:11"), "Indiana Pacers");
+        QCOMPARE(label("heroName-nba:13"), "Los Angeles Lakers");
+        for (const auto size : {QSize(920, 800), QSize(760, 560)}) {
+            window->resize(size);
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            QCoreApplication::processEvents();
+            auto *venue = item("heroVenue");
+            QVERIFY(venue);
+            QVERIFY(!venue->property("truncated").toBool());
+            for (const auto &team : {"nba:11", "nba:13"}) {
+                auto *name = item(QString("heroName-") + team);
+                QVERIFY(name);
+                QVERIFY(name->mapToItem(venue, QPointF()).y() >= venue->height() + 16);
+            }
+            capture(QString("matchup-%1").arg(size.width()));
+        }
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void marketScenes_data() {
         QTest::addColumn<QString>("city");
         QTest::addColumn<QStringList>("stations");

@@ -54,9 +54,13 @@ Item {
         }
     }
     Item {
+        id: matchup
         visible: !following.empty
         width: parent.width
         height: following.hero
+        readonly property real teamOffset: Math.min(width * 0.284, 448)
+        readonly property real markSize: Math.min(178, height * 0.405)
+        readonly property real markBottom: height * 0.575
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             y: parent.height * 0.058
@@ -91,17 +95,18 @@ Item {
                 required property string modelData
                 width: Math.min(parent.width * 0.294, 460)
                 height: parent.height
-                x: parent.width / 2 + (index ? 1 : -1) * Math.min(parent.width * 0.284, 448) - width / 2
+                x: parent.width / 2 + (index ? 1 : -1) * parent.teamOffset - width / 2
                 TeamMark {
                     objectName: "heroMark-" + modelData
-                    height: Math.min(178, parent.height * 0.405)
+                    height: matchup.markSize
                     width: height
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: parent.height * 0.575 - height
+                    y: matchup.markBottom - height
                     teamId: modelData
                 }
                 LabelText {
-                    y: parent.height * 0.575 + 6
+                    objectName: "heroName-" + modelData
+                    y: matchup.markBottom + 6
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     px: 31
@@ -116,10 +121,10 @@ Item {
         LabelText {
             anchors.horizontalCenter: parent.horizontalCenter
             y: parent.height * 0.152
-            height: parent.height * 0.405
+            height: venueRow.y - y - 6
             width: Math.min(parent.width * 0.39, 560)
             horizontalAlignment: Text.AlignHCenter
-            fontSizeMode: Text.HorizontalFit
+            fontSizeMode: Text.Fit
             minimumPixelSize: 58
             px: Math.min(126, parent.height * 0.34)
             shadow: true
@@ -128,8 +133,11 @@ Item {
         }
         LabelText {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height * 0.57
-            width: Math.min(parent.width * 0.264, 420)
+            id: venueRow
+            objectName: "heroVenue"
+            // Use the space between badges, above even the longest team names.
+            y: parent.markBottom - height - 12
+            width: 2 * parent.teamOffset - parent.markSize - 48
             fontSizeMode: Text.HorizontalFit
             minimumPixelSize: 17
             horizontalAlignment: Text.AlignHCenter
