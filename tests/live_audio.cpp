@@ -251,6 +251,13 @@ class LiveAudioTests : public QObject {
         QTRY_COMPARE(audio.savedId(), id);
         QTRY_VERIFY(audio.playing());
         QCOMPARE(desktop.station, "Saved audio");
+        audio.refreshOutputs();
+        QTRY_VERIFY(!audio.outputBusy() && !audio.outputDevices().isEmpty());
+        audio.selectOutput("silent");
+        QTRY_COMPARE(audio.outputId(), "silent");
+        QTRY_VERIFY(audio.playing());
+        QCOMPARE(audio.savedId(), id);
+        QVERIFY(audio.outputError().isEmpty());
         click("savedSpeed-1.25");
         QTRY_COMPARE(audio.speed(), 1.25);
         QTest::keyClick(window, Qt::Key_P);
@@ -648,6 +655,17 @@ class LiveAudioTests : public QObject {
             QCOMPARE(recording()["status"].toString(), "recording");
         };
         checkRecording();
+        click("outputButton");
+        QTRY_VERIFY(item("outputDevice-silent") && !audio.outputBusy());
+        click("outputDevice-silent");
+        QTRY_COMPARE(audio.outputId(), "silent");
+        QTRY_VERIFY(audio.playing());
+        QVERIFY(audio.outputError().isEmpty());
+        capture(league + "-output");
+        click("closeOutputs");
+        QCOMPARE(requests, 2);
+        QCOMPARE(audio.stationId(), station);
+        checkRecording();
         click("tab0");
         QVERIFY(audio.playing());
         evaluate("match.homeScore++; publish()");
@@ -689,6 +707,19 @@ class LiveAudioTests : public QObject {
         QCOMPARE(label("compactScore"), "• – •");
         QVERIFY(label("compactStatus").contains("protected"));
         capture(league + "-compact");
+
+        const int pausedAt = audio.positionMs();
+        click("outputButton");
+        QTRY_VERIFY(item("outputDefault") && !audio.outputBusy());
+        capture(league + "-output-compact");
+        click("outputDefault");
+        QTRY_VERIFY(audio.outputId().isEmpty() && !audio.outputBusy());
+        click("closeOutputs");
+        QCOMPARE(audio.state(), "paused");
+        QCOMPARE(audio.positionMs(), pausedAt);
+        QCOMPARE(label("compactScore"), "• – •");
+        QCOMPARE(requests, 2);
+        checkRecording();
 
         // Interrupt scores and listening while the recorder keeps its connection.
         QVERIFY(listener);

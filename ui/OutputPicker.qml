@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls.Basic
+import QtQuick.Controls
 
 Rectangle {
     id: picker
@@ -41,9 +41,13 @@ Rectangle {
             border.color: app.mint
             color: choice.down ? "#44ffffff" : choice.selected ? "#303fcfbd" : choice.hovered ? "#22ffffff" : "transparent"
         }
-        onClicked: picker.service.selectOutput(deviceId)
+        onClicked: if (!picker.busy) picker.service.selectOutput(deviceId)
+        ToolTip.visible: hovered && nameLabel.truncated
+        ToolTip.delay: 600
+        ToolTip.text: "<span>" + deviceName.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</span>"
         contentItem: Item {
             LabelText {
+                id: nameLabel
                 x: 12
                 height: parent.height
                 width: parent.width - 54
@@ -72,7 +76,11 @@ Rectangle {
     Rectangle {
         anchors.centerIn: parent
         width: picker.small ? Math.min(490, parent.width - 20) : 670
-        height: picker.small ? Math.min(380, parent.height - 16) : 528
+        // Fit short lists without hiding the scene. Longer lists scroll
+        // between the fixed default row and the Bluetooth instructions.
+        height: Math.min(picker.small ? parent.height - 16 : 528,
+                         system.y + system.height + Math.max(1, devices.count) * picker.rowHeight
+                         + notes.implicitHeight + picker.inset + (picker.small ? 18 : 30))
         color: app.dialogSurface
         radius: picker.small ? 16 : 24
         border.color: "#65ffffff"
@@ -185,7 +193,7 @@ Rectangle {
                 width: parent.width
                 color: "#c4d5e2"
                 px: picker.small ? 15 : 20
-                text: "For Bluetooth, pair and connect in system settings, then refresh."
+                text: "Connect Bluetooth speakers in system settings, then refresh."
                 wrapMode: Text.Wrap
             }
         }
