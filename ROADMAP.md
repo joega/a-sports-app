@@ -267,7 +267,7 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 ## 9B · Refine the everyday screens
 
 - [x] Audited 170 Linux fixture captures across 36 topics at `97d8da3`. Keep the city artwork, Soft dusk, centered venue information and conditional player. Compare the same fixtures as each change lands.
-- [ ] Reflow small desktop windows, organize settings and make all import conflicts available before switching profiles.
+- [x] `526fe5b` reflows live pages at 760 × 560, groups settings in one index and keeps scene controls out of the player. The narrowest dock keeps mute and output selection. Use Radio for the slider. Import now has a numbered, expandable list with no 100-item cutoff and a separate profile confirmation.
 - [x] `01ea356` collapses the duplicate game on short slates, consolidates the Scores toolbar, pins standings labels and shows seven dates at a time in team and favorites schedules. A quiet day offers Next day. Detached Scores remembers its height for the session.
 - [x] `2c5c176` names saved audio, live destinations and active recording jobs across Radio, the dock and compact mode. Stop playback is separate from the job in Library. Idle Radio shows more stations.
 - [x] `34ed699` gives the dock transport controls, puts recording settings together and places both game times beside the decision. Recording review includes padding, time zone and estimated space.

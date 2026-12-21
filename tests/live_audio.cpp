@@ -121,6 +121,7 @@ class LiveAudioTests : public QObject {
         QCOMPARE(label("diagnosticsFeedback"), "Report saved.");
         click("closeSports");
         click("playbackOptions");
+        click("listeningRecorder");
         enter("DefaultRecording", "721");
         QVERIFY(!item("applyDefaultRecording")->isEnabled());
         enter("DefaultRecording", "115");
@@ -268,6 +269,11 @@ class LiveAudioTests : public QObject {
         click("confirmLibraryEdit");
         QTRY_COMPARE(first("recordings")["bookmarks"].toList().size(), 1);
         capture("library");
+        click("tab3");
+        QCOMPARE(label("liveButton"), "Go live on WEEI");
+        QCOMPARE(audio.savedId(), id);
+        capture("saved-radio");
+        click("tab4");
         QTest::keyClick(window, Qt::Key_C);
         QTRY_VERIFY(item("clipRange"));
         QCOMPARE(item("clipEditor")->property("cursorMs").toInt(), audio.positionMs());
@@ -282,7 +288,7 @@ class LiveAudioTests : public QObject {
         QCOMPARE(label("libraryEditTitle"), QString());
         click("closeSports");
         QVERIFY(!engine.evaluate("rootWindow.session.radio.toggleSpoilerMode()").isError());
-        click("stopSaved");
+        click("stop");
         QTRY_VERIFY(audio.savedId().isEmpty());
         click("makeClip");
         QTRY_VERIFY(item("clipRange"));
@@ -331,15 +337,15 @@ class LiveAudioTests : public QObject {
         QCOMPARE(first("clips")["durationSeconds"].toDouble(), 1.);
         click("playOriginal");
         QTRY_COMPARE(audio.savedId(), id);
-        QTRY_VERIFY(item("makeClip") && item("stopSaved"));
+        QTRY_VERIFY(item("makeClip") && item("stop"));
         QVERIFY(audio.positionMs() >= 100);
-        click("stopSaved");
+        click("stop");
         QTRY_VERIFY(audio.savedId().isEmpty());
         click("libraryClips");
         click("playSaved");
         QTRY_COMPARE(audio.savedType(), "clip");
         QTRY_VERIFY(audio.playing());
-        click("stopSaved");
+        click("stop");
         QTRY_VERIFY(audio.savedId().isEmpty());
         click("renameSaved");
         enter("libraryEditTitle", "Game recap");
@@ -372,8 +378,10 @@ class LiveAudioTests : public QObject {
         click(remove);
         click(remove);
         QTRY_VERIFY(rows("schedules").isEmpty());
-        click("openStorage");
-        enter("storageSlots", "2");
+        click("openRecorder");
+        click("recorderStorage");
+        capture("storage");
+        click("storageSlots-2");
         click("saveStorage");
         QTRY_COMPARE(audio.library()["settings"].toMap()["concurrency"].toInt(), 2);
 
@@ -401,9 +409,22 @@ class LiveAudioTests : public QObject {
         QVERIFY(!update.isError());
         QTRY_VERIFY(item("gameTimeChange"));
         QCOMPARE(label("submitRecording"), "Review recording");
-        click("submitRecording");
-        QTRY_COMPARE(label("submitRecording"), "Keep my times and save");
+        QVERIFY(!item("submitRecording")->isEnabled());
+        QVERIFY(item("useNewGameTime"));
         capture("matchup");
+        const auto oldTime = label("scheduleStart");
+        click("useNewGameTime");
+        QTRY_VERIFY(label("scheduleStart") != oldTime);
+        QVERIFY(!item("gameTimeChange"));
+        const auto updatedTime = label("scheduleStart");
+        QVERIFY(!engine.evaluate("game.startTime = new Date(Date.now()+14400000).toISOString(); publishGame()").isError());
+        QTRY_VERIFY(item("gameTimeChange"));
+        click("keepGameTimes");
+        QCOMPARE(label("scheduleStart"), updatedTime);
+        QTRY_VERIFY(item("submitRecording")->isEnabled());
+        click("submitRecording");
+        QTRY_COMPARE(label("submitRecording"), "Save schedule");
+        QVERIFY(label("recordWindow").contains("MiB"));
         click("submitRecording");
         QTRY_COMPARE(rows("schedules").size(), 1);
         QCOMPARE(first("schedules")["kind"].toString(), "once");
@@ -486,6 +507,8 @@ class LiveAudioTests : public QObject {
         click("saveStation");
         QVERIFY(item("customUrl"));
         QVERIFY(!store->error().isEmpty());
+        QVERIFY(item("customUrl")->hasActiveFocus());
+        capture("station-error");
         QCOMPARE(count(), 0);
         enter("customUrl", base + "/weei");
         click("saveStation");
@@ -513,6 +536,7 @@ class LiveAudioTests : public QObject {
         QCOMPARE(profile.settings()["stationId"].toString(), id);
         click("liveButton");
         QTRY_COMPARE(label("programTitle"), "Community Sports");
+        capture("radio-live");
         click("play");
         QTRY_COMPARE(audio.state(), "paused");
         click("rewind");
@@ -654,7 +678,7 @@ class LiveAudioTests : public QObject {
         QVERIFY(!item("recordingStatus"));
         QCOMPARE(profile.settings()["teamStations"].toMap()[hockey ? "nhl:6" : "mlb:2"].toString(), station);
         QCOMPARE(label("heroScore"), hockey ? "• – •" : "4 – 3");
-        QCOMPARE(label("listenGame"), hockey ? "Paired  ·  98.5" : "Paired  ·  WEEI");
+        QCOMPARE(label("listenGame"), hockey ? "Listening on 98.5" : "Listening on WEEI");
         // Listening and recording the paired station open independent streams.
         const auto listener = latest;
         click("tab3");
@@ -1019,11 +1043,16 @@ class LiveAudioTests : public QObject {
             QTRY_VERIFY(!migration.busy());
             QCOMPARE(migration.report()["teams"].toInt(), 6);
             capture("import");
+            click("importExpand");
+            QTRY_VERIFY(!item("import-sports-widget"));
+            capture("import-review");
+            click("importExpand");
             click("importStage");
             QTRY_VERIFY_WITH_TIMEOUT(!migration.busy(), 15000);
             QVERIFY2(migration.report()["staged"].toBool(), qPrintable(migration.error()));
             click("importActivate");
             QVERIFY(item("importConfirm"));
+            capture("import-confirm");
             click("importCancel");
             QVERIFY(migration.pendingAction().isEmpty());
             click("closeSports");

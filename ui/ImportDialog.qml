@@ -6,7 +6,7 @@ SportsDialog {
     objectName: "importDialog"
     title: "Import from Sportray and Yakker"
     panelWidth: 1110
-    panelHeight: 900
+    panelHeight: confirmation ? Math.min(900, 390 + details.length * 36) : 900
     readonly property var migration: app.migration
     readonly property var report: migration.report
     readonly property var details: (report.conflicts || []).concat(report.warnings || [])
@@ -14,7 +14,10 @@ SportsDialog {
     readonly property bool working: app.dvr.working || app.dvr.managed || app.session.player.canStop
     readonly property string sports: migration.sports || "desktop"
     readonly property string radio: migration.radio || "desktop"
+    readonly property string activeName: report.active ? "Imported " + report.active.slice(0, 8) : "Original"
     property string confirmation: ""
+    property bool expanded: false
+    onDetailsChanged: expanded = false
     property string confirmationToken: ""
 
     function preview(sportChoice, radioChoice) {
@@ -91,12 +94,13 @@ SportsDialog {
     Flickable {
         id: review
         width: parent.width
-        height: Math.max(0, footer.y - 14)
+        visible: !dialog.confirmation && !dialog.expanded
+        height: Math.min(inventory.height, Math.max(0, footer.y - 14 - (dialog.details.length ? 140 : 0)))
         contentWidth: width
         contentHeight: inventory.height
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ScrollBar {}
+        ScrollBar.vertical: ScrollBar { policy: review.contentHeight > review.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
         Column {
             id: inventory
             width: parent.width - 20
@@ -106,7 +110,7 @@ SportsDialog {
                 px: 21
                 color: app.mint
                 bold: true
-                text: "Active profile  ·  " + (dialog.report.active ? "Imported " + dialog.report.active.slice(0, 8) : "Original")
+                text: "Active profile  ·  " + dialog.activeName
                     + (dialog.report.teams !== undefined ? "     /     Merged copy  ·  "
                        + dialog.count(dialog.report.teams, "team") + "  ·  " + dialog.count(dialog.report.recordings, "recording") : "")
             }
@@ -165,7 +169,6 @@ SportsDialog {
             Note {
                 visible: !!dialog.report.sources
                 text: dialog.count(dialog.report.duplicates, "duplicate") + "  ·  "
-                      + dialog.count(dialog.report.conflicts?.length, "conflict") + "  ·  "
                       + dialog.count(dialog.report.unavailable, "unavailable file") + "  ·  "
                       + dialog.bytes(dialog.report.requiredBytes) + " needed  ·  "
                       + dialog.bytes(dialog.report.freeBytes) + " free"
@@ -179,19 +182,54 @@ SportsDialog {
             }
             Winner { kind: "sports" }
             Winner { kind: "radio" }
-            Repeater {
-                // Limit delegate creation for large missing libraries.
-                model: dialog.details.slice(0, 100)
-                Note {
-                    required property string modelData
-                    color: "#ffccaa"
-                    text: "•  " + modelData
-                }
-            }
-            Note {
-                visible: dialog.details.length > 100
-                text: "Showing 100 of " + dialog.details.length + " entries. Run the command-line preview for the full list."
-            }
+        }
+    }
+
+    LabelText {
+        id: detailHeading
+        y: review.visible ? review.height + 6 : 0
+        height: 44
+        visible: dialog.details.length > 0
+        width: parent.width
+        text: "Review   ·   " + dialog.count(dialog.report.conflicts?.length, "conflict")
+            + "   ·   " + dialog.count(dialog.report.warnings?.length, "warning")
+        color: "#ffccaa"
+        bold: true
+        px: 20
+    }
+    ActionKey {
+        objectName: "importExpand"
+        visible: !dialog.confirmation && (dialog.expanded || items.contentHeight > items.height)
+        anchors.right: parent.right
+        y: detailHeading.y
+        height: detailHeading.height
+        ink: app.mint
+        px: 19
+        text: dialog.expanded ? "‹  Back to sources" : "Review all  ›"
+        onClicked: {
+            dialog.expanded = !dialog.expanded;
+            items.positionViewAtBeginning();
+        }
+    }
+    ListView {
+        id: items
+        objectName: "importDetails"
+        y: detailHeading.y + detailHeading.height
+        width: parent.width
+        height: Math.max(0, footer.y - y - 10)
+        visible: count > 0
+        model: dialog.details
+        clip: true
+        activeFocusOnTab: true
+        snapMode: ListView.SnapToItem
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: ScrollBar { policy: items.contentHeight > items.height ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded }
+        delegate: Note {
+            required property int index
+            required property string modelData
+            width: items.width - 24
+            bottomPadding: 7
+            text: (index + 1) + ".  " + modelData
         }
     }
 
@@ -210,6 +248,14 @@ SportsDialog {
             text: app.dvr.managed ? "Turn off the login recorder in Library before switching profiles."
                 : dialog.migration.error || (dialog.working && (dialog.staged || dialog.report.canRollback)
                 ? "Stop playback and finish recording before switching profiles." : "")
+        }
+        Note {
+            visible: !!dialog.confirmation
+            objectName: "importDestination"
+            text: "Active profile   ·   " + dialog.activeName + "     →     "
+                + (dialog.confirmation === "rollback" ? "Previous profile" : "Imported copy " + dialog.confirmationToken.slice(0, 8))
+            bold: true
+            color: "white"
         }
         Note {
             objectName: "importStatus"

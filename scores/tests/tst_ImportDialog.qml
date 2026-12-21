@@ -118,6 +118,18 @@ Item {
             mouseClick(control("importConfirm"));
             compare(app.switched, ["activate", "copy"]);
         }
+        function test_allConflictsAvailable() {
+            migration.finish({conflicts: Array.from({length: 120}, (_, i) => "Difference " + (i + 1)), warnings: []});
+            const details = control("importDetails");
+            tryCompare(details, "count", 120);
+            const originalHeight = details.height;
+            tryVerify(() => control("importExpand").visible);
+            mouseClick(control("importExpand"));
+            tryVerify(() => details.height > originalHeight);
+            details.positionViewAtEnd();
+            tryVerify(() => details.itemAtIndex(119) !== null);
+            compare(details.itemAtIndex(119).modelData, "Difference 120");
+        }
         function test_rollback() {
             migration.finish({canRollback: true, ready: false});
             wait(30);
