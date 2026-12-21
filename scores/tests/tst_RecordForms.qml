@@ -12,6 +12,9 @@ TestCase {
     visible: true
     property string typeface: "sans"
     property color mint: "#7df4d2"
+    readonly property color dialogShade: "#ad061020"
+    readonly property color dialogSurface: "#fc10263c"
+    readonly property color divider: "#39ffffff"
     property string overlay: ""
     property var session: ({
         stationId: "a", favorites: [], player: {positionMs: 1000, playing: true},

@@ -9,6 +9,9 @@ Item {
     property string overlay: ""
     property string typeface: "sans"
     property color mint: "#7df4d2"
+    readonly property color dialogShade: "#ad061020"
+    readonly property color dialogSurface: "#fc10263c"
+    readonly property color divider: "#39ffffff"
     property var switched: []
     property QtObject dvr: QtObject { property bool working: false }
     property QtObject session: QtObject {
