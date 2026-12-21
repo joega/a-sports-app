@@ -16,6 +16,9 @@ constexpr int maxFrame = 64 * 1024;
 constexpr int maxCommands = 32;
 bool normalized(QJsonValue n) { return n.isDouble() && n.toDouble() >= 0 && n.toDouble() <= 1; }
 bool validOutputId(const QString &id) {
+    static const QRegularExpression airplay(R"(^airplay-[0-9a-f]{32}\z)");
+    if (id.startsWith("airplay-"))
+        return airplay.match(id).hasMatch();
     static const QRegularExpression pattern(R"(^[a-z0-9-]{1,64}\z)");
     return id.size() <= 64 && pattern.match(id).hasMatch();
 }
@@ -103,6 +106,9 @@ void Audio::fail(const QString &message) {
     connected = active = false;
     devices.clear();
     selectedOutput.clear();
+    pairingOutput.clear();
+    answeringPairing = false;
+    queue.clear();
     deviceError.clear();
     switching = false;
     emit outputChanged();
@@ -202,8 +208,22 @@ void Audio::discoverSonos() {
         requestOutputs("sonosOutputs");
 }
 
+void Audio::discoverAirplay() {
+    if (live && !nullOutput())
+        requestOutputs("airplayOutputs");
+}
+
+void Audio::pairAirplay(const QString &id, const QString &pin) {
+    static const QRegularExpression digits(R"(^[0-9]{4}\z)");
+    if (!connected || id.isEmpty() || id != pairingOutput || answeringPairing ||
+        (!pin.isEmpty() && !digits.match(pin).hasMatch()))
+        return;
+    answeringPairing = true;
+    enqueue({{"op", "pairAirplay"}, {"outputId", id}, {"pin", pin}});
+}
+
 void Audio::requestOutputs(const QString &operation) {
-    if (!connected || switching || queue.size() >= maxCommands)
+    if (!connected || switching || !pairingOutput.isEmpty() || queue.size() >= maxCommands)
         return;
     // A previous list can already be visible when the picker reopens.
     // Mark it busy before the helper's first asynchronous acknowledgement.
@@ -213,7 +233,7 @@ void Audio::requestOutputs(const QString &operation) {
 }
 
 void Audio::selectOutput(const QString &id) {
-    if (!connected || (!id.isEmpty() && !validOutputId(id)))
+    if (!connected || !pairingOutput.isEmpty() || (!id.isEmpty() && !validOutputId(id)))
         return;
     // Only the newest choice matters, even if transport requests intervene.
     for (auto &command : queue) {
@@ -295,7 +315,8 @@ void Audio::acceptOutput(const QJsonValue &value) {
         return;
     const auto invalid = [this] {
         const auto message = tr("Invalid audio output information.");
-        if (deviceError != message || switching) {
+        if (deviceError != message || switching || !pairingOutput.isEmpty()) {
+            pairingOutput.clear();
             deviceError = message;
             switching = false;
             emit outputChanged();
@@ -305,6 +326,11 @@ void Audio::acceptOutput(const QJsonValue &value) {
     const auto list = data["devices"].toArray();
     const auto selected = data["selected"].toString();
     const auto message = data["error"].toString();
+    const auto pairing = data["pairing"].toString();
+    if ((!data["pairing"].isUndefined() && !data["pairing"].isString()) ||
+        (!pairing.isEmpty() && (!live || nullOutput() || !pairing.startsWith("airplay-") ||
+                               !validOutputId(pairing))))
+        return invalid();
     if (!data["devices"].isArray() || list.size() > 32 || !data["busy"].isBool() ||
         !data["selected"].isString() || (!selected.isEmpty() && !validOutputId(selected)) ||
         !data["error"].isString() || !validOutputText(message, 256))
@@ -321,12 +347,16 @@ void Audio::acceptOutput(const QJsonValue &value) {
         seen.insert(id);
         next.append(QVariantMap{{"id", id}, {"name", name}});
     }
+    if (!pairing.isEmpty() && !seen.contains(pairing))
+        return invalid();
     // A disconnected device can still be the selected output.
     const bool busy = data["busy"].toBool();
-    if (devices == next && selectedOutput == selected && switching == busy && deviceError == message)
+    if (devices == next && selectedOutput == selected && pairingOutput == pairing &&
+        switching == busy && deviceError == message)
         return;
     devices = next;
     selectedOutput = selected;
+    pairingOutput = pairing;
     switching = busy;
     deviceError = message;
     emit outputChanged();
@@ -338,7 +368,10 @@ void Audio::accept(const QJsonObject &frame) {
         (id == 0 ? !connected : id != pending))
         return fail(tr("Invalid or incompatible audio reply."));
     const bool outputReply = id && (pendingOp == "outputs" || pendingOp == "castOutputs" ||
-                                    pendingOp == "sonosOutputs" || pendingOp == "output");
+                                    pendingOp == "sonosOutputs" || pendingOp == "airplayOutputs" ||
+                                    pendingOp == "pairAirplay" || pendingOp == "output");
+    if (id && pendingOp == "pairAirplay")
+        answeringPairing = false;
     const auto output = outputReply && !frame.contains("output") ? QJsonValue(QJsonValue::Null) : frame["output"];
     if (live) {
         const int received = frame["generation"].toInt(-1);

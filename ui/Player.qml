@@ -180,9 +180,10 @@ GlassCard {
         x: player.strip ? volumeRow.x - width - 24 : parent.width - width - (player.small ? 13 : 27)
         y: player.small ? 9 : player.full ? wave.y + wave.height - 6 : (parent.height - height) / 2
         onClicked: {
-            if (player.radio && player.source.state === "recovering" && app.audioService?.outputError)
+            if (player.radio && player.source.state === "recovering" && app.audioService?.outputError) {
+                app.outputOrigin = this;
                 app.overlay = "Outputs";
-            else if (player.failed)
+            } else if (player.failed)
                 player.source.retry();
             else if (!player.sample)
                 player.source.goLive();
@@ -305,7 +306,8 @@ GlassCard {
             visible: !!app.audioService
             objectName: visible ? "outputButton" : ""
             glyph: app.audioService?.outputId.startsWith("cast-") ? "cast"
-                   : app.audioService?.outputId.startsWith("sonos-") ? "speaker" : "headphones"
+                   : app.audioService?.outputId.startsWith("sonos-") ? "speaker"
+                   : app.audioService?.outputId.startsWith("airplay-") ? "airplay" : "headphones"
             ink: app.audioService?.outputId ? app.mint : "white"
             iconSize: player.small ? 21 : 28
             width: player.small ? 38 : 46

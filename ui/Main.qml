@@ -8,6 +8,11 @@ ApplicationWindow {
     required property string initialView
     property var audioService: null
     readonly property string outputError: audioService?.outputError ?? ""
+    readonly property string pairingId: audioService?.pairingId ?? ""
+    onPairingIdChanged: {
+        if (pairingId && overlay !== "Outputs")
+            notify("Open Audio output to enter the AirPlay code.");
+    }
     onOutputErrorChanged: {
         if (outputError && overlay !== "Outputs")
             notify(outputError);
@@ -148,6 +153,8 @@ ApplicationWindow {
     property Item outputOrigin: null
     onOverlayChanged: {
         if (outputOrigin && overlay !== "Outputs") {
+            if (pairingId)
+                audioService.pairAirplay(pairingId, "");
             const button = outputOrigin;
             outputOrigin = null;
             // Wait for the player loader to be enabled again.

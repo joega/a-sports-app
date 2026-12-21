@@ -42,6 +42,10 @@ Canvas {
             ring(12, 7, 1.4);
             ring(12, 15, 3.8);
             break;
+        case "airplay":
+            line([5, 17, 2, 17, 2, 4, 22, 4, 22, 17, 19, 17]);
+            line([5, 21, 12, 12, 19, 21], true);
+            break;
         case "cast":
             line([2, 8, 2, 4, 22, 4, 22, 20, 15, 20]);
             ring(2, 20, 10, -Math.PI / 2, 0);

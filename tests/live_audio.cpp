@@ -680,7 +680,7 @@ class LiveAudioTests : public QObject {
         checkRecording();
         click("outputButton");
         QTRY_VERIFY(item("outputDevice-silent") && !audio.outputBusy());
-        QVERIFY(!item("discoverSonos") && !item("discoverCast"));
+        QVERIFY(!item("discoverSonos") && !item("discoverCast") && !item("discoverAirplay"));
         click("outputDevice-silent");
         QTRY_COMPARE(audio.outputId(), "silent");
         QTRY_VERIFY(audio.playing());
@@ -1047,11 +1047,80 @@ class LiveAudioTests : public QObject {
         QCOMPARE(copy.settings(), before);
     }
 
+    void airplayPicker() {
+        warnings.clear();
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Profile profile(tmp.path());
+        TestDesktop desktop;
+        Audio audio(qEnvironmentVariable("SPORTS_FAKE_AUDIO"), {"--fake", "live", "--live"});
+        QQmlApplicationEngine engine;
+        connect(&engine, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
+            for (const auto &e : errors)
+                warnings << e.toString();
+        });
+        loadSportsWindow(engine, "radio", {{"liveMode", true}, {"scorePolling", false},
+                         {"desktopService", QVariant::fromValue(&desktop)},
+                         {"audioService", QVariant::fromValue(&audio)},
+                         {"profile", QVariant::fromValue(&profile)}});
+        QVERIFY(!engine.rootObjects().isEmpty());
+        window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(1120, 896);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        audio.retry();
+        QTRY_VERIFY(audio.ready());
+        const QString id = "airplay-0123456789abcdef0123456789abcdef";
+        const auto row = "outputDevice-" + id;
+        click("outputButton");
+        QTRY_VERIFY(item("discoverAirplay") && !audio.outputBusy());
+        click("discoverAirplay");
+        QTRY_VERIFY(item(row));
+        capture("airplay-picker");
+        click(row);
+        QTRY_VERIFY(item("airplayPin") && item("airplayPin")->hasActiveFocus());
+        QVERIFY(audio.outputBusy());
+        capture("airplay-pair");
+        click("cancelAirplay");
+        QTRY_VERIFY(audio.pairingId().isEmpty() && item(row));
+        click(row);
+        QTRY_VERIFY(item("airplayPin"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(audio.pairingId().isEmpty() && !item("outputPicker"));
+        click("compactButton");
+        QTRY_COMPARE(window->size(), QSize(480, 320));
+        click("outputButton");
+        QTRY_VERIFY(item(row) && !audio.outputBusy());
+        capture("airplay-compact");
+        click(row);
+        QTRY_VERIFY(item("airplayPin") && item("airplayPin")->hasActiveFocus());
+        for (auto key : {Qt::Key_0, Qt::Key_A, Qt::Key_1, Qt::Key_2})
+            QTest::keyClick(window, key);
+        QVERIFY(!item("pairAirplay")->isEnabled());
+        QTest::keyClick(window, Qt::Key_3);
+        QVERIFY(item("pairAirplay")->isEnabled());
+        QVERIFY(item("airplayPin")->property("displayText").toString() != "0123");
+        capture("airplay-pair-compact");
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_COMPARE(audio.outputId(), id);
+        QTRY_VERIFY(!item("airplayPin") && item("outputDefault"));
+        QCOMPARE(audio.state(), "idle");
+        click("closeOutputs");
+        window->close();
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     // Explicit manual check only. CI exercises the same controls on loopback.
     void castDiscovery() {
         if (qEnvironmentVariable("SPORTS_CHECK_CAST") != "1")
             QSKIP("Opt-in local network discovery without playback");
         checkDiscovery("Cast");
+    }
+
+    void airplayDiscovery() {
+        if (qEnvironmentVariable("SPORTS_CHECK_AIRPLAY") != "1")
+            QSKIP("Opt-in local network discovery without playback");
+        checkDiscovery("Airplay");
     }
 
     void sonosDiscovery() {
@@ -1087,7 +1156,7 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY_WITH_TIMEOUT(audio.ready(), 10000);
         click("outputButton");
         QTRY_VERIFY(item("outputDefault") && !audio.outputBusy());
-        QVERIFY(item("discoverCast") && item("discoverSonos"));
+        QVERIFY(item("discoverCast") && item("discoverSonos") && item("discoverAirplay"));
         click("discover" + kind);
         QTRY_VERIFY(audio.outputBusy());
         QTRY_VERIFY(!audio.outputBusy());

@@ -4,6 +4,8 @@
 #include <QtTest>
 #include <iostream>
 
+static const QString airplayId = "airplay-0123456789abcdef0123456789abcdef";
+
 // Launch this test executable as a child to exercise actual pipe boundaries
 // and failures without depending on a shell, interpreter or audio drivers.
 static int fakeHelper(QString mode) {
@@ -11,6 +13,7 @@ static int fakeHelper(QString mode) {
     QString station;
     QString selected;
     int minutes = 30;
+    bool foundAirplay = false;
     std::string input;
     while (std::getline(std::cin, input)) {
         const auto request = QJsonDocument::fromJson(QByteArray::fromStdString(input)).object();
@@ -71,11 +74,23 @@ static int fakeHelper(QString mode) {
         }
         if (mode == "peaks")
             reply["peaks"] = QJsonArray{1.1};
-        if (op == "output" || op == "outputs" || op == "castOutputs" || op == "sonosOutputs") {
+        if (op == "output" || op == "outputs" || op == "castOutputs" || op == "sonosOutputs" ||
+            op == "airplayOutputs" || op == "pairAirplay") {
+            if (op == "airplayOutputs")
+                foundAirplay = true;
+            if (op == "pairAirplay") {
+                if (request["outputId"] != airplayId || !request["pin"].isString())
+                    return 6;
+                if (request["pin"] == "0123")
+                    selected = airplayId;
+                else if (!request["pin"].toString().isEmpty())
+                    return 7;
+            }
             if (op == "output") {
                 if (!request["outputId"].isString())
                     return 5;
-                selected = request["outputId"].toString();
+                if (request["outputId"] != airplayId)
+                    selected = request["outputId"].toString();
             }
             const QJsonObject device{{"id", "usb-1"}, {"name", "USB speakers"}};
             QJsonArray devices{device};
@@ -85,7 +100,17 @@ static int fakeHelper(QString mode) {
                 devices.append(QJsonObject{{"id", "sonos-abcdef0123456789"}, {"name", "Study + Kitchen"}});
             QJsonObject output{{"selected", selected}, {"busy", op == "output"},
                                {"error", ""}};
-            if (selected == "offline") {
+            if (foundAirplay)
+                devices.append(QJsonObject{{"id", airplayId}, {"name", "Bedroom"}});
+            if (op == "output" && request["outputId"] == airplayId)
+                output["pairing"] = airplayId;
+            if (selected == "bad-airplay") {
+                devices.append(QJsonObject{{"id", "airplay-invalid"}, {"name", "Bedroom"}});
+            } else if (selected == "bad-pairing") {
+                output["pairing"] = "usb-1";
+            } else if (selected == "missing-airplay") {
+                output["pairing"] = airplayId;
+            } else if (selected == "offline") {
                 output["busy"] = false;
                 output["error"] = "Output disconnected.";
                 reply["ok"] = false;
@@ -242,6 +267,37 @@ class AudioTests : public QObject {
         QTRY_VERIFY(audio.outputId().isEmpty());
         QCOMPARE(audio.state(), "idle");
     }
+    void airplayPairing() {
+        Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "live", "--live"});
+        audio.retry();
+        QTRY_VERIFY(audio.ready());
+        QSignalSpy replies(&audio, &Audio::timelineChanged);
+        audio.selectOutput("airplay-short");
+        audio.selectOutput(airplayId + "0");
+        audio.selectOutput("airplay-" + QString(32, 'g'));
+        audio.discoverAirplay();
+        QTRY_COMPARE(audio.outputDevices().size(), 2);
+        QCOMPARE(replies.count(), 1);
+        audio.selectOutput(airplayId);
+        QTRY_COMPARE(audio.pairingId(), airplayId);
+        QVERIFY(audio.outputBusy());
+        QVERIFY(audio.outputId().isEmpty());
+        audio.pairAirplay("usb-1", "0123");
+        for (const char *bad : {"123", "12345", "12a4", "1234\n", "１２３４"})
+            audio.pairAirplay(airplayId, QString::fromUtf8(bad));
+        audio.pairAirplay(airplayId, "");
+        QTRY_VERIFY(audio.pairingId().isEmpty());
+        QCOMPARE(replies.count(), 3);
+        QVERIFY(audio.ready() && audio.outputId().isEmpty() && !audio.outputBusy());
+        audio.selectOutput(airplayId);
+        QTRY_COMPARE(audio.pairingId(), airplayId);
+        audio.pairAirplay(airplayId, "0123");
+        QTRY_COMPARE(audio.outputId(), airplayId);
+        QVERIFY(audio.pairingId().isEmpty());
+        QCOMPARE(audio.state(), "idle");
+        audio.selectOutput("");
+        QTRY_VERIFY(audio.outputId().isEmpty());
+    }
     void noNetworkDiscovery() {
         for (const auto &args : {QStringList{"--fake", "sample"},
                                  QStringList{"--fake", "live", "--live", "--null-output"}}) {
@@ -250,6 +306,7 @@ class AudioTests : public QObject {
             QTRY_VERIFY(audio.ready());
             audio.discoverSonos();
             audio.discoverCast();
+            audio.discoverAirplay();
             QVERIFY(!audio.outputBusy());
             QVERIFY(audio.outputDevices().isEmpty());
         }
@@ -276,7 +333,7 @@ class AudioTests : public QObject {
         audio.retry();
         QTRY_VERIFY(audio.ready());
         for (const char *bad : {"duplicate", "oversized", "whitespace", "count", "invalid",
-                                "partial", "long-error"}) {
+                                "partial", "long-error", "bad-airplay", "bad-pairing", "missing-airplay"}) {
             audio.selectOutput("usb-1");
             QTRY_VERIFY(audio.outputBusy());
             QVERIFY(audio.outputError().isEmpty());

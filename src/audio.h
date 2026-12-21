@@ -29,6 +29,7 @@ class Audio final : public QObject {
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(QVariantList outputDevices READ outputDevices NOTIFY outputChanged)
     Q_PROPERTY(QString outputId READ outputId NOTIFY outputChanged)
+    Q_PROPERTY(QString pairingId READ pairingId NOTIFY outputChanged)
     Q_PROPERTY(bool outputBusy READ outputBusy NOTIFY outputChanged)
     Q_PROPERTY(QString outputError READ outputError NOTIFY outputChanged)
   public:
@@ -56,11 +57,14 @@ class Audio final : public QObject {
     QString error() const { return failure.isEmpty() ? streamError : failure; }
     QVariantList outputDevices() const { return devices; }
     QString outputId() const { return selectedOutput; }
+    QString pairingId() const { return pairingOutput; }
     bool outputBusy() const { return switching; }
     QString outputError() const { return deviceError; }
     Q_INVOKABLE void refreshOutputs();
     Q_INVOKABLE void discoverCast();
     Q_INVOKABLE void discoverSonos();
+    Q_INVOKABLE void discoverAirplay();
+    Q_INVOKABLE void pairAirplay(const QString &id, const QString &pin);
     Q_INVOKABLE void selectOutput(const QString &id);
     Q_INVOKABLE void retry();
     Q_INVOKABLE void tune(const QString &id);
@@ -111,7 +115,8 @@ class Audio final : public QObject {
     int pending = 0;
     QString pendingOp;
     QVariantList devices;
-    QString selectedOutput, deviceError;
+    QString selectedOutput, deviceError, pairingOutput;
+    bool answeringPairing = false;
     bool switching = false;
     bool live = false;
     int generation = 0;
