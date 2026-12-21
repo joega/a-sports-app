@@ -103,6 +103,30 @@ a stopped or stalled native output through the existing supervisor. The OS can
 also reroute a running stream independently. The recorder never needs a
 playback device.
 
+### Saved outputs and live radio delay
+
+In live mode the desktop stores up to 12 `rememberedOutputs` entries
+with `id`, `name`, `delayMs` and an optional AirPlay `paired` flag. Only
+`defaultDelayMs` applies at startup. Reconnect requests a new scan for the
+matching provider and waits for a successful result containing the exact
+ID. A cached row or display name alone is insufficient.
+
+Send `delayMs` with `output` to apply a new route's delay. To change the
+current route in place, send a matching ID and an integer number of
+milliseconds between 0 and 30000 in steps of 100.
+
+```json
+{"v":1,"id":4,"op":"syncDelay","outputId":"","delayMs":1200}
+```
+
+The live player holds the cursor and outputs silence while adding delay.
+Snapshots report `syncing: true` during the hold. A reduction advances only
+through the added delay. While paused, the cursor stays put until resume.
+Seeking and Go Live respect the delayed edge, even with rewind disabled.
+Recording, preview and saved playback bypass the delay. The Linux
+[private output test](../tests/output_linux.py) checks a live hold and
+route changes on two virtual sinks using a loopback station.
+
 ## Google Cast
 
 Live mode supports an explicit `castOutputs` request. It browses
@@ -111,8 +135,8 @@ IPv4 interfaces. The helper combines up to 16 Cast receivers with local
 outputs under the existing 32-row limit. Choose the returned `cast-` ID
 through `output`. Ordinary `outputs` requests refresh local devices only.
 Sample, silent, recorder and migration sessions never browse the LAN.
-Receiver addresses stay in the helper. Names and opaque IDs are session
-state and stay out of the profile.
+Receiver addresses stay in the helper. Only explicitly remembered names
+and opaque IDs go into the profile.
 
 The [Cast V2 sender](internal/cast/session.go) launches the Default Media
 Receiver and loads a single live Ogg Opus stream. The [encoder](cast.go)
@@ -204,7 +228,9 @@ Pairing and streaming use an optional private Python environment with
 From the repository root, run `python3 bin/setup-airplay` once for the Linux
 development build. The [setup script](../bin/setup-airplay) uses Python's
 venv module and uv or pip. It installs into `build/airplay`. Normal builds
-and launches never download Python packages.
+and launches never download Python packages. Rerun the script to add
+`keyring==25.6.0` to an existing sender environment. Use `--without-keyring`
+to skip installing that dependency.
 
 By default the helper looks for `airplay/bin/python` beside itself, or
 `airplay/Scripts/python.exe` on Windows. For an installed app, a signed
@@ -229,6 +255,25 @@ uses private pipes and keeps credentials in memory per receiver and
 endpoint. It never writes them to the profile. The [Apple TV settings](https://support.apple.com/en-us/102324)
 can require fresh verification. A fixed AirPlay password or Home-only
 access is outside the scope of this picker.
+
+**Optional persistence.** The helper reports `output.paired` when it has
+session credentials for the selected output. Send `rememberAirplay` with
+that `outputId` to save them. An explicit saved reconnect sends `stored: true`
+with `output` to request a lookup. Send `forgetAirplay` with the ID and
+`stored: true` to delete a possible vault entry even when the receiver is
+offline. Omit the flag for session-only cleanup. The asynchronous result
+in `output.storage` contains only `id`, `forget` and `ok`. A failed delete
+leaves the shortcut available for another attempt.
+
+The adapter selects Linux Secret Service, macOS Keychain or Windows
+Credential Manager directly. There is no plaintext fallback. Neither the
+pairing code nor credentials go into the profile. On Linux with
+`gnome-keyring-daemon` installed, run the following from the repository
+root to test the adapter with a temporary login keyring on a private bus.
+
+```sh
+python3 tests/airplay_keyring_linux.py build/airplay/bin/python
+```
 
 The shared 48 kHz mix is converted to network-order 44.1 kHz stereo PCM.
 The pinned pyatv stream client handles transport and authentication.

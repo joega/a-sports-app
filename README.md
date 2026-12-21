@@ -50,6 +50,21 @@ jobs stay in place. If the new device fails to open during playback, the
 player tries the previous output. After a disconnection the OS may move
 sound to another speaker. Refresh the list to check availability.
 
+**Remember a speaker.** In live mode, select an output, then open
+**Audio output → Settings → Remember**. Save up to 12 shortcuts. Each
+launch starts on **System default**. Choose **Reconnect** to look for
+that exact device again. If a Sonos group's rooms have changed, find
+the new group and check who will hear it before selecting it.
+**Forget** removes the shortcut without stopping the current stream.
+
+**Match radio to TV.** If the announcer is ahead of the picture, open
+**Audio output → Settings** and add a second at a time. Fine-tune with
+the 0.1 s buttons, up to 30 s. **Go live** keeps this delay. **Reset**
+removes it. System default and remembered outputs keep separate settings
+across launches. Other outputs keep theirs for this session. A linked
+game's score stays hidden until you reveal it. The delay affects live
+radio only. It cannot speed up a broadcast that is already behind the TV.
+
 **Google Cast in live mode.** Open the headphones beside volume and click
 **Find Cast**. This looks for receivers on the same private IPv4 network.
 Pick a speaker or TV marked with the Cast icon. During playback this can replace another session on that
@@ -69,9 +84,18 @@ installed, open **Audio output → Find AirPlay**. Discovery alone never
 starts playback or pairing. Check the receiver volume first. Select a
 receiver and, if prompted, enter the four-digit code from its screen in
 the app. You can do this with playback stopped. Press **Play** when ready.
-Switch back through **Audio output → System default**. A new app session
-may need a fresh code. Fixed passwords and Apple Home-only access are
-unsupported. Compatibility varies by receiver and firmware.
+Switch back through **Audio output → System default**. Fixed passwords
+and Apple Home-only access are unsupported. Compatibility varies by
+receiver and firmware.
+
+AirPlay pairings normally last until the audio helper exits. **Remember**
+also tries to save a verified pairing in your operating system’s keyring.
+The app never saves the four-digit code. A receiver may still ask for a
+new code. If secure storage is unavailable, you can keep the shortcut and
+pair again. **Forget** can delete the saved pairing while the TV is offline.
+If deletion fails, unlock the keyring and try **Forget** again. Profiles
+under the same OS account share the keyring entry for a receiver. Moving
+a profile to another computer copies the shortcut and delay only.
 
 **For all network outputs**, keep the app running and the computer awake.
 The computer streams the player's audio, including saved recordings, to

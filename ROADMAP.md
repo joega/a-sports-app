@@ -30,6 +30,8 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 10A · Speaker selection (Linux virtual outputs verified, listening check pending) | Send live and saved audio to an output connected to this computer | 9E |
 | 10B · Google Cast (Linux discovery and simulator verified, listening check pending) | Discover nearby TVs and speakers and play the app’s audio through one of them | 10A |
 | 10C · Sonos (Linux transport verified, listening check pending) | Play live and saved audio on a Sonos room or existing group | 10B |
+| 10D · AirPlay (Linux discovery and simulator verified, TV check pending) | Find compatible audio receivers and enter an on-screen pairing code | 10A |
+| 10E · Saved speakers and live delay (Linux isolated checks passed, listening check pending) | Reconnect a saved speaker and match the radio broadcast to the TV picture | 10A–10D |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -336,7 +338,9 @@ The Linux checks ran independently of 9A personal review. See the [measurements 
 - [x] `bd20d24` and `ce79c96` add delay on the live playback clock and test changes during playback, pause, seek, Go Live and a failed speaker switch. Delay ranges from 0 to 30 seconds in 0.1-second steps.
 - [x] `df3e1c8` and `e145032` add optional AirPlay credential storage through Linux Secret Service, macOS Keychain or Windows Credential Manager. Saving, restoring and forgetting use the helper's private connection. A simulated vault covers unavailable storage and deletion while the receiver is offline.
 - [x] `461c69c` adds Settings, Remember, Reconnect and Forget in both picker sizes.
-- [ ] Verify the integrated picker across restarts, fresh discovery, offline receivers and failure to unlock the keyring.
+- [x] `3ee284e` applies the new route's delay from the first output callback and restores the previous delay on rollback. `fd308c9` connects both pickers to fresh discovery, remembered delays and the keyring. Tests cover a silent restart on System default, failed discovery with a cached row, offline deletion, retry after denied access and reconnecting a paired receiver.
+- [x] `74517bd` verifies a live delay change, pause, switch, failed switch and return to default with a single station connection on [two virtual PipeWire outputs](tests/output_linux.py). The [Linux Secret Service check](tests/airplay_keyring_linux.py) saved, reloaded and deleted a test credential in a disposable GNOME keyring.
+- [x] `917664e` checks that adding delay hides a linked baseball score while the independent recording continues. Resetting delay keeps the score protected. All 18 Linux Qt 6.12.1 Release groups passed. All seven Go packages passed the race detector. Go vet, module verification and workflow lint passed. The AirPlay tests cross-compiled for Windows x64 and both Mac architectures. Following, hockey, Radio and compact demo captures matched a fresh build of `036abf9` byte for byte.
 - [ ] Check a physical speaker against a TV broadcast, including reconnect and return to System default. Verify real keyring prompts, pairing reuse and deletion on Linux, Windows and macOS.
 
 ## Following and game radio
@@ -368,6 +372,8 @@ Run fixture and contract tests on every change. Test clean packages without deve
 | Visual quality | Compare the four baseline captures on every visual change, including 1400 × 1120, 480 × 320, a narrow tiled window and high DPI. Check real long names, missing logos, offline information, masked results, contrast and resizing. Measure startup, idle CPU, memory and playback stability before adding more art or animation. |
 
 ## Next implementation steps
+
+For 10E, choose a speaker at low volume, open **Audio output → Settings** and try **Remember**. Restart with playback stopped. Confirm System default is selected, reconnect the saved output, then try the delay against a TV picture. Verify that **Go live** keeps the adjustment and **Reset** clears it. With an AirPlay receiver in sight, check the first code, a second connection after restart and **Forget**.
 
 Review 9A on a real listening day before changing more artwork. Use that feedback to prioritize navigation, settings and compact controls for 9B.
 
