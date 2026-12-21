@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import "StandingsRows.js" as Rows
 import "StandingsPresentation.js" as Presentation
 
 GlassCard {
@@ -13,27 +12,40 @@ GlassCard {
     readonly property bool hidden: app.session.radio.standingsHidden(league)
     readonly property var table: league && !hidden ? service.table(league) : null
     readonly property var columns: Presentation.columnsForLeague(league)
-    readonly property var rows: table?.groups.length ? Rows.flatten({groups: table.groups}, []) : []
+    readonly property bool narrow: width < 1100
+    readonly property real metricWidth: Math.min(105, width * 0.078)
+    // A named role lets ListView pin each division while the rows scroll.
+    readonly property var groups: table?.groups ?? []
+    ListModel { id: standings }
+    function populate() {
+        standings.clear();
+        groups.forEach((group, g) => group.rows.forEach((row, r) => {
+            if (row.team)
+                standings.append({groupName: group.label || "Standings", groupIndex: g, rowIndex: r});
+        }));
+    }
+    onGroupsChanged: populate()
+    Component.onCompleted: { populate(); Qt.callLater(load); }
     function load() {
         service.release(page);
         if (league && !hidden)
             service.load(league, false, page);
     }
-    Component.onCompleted: Qt.callLater(load)
     Component.onDestruction: service?.release(page)
     onLeagueChanged: Qt.callLater(load)
     onHiddenChanged: Qt.callLater(load)
     Row {
         x: 24
-        y: 18
-        spacing: 13
+        y: 10
+        spacing: page.narrow ? 4 : 13
         Repeater {
             model: page.leagues
             ActionKey {
                 required property string modelData
                 objectName: "standings-" + modelData
                 readonly property bool selected: modelData === page.league
-                width: implicitWidth + 22
+                px: page.narrow ? 19 : 22
+                width: implicitWidth + (page.narrow ? 8 : 22)
                 fill: selected ? "#343ab49e" : "transparent"
                 Accessible.role: Accessible.RadioButton
                 Accessible.checked: selected
@@ -46,29 +58,50 @@ GlassCard {
     ActionKey {
         anchors.right: parent.right
         anchors.rightMargin: 26
-        y: 18
+        y: 10
+        px: 19
         text: "Leagues"
         glyph: "heart"
         onClicked: app.overlay = "Following"
     }
+    ActionKey {
+        id: providers
+        objectName: "openProviders"
+        x: 24
+        y: 62
+        text: "Providers"
+        hint: "Provider status"
+        px: 18
+        onClicked: app.overlay = "Providers"
+    }
     LabelText {
         objectName: "standingsStatus"
-        x: 32
-        y: 75
-        width: parent.width - 225
-        height: 54
-        px: 21
+        x: providers.x + providers.width + 16
+        y: 62
+        width: updated.x - x - 16
+        height: 48
+        px: 19
         color: page.table?.stale ? "#ffcf9a" : "#e4efff"
         text: !page.league ? "Enable NHL, MLB, NBA, NFL, Premier League or MLS to see standings."
             : page.hidden ? "Standings hidden to protect scores in this league."
-            : [page.table?.message, page.table?.lastSuccessAt ? "Updated " +
-                Qt.formatDateTime(new Date(page.table.lastSuccessAt), "MMM d h:mm AP") : "",
-                page.table?.hasData ? "Select a team for results and upcoming games" : ""].filter(Boolean).join("   ·   ")
+            : page.table?.message ?? ""
+    }
+    LabelText {
+        id: updated
+        anchors.right: refresh.left
+        anchors.rightMargin: 14
+        y: 62
+        height: 48
+        px: 18
+        color: "#d5e6f7"
+        text: page.table?.lastSuccessAt ? "Updated " +
+            Qt.formatDateTime(new Date(page.table.lastSuccessAt), "MMM d h:mm AP") : ""
     }
     ActionKey {
         anchors.right: parent.right
         anchors.rightMargin: 26
-        y: 76
+        id: refresh
+        y: 62
         text: "Refresh"
         glyph: "refresh"
         px: 20
@@ -80,35 +113,62 @@ GlassCard {
     ListView {
         id: list
         x: 24
-        y: 139
+        y: 118
         width: parent.width - 48
         height: parent.height - y - 18
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {}
-        model: page.rows
+        model: standings
+        section.property: "groupName"
+        section.labelPositioning: ViewSection.InlineLabels | ViewSection.CurrentLabelAtStart
+        section.delegate: Rectangle {
+            required property string section
+            width: list.width - 14
+            height: 48
+            radius: 8
+            color: "#102c43"
+            LabelText {
+                x: 20
+                width: headings.x - x - 8
+                height: parent.height
+                text: parent.section
+                bold: true
+                px: 21
+            }
+            Row {
+                id: headings
+                x: parent.width - width - 64
+                height: parent.height
+                Repeater {
+                    model: page.columns
+                    LabelText {
+                        required property var modelData
+                        width: page.metricWidth
+                        height: parent.height
+                        text: modelData.label
+                        horizontalAlignment: Text.AlignHCenter
+                        color: app.mint
+                        px: 19
+                        bold: true
+                    }
+                }
+            }
+        }
         delegate: Rectangle {
             id: row
-            required property var modelData
-            required property int index
-            readonly property var standing: modelData.standing
+            required property int groupIndex
+            required property int rowIndex
+            readonly property var standing: page.groups[groupIndex]?.rows[rowIndex]
             readonly property var team: standing?.team
             readonly property bool favorite: !!team && page.catalog.favoriteTeams.includes(team.id)
             width: list.width - 14
-            height: standing ? 70 : 53
+            height: page.narrow ? 58 : 66
             radius: 10
-            color: !standing ? "#730e283f" : favorite ? "#247df4d2" : index % 2 ? "#12ffffff" : "transparent"
-            LabelText {
-                x: 20
-                height: parent.height
-                visible: !row.standing
-                text: row.modelData.label ?? ""
-                bold: true
-                px: 22
-            }
+            color: favorite ? "#247df4d2" : rowIndex % 2 ? "#12ffffff" : "transparent"
             ActionKey {
                 height: parent.height
-                width: parent.width - 80
+                width: metrics.x
                 visible: !!row.team
                 objectName: "standing-" + row.team?.id
                 hint: "View schedule for " + teamName.text
@@ -117,44 +177,53 @@ GlassCard {
                     app.overlay = "Schedule";
                 }
                 LabelText {
-                    width: 74
+                    width: 60
                     height: parent.height
                     horizontalAlignment: Text.AlignHCenter
                     text: row.standing?.rank ?? "–"
                     color: "#cbdcea"
                 }
                 TeamMark {
-                    x: 80
+                    x: 62
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 50
+                    width: page.narrow ? 40 : 50
                     height: width
                     teamId: row.team?.id ?? ""
                     abbreviation: row.team?.abbreviation ?? ""
                 }
                 LabelText {
                     id: teamName
-                    x: 150
-                    width: parent.width - x - metrics.width
+                    x: page.narrow ? 114 : 128
+                    width: parent.width - x - 42
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 18
                     height: parent.height
                     text: page.catalog.teams[row.team?.id]?.name ?? row.team?.name ?? row.team?.abbreviation ?? ""
                     bold: row.favorite
                 }
+                Glyph {
+                    name: "right"
+                    ink: app.mint
+                    width: 18
+                    height: width
+                    x: teamName.x + Math.min(teamName.contentWidth, teamName.width) + 8
+                    anchors.verticalCenter: parent.verticalCenter
+                }
             }
             Row {
                 id: metrics
-                x: parent.width - width - 80
+                x: parent.width - width - 64
                 height: parent.height
                 Repeater {
                     model: page.columns
                     LabelText {
                         required property var modelData
-                        width: 105
+                        width: page.metricWidth
                         height: parent.height
-                        text: row.standing ? Presentation.metricValue(row.standing, modelData.key) : modelData.label
+                        text: row.standing ? Presentation.metricValue(row.standing, modelData.key) : ""
                         horizontalAlignment: Text.AlignHCenter
-                        color: !row.standing ? app.mint : "white"
-                        px: row.standing ? 24 : 20
-                        bold: !row.standing || modelData.key === "points"
+                        px: page.narrow ? 21 : 24
+                        bold: modelData.key === "points"
                     }
                 }
             }

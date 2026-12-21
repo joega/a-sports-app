@@ -25,6 +25,8 @@ SportsDialog {
             catalog.source.nowMs, schedule.freshMs));
     }
     readonly property var teams: [game.a, game.b]
+    readonly property var feeds: game.id ? app.session.radio.available(gameId) : []
+    readonly property bool canListen: feeds.length > 0 && app.session.radio.linkedId !== gameId
     readonly property bool showOdds: app.profile?.settings.showOdds ?? false
     function code(side) {
         return catalog.teams[side === "away" ? game.a : game.b]?.code ?? "";
@@ -156,7 +158,6 @@ SportsDialog {
                 spacing: 14
                 ActionKey {
                     objectName: "detailProtection"
-                    framed: true
                     glyph: detail.protectedScore ? "eye" : "hide"
                     px: 21
                     text: detail.protectedScore ? "Reveal score" : "Hide score"
@@ -168,12 +169,34 @@ SportsDialog {
                     px: 21
                     text: detail.showOdds ? "Odds on" : "Odds off"
                     ink: detail.showOdds ? app.mint : "white"
-                    framed: true
                     onClicked: detail.catalog.save({showOdds: !detail.showOdds})
+                }
+            }
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: !!detail.game.id
+                spacing: 14
+                ActionKey {
+                    objectName: "detailListen"
+                    visible: detail.canListen
+                    text: "Listen"
+                    framed: true
+                    glyph: "play"
+                    px: 20
+                    fill: app.mint
+                    ink: "#10263c"
+                    onClicked: {
+                        if (detail.feeds.length === 1)
+                            app.session.radio.playBroadcast(detail.gameId, detail.feeds[0].station);
+                        else {
+                            app.session.radio.pairingId = detail.gameId;
+                            app.overlay = "Broadcasts";
+                        }
+                    }
                 }
                 ActionKey {
                     objectName: "gameRadioSettings"
-                    text: "Radio"
+                    text: "Game radio settings"
                     hint: "Set a station for this game or team"
                     framed: true
                     px: 21
@@ -191,8 +214,8 @@ SportsDialog {
                 ActionKey {
                     text: "Feature game"
                     px: 21
-                    fill: app.mint
-                    ink: "#10263c"
+                    fill: detail.canListen ? "transparent" : app.mint
+                    ink: detail.canListen ? "white" : "#10263c"
                     framed: true
                     onClicked: app.chooseGame(detail.gameId)
                 }

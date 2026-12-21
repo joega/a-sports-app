@@ -8,6 +8,9 @@ SportsDialog {
     property string team: ""
     property int rangePage: 0
     property bool recent: false
+    property string selectedDay: ""
+    readonly property string centerDay: selectedDay || games[0]?.dateKey ||
+        (rangePage ? Dates.addDays(table?.startDate ?? "", 17) : service.today)
     readonly property var favorites: catalog.favoriteTeams.filter(id =>
         catalog.enabledLeagues.includes(id.split(":")[0]))
     readonly property var selection: team ? [team] : favorites
@@ -18,6 +21,8 @@ SportsDialog {
     readonly property var table: allowed.length ? service.table(scope, rangePage) : null
     readonly property var games: {
         const all = table?.games ?? [];
+        if (selectedDay)
+            return all.filter(game => game.dateKey === selectedDay);
         const results = all.filter(game => (game.status === "final" ||
             game.dateKey < service.today) === recent);
         return recent ? results.reverse() : results;
@@ -29,7 +34,8 @@ SportsDialog {
         else
             service.load(scope, false, rangePage);
     }
-    function changeRange(next) {
+    function changeRange(next, day = "") {
+        selectedDay = day;
         list.restore = null;
         rangePage = next;
         recent = next < 0;
@@ -37,6 +43,7 @@ SportsDialog {
         list.positionViewAtBeginning();
     }
     function showResults(results) {
+        selectedDay = "";
         list.restore = null;
         recent = results;
         list.positionViewAtBeginning();
@@ -47,6 +54,7 @@ SportsDialog {
         if (back?.overlay === "Schedule" && back.team === team) {
             rangePage = back.page;
             recent = back.recent;
+            selectedDay = back.selectedDay ?? "";
             list.restore = back;
             app.agendaReturn = null;
         }
@@ -68,24 +76,27 @@ SportsDialog {
         ActionKey {
             text: qsTr("Upcoming & live")
             objectName: "upcomingGames"
-            width: 222
-            ink: page.recent ? "white" : "#10263c"
-            fill: page.recent ? "#14ffffff" : app.mint
+            width: stage.narrow ? 176 : 222
+            px: stage.narrow ? 18 : 23
+            ink: page.recent || page.selectedDay ? "white" : "#10263c"
+            fill: page.recent || page.selectedDay ? "#14ffffff" : app.mint
             onClicked: page.showResults(false)
         }
         ActionKey {
             text: qsTr("Recent results")
             objectName: "recentGames"
-            width: 202
-            ink: page.recent ? "#10263c" : "white"
-            fill: page.recent ? app.mint : "#14ffffff"
+            width: stage.narrow ? 154 : 202
+            px: stage.narrow ? 18 : 23
+            ink: page.recent && !page.selectedDay ? "#10263c" : "white"
+            fill: page.recent && !page.selectedDay ? app.mint : "#14ffffff"
             onClicked: page.showResults(true)
         }
     }
     Row {
         anchors.right: parent.right
-        spacing: 20
+        spacing: stage.narrow ? 8 : 20
         ActionKey {
+            px: stage.narrow ? 18 : 23
             objectName: "scheduleFavorites"
             visible: !!page.team
             glyph: "heart"
@@ -97,12 +108,14 @@ SportsDialog {
             }
         }
         ActionKey {
+            px: stage.narrow ? 18 : 23
             objectName: "scheduleCalendar"
             text: qsTr("Calendar")
             onClicked: app.overlay = "Calendar"
         }
         ActionKey {
             visible: !!page.table
+            px: stage.narrow ? 18 : 23
             glyph: "refresh"
             text: qsTr("Refresh")
             enabled: !!page.table?.canRefresh
@@ -149,9 +162,10 @@ SportsDialog {
             onClicked: page.changeRange(page.rangePage + 1)
         }
         ActionKey {
-            x: 508
+            x: 494
             y: 9
             ink: app.mint
+            px: 20
             text: qsTr("Today")
             objectName: "scheduleToday"
             onClicked: page.changeRange(0)
@@ -163,32 +177,34 @@ SportsDialog {
             y: 9
             height: 48
             color: page.table?.partial ? "#ffcf9a" : "#c6d9ec"
-            px: 19
+            px: stage.narrow ? 17 : 19
             text: qsTr("%1 of %2 days complete").arg(page.table?.coveredDays ?? 0).arg(page.table?.totalDays ?? 35)
         }
         Row {
             x: 18
-            y: 65
-            spacing: 4
+            y: 60
+            spacing: 6
             Repeater {
-                model: page.table ? 35 : 0
-                Rectangle {
+                model: page.table ? Dates.carouselDates(page.centerDay, 3) : []
+                ActionKey {
                     id: segment
-                    required property int index
-                    readonly property string day: Dates.addDays(page.table?.startDate || "", index)
+                    required property var modelData
+                    readonly property string day: modelData.key
                     readonly property string stateName: page.table?.coverage?.[day] ?? "unknown"
-                    width: (coverage.width - 36 - 34 * 4) / 35
-                    height: 26
-                    radius: 5
-                    color: stateName === "complete" ? "#397df4d2" : stateName === "partial" ? "#51ffba72" : "#16ffffff"
-                    border.color: day === page.service.today ? app.mint : "transparent"
-                    LabelText {
-                        anchors.centerIn: parent
-                        text: Number(segment.day.slice(-2))
-                        px: 15
-                        bold: segment.day === page.service.today
-                        color: segment.stateName === "complete" ? app.mint : segment.stateName === "partial" ? "#ffcf9a" : "#b5c5d6"
-                    }
+                    readonly property int targetPage: page.rangePage + (day < page.table?.startDate ? -1 :
+                        day > page.table?.endDate ? 1 : 0)
+                    width: (coverage.width - 36 - 6 * 6) / 7
+                    height: 42
+                    enabled: Math.abs(targetPage) <= 52
+                    opacity: enabled ? 1 : 0.5
+                    objectName: "scheduleDay-" + day
+                    fill: day === page.centerDay ? app.mint : "#16ffffff"
+                    ink: day === page.centerDay ? "#10263c" : stateName === "partial" ? "#ffcf9a"
+                        : stateName === "complete" ? app.mint : "#d5e6f7"
+                    text: modelData.month + " " + modelData.day
+                    px: 19
+                    hint: Dates.shortDateLabel(day) + "  ·  " + stateName
+                    onClicked: page.changeRange(targetPage, day)
                 }
             }
         }
@@ -213,7 +229,8 @@ SportsDialog {
     LabelText {
         visible: !!page.table?.hasData && !page.table?.loading && !page.games.length
         anchors.centerIn: list
-        text: page.recent ? qsTr("No recent results listed in this range") : qsTr("No upcoming games listed in this range")
+        text: page.selectedDay ? qsTr("No games listed on %1").arg(Dates.shortDateLabel(page.selectedDay))
+            : page.recent ? qsTr("No recent results listed in this range") : qsTr("No upcoming games listed in this range")
     }
     AgendaList {
         id: list
@@ -223,6 +240,6 @@ SportsDialog {
         height: parent.height - y
         team: page.team
         games: page.games
-        context: ({overlay: "Schedule", team: page.team, page: page.rangePage, recent: page.recent})
+        context: ({overlay: "Schedule", team: page.team, page: page.rangePage, recent: page.recent, selectedDay: page.selectedDay})
     }
 }

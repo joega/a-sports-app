@@ -8,16 +8,18 @@ Item {
     readonly property int slateRows: app.liveMode ? app.session.following.length : 3
     readonly property real hero: {
         const extra = slateRows === 1 ? 98 : slateRows === 2 ? 48 : 0;
-        const minList = slateRows === 1 ? 186 : 248;
-        return Math.min(520, standardHero + extra, height - minList);
+        const minList = slateRows <= 1 ? 132 : 166;
+        const available = app.liveMode ? Math.min(height, stage.height - 210) : height;
+        return Math.max(260, Math.min(520, standardHero + extra, available - minList));
     }
     readonly property bool empty: app.liveMode && !app.session.gameId
     component GameAction: ActionKey {
         framed: true
         fill: "#80102134"
-        px: 21
+        px: following.width < 1100 ? 18 : 21
     }
     Column {
+        width: parent.width
         visible: following.empty
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.max(8, (following.hero - height) / 2)
@@ -32,6 +34,10 @@ Item {
         }
         LabelText {
             anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width - 48
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
             text: app.liveMode ? app.session.catalog.summary : ""
             px: 22
             shadow: true
@@ -39,6 +45,22 @@ Item {
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 18
+            ActionKey {
+                visible: app.liveMode && app.session.catalog.unavailable
+                glyph: "refresh"
+                text: "Retry"
+                framed: true
+                onClicked: app.session.catalog.source.refresh()
+            }
+            ActionKey {
+                visible: app.liveMode && !!app.session.catalog.enabledLeagues.length && !app.session.catalog.waiting && !app.session.catalog.unavailable
+                text: "Next day"
+                framed: true
+                onClicked: {
+                    app.agendaOrigin = null;
+                    app.session.catalog.moveDay(1);
+                }
+            }
             ActionKey {
                 framed: true
                 text: "Browse scores"
@@ -58,7 +80,7 @@ Item {
         width: parent.width
         height: following.hero
         readonly property real teamOffset: Math.min(width * 0.284, 448)
-        readonly property real markSize: Math.min(178, height * 0.405)
+        readonly property real markSize: Math.min(width < 1000 ? 128 : 178, height * 0.405)
         readonly property real markBottom: height * 0.575
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -78,6 +100,13 @@ Item {
                 color: app.liveMode && app.session.game.stale ? "#ffcf9a" : app.mint
                 shadow: true
                 px: 24
+            }
+            Glyph {
+                visible: app.session.hiddenScore
+                name: "hide"
+                width: 23
+                height: width
+                anchors.verticalCenter: parent.verticalCenter
             }
             LabelText {
                 objectName: "heroDetail"
@@ -136,7 +165,7 @@ Item {
             objectName: "heroVenue"
             // Use the space between badges, above even the longest team names.
             y: parent.markBottom - height - 12
-            width: 2 * parent.teamOffset - parent.markSize - 48
+            width: 2 * parent.teamOffset - parent.markSize - (parent.width < 1000 ? 12 : 48)
             fontSizeMode: Text.HorizontalFit
             minimumPixelSize: 17
             horizontalAlignment: Text.AlignHCenter
@@ -147,8 +176,8 @@ Item {
         Row {
             objectName: "matchupActions"
             anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 18
-            y: parent.height - height - 26
+            spacing: following.width < 1100 ? 8 : 18
+            y: parent.height - height - (parent.height < 310 ? 10 : 26)
             ActionKey {
                 id: listen
                 objectName: "listenGame"
@@ -163,11 +192,12 @@ Item {
                 }
                 onGameChanged: updateListings()
                 visible: choices.length > 0 || paired
+                px: following.width < 1100 ? 18 : 23
                 glyph: paired ? "bars" : "play"
                 fill: app.mint
                 ink: "#10263c"
                 framed: true
-                text: paired ? "Paired  ·  " + (app.session.station.shortName || "").slice(0, 17) : "Listen"
+                text: paired ? "Listening on " + (app.session.station.shortName || "").slice(0, following.width < 1100 ? 9 : 17) : "Listen"
                 hint: paired ? "Change station preferences for this game"
                     : choices.length === 1 ? choices[0].reason + "  ·  " + app.session.catalog.stations[choices[0].station]?.name
                     : choices.map(row => app.session.catalog.stations[row.station]?.name).join("  /  ")
@@ -207,6 +237,9 @@ Item {
             }
             GameAction {
                 visible: app.liveMode && app.session.catalog.pinned === app.session.gameId
+                framed: false
+                fill: "transparent"
+                px: 18
                 text: "Auto-select"
                 hint: "Return to automatic game selection"
                 objectName: "automatic"
@@ -221,8 +254,18 @@ Item {
             }
         }
     }
+    Component {
+        id: liveScores
+        Item {
+            LiveList {
+                width: parent.width
+                height: Math.min(parent.height, preferredHeight)
+            }
+        }
+    }
+    Component { id: sampleScores; GameList {} }
     Loader {
-        source: app.liveMode ? "LiveList.qml" : "GameList.qml"
+        sourceComponent: app.liveMode ? liveScores : sampleScores
         objectName: "followingScores"
         width: parent.width
         y: following.hero

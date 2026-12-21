@@ -49,6 +49,8 @@ QtObject {
     property var followedLeagues: Array.from(profile?.settings.followedLeagues ?? [])
     property var watches: profile?.settings.watchedGames ?? ({})
     property string pinned: profile?.settings.gameId ?? ""
+    // Share only the last normal window height for this session.
+    property int scoreWindowHeight: 460
     property string dateKey: ""
     readonly property LiveScores source: LiveScores {
         objectName: "scoreSource"

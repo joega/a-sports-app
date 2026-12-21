@@ -72,47 +72,70 @@ GlassCard {
             && (!!panel.board || !app.overlay)
         onActivated: panel.focusRow(games.currentIndex)
     }
-    readonly property int topInset: allGames ? 132 : 71
-    LabelText {
-        x: 28
-        height: 70
-        px: 31
-        bold: true
-        text: panel.board ? "All scores" : panel.allGames ? "Games" : "Following"
-    }
-    ActionKey {
-        visible: !panel.board
-        objectName: "manageTeams"
-        x: 218
+    readonly property bool narrow: width < 1100
+    readonly property bool headerOnly: !allGames && (!ids.length || (ids.length === 1 && ids[0] === app.session.gameId))
+    readonly property bool wrapFilters: allGames && leagues.width + filters.width + 62 > width
+    readonly property int topInset: allGames ? (wrapFilters ? 178 : 124) : 70
+    readonly property int preferredHeight: topInset + (headerOnly ? 0 : 14 + gameIds.length * 88)
+    readonly property bool problems: board ? board.unavailable : dataSource.unavailable
+    Row {
+        id: tools
+        anchors.right: parent.right
+        anchors.rightMargin: 20
         y: 11
-        glyph: "heart"
-        text: "Teams"
-        px: 21
-        ink: app.mint
-        onClicked: app.overlay = "Following"
+        spacing: panel.narrow ? 6 : 16
+        ActionKey {
+            visible: !panel.board
+            objectName: "manageTeams"
+            glyph: "heart"
+            text: "Teams"
+            px: 19
+            ink: app.mint
+            onClicked: app.overlay = "Following"
+        }
+        ActionKey {
+            visible: panel.allGames && !panel.board
+            objectName: "openProviders"
+            text: panel.problems ? "Check feeds" : "Providers"
+            hint: "Provider status"
+            ink: panel.problems ? "#ffcf9a" : "#dce5f2"
+            px: 18
+            onClicked: app.overlay = "Providers"
+        }
+        ActionKey {
+            visible: panel.allGames && !panel.board
+            objectName: "newScoreWindow"
+            text: panel.narrow ? "" : "New window"
+            hint: enabled ? "New scores window  ·  Ctrl+N" : "Close a scores window to open another"
+            glyph: "plus"
+            px: 18
+            enabled: app.scoreWindows.length < 3
+            opacity: enabled ? 1 : 0.55
+            onClicked: app.newScoreWindow(panel.league)
+        }
     }
     LabelText {
-        x: panel.board ? 232 : 380
-        width: Math.max(0, days.x - x - 12)
+        x: days.x + days.width + 12
+        width: Math.max(0, tools.x - x - 12)
         height: 70
-        color: (panel.board ? panel.board.unavailable : panel.dataSource.unavailable) ? "#ffcf9a" : "#dce5f2"
+        color: panel.problems ? "#ffcf9a" : "#dce5f2"
         px: 19
+        visible: (panel.allGames || !!app.session.gameId) && (panel.problems || !!panel.board)
         text: panel.board ? panel.board.summary : panel.league ? panel.dataSource.status(panel.league) : panel.dataSource.summary
         objectName: "leagueStatus"
         horizontalAlignment: Text.AlignHCenter
         fontSizeMode: Text.HorizontalFit
-        minimumPixelSize: 16
+        minimumPixelSize: 18
     }
     Row {
         id: days
-        anchors.right: parent.right
-        anchors.rightMargin: 22
+        x: 18
         y: 11
-        spacing: 8
+        spacing: panel.narrow ? 4 : 8
         ActionKey {
             visible: !panel.board && !!app.agendaOrigin
             objectName: "backToAgenda"
-            text: "Back to agenda"
+            text: panel.narrow ? "Agenda" : "Back to agenda"
             glyph: "left"
             ink: app.mint
             px: 20
@@ -132,6 +155,9 @@ GlassCard {
             onClicked: panel.moveDay(-1)
         }
         ActionKey {
+            readonly property bool differentDate: !!panel.board && panel.board.dateKey !== panel.dataSource.dateKey
+            ink: differentDate || (panel.board ? panel.board.dateKey : panel.dataSource.dateKey) ? app.mint : "white"
+            fill: differentDate ? "#343ab49e" : "transparent"
             text: panel.board ? panel.board.dayLabel : panel.dataSource.dayLabel
             hint: "Return to today"
             objectName: "today"
@@ -145,9 +171,10 @@ GlassCard {
         }
     }
     Row {
+        id: leagues
         visible: panel.allGames
-        x: 26
-        y: 74
+        x: 18
+        y: 66
         spacing: 7
         Repeater {
             model: panel.allGames ? [""].concat(panel.dataSource.enabledLeagues) : []
@@ -160,17 +187,18 @@ GlassCard {
                 Accessible.checked: selected
                 text: modelData ? panel.dataSource.leagueName(modelData) : "All leagues"
                 px: panel.dataSource.enabledLeagues.length > 6 ? 18 : 19
-                width: Math.max(61, implicitWidth + 12)
+                width: Math.max(56, implicitWidth + (panel.narrow ? 4 : 12))
                 ink: selected ? app.mint : "#ebf3ff"
                 onClicked: panel.selectedLeague = modelData
             }
         }
     }
     Row {
+        id: filters
         visible: panel.allGames
         anchors.right: parent.right
         anchors.rightMargin: 25
-        y: 74
+        y: panel.wrapFilters ? 120 : 66
         spacing: 12
         ActionKey {
             id: live
@@ -190,9 +218,9 @@ GlassCard {
         TextField {
             id: search
             objectName: "searchScores"
-            width: 232
+            width: panel.narrow ? 192 : 232
             height: 48
-            placeholderText: "Find team   Ctrl+F"
+            placeholderText: panel.narrow ? "Find team" : "Find team   Ctrl+F"
             color: "white"
             font.family: app.typeface
             font.pixelSize: 19
@@ -219,16 +247,17 @@ GlassCard {
     }
     Rectangle {
         x: 24
+        visible: !panel.headerOnly
         y: panel.topInset - 1
         width: parent.width - 48
         height: 1
         color: "#4affffff"
     }
     LabelText {
-        visible: !games.count
+        visible: !panel.headerOnly && !games.count
         y: panel.topInset
         width: parent.width
-        height: parent.height - y - 12
+        height: Math.max(0, parent.height - y - 12)
         horizontalAlignment: Text.AlignHCenter
         text: panel.query ? "No teams match this filter" : panel.liveOnly ? "No live games in this view"
             : panel.board ? panel.board.emptyTitle
@@ -243,8 +272,8 @@ GlassCard {
         x: 24
         y: panel.topInset
         width: parent.width - 48
-        height: parent.height - y - 14
-        model: panel.gameIds
+        height: Math.max(0, parent.height - y - 14)
+        model: panel.headerOnly ? [] : panel.gameIds
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {
             policy: games.contentHeight > games.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
@@ -309,12 +338,16 @@ GlassCard {
                 onActiveFocusChanged: if (activeFocus) games.currentIndex = row.index
                 objectName: "game-" + row.modelData
                 hint: "Feature " + (panel.dataSource.teams[row.game.a]?.name || "") + " at " + (panel.dataSource.teams[row.game.b]?.name || "")
-                width: parent.width - 248
+                readonly property real leagueWidth: panel.narrow ? 77 : 98
+                readonly property real scoreWidth: panel.narrow ? 102 : 136
+                readonly property real statusWidth: Math.min(200, width * 0.19)
+                readonly property real teamWidth: (width - leagueWidth - scoreWidth - statusWidth - 14) / 2
+                width: details.x - 6
                 height: parent.height
                 onClicked: panel.open(row.modelData, false)
                 LabelText {
                     x: 12
-                    width: parent.width * 0.10 - x - 6
+                    width: select.leagueWidth - x - 6
                     height: parent.height
                     text: panel.dataSource.leagueName(row.game.league)
                     px: 21
@@ -327,24 +360,26 @@ GlassCard {
                     Item {
                         required property int index
                         required property string modelData
-                        x: parent.width * (index ? 0.49 : 0.10)
-                        width: parent.width * 0.251
+                        x: select.leagueWidth + index * (select.teamWidth + select.scoreWidth)
+                        width: select.teamWidth
                         height: parent.height
                         TeamMark {
                             id: logo
-                            width: Math.min(52, parent.height * 0.82)
+                            width: Math.min(panel.narrow ? 38 : 52, parent.height * 0.82)
                             height: width
                             anchors.verticalCenter: parent.verticalCenter
                             teamId: parent.modelData
                         }
                         LabelText {
-                            x: logo.width + 12
+                            x: logo.width + (panel.narrow ? 6 : 12)
                             width: parent.width - x - (outcome.visible ? 32 : 0)
                             height: parent.height
                             text: panel.dataSource.teams[parent.modelData]?.name || ""
-                            px: 23
-                            fontSizeMode: Text.HorizontalFit
-                            minimumPixelSize: 17
+                            px: panel.narrow ? 18 : 23
+                            wrapMode: Text.WordWrap
+                            maximumLineCount: 2
+                            fontSizeMode: Text.Fit
+                            minimumPixelSize: 18
                         }
                         LabelText {
                             id: outcome
@@ -361,8 +396,8 @@ GlassCard {
                 }
                 LabelText {
                     objectName: "score-" + row.modelData
-                    x: parent.width * 0.352
-                    width: parent.width * 0.13
+                    x: select.leagueWidth + select.teamWidth
+                    width: select.scoreWidth
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: 17
                     horizontalAlignment: Text.AlignHCenter
@@ -371,9 +406,19 @@ GlassCard {
                     px: 25
                     text: row.game.score || "vs"
                 }
+                Glyph {
+                    visible: !!row.game.masked
+                    name: "hide"
+                    width: 19
+                    height: width
+                    x: parent.width - select.statusWidth
+                    anchors.verticalCenter: parent.verticalCenter
+                }
                 LabelText {
-                    x: parent.width * 0.77
-                    width: parent.width * 0.225
+                    x: parent.width - width
+                    width: select.statusWidth - (row.game.masked ? 24 : 0)
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 18
                     height: parent.height
                     px: 21
                     color: row.game.stale ? "#ffcf9a" : row.game.live ? app.mint : "white"
@@ -383,25 +428,29 @@ GlassCard {
             }
             ActionKey {
                 anchors.right: parent.right
-                anchors.rightMargin: 143
+                id: details
+                anchors.rightMargin: watch.visible ? watch.width + 4 : 0
                 anchors.verticalCenter: parent.verticalCenter
                 objectName: "details-" + row.modelData
-                text: "Details"
+                text: panel.narrow ? "" : "Details"
+                glyph: panel.narrow ? "right" : ""
+                hint: "Game details"
                 px: 20
-                width: 98
+                width: panel.narrow ? 42 : 84
                 onClicked: panel.open(row.modelData, true)
             }
             ActionKey {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 id: watch
-                width: 139
+                width: panel.narrow ? 44 : 130
                 height: 42
                 visible: !row.game.masked && panel.dataSource.canWatch(row.modelData, row.game)
                 objectName: "watch-" + row.modelData
                 readonly property bool watched: !!panel.dataSource.watches[row.modelData]
                 ink: watched ? app.mint : "#deeaf8"
-                text: watched ? "Watching" : "Watch"
+                text: panel.narrow ? "" : watched ? "Watching" : "Watch"
+                hint: watched ? "Stop watching this game" : "Watch game"
                 px: 20
                 glyph: watched ? "heart" : "plus"
                 iconSize: 19

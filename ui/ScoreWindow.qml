@@ -9,7 +9,7 @@ Window {
     transientParent: null
     title: "A Sports App  ·  " + (list.league ? catalog.leagueName(list.league) : "Scores") + "  ·  " + dayLabel
     width: Math.min(960, Screen.width * 0.85)
-    height: Math.min(610, Screen.height * 0.82)
+    Component.onCompleted: height = Math.min(catalog.scoreWindowHeight, Screen.height * 0.82)
     minimumWidth: 660
     minimumHeight: 310
     color: "#10263c"
@@ -36,6 +36,8 @@ Window {
         dateKey = !step || key === catalog.source.today.replace(/-/g, "") ? "" : key;
     }
     onClosing: {
+        if (visibility === Window.Windowed)
+            catalog.scoreWindowHeight = height;
         app.scoreWindows = app.scoreWindows.filter(view => view !== detached);
         detached.destroy();
     }
@@ -53,8 +55,8 @@ Window {
     Item {
         id: canvas
         transformOrigin: Item.TopLeft
-        scale: detached.width / 1400
-        width: 1400
+        scale: Math.min(1, detached.width / 960)
+        width: detached.width / scale
         height: detached.height / scale
         LiveList {
             id: list
