@@ -29,10 +29,13 @@ func TestBrowseRecords(t *testing.T) {
 	if len(rows.collect(ip)) != 0 {
 		t.Fatal("accepted unadvertised service")
 	}
-	ptr := &dnsmessage.PTRResource{PTR: instance}
+	ptr := &dnsmessage.PTRResource{PTR: dnsmessage.MustNewName("TEST." + service)}
 	add(dnsmessage.MustNewName(service), ptr, 120)
 	devices := rows.collect(ip)
 	if len(devices) != 1 || devices[0].TXT["fn"] != "Den TV" || devices[0].Address.String() != "192.168.1.44:8009" {
+		t.Fatal(devices)
+	}
+	if devices[0].Instance != "test."+service || devices[0].OriginalInstance != "TEST."+service {
 		t.Fatal(devices)
 	}
 	add(dnsmessage.MustNewName(service), ptr, 0)

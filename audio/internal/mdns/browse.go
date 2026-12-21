@@ -15,16 +15,17 @@ import (
 
 // Service always uses the packet source, never a host from the DNS records.
 type Service struct {
-	Address  netip.AddrPort
-	Instance string
-	TXT      map[string]string
+	Address          netip.AddrPort
+	Instance         string // Lowercase key for matching.
+	OriginalInstance string // PTR spelling for display.
+	TXT              map[string]string
 }
 
 type record struct {
-	host       string
-	port       uint16
-	txt        map[string]string
-	advertised bool
+	host     string
+	port     uint16
+	txt      map[string]string
+	instance string
 }
 
 type records map[string]*record
@@ -64,7 +65,7 @@ func (rows records) add(service string, packet []byte) {
 		r := rows[key]
 		switch data := rr.Body.(type) {
 		case *dnsmessage.PTRResource:
-			r.advertised = true
+			r.instance = data.PTR.String()
 		case *dnsmessage.SRVResource:
 			r.port = data.Port
 			r.host = strings.ToLower(data.Target.String())
@@ -83,8 +84,11 @@ func (rows records) add(service string, packet []byte) {
 func (rows records) collect(addr netip.Addr) []Service {
 	var services []Service
 	for key, r := range rows {
-		if r.advertised && strings.HasSuffix(r.host, ".local.") && r.port >= 1024 {
-			services = append(services, Service{netip.AddrPortFrom(addr, r.port), key, r.txt})
+		if r.instance != "" && strings.HasSuffix(r.host, ".local.") && r.port >= 1024 {
+			services = append(services, Service{
+				Address:  netip.AddrPortFrom(addr, r.port),
+				Instance: key, OriginalInstance: r.instance, TXT: r.txt,
+			})
 		}
 	}
 	return services
