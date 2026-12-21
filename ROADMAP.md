@@ -33,7 +33,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 10C · Sonos (Linux transport verified, listening check pending) | Play live and saved audio on a Sonos room or existing group | 10B |
 | 10D · AirPlay (Linux discovery and simulator verified, TV check pending) | Find compatible audio receivers and enter an on-screen pairing code | 10A |
 | 10E · Saved speakers and live delay (Linux isolated checks passed, listening check pending) | Reconnect a saved speaker and match the radio broadcast to the TV picture | 10A–10D |
-| 11A · Functional parity audit | Compare everyday tasks against Yakker and Sportray and identify what still matters before switching | 7 + 9B + 10E |
+| 11A · Functional parity audit (review complete) | Compare everyday tasks against Yakker and Sportray and identify what still matters before switching | 7 + 9B + 10E |
 | 11B · Game radio | Check the Listen choices against game broadcasts and online restrictions | 11A |
 | 11C · Performance and endurance | Exercise extended listening, simultaneous recording and recovery from interruptions | 11A + 9C |
 | 11D · Real-world qualification | Complete the weekly trial with speakers, alerts and unattended recordings | 11B + 11C |
@@ -369,7 +369,7 @@ The Linux checks ran independently of 9A personal review. See the [measurements 
 
 ## 11A · Functional parity audit
 
-Compare daily tasks in the desktop apps first. Track widget features, platform-specific integrations and features superseded by the combined design separately. A verified migration or a passing fixture cannot establish physical playback or a successful week of recording.
+The [comparison and remaining gaps](docs/phase11a/README.md) cover listening, sports, recordings, desktop controls and migration. The combined build is ready for a weekly trial. Keep both legacy apps available through 11D. Physical playback and native release checks remain open.
 
 - [x] Use A Sports App `08f145f`, Yakker `d1449db` and Sportray `546a494` as the comparison baseline. Inspect the sibling checkouts without changing their files, profiles or running services.
 - [x] [Sports review](docs/phase11a/sports.md) · Recent results require a final, overnight live games stay visible and saved teams can be reordered or removed without a loaded scoreboard. Four targeted Qt cases passed on Linux.
@@ -377,8 +377,17 @@ Compare daily tasks in the desktop apps first. Track widget features, platform-s
 - [x] Keep the previous listening volume through a muted restart or Yakker import. A failed favorite write leaves the heart unchanged, and a failed station-file removal keeps playback running. Tested with temporary profiles.
 - [x] Restore 1.75× playback, timestamp names for blank bookmarks and protection against accidental station changes from desktop controls in the clip editor. Verified in the Linux DVR fixture.
 - [x] Trace desktop playback and import behavior. Linux MPRIS now publishes the saved playback rate and assigns a separate opaque ID to each new source. Private D-Bus tests verified stale and current seek commands while keeping the title redacted.
-- [ ] Correct confirmed everyday regressions and exercise the affected paths with isolated profiles.
-- [ ] Rank remaining gaps, record intentional differences and assign real-world checks to the appropriate milestone.
+- [x] Exercise the fixes with local streams, synthetic games, temporary profiles and a private Linux session bus. The new [bookmark form checks](scores/tests/tst_RecordForms.qml) cover named and timestamped bookmarks and require a nonempty rename.
+- [x] Rank remaining gaps, record intentional differences and assign real-world checks to 11B–11E. Keep shell-specific controls optional.
+
+**Verification on December 21, 2026** · All 18 Linux Release groups passed together on Qt 6.12.1 after `26a4e82`. The score suite passed 303 cases. Five targeted workflows passed at 150% scale. The detached window test passed eight consecutive runs after waiting for the treatment buttons to finish layout. Public stations, physical receivers, a full game and native Windows and macOS sessions remain unverified in this pass.
+
+### Follow-ups from the comparison
+
+- [ ] **11B · Game radio.** Distinguish confirmed feeds from inferred team stations. Check online play-by-play and restrictions for a real game, with alternate feeds and manual pairing available.
+- [ ] **11C · Recovery.** Prioritize show-level resume and planned versus actual capture times. Reopen a multi-part show with a missing middle file, then exercise long playback, network loss and recovery.
+- [ ] **11D · Daily use.** Include the 9A personal review and 9C and 10A–E field checks in the weekly trial. Decide whether to restore Following filters, direct agenda details, clip re-editing, combined bookmarks and extra station fields.
+- [ ] **11E · Release.** Check native media controls, devices, background behavior, packaged upgrades and rollback on each target. Keep the optional Omarchy companion separate.
 
 ## Platform checks throughout
 
@@ -402,7 +411,9 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-For 10E, choose a speaker at low volume, open **Audio output → Output & delay** and try **Remember**. Restart with playback stopped. Confirm System default is selected, reconnect the saved output, then try the delay against a TV picture. Verify that **Go live** keeps the adjustment and **Reset** clears it. With an AirPlay receiver in sight, check the first code, a second connection after restart and **Forget**.
+Start 11B with the [current game radio coverage](docs/radio-coverage.md). Check where **Listen** gets its recommendation, especially when an explicit game listing disagrees with a team default. Verify both home and away candidates and preserve saved overrides. Log actual broadcast evidence separately from matching tests.
+
+During the 10E field check, choose a speaker at low volume, open **Audio output → Output & delay** and try **Remember**. Restart with playback stopped. Confirm System default is selected, reconnect the saved output, then try the delay against a TV picture. Verify that **Go live** keeps the adjustment and **Reset** clears it. With an AirPlay receiver in sight, check the first code, a second connection after restart and **Forget**.
 
 Combine the 9C field check with the weekly trial. Follow a live game, start a recording, hide and restore the window, then check the saved show and the return to live radio. Confirm the recording indicator is clear in compact mode. Keep Yakker and Sportray available during the trial.
 
