@@ -24,7 +24,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 7D · Radio and Library (Linux verified) | Pick stations in compact mode, trim clips precisely and diagnose playback privately | 5 + 7B |
 | 8 · City and venue artwork (station coverage and 8D verified on Linux) | See local scenery for all 37 stations and games across 19 markets | 7D |
 | 9A · Layout and visual consistency (Linux verified, personal review pending) | Move between games, radio and saved audio with consistent spacing and a visible paired matchup | 8 |
-| 9C · Performance and reliability (in progress) | Keep radio, recordings and scores running efficiently while switching views or working in the background | 7D |
+| 9C · Performance and reliability (Linux fixtures verified, field checks pending) | Keep radio, recordings and scores running efficiently while switching views or working in the background | 7D |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -258,12 +258,14 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 
 ## 9C · Performance and reliability
 
-Work on these checks while 9A awaits personal review. Keep the layout and artwork unchanged.
+The Linux checks ran independently of 9A personal review. See the [measurements and repeatable checks](docs/phase9c.md).
 
 - [x] `af91595` shares pending score requests across calendar and scoreboard views, honors manual refresh and ages borrowed results. The isolated Linux suite passed 292 score checks and eight provider gate checks, including offline backoff and recovery.
 - [x] `0f2c594` rebuilds the startup buffer after underruns, avoids repeated rewind encoding during jitter and keeps unrelated connections open on a retune. The radio race tests and a full rewind buffer soak passed.
 - [x] `7d853ae` lets adjacent shows and linked retries wait for a stopping recording to release its slot. Empty failures retain their error without leaving an empty capture. The regression cases passed five repeated race runs.
-- [ ] Measure idle, playback, hidden and compact workloads against the same local stream, verify desktop controls and repeat simultaneous recording and playback.
+- [x] `3070ccf` adds a repeatable radio benchmark. `5899c6c` separates playback progress from station changes and suspends hidden waveform work. Median Qt process CPU fell from 2.05% to 0.53% of one core while hidden and from 5.25% to 4.55% on Radio. Compact playback was essentially unchanged.
+- [x] All 18 Linux test groups passed, including desktop controls while hidden. Verified 560 scene changes, four identical demo captures and three minutes of simultaneous playback and recording through automatic finish and replay.
+- [ ] **Field check.** Listen through a full game on the normal desktop, hide and restore the window, switch outputs and check sleep recovery. Compare a real recording with the local checks. Repeat on native Windows and macOS builds.
 
 ## Platform checks throughout
 

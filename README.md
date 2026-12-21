@@ -429,6 +429,10 @@ requested window size. Use a floating window to see the intended dimensions.
 
 ## Test playback and rendering
 
+The [Linux runtime benchmark](docs/phase9c.md#repeat-locally) measures idle,
+visible, hidden, compact and paused playback with a local stream and silent
+output. It uses a temporary profile and recording library.
+
 Run `bin/test` to build and run the offscreen suites. Local HTTP servers
 need loopback access. The default suite uses score fixtures and silent
 playback, with no requests to public feeds. To test the native device
