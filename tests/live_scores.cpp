@@ -625,6 +625,30 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void favoriteOutsideLoadedSlates() {
+        QTemporaryDir tmp;
+        const QString team = "college-football:987654";
+        {
+            Profile profile(tmp.path());
+            QVERIFY(profile.save({{"favoriteTeams", QStringList{"nhl:6", team}}}));
+        }
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        click("scenes");
+        click("teams-2");
+        QTRY_VERIFY(item("favorite-" + team));
+        QVERIFY(item("favorite-" + team)->property("hint").toString().contains("NCAAF · Team 987654"));
+        click("up-" + team);
+        QCOMPARE(profile.settings()["favoriteTeams"].toStringList(), QStringList({team, "nhl:6"}));
+        QVERIFY(item("searchTeams")->setProperty("text", "987654"));
+        QTRY_VERIFY(!item("favorite-nhl:6"));
+        click("favorite-" + team);
+        QCOMPARE(profile.settings()["favoriteTeams"].toStringList(), QStringList{"nhl:6"});
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void smallDesktopSettings() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());
@@ -1082,6 +1106,42 @@ class LiveScoreTests : public QObject {
         QVERIFY(view->close());
         QTRY_COMPARE(engine.evaluate("win.scoreWindows.length").toInt(), 0);
         QTRY_COMPARE(engine.evaluate("feed.extraDates.length").toInt(), 0);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+    void scheduleResultClassification() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        fixtures(engine, QDate::currentDate().startOfDay().addSecs(12 * 3600).toMSecsSinceEpoch());
+        evaluate(engine, R"JS(
+            function entry(id, offset, status) {
+                const start = new Date(fixtureTime);
+                start.setDate(start.getDate() + offset);
+                return Object.assign(game("nhl:" + id, 10, 6, "Garden", status, 1, 2),
+                                     {startTime: start.toISOString()});
+            }
+            feed.scheduleFixtures = {"nhl:6": [
+                entry(801, -2, "scheduled"), entry(802, -2, "postponed"),
+                entry(803, -1, "live"), entry(804, -1, "intermission"),
+                entry(805, -1, "final"), entry(806, 0, "final"),
+                entry(807, 0, "postponed"), entry(808, 1, "scheduled"),
+                entry(809, 1, "canceled"), entry(810, 1, "final")
+            ]};
+        )JS");
+        click("heroDetails");
+        click("teamSchedule-nhl:6");
+        QTRY_VERIFY(item("agendaList"));
+        auto *list = item("agendaList");
+        QTRY_COMPARE(list->property("count").toInt(), 4);
+        for (int id : {803, 804, 807, 808})
+            QTRY_VERIFY(item(QString("scheduleGame-nhl:%1").arg(id)));
+        click("recentGames");
+        QTRY_COMPARE(list->property("count").toInt(), 2);
+        QTRY_VERIFY(item("scheduleGame-nhl:806") && item("scheduleGame-nhl:805"));
+        QVERIFY(item("scheduleGame-nhl:806")->y() < item("scheduleGame-nhl:805")->y());
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 

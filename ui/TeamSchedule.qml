@@ -23,9 +23,12 @@ SportsDialog {
         const all = table?.games ?? [];
         if (selectedDay)
             return all.filter(game => game.dateKey === selectedDay);
-        const results = all.filter(game => (game.status === "final" ||
-            game.dateKey < service.today) === recent);
-        return recent ? results.reverse() : results;
+        // This window spans both sides of midnight. A past date alone
+        // cannot establish a result, and a live game can run overnight.
+        if (recent)
+            return all.filter(game => game.status === "final" && game.dateKey <= service.today).reverse();
+        return all.filter(game => game.status === "live" || game.status === "intermission"
+            || (game.dateKey >= service.today && ["scheduled", "postponed"].includes(game.status)));
     }
 
     function load() {

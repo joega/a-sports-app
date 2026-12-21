@@ -8,12 +8,18 @@ Rectangle {
     property string league: "nhl"
     property bool favoritesOnly: false
     property bool leagueOrder: false
+    // Some college teams are known only while their scoreboard is loaded.
+    function teamName(id) {
+        const [leagueId, number] = id.split(":");
+        return dataSource.teams[id]?.name || (number ? dataSource.leagueName(leagueId) + " · Team " + number : id);
+    }
     readonly property var teamIds: {
         const query = search.text.trim().toLowerCase();
         const source = favoritesOnly ? dataSource.favoriteTeams : Object.keys(dataSource.teams);
         return source.filter(id => {
             const team = dataSource.teams[id];
-            return team && (favoritesOnly || team.league === league) && (team.name + " " + team.code).toLowerCase().includes(query);
+            return (favoritesOnly || team?.league === league)
+                && [teamName(id), team?.code, id].join(" ").toLowerCase().includes(query);
         });
     }
     MouseArea {
@@ -261,7 +267,7 @@ Rectangle {
                 id: teamRow
                 required property string modelData
                 required property int index
-                readonly property var team: picker.dataSource.teams[modelData]
+                readonly property string displayName: picker.teamName(modelData)
                 readonly property bool favorite: picker.dataSource.favoriteTeams.includes(modelData)
                 width: teams.width - 15
                 height: teams.rowHeight
@@ -272,7 +278,7 @@ Rectangle {
                 }
                 ActionKey {
                     objectName: "favorite-" + teamRow.modelData
-                    hint: "Toggle favorite for " + (teamRow.team?.name || "")
+                    hint: "Toggle favorite for " + teamRow.displayName
                     height: parent.height
                     width: parent.width - (picker.favoritesOnly ? 124 : 122)
                     onClicked: picker.dataSource.favorite(teamRow.modelData)
@@ -290,7 +296,7 @@ Rectangle {
                         fontSizeMode: Text.HorizontalFit
                         minimumPixelSize: 18
                         px: 22
-                        text: teamRow.team?.name || ""
+                        text: teamRow.displayName
                     }
                     Glyph {
                         x: parent.width - 48

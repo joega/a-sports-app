@@ -372,6 +372,7 @@ The Linux checks ran independently of 9A personal review. See the [measurements 
 Compare daily tasks in the desktop apps first. Track widget features, platform-specific integrations and features superseded by the combined design separately. A verified migration or a passing fixture cannot establish physical playback or a successful week of recording.
 
 - [x] Use A Sports App `08f145f`, Yakker `d1449db` and Sportray `546a494` as the comparison baseline. Inspect the sibling checkouts without changing their files, profiles or running services.
+- [x] [Sports review](docs/phase11a/sports.md) · Recent results require a final, overnight live games stay visible and saved teams can be reordered or removed without a loaded scoreboard. Four targeted Qt cases passed on Linux.
 - [ ] Trace listening, sports, recordings, migration and desktop behavior from the legacy controls through the combined app and its tests.
 - [ ] Correct confirmed everyday regressions and exercise the affected paths with isolated profiles.
 - [ ] Rank remaining gaps, record intentional differences and assign real-world checks to the appropriate milestone.

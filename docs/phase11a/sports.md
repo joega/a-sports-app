@@ -1,0 +1,29 @@
+# Sports workflows compared with Sportray
+
+Compared A Sports App at `08f145f` with Sportray at `546a494`. Paths beginning with `sportray/` refer to the reference checkout. The desktop app is the primary comparison. Panel-only behaviors are identified separately. The named tests below are offline evidence of coverage. This review did not contact providers or check real notification delivery.
+
+## Corrected in this pass
+
+**Recent results could include unfinished games.** In [TeamSchedule.qml](../../ui/TeamSchedule.qml), any earlier date used to count as a result. Sportray’s `model/FavoriteAgenda.js` requires a final through today. The new filter applies that rule, keeps overnight live games and intermissions under Upcoming & live, and excludes canceled games and old unplayed fixtures from both summaries. Selecting a single day still shows its available slate. [LiveScoreTests::scheduleResultClassification](../../tests/live_scores.cpp) passed with both lists and newest-first ordering. The existing `dailyTools` test covers protected schedules.
+
+**Saved teams remain manageable without today’s slate.** A college team may be known only to the scoreboard. [Preferences.qml](../../ui/Preferences.qml) now keeps a row with its league and team ID until the name is available. `favoriteOutsideLoadedSlates` reopens an isolated profile, reorders the team, finds it by ID and removes it.
+
+## Remaining gaps in order of impact
+
+1. **Following loses team and league shortcuts.** `sportray/desktop/FollowingWindow.qml` lets users narrow Following and open Upcoming or Recent directly for a favorite on an empty day. [Following.qml](../../ui/Following.qml) and [LiveList.qml](../../ui/LiveList.qml) show a combined list. Scores offers league, text and live filters. Teams offers schedules. Neither route preserves a selected team inside Following. The panel’s Favorites-only score filter and empty-day next-game lookup are also absent. Compare `sportray/desktop/tests/tst_Desktop.qml` test `test_personalized_following` with [test_selection](../../scores/tests/tst_Following.qml), which verifies selection priority and deduplication.
+2. **Agenda details require a matching daily scoreboard.** `sportray/desktop/BrowsePage.qml` opens a loaded game directly and restores the chosen action. [AgendaList.qml](../../ui/AgendaList.qml) and [Main.qml](../../ui/Main.qml) open the day and try to feature the game. If the slate is incomplete or a baseball doubleheader is ambiguous, the day stays open. Add a separate details action for loaded schedule data while preserving that safe fallback. Compare Sportray’s `test_agenda_controls_and_restore` with `agendaReturnPosition` and `scheduleAcrossProviders` in [live_scores.cpp](../../tests/live_scores.cpp).
+3. **League and clock preferences differ.** Turning a league off retains its Follow setting in [LiveCatalog.qml](../../ui/LiveCatalog.qml), so it resumes when re-enabled. Sportray’s `model/SettingsModel.js` removes it. Scores and agendas use 12-hour times, while Sportray desktop uses the system’s short time format. Verify disable–restart–enable and a 24-hour locale before claiming identical settings behavior.
+
+## Workflows retained
+
+| Area | Implementation and evidence |
+| --- | --- |
+| Scores and providers | [LiveScores.qml](../../scores/LiveScores.qml) adapts `sportray/desktop/ScoreService.qml`. Both cover NHL, MLB, NBA, NFL, NCAA football and men’s basketball, Premier League and MLS. [test_providerFixtures, test_fallbackAndRecovery and test_keepsLiveWhileBrowsing](../../scores/tests/tst_LiveScores.qml) cover the 269-team catalog, MLB fallback and independent live updates. |
+| Teams and Following | [Preferences.qml](../../ui/Preferences.qml) supports team search, enable, follow and ordering. The [selector](../../scores/model/FollowingGames.js) prioritizes favorites, watches and followed leagues. [test_watchExpiry](../../scores/tests/tst_Following.qml), `dailyTools` and `detailsAndUndo` cover expiry, ordering and undo. |
+| Standings and details | [LiveStandings.qml](../../ui/LiveStandings.qml) supports the same six non-college leagues, with separate favorite and schedule actions. Details include provider links, scoring breakdowns, available stats, records and recent form. See [test_standingsFixtures](../../scores/tests/tst_Browse.qml), [test_gameDetails](../../scores/tests/tst_LiveScores.qml) and [test_recentForm](../../scores/tests/tst_GameDetails.qml). |
+| Alerts and ticker | [GameAlerts.qml](../../ui/GameAlerts.qml) checks favorites and watches against fresh live data, team overrides and suppression settings. [SportsTicker.qml](../../ui/SportsTicker.qml) opens games in-app like `sportray/desktop/DesktopTicker.qml`, with speed, pause and edge controls. See [test_overlappingFavoritesAndWatch, test_reminders and test_snoozeAndDelayedDelivery](../../scores/tests/tst_GameAlerts.qml), [test_safeWindow](../../scores/tests/tst_Ticker.qml) and `alertsWhileBrowsing`. |
+
+## Product choices to retain or revisit
+
+- [Calendar](../../ui/SportsCalendar.qml) covers enabled, unprotected leagues. Sportray’s desktop calendar uses followed leagues. [Schedules](../../scores/ScheduleService.qml) automatically load a shared 35-day window from 14 days ago through 20 days ahead. Sportray separates backward and forward ranges and budgets explicit loads across the visit. This changes initial coverage and request volume. [test_favoritesAndPaging and test_restartAndBadDisk](../../scores/tests/tst_Schedule.qml) cover the app’s own paging and cache contract.
+- Odds start off here and on in Sportray. Protected games suppress alerts here, while Sportray’s panel can send a neutral matchup notice. This app also excludes protected leagues from schedules and standings. [test_suppression](../../scores/tests/tst_GameAlerts.qml) covers alert privacy. Keep those protections when adding shortcuts or opening agenda details.
