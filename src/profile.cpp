@@ -38,13 +38,48 @@ bool identifier(const QString &id) {
     return pattern.match(id).hasMatch();
 }
 
+bool validDelay(QJsonValue v) {
+    const int ms = v.toInt(-1);
+    return ms >= 0 && ms <= 30000 && ms % 100 == 0;
+}
+
+bool validOutputs(QJsonValue v) {
+    static const QRegularExpression opaque(R"(\A(?:(?:cast|sonos|airplay)-)?[a-f0-9]{32}\z)");
+    if (!v.isArray() || v.toArray().size() > 12)
+        return false;
+    QSet<QString> seen;
+    for (const auto entry : v.toArray()) {
+        const auto row = entry.toObject();
+        const auto id = row["id"].toString();
+        const auto name = row["name"].toString();
+        if (!opaque.match(id).hasMatch() || seen.contains(id) || !validDelay(row["delayMs"]) ||
+            row.size() != (row.contains("paired") ? 4 : 3) ||
+            (row.contains("paired") && (!id.startsWith("airplay-") || !row["paired"].isBool())) ||
+            name.isEmpty() || name != name.trimmed() || name.toUtf8().size() > 128 || !name.isValidUtf16())
+            return false;
+        for (const auto c : name) {
+            if (c.category() == QChar::Other_Control || c.category() == QChar::Other_Format ||
+                c == QChar::LineSeparator || c == QChar::ParagraphSeparator)
+                return false;
+        }
+        seen.insert(id);
+    }
+    return true;
+}
+
 // A profile contains preferences and opaque IDs only. Unknown IDs can become
 // available again when a catalog changes. Never store URLs or audio here.
 bool valid(const QJsonObject &data) {
     for (auto i = data.begin(); i != data.end(); ++i) {
         const auto key = i.key();
         const QJsonValue v = i.value();
-        if (key == "volume") {
+        if (key == "rememberedOutputs") {
+            if (!validOutputs(v))
+                return false;
+        } else if (key == "defaultDelayMs") {
+            if (!validDelay(v))
+                return false;
+        } else if (key == "volume") {
             if (!v.isDouble() || v.toDouble() < 0 || v.toDouble() > 1)
                 return false;
         } else if (key == "sceneTreatment") {

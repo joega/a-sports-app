@@ -5,6 +5,30 @@
 class ProfileTests : public QObject {
     Q_OBJECT
   private slots:
+    void rememberedOutputs() {
+        QTemporaryDir dir;
+        QVariantMap speaker{{"id", "airplay-0123456789abcdef0123456789abcdef"},
+                            {"name", "TV"}, {"delayMs", 30000}, {"paired", true}};
+        const QVariantList saved{speaker};
+        {
+            Profile p(dir.path());
+            QVERIFY(p.save({{"rememberedOutputs", saved}, {"defaultDelayMs", 100}}));
+            for (int bad : {-100, 11, 30100})
+                QVERIFY(!p.save({{"defaultDelayMs", bad}}));
+            QVERIFY(!p.save({{"rememberedOutputs", QVariantList{speaker, speaker}}}));
+            for (const auto &[key, value] : QVariantMap{{"credentials", "secret"}, {"pin", "1234"},
+                        {"id", "192.168.1.9"}, {"name", "Bad\nname"}, {"delayMs", 200.5}}.asKeyValueRange()) {
+                auto invalid = speaker;
+                invalid[key] = value;
+                QVERIFY(!p.save({{"rememberedOutputs", QVariantList{invalid}}}));
+            }
+        }
+        Profile next(dir.path());
+        QCOMPARE(next.settings()["rememberedOutputs"].toList(), saved);
+        QCOMPARE(next.settings()["defaultDelayMs"].toInt(), 100);
+        QVERIFY(next.save({{"rememberedOutputs", QVariantList{}}}));
+    }
+
     void scheduleCache() {
         QTemporaryDir dir;
         const QString data = R"({"version":1,"entries":[]})";
