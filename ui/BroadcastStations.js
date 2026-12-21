@@ -1,4 +1,5 @@
 .pragma library
+.import "NhlRadio.js" as Nhl
 
 // Team IDs are the canonical score IDs. Sources and exclusions are tracked in
 // docs/radio-coverage.md. A flagship is a fallback, never a stream guarantee.
@@ -20,6 +21,10 @@ const teams = {
 // Match whole call signs and known provider spellings. Never use a city,
 // a bare frequency, a TV label or a generic brand like "The Fan".
 const aliases = {
+    KIRO710AM: "kiro-am", SEATTLESPORTS710AM: "kiro-am", SEATTLESPORTS710: "kiro-am",
+    KLACAM570: "klac", DODGERSRADIOAM570: "klac", KWFN973: "kwfn-fm", "1053KRLD": "krld-fm",
+    WXYT971FM: "wxyt-fm", SN590THEFAN: "sportsnet-590", ESPN880AM: "espn-new-york",
+    WHSQ: "espn-new-york", KFXNFM: "kfan", CKGM: "tsn-690", CHUMAM: "tsn-1050",
     WEEI: "weei-fm", WEEIFM: "weei-fm", WEEI937: "weei-fm",
     WBZFM: "wbz-fm", "985THESPORTSHUB": "wbz-fm", WBZAM: "wbz-am",
     WFAN: "wfan", WFANFM: "wfan", WFANAM: "wfan", WFAN6601019FM: "wfan",
@@ -37,13 +42,20 @@ const aliases = {
     TALKSPORT: "talksport", TALKSPORT2: "talksport-2", OFFTHEBALL: "off-the-ball"
 };
 
-function listed(labels, available) {
+function listedStations(labels, available) {
+    const matches = [];
     for (const label of labels || []) {
+        if (typeof label !== "string")
+            continue;
         const station = aliases[label.toUpperCase().replace(/[^A-Z0-9]/g, "")];
-        if (available.includes(station))
-            return station;
+        if (station && available.includes(station) && !matches.includes(station))
+            matches.push(station);
     }
-    return "";
+    return matches;
+}
+
+function listed(labels, available) {
+    return listedStations(labels, available)[0] || "";
 }
 
 // Published UK radio rights cover the 2025/26 through 2028/29 seasons.
@@ -68,52 +80,101 @@ function ukStation(game, slate) {
     return "";
 }
 
-function choices(game, slate, schedule, available, favorites, prefs, override) {
-    if (!game)
-        return [];
-    const result = [];
-    function add(station, side, reason) {
-        if (station && available.includes(station) && !result.some(row => row.station === station))
-            result.push({station, side, reason});
-    }
-    add(override, "", "Saved for this game");
-    if (result.length)
-        return result;
-    // A different provider can use a different ID for the same MLB game.
-    // Require both sides and an exact start time to disambiguate doubleheaders.
+// Exact MLB listings supersede scoreboard entries only for the sides present.
+// Never join on a team name, city or date alone, even for an apparent single game.
+function assignments(game, schedule) {
     const exact = game.league === "MLB" && game.start ? schedule.filter(g =>
         g.a === game.a && g.b === game.b && g.start === game.start) : [];
-    const listings = Object.assign({}, game.radio);
-    if (exact.length === 1) {
-        for (const side of ["home", "away", "national"]) {
-            if (exact[0].radio?.[side]?.length)
-                listings[side] = exact[0].radio[side];
+    const mlb = exact.length === 1 ? exact[0].radio : null;
+    const nhl = game.league === "NHL" ? Nhl.lookup(game) : {};
+    const result = {};
+    for (const key of ["home", "away", "national"]) {
+        if (mlb?.[key]?.length)
+            result[key] = {labels: mlb[key], reason: "MLB listing"};
+        else if (game.radio?.[key]?.length)
+            result[key] = {labels: game.radio[key], reason: "Game listing"};
+        else if (nhl[key]?.length)
+            result[key] = {labels: nhl[key], reason: "Team listing"};
+    }
+    return result;
+}
+
+function resolve(game, slate, schedule, available, favorites, prefs, override) {
+    const feeds = [], missing = [], conflicts = [];
+    const result = {feeds, missing, conflicts};
+    if (!game)
+        return result;
+    const listings = assignments(game, schedule);
+    const sides = [{team: game.b, key: "home"}, {team: game.a, key: "away"}];
+    if (favorites.find(id => id === game.a || id === game.b) === game.a)
+        sides.reverse();
+    function add(station, side, reason) {
+        if (station && available.includes(station) && !feeds.some(row => row.station === station))
+            feeds.push({station, side, reason});
+    }
+    for (const [key, listing] of Object.entries(listings)) {
+        listing.stations = listedStations(listing.labels, available);
+        if (!listing.stations.length)
+            missing.push({side: key, label: listing.labels[0]});
+    }
+    add(override, "", "Saved for this game");
+    if (feeds.length) {
+        if (listings.home && listings.away && !Object.values(listings).some(row => row.stations.includes(override)))
+            conflicts.push(override);
+        return result;
+    }
+    for (const side of sides) {
+        const saved = prefs[side.team];
+        add(saved, side.key, "Saved for team");
+        if (saved && available.includes(saved) && listings[side.key] && !listings[side.key].stations.includes(saved))
+            conflicts.push(saved);
+    }
+    for (const key of [sides[0].key, sides[1].key, "national"]) {
+        const listing = listings[key];
+        if (listing) {
+            for (const station of listing.stations)
+                add(station, key, listing.reason);
         }
     }
-    const sides = [{team: game.b, key: "home"}, {team: game.a, key: "away"}];
-    const favorite = favorites.find(id => id === game.a || id === game.b);
-    if (favorite === game.a)
-        sides.reverse();
-    for (const side of sides)
-        add(prefs[side.team], side.key, "Saved for team");
-    for (const side of sides)
-        add(listed(listings?.[side.key], available), side.key, "Game listing");
-    add(listed(listings?.national, available), "", "Game listing");
     for (const side of sides) {
-        // An explicit assignment to a different station supersedes a flagship.
-        if (listings?.[side.key]?.length || result.some(row => row.side === side.key))
+        if (listings[side.key] || feeds.some(row => row.side === side.key))
             continue;
         const station = teams[side.team];
         if (!station)
             continue;
-        // A shared flagship cannot be assumed to cover two simultaneous games.
-        const clash = slate.some(g => g.id !== game.id && !g.finished
-            && (g.live && game.live || g.start && game.start && Math.abs(g.start - game.start) < 2 * 3600000)
-            && (teams[g.a] === station || teams[g.b] === station));
+        // A different explicit assignment frees the usual station. A named
+        // station in any other game's listings can also create a conflict.
+        const clash = slate.some(g => {
+            if (g.id === game.id || g.finished || ["canceled", "postponed"].includes(g.status)
+                    || !(g.live && game.live || g.start && game.start && Math.abs(g.start - game.start) < 2 * 3600000))
+                return false;
+            const other = assignments(g, schedule);
+            return Object.values(other).some(row => listed(row.labels, [station]))
+                || (!other.away && teams[g.a] === station) || (!other.home && teams[g.b] === station);
+        });
         if (!clash)
             add(station, side.key, "Team radio");
     }
-    if (!result.length && game.league === "ENG.1" && !listings?.national?.length)
+    if (!feeds.length && game.league === "ENG.1" && !Object.keys(listings).length)
         add(ukStation(game, slate), "", "UK radio slot");
     return result;
+}
+
+function choices(game, slate, schedule, available, favorites, prefs, override) {
+    return resolve(game, slate, schedule, available, favorites, prefs, override).feeds;
+}
+
+// Station-published limits, not a location check or a promise of carriage.
+// See docs/phase11b/evidence.md for the scope of each station's guidance.
+function restriction(game, station) {
+    if (!game)
+        return "";
+    const matchup = [game.a, game.b];
+    if (station === "weei-fm" && matchup.includes("mlb:2"))
+        return "Red Sox streams are limited to New England except Fairfield County, CT.";
+    if (station === "wfan" && matchup.includes("mlb:10"))
+        return "Yankees streams are regional. Coverage varies by state and county.";
+    if (station === "wscr" && matchup.includes("mlb:16"))
+        return "Cubs streams are limited to parts of Illinois, Indiana and Iowa.";
+    return "";
 }

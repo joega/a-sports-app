@@ -30,7 +30,7 @@ TestCase {
         const second = Object.assign({}, game, {radio:{away:["WEEI 93.7"], home:[]}})
         compare(choices(g, [], [first, second]), [
             {station:"wfan", side:"home", reason:"Game listing"},
-            {station:"weei-fm", side:"away", reason:"Game listing"}])
+            {station:"weei-fm", side:"away", reason:"MLB listing"}])
         compare(choices(g, [], [first]).length, 1)
         compare(choices(g, [], [second, second]).length, 1)
         compare(choices(g, [], [Object.assign({}, second, {b:"mlb:1"})]).length, 1)
@@ -45,10 +45,57 @@ TestCase {
         compare(choices(Object.assign({}, none, {radio:{national:["WBZ-FM"]}}))[0].station, "wbz-fm")
     }
 
+    function test_real_labels_and_alternates() {
+        const ids = ["kiro-am", "klac", "espn-new-york", "tsn-1050"]
+        compare(Broadcasts.listedStations(["KIRO 710AM", "Seattle Sports (710 AM)",
+            "KLAC AM570", "Dodgers Radio AM570"], ids), ["kiro-am", "klac"])
+        compare(Broadcasts.listedStations(["1050 AM", "ESPN 1050 AM", "ESPN Radio", "Seattle"], ids), [])
+        const g = Object.assign({}, game, {radio:{home:["WFAN", "WFAN-FM", "WBZ-FM"],
+            away:["WEEI 93.7"], national:["BBC Radio 5 Live", "WBZ-FM"]}})
+        compare(choices(g, [], [], [g.a]).map(row => row.station),
+            ["weei-fm", "wfan", "wbz-fm", "bbc-radio-5-live"])
+        compare(choices(g)[3].side, "national")
+        compare(choices(g, [], [], [], {[g.b]:"wbz-fm"})[0].reason, "Saved for team")
+    }
+
+    function test_unavailable_and_saved() {
+        const g = Object.assign({}, game, {radio:{away:["Unknown"], home:["WBZ-FM"]}})
+        const report = Broadcasts.resolve(g, [g], [], stations, [], {[g.b]:"wfan"}, "")
+        compare(report.missing, [{side:"away", label:"Unknown"}])
+        compare(report.conflicts, ["wfan"])
+        compare(report.feeds.map(row => row.station), ["wfan", "wbz-fm"])
+        const saved = Broadcasts.resolve(g, [g], [], stations, [], {}, "weei-fm")
+        compare(saved.feeds, [{station:"weei-fm", side:"", reason:"Saved for this game"}])
+        compare(saved.conflicts, ["weei-fm"])
+        verify(Broadcasts.restriction(g, "weei-fm").includes("Fairfield"))
+        compare(Broadcasts.restriction(g, "wscr"), "")
+        compare(Broadcasts.restriction({a:"nba:17"}, "wfan"), "")
+    }
+
+    function test_split_rights() {
+        const tor = {id:"nhl:2026020544", league:"NHL", a:"nhl:10", b:"nhl:30",
+                     start:Date.UTC(2026, 11, 16, 1)}
+        const ids = ["tsn-1050", "kfan", "espn-new-york", "sportsnet-590"]
+        function report(g) { return Broadcasts.resolve(g, [g], [], ids, [], {}, "") }
+        compare(report(tor).feeds, [{station:"kfan", side:"home", reason:"Team listing"},
+                                    {station:"tsn-1050", side:"away", reason:"Team listing"}])
+        for (const change of [{id:"nhl:0"}, {a:"nhl:1"}, {b:"nhl:1"}, {start:tor.start + 60000}])
+            verify(!report(Object.assign({}, tor, change)).feeds.some(row => row.reason === "Team listing"))
+        tor.radio = {away:["Sportsnet 590"]}
+        compare(report(tor).feeds[1].station, "sportsnet-590")
+        const nyr = {id:"nhl:2026020614", league:"NHL", a:"nhl:3", b:"nhl:19",
+                     start:Date.UTC(2026, 11, 27, 22)}
+        compare(report(nyr).feeds, [])
+        compare(report(nyr).missing, [{side:"away", label:"ESPN 1050 AM"}])
+    }
+
     function test_shared_flagship() {
         const bruins = {id:"nhl:1", a:"nhl:6", b:"nhl:10", live:true, start:game.start}
         const celtics = {id:"nba:1", a:"nba:2", b:"nba:13", live:true, start:game.start}
         compare(choices(bruins, [celtics]), [])
+        compare(choices(bruins, [Object.assign({}, celtics, {radio:{away:["Other"]}})]).length, 1)
+        compare(choices(bruins, [Object.assign({}, celtics, {a:"nba:99", radio:{home:["WBZ-FM"]}})]), [])
+        compare(choices(bruins, [Object.assign({}, celtics, {status:"postponed"})]).length, 1)
         compare(choices(Object.assign({}, bruins, {radio:{away:["WBZ-FM"]}}), [celtics]).length, 1)
         compare(choices(bruins, [Object.assign({}, celtics, {live:false, finished:true})]).length, 1)
     }
@@ -64,6 +111,8 @@ TestCase {
         g.start = Date.UTC(2026, 7, 22, 16, 30)
         compare(choices(g)[0].station, "bbc-radio-5-live")
         g.radio = {national:["BBC Radio 5 Sports Extra"]}
+        compare(choices(g), [])
+        g.radio = {home:["Unknown"]}
         compare(choices(g), [])
         g.radio = {}
         g.start = Date.UTC(2029, 7, 25, 16, 30)
