@@ -10,10 +10,6 @@
 #include <QSet>
 #include <QUuid>
 
-namespace {
-constexpr int maximum = 64;
-} // namespace
-
 bool Stations::validEntry(const QVariantMap &item) {
     static const QRegularExpression id("^custom-[a-z0-9-]{1,64}$");
     static const QRegularExpression unsafe("[\\x00-\\x1f\\x7f]");
@@ -53,14 +49,17 @@ Stations::Stations(const QString &directory, QObject *parent) : QObject(parent) 
     path = QDir(directory).filePath("stations.json");
     QFile file(path);
     if (file.exists()) {
-        const auto data = file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.read(256 * 1024)) : QJsonDocument();
+        const auto data = file.open(QIODevice::ReadOnly)
+                              ? QJsonDocument::fromJson(file.read(maxFileBytes))
+                              : QJsonDocument();
         const auto entries = data.array().toVariantList();
         QSet<QString> ids;
         for (const auto &entry : entries) {
             if (validEntry(entry.toMap()))
                 ids.insert(entry.toMap().value("id").toString());
         }
-        if (!data.isArray() || !file.atEnd() || entries.size() > maximum || ids.size() != entries.size()) {
+        if (!data.isArray() || !file.atEnd() || entries.size() > maxCustomStations ||
+            ids.size() != entries.size()) {
             fail(tr("Custom station file is unreadable or invalid. It was left untouched."));
             return;
         }
@@ -79,7 +78,7 @@ bool Stations::fail(const QString &reason) {
 bool Stations::write(const QVariantList &next) {
     if (!writable)
         return fail(problem.isEmpty() ? tr("A live profile is required.") : problem);
-    if (next.size() > maximum)
+    if (next.size() > maxCustomStations)
         return fail(tr("Remove a custom station before adding another."));
     QSaveFile file(path);
     const auto bytes = QJsonDocument(QJsonArray::fromVariantList(next)).toJson();

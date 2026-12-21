@@ -11,7 +11,6 @@
 
 namespace {
 constexpr int cacheLimit = 4 * 1024 * 1024;
-constexpr int limit = 64 * 1024;
 constexpr int version = 1;
 
 // Empty bytes mean a fresh profile. An existing empty file is a failed read,
@@ -28,9 +27,9 @@ bool readProfile(const QString &path, QByteArray &bytes) {
     if (!info.isFile() || !file.open(QIODevice::ReadOnly))
         return false;
     const auto size = file.size();
-    if (size <= 0 || size > limit)
+    if (size <= 0 || size > Profile::maxFileBytes)
         return false;
-    bytes = file.read(limit + 1);
+    bytes = file.read(Profile::maxFileBytes + 1);
     return file.error() == QFile::NoError && bytes.size() == size;
 }
 
@@ -157,7 +156,8 @@ bool valid(const QJsonObject &data) {
 
 bool Profile::validSettings(const QVariantMap &settings) {
     const auto data = QJsonObject::fromVariantMap(settings);
-    return valid(data) && QJsonDocument(QJsonObject{{"version", version}, {"settings", data}}).toJson().size() <= limit;
+    return valid(data) &&
+           QJsonDocument(QJsonObject{{"version", version}, {"settings", data}}).toJson().size() <= maxFileBytes;
 }
 
 Profile::Profile(const QString &directory)
@@ -220,7 +220,7 @@ bool Profile::save(const QVariantMap &changes) {
     const auto bytes = QJsonDocument(QJsonObject{{"version", version}, {"settings", next}}).toJson();
     QSaveFile file(path);
     file.setDirectWriteFallback(false);
-    if (bytes.size() > limit || !file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() ||
+    if (bytes.size() > maxFileBytes || !file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() ||
         !file.commit())
         return setError(tr("Could not save settings. The last saved profile is intact."));
     savedBytes = bytes;

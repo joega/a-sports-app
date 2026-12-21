@@ -64,6 +64,28 @@ class ProfileTests : public QObject {
         QVERIFY(corrupt.open(QIODevice::ReadOnly));
         QCOMPARE(corrupt.readAll(), "broken");
     }
+    void fullCustomCatalog() {
+        QTemporaryDir dir;
+        const QString address = "https://radio.example/live";
+        QJsonArray entries;
+        for (int i = 0; i < 64; ++i)
+            entries.append(QJsonObject{{"id", QString("custom-%1").arg(i)}, {"name", "Station"},
+                                       {"city", ""}, {"url", address}});
+        QFile file(dir.filePath("stations.json"));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        const auto bytes = QJsonDocument(entries).toJson();
+        QCOMPARE(file.write(bytes), bytes.size());
+        file.close();
+
+        Stations stations(dir.path());
+        QVERIFY(stations.error().isEmpty());
+        QVERIFY(stations.store({}, "Extra", {}, address).isEmpty());
+        QVERIFY(!stations.error().isEmpty());
+        QCOMPARE(stations.store("custom-63", "Edited", {}, address), QString("custom-63"));
+        Stations reopened(dir.path());
+        QVERIFY(reopened.error().isEmpty());
+        QCOMPARE(reopened.entries().last().toMap().value("name").toString(), QString("Edited"));
+    }
     void alertHistory() {
         QTemporaryDir dir;
         const QVariantMap entry{{"fingerprint", "nhl:912:score:1:2"}, {"seenAt", 1750000000000LL}};

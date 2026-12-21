@@ -230,7 +230,7 @@ struct Plan {
         auto &app = inputs["current"];
         app.name = "A Sports App";
         const QString base = p.profile(current);
-        auto bytes = load("current", "profile.json", base + "/profile.json", 65536);
+        auto bytes = load("current", "profile.json", base + "/profile.json", Profile::maxFileBytes);
         if (!bytes.isEmpty()) {
             auto profile = object(bytes);
             app.settings = profile["settings"].toMap();
@@ -243,7 +243,7 @@ struct Plan {
             if (app.settings.contains("reminderMinutes") && !app.settings.contains("reminders"))
                 app.settings["reminders"] = app.settings.value("reminderMinutes").toInt() != 0;
         }
-        bytes = load("current", "stations.json", base + "/stations.json", 256 * 1024);
+        bytes = load("current", "stations.json", base + "/stations.json", Stations::maxFileBytes);
         if (!bytes.isEmpty()) {
             const auto data = QJsonDocument::fromJson(bytes);
             require(data.isArray(), "Invalid current station file.");
@@ -368,8 +368,8 @@ struct Plan {
 };
 
 QString profileDigest(const QString &profile, const QString &dvrDigest) {
-    return hash(json({{"profile", hash(read(profile + "/profile.json", 65536))},
-                      {"stations", hash(read(profile + "/stations.json", 256 * 1024))},
+    return hash(json({{"profile", hash(read(profile + "/profile.json", Profile::maxFileBytes))},
+                      {"stations", hash(read(profile + "/stations.json", Stations::maxFileBytes))},
                       {"dvr", dvrDigest}}));
 }
 QString manifestDigest(const QString &root, const QByteArray &raw) {
@@ -464,7 +464,8 @@ Plan inspect(const Paths &p, const QString &sports, const QString &radio) {
     if (!legacy)
         plan.warnings << "No supported Yakker or Sportray files found.";
     const auto stationBytes = QJsonDocument::fromVariant(plan.stations).toJson();
-    const bool fits = plan.stations.size() <= 64 && stationBytes.size() <= 256 * 1024 &&
+    const bool fits = plan.stations.size() <= Stations::maxCustomStations &&
+                      stationBytes.size() <= Stations::maxFileBytes &&
                       Profile::validSettings(plan.settings);
     if (!fits)
         plan.warnings << "Merged preferences exceed the app limits. Reduce duplicates or active watches "

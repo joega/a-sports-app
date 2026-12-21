@@ -9,6 +9,8 @@ class Stations final : public QObject {
     Q_PROPERTY(QVariantList entries READ entries NOTIFY changed)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
   public:
+    static constexpr int maxFileBytes = 256 * 1024;
+    static constexpr int maxCustomStations = 64;
     explicit Stations(const QString &directory, QObject *parent = nullptr);
     static bool validEntry(const QVariantMap &item);
     QVariantList entries() const { return catalog; }

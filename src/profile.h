@@ -12,6 +12,7 @@ class Profile final : public QObject {
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
   public:
+    static constexpr int maxFileBytes = 64 * 1024;
     explicit Profile(const QString &directory);
     static bool validSettings(const QVariantMap &settings);
     QString directory() const { return opened ? QFileInfo(path).absolutePath() : QString(); }
