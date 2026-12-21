@@ -265,6 +265,8 @@ class LiveAudioTests : public QObject {
         QTRY_COMPARE(audio.state(), "paused");
         click("savedSpeed-1.75");
         QTRY_COMPARE(audio.speed(), 1.75);
+        QTRY_COMPARE(desktop.playbackRate, 1.75);
+        QCOMPARE(desktop.sourceKey, "recording/" + id);
         QCOMPARE(audio.state(), "paused");
         QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
         QTRY_VERIFY(item("libraryEditTitle"));

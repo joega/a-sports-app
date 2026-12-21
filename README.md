@@ -397,7 +397,9 @@ and alerts start off for a new profile.
   stays off even if you recover a 60-minute lead. No reimport is needed.
 
 Media keys control the focused app. Linux builds with Qt D-Bus also publish
-an MPRIS player named `ASportsApp` with the station name. The optional
+an MPRIS player named `ASportsApp`. It shows the station name or **Saved audio**
+and the current playback rate. Switching recordings changes the track ID
+without exposing the recording title. The optional
 [Omarchy widget](integrations/omarchy/README.md) uses that same player.
 The standalone app works without Quickshell.
 

@@ -353,7 +353,26 @@ class DesktopTests : public QObject {
         QVERIFY(QDBusReply<void>(player.call("PlayPause")).isValid());
         QCOMPARE(commands.size(), 1);
         QCOMPARE(commands.first().at(0).toString(), "toggle");
+        auto track = [&] {
+            const auto metadata = qdbus_cast<QVariantMap>(player.property("Metadata"));
+            return metadata["mpris:trackid"].value<QDBusObjectPath>();
+        };
+        desktop.setPlayback("Saved audio", "paused", .75, "recording/private-a", 1.25);
+        const auto first = track();
+        QVERIFY(!first.path().isEmpty() && !first.path().contains("private"));
+        desktop.setPlayback("Saved audio", "paused", .75, "recording/private-a", 1.75);
+        QCOMPARE(track().path(), first.path());
+        QCOMPARE(player.property("Rate").toDouble(), 1.75);
+        desktop.setPlayback("Saved audio", "paused", .75, "recording/private-b", 1.75);
+        const auto second = track();
+        QVERIFY(!second.path().isEmpty() && second.path() != first.path());
+        seek.clear();
+        for (auto id : {first, second}) {
+            QVERIFY(QDBusReply<void>(player.call("SetPosition", QVariant::fromValue(id), qlonglong(1000000))).isValid());
+            QCOMPARE(seek.size(), id == first ? 0 : 1);
+        }
         desktop.setPlayback({}, "idle", .75);
+        QCOMPARE(player.property("Rate").toDouble(), 1.);
         QCOMPARE(player.property("PlaybackStatus").toString(), "Stopped");
         QCOMPARE(player.property("CanSeek").toBool(), false);
     }

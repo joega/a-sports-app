@@ -43,9 +43,9 @@ class MediaPlayer final : public QDBusAbstractAdaptor {
     Q_PROPERTY(QVariantMap Metadata READ metadata)
     Q_PROPERTY(double Volume READ volume WRITE setVolume)
     Q_PROPERTY(qlonglong Position READ position)
-    Q_PROPERTY(double Rate READ rate CONSTANT)
-    Q_PROPERTY(double MinimumRate READ rate CONSTANT)
-    Q_PROPERTY(double MaximumRate READ rate CONSTANT)
+    Q_PROPERTY(double Rate READ rate)
+    Q_PROPERTY(double MinimumRate READ rate)
+    Q_PROPERTY(double MaximumRate READ rate)
     Q_PROPERTY(bool CanPlay READ yes CONSTANT)
     Q_PROPERTY(bool CanPause READ canPause)
     Q_PROPERTY(bool CanGoNext READ yes CONSTANT)
@@ -73,7 +73,7 @@ class MediaPlayer final : public QDBusAbstractAdaptor {
     bool canSeek() const { return canPause() && duration > 0; }
     QString status() const { return transport; }
     double volume() const { return gain; }
-    double rate() const { return 1.; }
+    double rate() const { return playbackRate; }
     qlonglong position() const { return cursor; }
     QVariantMap metadata() const {
         if (!canPause() || station.isEmpty())
@@ -106,7 +106,7 @@ class MediaPlayer final : public QDBusAbstractAdaptor {
   signals:
     void Seeked(qlonglong position);
   private:
-    void update(const QString &name, const QString &state, double volume) {
+    void update(const QString &name, const QString &state, double volume, bool newSource, double speed) {
         QVariantMap changes;
         const bool active = canPause();
         const bool seekable = canSeek();
@@ -116,12 +116,20 @@ class MediaPlayer final : public QDBusAbstractAdaptor {
         }
         if (active != canPause())
             changes.insert("CanPause", canPause());
-        if (name != station || active != canPause()) {
+        // Different recordings share a redacted title. Never accept a seek
+        // intended for the previous recording or expose a library ID on D-Bus.
+        if (newSource || name != station || active != canPause()) {
             station = name;
             track = QDBusObjectPath("/org/mpris/MediaPlayer2/track/t" +
                                     QUuid::createUuid().toString(QUuid::Id128));
             changes.insert("Metadata", metadata());
             seekPending = false;
+        }
+        if (speed != playbackRate) {
+            playbackRate = speed;
+            changes.insert("Rate", speed);
+            changes.insert("MinimumRate", speed);
+            changes.insert("MaximumRate", speed);
         }
         if (seekable != canSeek())
             changes.insert("CanSeek", canSeek());
@@ -143,6 +151,7 @@ class MediaPlayer final : public QDBusAbstractAdaptor {
     QString transport = "Stopped";
     QDBusObjectPath track;
     double gain = 0.68;
+    double playbackRate = 1.;
     qlonglong duration = 0, cursor = 0;
     bool seekPending = false;
 };

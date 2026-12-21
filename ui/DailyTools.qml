@@ -78,7 +78,10 @@ QtObject {
         const player = session.player;
         // A metadata title can contain a result. Export only the station.
         const station = player.state === "idle" ? session.station : session.catalog.stations[player.stationId] ?? session.station;
-        desktop.setPlayback(owner.dvr.saved ? "Saved audio" : station?.name ?? "", player.state, player.volume);
+        const audio = owner.audioService;
+        const key = audio.savedId ? audio.savedType + "/" + audio.savedId : audio.stationId || session.stationId;
+        desktop.setPlayback(audio.savedId ? "Saved audio" : station?.name ?? "", player.state, player.volume,
+                            key, audio.savedId ? audio.speed : 1);
     }
     function publishTimeline() {
         if (desktop && owner.liveMode)

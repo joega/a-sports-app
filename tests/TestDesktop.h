@@ -21,11 +21,15 @@ class TestDesktop : public QObject {
     }
     Q_INVOKABLE void choosePath(const QString &, const QString &) {}
 
-    double volume = 0;
-    Q_INVOKABLE void setPlayback(const QString &name, const QString &transport, double level) {
+    double volume = 0, playbackRate = 1;
+    QString sourceKey;
+    Q_INVOKABLE void setPlayback(const QString &name, const QString &transport, double level,
+                                 const QString &key, double rate) {
         station = name;
         state = transport;
         volume = level;
+        sourceKey = key;
+        playbackRate = rate;
     }
     int positionMs = 0, durationMs = 0;
     Q_INVOKABLE void setTimeline(int position, int duration) {

@@ -14,7 +14,8 @@ class Desktop final : public QObject {
     static bool activateExisting(const QString &directory);
     bool listenForActivation(const QString &directory);
     bool available() const { return tray.isVisible(); }
-    Q_INVOKABLE void setPlayback(const QString &stationName, const QString &state, double volume);
+    Q_INVOKABLE void setPlayback(const QString &stationName, const QString &state, double volume,
+                                 const QString &sourceKey = {}, double rate = 1.);
     Q_INVOKABLE void setTimeline(int positionMs, int durationMs);
     Q_INVOKABLE void sendAlert(const QString &title, const QString &body, const QString &gameId,
                                const QString &day, const QString &type, bool banner = false);
@@ -33,7 +34,7 @@ class Desktop final : public QObject {
     void command(const QString &action);
     void volumeRequested(double volume);
     void seekRequested(double seconds);
-    void playbackChanged(const QString &station, const QString &status, double volume);
+    void playbackChanged(const QString &station, const QString &status, double volume, bool newSource, double rate);
     void timelineChanged(int positionMs, int durationMs);
   private:
     bool eventFilter(QObject *target, QEvent *event) override;
@@ -47,5 +48,7 @@ class Desktop final : public QObject {
     QString diagnosticPreview;
     QString currentStation;
     QString currentStatus;
+    QString currentSource;
+    double currentRate = 1.;
     double currentVolume = -1;
 };

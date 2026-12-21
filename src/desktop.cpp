@@ -61,11 +61,15 @@ void Desktop::refreshAvailability() {
     }
 }
 
-void Desktop::setPlayback(const QString &station, const QString &state, double volume) {
+void Desktop::setPlayback(const QString &station, const QString &state, double volume,
+                          const QString &sourceKey, double rate) {
     const QString status = state == "paused" ? "Paused"
         : state == "idle" || state == "error" || state.isEmpty() ? "Stopped" : "Playing";
-    if (station == currentStation && currentStatus == status && currentVolume == volume)
+    const bool newSource = sourceKey != currentSource;
+    if (!newSource && station == currentStation && currentStatus == status && currentVolume == volume && currentRate == rate)
         return;
+    currentSource = sourceKey;
+    currentRate = rate;
     currentStation = station;
     currentStatus = status;
     currentVolume = volume;
@@ -73,7 +77,7 @@ void Desktop::setPlayback(const QString &station, const QString &state, double v
                                                              : tr("A Sports App · %1").arg(station));
     toggle->setText(status == "Playing" ? tr("Pause") : tr("Play"));
     stop->setEnabled(status != "Stopped");
-    emit playbackChanged(station, status, volume);
+    emit playbackChanged(station, status, volume, newSource, rate);
 }
 
 void Desktop::setTimeline(int positionMs, int durationMs) {

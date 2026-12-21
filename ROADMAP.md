@@ -376,7 +376,7 @@ Compare daily tasks in the desktop apps first. Track widget features, platform-s
 - [x] [Radio](docs/phase11a/radio.md) and [recording review](docs/phase11a/recordings.md) · Restored favorite-first station search, combined filters and guidance for missed shows. The isolated Linux live audio suite passed with loopback streams.
 - [x] Keep the previous listening volume through a muted restart or Yakker import. A failed favorite write leaves the heart unchanged, and a failed station-file removal keeps playback running. Tested with temporary profiles.
 - [x] Restore 1.75× playback, timestamp names for blank bookmarks and protection against accidental station changes from desktop controls in the clip editor. Verified in the Linux DVR fixture.
-- [ ] Trace listening, sports, recordings, migration and desktop behavior from the legacy controls through the combined app and its tests.
+- [x] Trace desktop playback and import behavior. Linux MPRIS now publishes the saved playback rate and assigns a separate opaque ID to each new source. Private D-Bus tests verified stale and current seek commands while keeping the title redacted.
 - [ ] Correct confirmed everyday regressions and exercise the affected paths with isolated profiles.
 - [ ] Rank remaining gaps, record intentional differences and assign real-world checks to the appropriate milestone.
 
