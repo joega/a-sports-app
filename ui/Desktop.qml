@@ -11,7 +11,7 @@ Item {
         readonly property bool current: app.page === pageIndex
         Accessible.role: Accessible.PageTab
         Accessible.selected: current
-        width: implicitWidth + (stage.narrow ? 14 : 26)
+        width: implicitWidth + navigation.tabPadding
         height: header.height
         px: stage.narrow ? 22 : 25
         fill: current ? (app.highContrast ? "#ef112438" : "#38ffffff") : "transparent"
@@ -33,28 +33,44 @@ Item {
         width: parent.width - 2 * x
         height: desktop.condensed ? 52 : 56
 
-        Row {
+        Item {
+            id: navigation
+            anchors.left: parent.left
+            anchors.right: toolbar.left
+            height: parent.height
             Accessible.role: Accessible.PageTabList
             Accessible.name: "Main navigation"
-            spacing: stage.narrow ? 4 : 8
-            PageTab { pageIndex: 0; text: "Following" }
-            PageTab { pageIndex: 1; text: "Scores" }
-            PageTab { pageIndex: 2; text: "Standings" }
-            Item {
-                width: stage.narrow ? 24 : 36
-                height: header.height
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 1.5
-                    height: 28
-                    color: "#62ffffff"
-                }
+            // Keep a little space on both sides of the longer group when tiled.
+            readonly property real sportsWidth: following.implicitWidth + scores.implicitWidth
+                                                + standings.implicitWidth + 2 * sports.spacing
+            readonly property real tabPadding: Math.max(0, Math.min(stage.narrow ? 14 : 26,
+                                                                    (width / 2 - sportsWidth - 24) / 3))
+            Row {
+                id: sports
+                x: parent.width * 0.25 - width / 2
+                spacing: stage.narrow ? 4 : 8
+                PageTab { id: following; pageIndex: 0; text: "Following" }
+                PageTab { id: scores; pageIndex: 1; text: "Scores" }
+                PageTab { id: standings; pageIndex: 2; text: "Standings" }
             }
-            PageTab { pageIndex: 3; text: "Radio" }
-            PageTab { pageIndex: 4; text: "Library"; dot: app.dvr.activeCount > 0 }
+            Rectangle {
+                objectName: "navigationDivider"
+                anchors.centerIn: parent
+                width: 1.5
+                height: 28
+                color: "#62ffffff"
+            }
+            Row {
+                x: parent.width * 0.75 - width / 2
+                spacing: sports.spacing
+                PageTab { pageIndex: 3; text: "Radio" }
+                PageTab { pageIndex: 4; text: "Library"; dot: app.dvr.activeCount > 0 }
+            }
         }
 
         Rectangle {
+            id: toolbar
+            objectName: "navigationTools"
             anchors.right: parent.right
             width: tools.width + 8
             height: header.height

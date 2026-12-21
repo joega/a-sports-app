@@ -579,30 +579,36 @@ class LiveScoreTests : public QObject {
         Audio audio(tmp.filePath("missing"), {"--live"});
         QQmlApplicationEngine engine;
         openUi(engine, audio, profile);
-        for (const auto size : {QSize(1100, 734), QSize(760, 560)}) {
-            // The two Rows reposition their children in the next polish pass.
+        for (const auto size : {QSize(1100, 734), QSize(760, 560), QSize(1440, 900)}) {
+            // Rows reposition their children in the next polish pass.
             QSignalSpy frame(window, &QQuickWindow::frameSwapped);
             window->resize(size);
             window->update();
             QVERIFY(frame.wait());
             QCOMPARE(window->size(), size);
-            const QStringList controls{"tab0", "tab1", "tab2", "tab3", "tab4",
+            const QStringList controls{"tab0", "tab1", "tab2", "navigationDivider", "tab3", "tab4",
                                        "scenes", "refresh", "settings", "compactButton"};
             QRectF previous;
-            qreal tabGap = 0;
+            QHash<QString, QRectF> bounds;
             for (const auto &name : controls) {
                 auto *key = item(name);
                 QVERIFY2(key, qPrintable(name));
                 const auto box = key->mapRectToScene(key->boundingRect());
                 QVERIFY2(QRectF(QPointF(), size).contains(box), qPrintable(name));
-                const auto gap = box.left() - previous.right();
-                QVERIFY2(gap >= 0, qPrintable(name));
-                if (name == "tab1")
-                    tabGap = gap;
-                if (name == "tab3")
-                    QVERIFY(gap > tabGap);
+                QVERIFY2(box.left() >= previous.right(), qPrintable(name));
+                bounds.insert(name, box);
                 previous = box;
             }
+            auto *toolbar = item("navigationTools");
+            QVERIFY(toolbar);
+            const auto tools = toolbar->mapRectToScene(toolbar->boundingRect());
+            const auto left = size.width() - tools.right(); // Symmetric header gutters.
+            const auto divider = bounds["navigationDivider"].center().x();
+            const auto sports = bounds["tab0"].united(bounds["tab2"]);
+            const auto audioTabs = bounds["tab3"].united(bounds["tab4"]);
+            QVERIFY(qAbs(divider - (left + tools.left()) / 2) <= 1);
+            QVERIFY(qAbs(sports.center().x() - (left + divider) / 2) <= 1);
+            QVERIFY(qAbs(audioTabs.center().x() - (divider + tools.left()) / 2) <= 1);
             for (int page = 0; page < 5; ++page) {
                 click(QString("tab%1").arg(page));
                 QCOMPARE(window->property("page").toInt(), page);

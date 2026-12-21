@@ -2,8 +2,10 @@
 
 ## Navigation follow-up
 
-The header was refined after the screen review. These captures show the same
-1100 × 734 Following fixture before and after the change.
+The divider splits the space between the left margin and the toolbar into equal
+halves. The sports tabs sit in the center of the left half, and Radio and Library
+sit in the center of the right half. These captures show the same 1100 × 734
+Following fixture before and after the change.
 
 ![Original header](navigation-before.png)
 
