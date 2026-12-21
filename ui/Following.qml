@@ -150,22 +150,36 @@ Item {
             spacing: 18
             y: parent.height - height - 26
             ActionKey {
-                visible: app.liveMode
+                id: listen
                 objectName: "listenGame"
-                readonly property string recommended: app.liveMode ? app.session.radio.recommendedStation(app.session.gameId) : ""
-                readonly property bool paired: !!app.session.gameId && app.session.gameId === app.session.radio.linkedId
-                readonly property string station: paired ? app.session.stationId : recommended
-                readonly property string stationName: app.session.catalog.stations[station]?.shortName || ""
-                readonly property string shortLabel: stationName.length > 17 ? stationName.slice(0, 16) + "…" : stationName
+                readonly property var radio: app.session.radio
+                readonly property string gameId: app.session.gameId
+                readonly property var game: app.liveMode ? radio.games[gameId] : null
+                readonly property var choices: game ? radio.available(gameId) : []
+                readonly property bool paired: !!gameId && gameId === radio.linkedId
+                function updateListings() {
+                    if (game?.league === "MLB" && (game.live || game.status === "scheduled"))
+                        app.session.catalog.source.requestRadio(game.gameDay);
+                }
+                onGameChanged: updateListings()
+                visible: choices.length > 0 || paired
                 glyph: paired ? "bars" : "play"
                 fill: app.mint
                 ink: "#10263c"
                 framed: true
-                text: paired ? "Paired  ·  " + shortLabel : shortLabel ? "Listen to " + shortLabel : "Choose station"
-                hint: paired ? "Change station preferences for this game" : text
+                text: paired ? "Paired  ·  " + (app.session.station.shortName || "").slice(0, 17) : "Listen"
+                hint: paired ? "Change station preferences for this game"
+                    : choices.length === 1 ? choices[0].reason + "  ·  " + app.session.catalog.stations[choices[0].station]?.name
+                    : choices.map(row => app.session.catalog.stations[row.station]?.name).join("  /  ")
                 onClicked: {
-                    app.session.radio.pairingId = app.session.gameId;
-                    app.overlay = "Pairing";
+                    if (paired)
+                        radio.preferences(gameId);
+                    else if (choices.length === 1)
+                        radio.playBroadcast(gameId, choices[0].station);
+                    else {
+                        radio.pairingId = gameId;
+                        app.overlay = "Broadcasts";
+                    }
                 }
             }
             GameAction {

@@ -1,5 +1,6 @@
 import QtQuick
 import "GameIdentity.js" as Identity
+import "BroadcastStations.js" as Broadcasts
 import "../scores/model/SpoilerPresentation.js" as Spoilers
 
 // Listening, changing the featured game and revealing a result are independent.
@@ -118,15 +119,35 @@ QtObject {
         }
         return result;
     }
-    function recommendedStation(id) {
+    function broadcasts(id) {
         const game = games[id];
         if (!game)
-            return "";
-        // Respect favorite order when both teams have stations. For other
-        // matchups resolve a tie in favor of the home team.
-        const candidates = catalog.favoriteTeams.filter(t => t === game.a || t === game.b);
-        return [gameStations[id], ...candidates.concat([game.b, game.a]).map(t => teamStations[t])]
-            .find(station => catalog.stationIds.includes(station)) || "";
+            return [];
+        const schedule = catalog.source.radioDay === game.gameDay ? catalog.source.mlbRadio : [];
+        return Broadcasts.choices(game, Object.values(games), schedule, catalog.stationIds,
+                                  catalog.favoriteTeams, teamStations, gameStations[id]);
+    }
+    function recommendedStation(id) {
+        if (id && id === linkedId)
+            return owner.player.stationId;
+        return broadcasts(id)[0]?.station ?? "";
+    }
+    function available(id) {
+        const game = games[id];
+        // A disappearing control must not reveal that a protected game ended.
+        if (!game || (!protectedGame(id) && !game.live && game.status !== "scheduled"))
+            return [];
+        return broadcasts(id);
+    }
+    function playBroadcast(id, station) {
+        if (!available(id).some(option => option.station === station))
+            return;
+        if (listen(id, station, "once", false))
+            app.overlay = "";
+    }
+    function preferences(id) {
+        pairingId = id;
+        app.overlay = "Pairing";
     }
     function withoutOverride(id) {
         const copy = Object.assign({}, overrides);
@@ -148,16 +169,17 @@ QtObject {
     }
     function listen(id, station, scope, fromStart) {
         const game = games[id];
-        if (!game || !catalog.stationIds.includes(station) || !["game", game.a, game.b].includes(scope))
+        if (!game || !catalog.stationIds.includes(station) || !["once", "game", game.a, game.b].includes(scope))
             return false;
         const key = Identity.key(id, games);
-        const nextGames = withoutOverride(id);
+        const nextGames = scope === "once" ? overrides : withoutOverride(id);
         const nextTeams = Object.assign({}, teamStations);
         if (scope === "game")
             nextGames[key] = station;
-        else
+        else if (scope !== "once")
             nextTeams[scope] = station;
-        const reuse = owner.player.ready && owner.player.stationId === station
+        const reuse = owner.player.ready && !owner.player.service.savedId && !owner.player.service.previewing
+            && owner.player.stationId === station
             && !["idle", "error"].includes(owner.player.state);
         const hide = fromStart || (reuse && (owner.player.state === "paused" || owner.player.delay > 0));
         const nextProtected = hide && !protectedGames.includes(key) ? protectedGames.concat(key) : protectedGames;

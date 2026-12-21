@@ -228,6 +228,53 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void followingRadio() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        const QStringList leagues{"eng.1", "nhl", "nfl", "nba"};
+        QVERIFY(profile.save({{"enabledLeagues", leagues}, {"followedLeagues", leagues},
+                              {"favoriteTeams", QStringList{}}, {"motion", false}}));
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        window->resize(944, 1030);
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        evaluate(engine, R"JS(
+            function fixture(league, n, a, b, hour) {
+                return {id:league+":"+n, providerGameId:String(n), league, status:"scheduled",
+                        awayTeam:{id:league+":"+a}, homeTeam:{id:league+":"+b},
+                        startTime:new Date(Date.UTC(2026,11,21,hour)).toISOString()};
+            }
+            var match = Object.assign(fixture("eng.1", 320, 362, 363, 20), {
+                venue:"Stamford Bridge", broadcasts:["USA Net","Universo"],
+                status:"live", clock:"37′", awayScore:1, homeScore:0});
+            function update() { feed.applyFixture("eng.1",[match],Date.now(),""); }
+            update();
+            feed.applyFixture("nfl",[fixture("nfl",500,17,12,25)],Date.now(),"");
+            feed.applyFixture("nhl",[fixture("nhl",501,15,10,24),fixture("nhl",502,6,3,24),
+                                     fixture("nhl",503,8,7,25)],Date.now(),"");
+            feed.applyFixture("nba",[fixture("nba",504,11,13,27),fixture("nba",505,15,24,26),
+                                     fixture("nba",506,9,18,24)],Date.now(),"");
+            win.session.catalog.feature(match.id);
+        )JS");
+        QTRY_COMPARE(label("heroScore"), "1 – 0");
+        QCOMPARE(label("listenGame"), "Listen");
+        QVERIFY(item("listenGame")->property("hint").toString().contains("talkSPORT"));
+        QVERIFY(!item("favoriteStations") && !item("playerStrip"));
+        capture("following-focus");
+        evaluate(engine, "match.radio = {national:['BBC Radio 5 Live']}; update()");
+        QVERIFY(item("listenGame")->property("hint").toString().contains("BBC Radio 5 Live"));
+        evaluate(engine, "match.radio = {national:['Unavailable station']}; update()");
+        QVERIFY(!item("listenGame"));
+        click("heroDetails");
+        click("gameRadioSettings");
+        QVERIFY(item("pairingStation0"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        evaluate(engine, "match.radio = {}; match.status = 'final'; update()");
+        QVERIFY(!item("listenGame"));
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void matchupSpacing() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());
@@ -251,6 +298,7 @@ class LiveScoreTests : public QObject {
         QTRY_COMPARE(label("heroVenue"), "crypto.com Arena   ·   TV  NBA TV, Spectrum");
         QCOMPARE(label("heroName-nba:11"), "Indiana Pacers");
         QCOMPARE(label("heroName-nba:13"), "Los Angeles Lakers");
+        QVERIFY(!item("listenGame")); // Neither team's radio station is in the catalog.
         for (const auto size : {QSize(920, 800), QSize(760, 560)}) {
             window->resize(size);
             QVERIFY(QTest::qWaitForWindowExposed(window));
@@ -1351,20 +1399,27 @@ class LiveScoreTests : public QObject {
             click("tab1");
             click("game-mlb:789");
             QCOMPARE(label("heroScore"), "vs");
-            QCOMPARE(label("listenGame"), "Choose station");
+            QCOMPARE(label("listenGame"), "Listen");
             click("listenGame");
+            QTRY_VERIFY(item("broadcast-wfan") && item("broadcast-weei-fm"));
+            click("closeSports");
+            click("heroDetails");
+            click("gameRadioSettings");
             click("pairingStation0");
             click("pairingTeam1");
             click("pairingListen");
-            QCOMPARE(label("listenGame"), "Listen to WEEI");
+            QCOMPARE(label("listenGame"), "Listen");
+            QVERIFY(item("listenGame")->property("hint").toString().contains("WEEI"));
             QCOMPARE(label("heroScore"), "• – •");
             QCOMPARE(label("heroDetail"), "·   Score protected");
             QVERIFY(!item("watchGame"));
-            click("listenGame");
+            click("heroDetails");
+            click("gameRadioSettings");
             click("pairingStation1");
             click("pairingGame");
             click("pairingListen");
-            QCOMPARE(label("listenGame"), "Listen to 98.5");
+            QCOMPARE(label("listenGame"), "Listen");
+            QVERIFY(item("listenGame")->property("hint").toString().contains("98.5"));
             evaluate(engine, "baseball.status='live'; baseball.awayScore=3; baseball.homeScore=4; baseballUpdate()");
             QCOMPARE(label("heroScore"), "• – •");
             QCOMPARE(label("heroDetail"), "·   Score protected");
@@ -1386,13 +1441,16 @@ class LiveScoreTests : public QObject {
             QCOMPARE(label("score-mlb:999"), "• – •");
             QCOMPARE(label("status-mlb:999"), "Protected");
             click("game-mlb:999");
-            QCOMPARE(label("listenGame"), "Listen to 98.5");
+            QCOMPARE(label("listenGame"), "Listen");
+            QVERIFY(item("listenGame")->property("hint").toString().contains("98.5"));
             QCOMPARE(label("heroDetail"), "·   Score protected");
-            click("listenGame");
+            click("heroDetails");
+            click("gameRadioSettings");
             click("pairingClearGame");
-            QCOMPARE(label("listenGame"), "Listen to WEEI");
+            QCOMPARE(label("listenGame"), "Listen");
+            QVERIFY(item("listenGame")->property("hint").toString().contains("WEEI"));
             click("pairingClearTeam1");
-            QCOMPARE(label("listenGame"), "Choose station");
+            QCOMPARE(label("listenGame"), "Listen");
             QTest::keyClick(window, Qt::Key_Escape);
             click("compactButton");
             QTRY_COMPARE(window->size(), QSize(480, 320));
@@ -1423,7 +1481,7 @@ class LiveScoreTests : public QObject {
         QVERIFY(!QTest::currentTestFailed());
         fixtures(engine, time, true);
         QCOMPARE(label("heroScore"), "• – •");
-        QCOMPARE(label("listenGame"), "Choose station");
+        QCOMPARE(label("listenGame"), "Listen");
         click("tab1");
         QCOMPARE(label("score-mlb:999"), "• – •");
         QCOMPARE(label("score-nhl:123"), "• – •");

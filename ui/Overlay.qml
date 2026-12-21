@@ -29,7 +29,7 @@ Rectangle {
                 LabelText {
                     width: body.width - 50
                     height: 48
-                    text: overlayLayer.pairing ? "Choose station" : app.overlay
+                    text: overlayLayer.pairing ? "Game radio settings" : app.overlay
                     px: 31
                     bold: true
                 }

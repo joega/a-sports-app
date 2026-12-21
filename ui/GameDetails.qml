@@ -172,6 +172,14 @@ SportsDialog {
                     onClicked: detail.catalog.save({showOdds: !detail.showOdds})
                 }
                 ActionKey {
+                    objectName: "gameRadioSettings"
+                    text: "Radio"
+                    hint: "Set a station for this game or team"
+                    framed: true
+                    px: 21
+                    onClicked: app.session.radio.preferences(detail.gameId)
+                }
+                ActionKey {
                     visible: app.dvr.available
                     objectName: "recordGame"
                     px: 21

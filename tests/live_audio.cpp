@@ -624,7 +624,23 @@ class LiveAudioTests : public QObject {
         QVERIFY(scores);
         const auto idleHeight = scores->height();
         capture(league + "-idle");
-        QCOMPARE(label("listenGame"), "Choose station");
+        QCOMPARE(label("listenGame"), "Listen");
+        click("listenGame");
+        if (!hockey) {
+            QTRY_VERIFY(item("broadcast-weei-fm") && item("broadcast-wfan"));
+            capture("broadcast-choice");
+            click("broadcast-weei-fm");
+        }
+        QTRY_VERIFY_WITH_TIMEOUT(audio.playing() && audio.durationMs() > 38000, 10000);
+        QCOMPARE(audio.stationId(), station);
+        QVERIFY(profile.settings()["gameStations"].toMap().isEmpty());
+        QVERIFY(profile.settings()["teamStations"].toMap().isEmpty());
+        QCOMPARE(requests, 1);
+        // The fixture delivers a burst faster than real time. Reopen settings
+        // at the live edge so existing delay protection doesn't mask this test.
+        QCOMPARE(label("heroScore"), hockey ? "3 – 2" : "4 – 3");
+        click("liveButton");
+        QTRY_VERIFY(audio.durationMs() - audio.positionMs() < 1000);
         click("listenGame");
         click(hockey ? "pairingStation1" : "pairingStation0");
         click("pairingTeam0");
@@ -783,7 +799,7 @@ class LiveAudioTests : public QObject {
         checkRecording();
         QVERIFY(!item("pairedMatchup"));
         click("tab0");
-        QCOMPARE(label("listenGame"), hockey ? "Listen to 98.5" : "Listen to WEEI");
+        QCOMPARE(label("listenGame"), "Listen");
         QCOMPARE(label("heroScore"), "• – •");
         click("hideScore");
         click("play");
