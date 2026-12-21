@@ -599,7 +599,7 @@ class LiveAudioTests : public QObject {
     }
 
     void gameNight(const QString &league, QQmlApplicationEngine &engine, Audio &audio,
-                   Profile &profile, QPointer<QTcpSocket> &stream, bool &outage, int &requests) {
+                   Profile &profile, const QPointer<QTcpSocket> &latest, bool &outage, const int &requests) {
         const bool hockey = league == "nhl";
         const auto station = hockey ? "wbz-fm" : "weei-fm";
         auto *source = window->findChild<QObject *>("scoreSource");
@@ -638,6 +638,33 @@ class LiveAudioTests : public QObject {
         QCOMPARE(profile.settings()["teamStations"].toMap()[hockey ? "nhl:6" : "mlb:2"].toString(), station);
         QCOMPARE(label("heroScore"), hockey ? "• – •" : "4 – 3");
         QCOMPARE(label("listenGame"), hockey ? "Paired  ·  98.5" : "Paired  ·  WEEI");
+        // Listening and recording the paired station open independent streams.
+        const auto listener = latest;
+        click("tab3");
+        QCOMPARE(requests, 1);
+        QTest::keyClick(window, Qt::Key_R, Qt::ControlModifier);
+        QTRY_VERIFY(item("submitRecording"));
+        click("submitRecording");
+        QTRY_VERIFY_WITH_TIMEOUT(item("stopRecord") && requests == 2, 8000);
+        const auto recorder = latest;
+        QVERIFY(recorder && recorder != listener);
+        auto recordings = [&] { return audio.library()["recordings"].toList(); };
+        auto recording = [&] { return recordings().value(0).toMap(); };
+        const auto id = recording()["id"].toString();
+        QVERIFY(!id.isEmpty());
+        auto checkRecording = [&] {
+            QVERIFY(recorder && recorder->state() == QAbstractSocket::ConnectedState);
+            QCOMPARE(audio.library()["activeCount"].toInt(), 1);
+            QCOMPARE(recordings().size(), 1);
+            QCOMPARE(recording()["id"].toString(), id);
+            QCOMPARE(recording()["stationId"].toString(), station);
+            QCOMPARE(recording()["status"].toString(), "recording");
+        };
+        checkRecording();
+        click("tab0");
+        QVERIFY(audio.playing());
+        evaluate("match.homeScore++; publish()");
+        QCOMPARE(label("heroScore"), hockey ? "• – •" : "4 – 4");
         click("liveButton");
         QTRY_VERIFY(audio.durationMs() - audio.positionMs() < 1000);
         click("play");
@@ -676,20 +703,27 @@ class LiveAudioTests : public QObject {
         QVERIFY(label("compactStatus").contains("protected"));
         capture(league + "-compact");
 
-        // Interrupt both services while paused. Returning to the live edge
-        // does not imply that the broadcast has caught up with a result.
-        QVERIFY(stream);
+        // Interrupt scores and listening while the recorder keeps its connection.
+        QVERIFY(listener);
+        const auto partial = QDir(recording()["folder"].toString()).filePath(recording()["filename"].toString());
+        QTRY_VERIFY(QFileInfo(partial).size() > 0);
+        const auto bytesBeforeOutage = QFileInfo(partial).size();
+        const int beforeRetry = requests;
         const int beforeOutage = audio.durationMs();
         outage = true;
-        stream->abort();
+        listener->abort();
         evaluate("feed.applyFixture(league,[],Date.now(),'unavailable')");
-        QTRY_VERIFY_WITH_TIMEOUT(requests >= 2, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(requests > beforeRetry, 5000);
         QCOMPARE(label("compactScore"), "• – •");
         QVERIFY(qAbs(audio.positionMs() - (cursor - 30000)) < 2);
+        checkRecording();
         outage = false;
         // The reconnect sends 400 kB of 80 kbps audio as fast as the decoder
         // allows. Wait for the whole burst before testing a moving live edge.
-        QTRY_VERIFY_WITH_TIMEOUT(requests >= 3 && audio.durationMs() >= beforeOutage + 40000, 10000);
+        QTRY_VERIFY_WITH_TIMEOUT(latest != recorder && audio.durationMs() >= beforeOutage + 40000, 10000);
+        checkRecording();
+        QTRY_VERIFY(QFileInfo(partial).size() > bytesBeforeOutage);
+        // Returning to the live edge does not imply that the broadcast has caught up.
         evaluate("match.status='final'; publish()");
         QCOMPARE(label("compactStatus"), "Today   ·   Score protected");
         click("liveButton");
@@ -702,7 +736,7 @@ class LiveAudioTests : public QObject {
         QCOMPARE(label("status-" + league + ":321"), "Protected");
         click("tab0");
         click("hideScore");
-        QCOMPARE(label("heroScore"), hockey ? "4 – 2" : "5 – 3");
+        QCOMPARE(label("heroScore"), hockey ? "4 – 3" : "5 – 4");
         QVERIFY(profile.settings()["protectedGames"].toStringList().isEmpty());
         click("tab1");
         QCOMPARE(label("status-" + league + ":321"), "Final");
@@ -720,6 +754,7 @@ class LiveAudioTests : public QObject {
         click("tab3");
         click(hockey ? "station-weei-fm" : "station-wbz-fm");
         QTRY_VERIFY(audio.playing() && audio.stationId() != station);
+        checkRecording();
         QVERIFY(!item("pairedMatchup"));
         click("tab0");
         QCOMPARE(label("listenGame"), hockey ? "Listen to 98.5" : "Listen to WEEI");
@@ -727,10 +762,30 @@ class LiveAudioTests : public QObject {
         click("hideScore");
         click("play");
         QTRY_COMPARE(audio.state(), "paused");
-        QCOMPARE(label("heroScore"), hockey ? "4 – 2" : "5 – 3");
+        QCOMPARE(label("heroScore"), hockey ? "4 – 3" : "5 – 4");
         click("stop");
         QTRY_COMPARE(audio.state(), "idle");
         QVERIFY(window->property("notice").toString().isEmpty());
+        QTRY_VERIFY(!latest);
+        const auto bytesAfterSwitch = QFileInfo(partial).size();
+        QTRY_VERIFY(QFileInfo(partial).size() > bytesAfterSwitch);
+        checkRecording();
+        click("tab4");
+        click("stopRecord");
+        QTRY_VERIFY_WITH_TIMEOUT(item("playSaved") && !recorder, 10000);
+        QCOMPARE(audio.library()["activeCount"].toInt(), 0);
+        QCOMPARE(recordings().size(), 1);
+        const auto saved = recording();
+        QCOMPARE(saved["id"].toString(), id);
+        QCOMPARE(saved["stationId"].toString(), station);
+        QCOMPARE(saved["reason"].toString(), "stopped by user");
+        QVERIFY(saved["durationSeconds"].toDouble() > 0);
+        QVERIFY(saved["playable"].toBool());
+        QVERIFY(!QFile::exists(partial));
+        click("playSaved");
+        QTRY_VERIFY(audio.playing() && audio.savedId() == id && audio.positionMs() > 0);
+        click("stop");
+        QTRY_COMPARE(audio.state(), "idle");
     }
 
   private slots:
@@ -1033,7 +1088,7 @@ class LiveAudioTests : public QObject {
         QVERIFY(qputenv("A_SPORTS_APP_WBZ_URL", base + "/wbz"));
         int weei = 0, wbz = 0;
         bool outage = false;
-        QPointer<QTcpSocket> first;
+        QPointer<QTcpSocket> latest;
         connect(&server, &QTcpServer::newConnection, &server, [&] {
             auto *socket = server.nextPendingConnection();
             connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
@@ -1053,7 +1108,7 @@ class LiveAudioTests : public QObject {
                     socket->disconnectFromHost();
                     return;
                 }
-                first = socket;
+                latest = socket;
                 // Seed 40 seconds of history quickly, then keep the live edge
                 // moving at roughly the fixture's 80 kbps encoding rate.
                 socket->write("HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nConnection: close\r\n");
@@ -1082,7 +1137,7 @@ class LiveAudioTests : public QObject {
         QVERIFY(profile.save({{"volume", 0.32}, {"stationId", "weei-fm"}}));
         TestDesktop desktop;
         QStringList arguments{"--live", "--null-output"};
-        if (league == "dvr" || league == "runtime")
+        if (!league.isEmpty())
             arguments << "--library" << tmp.filePath("DVR");
         Audio audio(helper, arguments);
         QQmlApplicationEngine engine;
@@ -1120,7 +1175,7 @@ class LiveAudioTests : public QObject {
             else if (controls)
                 radioControls(audio, profile, session, QString::fromLatin1(base), weei, wbz);
             else
-                gameNight(league, engine, audio, profile, first, outage, league == "nhl" ? wbz : weei);
+                gameNight(league, engine, audio, profile, latest, outage, league == "nhl" ? wbz : weei);
             window->close();
             QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
             return;
@@ -1250,9 +1305,9 @@ class LiveAudioTests : public QObject {
         QTRY_COMPARE(window->size(), QSize(1120, 896));
         click("tab3");
 
-        QVERIFY(first);
+        QVERIFY(latest);
         outage = true;
-        first->abort();
+        latest->abort();
         QTRY_COMPARE(audio.state(), "interrupted");
         QTRY_VERIFY(weei >= 2);
         click("station-wbz-fm");
