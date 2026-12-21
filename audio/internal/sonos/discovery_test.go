@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/joega/a-sports-app/audio/internal/mdns"
 )
 
 const testUUID = "RINCON_0123456789AB01400"
@@ -93,4 +95,23 @@ func TestLocalDiscovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("Unique Sonos rooms or groups found: %d", len(rooms))
+}
+
+func TestSonosAdvertisement(t *testing.T) {
+	s := mdns.Service{Address: netip.MustParseAddrPort("192.168.1.23:1443"), Instance: strings.ToLower(testUUID) + "._sonos._tcp.local.", TXT: map[string]string{"uuid": testUUID, "location": "http://192.168.1.23:1400/xml/device_description.xml"}}
+	p, ok := advertised(s)
+	if !ok || p.uuid != testUUID || p.address != netip.MustParseAddrPort("192.168.1.23:1400") {
+		t.Fatal(p)
+	}
+	for _, addr := range []string{"192.168.1.23:8009", "192.168.1.24:1443"} {
+		bad := s
+		bad.Address = netip.MustParseAddrPort(addr)
+		if _, ok := advertised(bad); ok {
+			t.Error("accepted", addr)
+		}
+	}
+	s.TXT["uuid"] = "RINCON_1123456789AB01400"
+	if _, ok := advertised(s); ok {
+		t.Error("accepted mismatched UUID")
+	}
 }

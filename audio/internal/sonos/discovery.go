@@ -18,13 +18,12 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/joega/a-sports-app/audio/internal/mdns"
+	"github.com/joega/a-sports-app/audio/internal/relay"
 	"golang.org/x/net/ipv4"
 )
 
-type Room struct {
-	ID, Name string
-	Address  netip.AddrPort
-}
+type Room = relay.Device
 
 const zonePlayer = "urn:schemas-upnp-org:device:ZonePlayer:1"
 const search = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\n" +
@@ -56,11 +55,22 @@ func responder(local netip.Prefix, ip netip.Addr, data []byte) (player, bool) {
 		return player{}, false
 	}
 	usn, ok := strings.CutSuffix(h.Get("Usn"), "::"+zonePlayer)
-	id, valid := strings.CutPrefix(usn, "uuid:RINCON_")
-	if !ok || !valid || len(id) < 12 || len(id) > 32 || strings.Trim(id, "0123456789ABCDEFabcdef") != "" {
-		return player{}, false
-	}
-	return player{addr, "RINCON_" + id}, true
+	uuid, valid := strings.CutPrefix(usn, "uuid:")
+	return player{addr, uuid}, ok && valid && validUUID(uuid)
+}
+
+func validUUID(uuid string) bool {
+	id, ok := strings.CutPrefix(uuid, "RINCON_")
+	return ok && len(id) >= 12 && len(id) <= 32 && strings.Trim(id, "0123456789ABCDEFabcdef") == ""
+}
+
+// The mDNS service advertises the secure control API. Use it only as
+// evidence for the same fixed local UPnP endpoint used by SSDP.
+func advertised(r mdns.Service) (player, bool) {
+	uuid := r.TXT["uuid"]
+	addr := netip.AddrPortFrom(r.Address.Addr(), 1400)
+	return player{addr, uuid}, r.Address.Port() == 1443 && validUUID(uuid) &&
+		strings.Contains(r.Instance, strings.ToLower(uuid)) && r.TXT["location"] == description(addr)
 }
 
 func browse(iface *net.Interface, local netip.Prefix, results chan<- player) error {
@@ -151,7 +161,7 @@ func (p player) room(state string) (Room, bool) {
 			slices.Sort(others)
 			sum := sha256.Sum256([]byte(p.uuid))
 			name := strings.Join(append([]string{coordinator}, others...), " + ")
-			return Room{"sonos-" + hex.EncodeToString(sum[:16]), name, p.address}, true
+			return Room{ID: "sonos-" + hex.EncodeToString(sum[:16]), Name: name, Address: p.address}, true
 		}
 	}
 	return Room{}, false
@@ -176,6 +186,20 @@ func Discover() ([]Room, error) {
 	players := make(chan player)
 	var wg sync.WaitGroup
 	var available atomic.Bool
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		services, err := mdns.Browse("_sonos._tcp.local.")
+		if err != nil {
+			return
+		}
+		available.Store(true)
+		for _, r := range services {
+			if p, ok := advertised(r); ok {
+				players <- p
+			}
+		}
+	}()
 	for _, iface := range interfaces {
 		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagMulticast == 0 || iface.Flags&net.FlagLoopback != 0 {
 			continue

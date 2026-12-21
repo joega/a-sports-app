@@ -5,46 +5,18 @@ import (
 	"os"
 	"testing"
 
-	"golang.org/x/net/dns/dnsmessage"
+	"github.com/joega/a-sports-app/audio/internal/mdns"
 )
 
-func TestBrowseRecords(t *testing.T) {
-	rows := records{}
-	instance := dnsmessage.MustNewName("Test." + service)
-	msg := dnsmessage.Message{Header: dnsmessage.Header{Response: true}}
-	add := func(name dnsmessage.Name, body dnsmessage.ResourceBody, ttl uint32) {
-		t.Helper()
-		msg.Answers = []dnsmessage.Resource{{Header: dnsmessage.ResourceHeader{Name: name, Class: 0x8001, TTL: ttl}, Body: body}}
-		data, err := msg.Pack()
-		if err != nil {
-			t.Fatal(err)
-		}
-		rows.add(data)
-	}
-	rows.add([]byte("short"))
-	add(instance, &dnsmessage.SRVResource{Port: 8009, Target: dnsmessage.MustNewName("TV.local.")}, 120)
-	add(instance, &dnsmessage.TXTResource{TXT: []string{"fn=Den TV", "id=12345678-1234-1234-1234-123456789abc"}}, 120)
-	devices := map[string]Receiver{}
-	ip := netip.MustParseAddr("192.168.1.44")
-	rows.collect(ip, devices)
-	if len(devices) != 0 {
-		t.Fatal("accepted unadvertised service")
-	}
-	ptr := &dnsmessage.PTRResource{PTR: instance}
-	add(dnsmessage.MustNewName(service), ptr, 120)
-	rows.collect(ip, devices)
-	rows.collect(ip, devices)
-	if len(devices) != 1 {
+func TestCastReceivers(t *testing.T) {
+	s := mdns.Service{Address: netip.MustParseAddrPort("192.168.1.44:8009"), TXT: map[string]string{"fn": " Den TV ", "id": "12345678-1234-1234-1234-123456789abc"}}
+	devices := receivers([]mdns.Service{s, s})
+	if len(devices) != 1 || devices[0].Name != "Den TV" || len(devices[0].ID) != 37 || devices[0].Address != s.Address {
 		t.Fatal(devices)
 	}
-	for id, d := range devices {
-		if d.Name != "Den TV" || len(id) != 37 || d.Address.String() != "192.168.1.44:8009" {
-			t.Fatal(d)
-		}
-	}
-	add(dnsmessage.MustNewName(service), ptr, 0)
-	if len(rows) > 0 {
-		t.Fatal("ignored goodbye")
+	s.TXT["id"] = "bad"
+	if len(receivers([]mdns.Service{s})) != 0 {
+		t.Fatal("accepted invalid Cast ID")
 	}
 }
 
