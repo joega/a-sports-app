@@ -27,7 +27,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 9C · Performance and reliability (Linux fixtures verified, field checks pending) | Keep radio, recordings and scores running efficiently while switching views or working in the background | 7D |
 | 9D · Release and data protection (Linux package verified) | Upgrade a packaged installation, recover a damaged library and keep recording through a game | 9C |
 | 9E · Maintainability (Linux verified) | Keep builds repeatable and diagnostics useful without exposing personal data | 9D |
-| 10A · Speaker selection (in progress) | Send live and saved audio to an output connected to this computer | 9E |
+| 10A · Speaker selection (Linux virtual outputs verified, listening check pending) | Send live and saved audio to an output connected to this computer | 9E |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -288,8 +288,12 @@ The Linux checks ran independently of 9A personal review. See the [measurements 
 
 ## 10A · Speaker selection
 
+**Try it on Linux.** Connect a speaker in the desktop’s sound settings. While listening, open the headphones beside volume, choose the speaker and close the picker. Pause, rewind and switch to compact mode. Choose **System default** from the same control and resume. The choice lasts for this audio session.
+
 - [x] `2aed536`, `55f854f` and `5104422` add native audio discovery, an optional output snapshot on the private helper connection and a keyboard-accessible picker beside volume. The silent device, protocol and isolated keyboard tests passed on Linux.
-- [ ] Verify live radio, saved audio, sample playback, paused rewind and independent recordings across switches. Test failure recovery with isolated Linux outputs.
+- [x] `6f6ac25` separates output changes from tuning. The supervisor retries a stopped output and tries the previous route if a new device fails to open. Focused Go race tests passed three consecutive runs. Go vet passed.
+- [x] `302ca6e` exercises the full, bottom bar and compact controls. Linux hockey and baseball fixtures switched while recording and again during paused rewind. The same station connections, recording, cursor and spoiler protection survived. Saved playback and the sample loop passed. All 18 Qt 6.12.1 Release groups passed. The four demo captures matched 9E byte for byte.
+- [x] `a115825` adds a [private Linux audio test](tests/output_linux.py). Three runs verified actual stream destinations on two virtual PipeWire outputs, unchanged desktop default, stale-device rollback and return to System default with a single loopback station connection. A separate desktop scan listed an output without starting playback.
 - [ ] Listen on physical speakers and a connected Bluetooth device, disconnect and reconnect it, then try System default. Repeat on Windows and macOS.
 
 **Later work.** 10B covers Google Cast, 10C covers Sonos, 10D covers AirPlay and 10E covers remembered devices, reconnection and delay adjustment. The system picker can use speakers already exposed by the OS.
