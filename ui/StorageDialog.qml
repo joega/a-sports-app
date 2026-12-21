@@ -10,7 +10,8 @@ SportsDialog {
     // Keep edits stable as progress snapshots arrive during an active recording.
     property var settings: ({})
     Component.onCompleted: settings = dvr.settings
-    readonly property string problem: Forms.limits(folder.text, cap.text, reserve.text, slots.text)
+    readonly property string problem: Forms.limits(folder.text, cap.text, reserve.text, String(form.slotCount))
+    property int slotCount: settings.concurrency || 1
     property bool saving: false
 
     Connections {
@@ -69,12 +70,28 @@ SportsDialog {
                 caption: "Keep free (MiB)"
                 text: String(Math.ceil(form.settings.freeSpaceReserveBytes / Forms.MiB))
             }
-            RecordField {
-                id: slots
-                fieldName: "storageSlots"
-                width: 260
-                caption: "Simultaneous recordings"
-                text: String(form.settings.concurrency)
+            Column {
+                spacing: 5
+                LabelText { text: "Simultaneous recordings"; color: "#c4d5e2"; px: 18 }
+                Row {
+                    spacing: 8
+                    Repeater {
+                        model: [1, 2, 3]
+                        ActionKey {
+                            required property int modelData
+                            objectName: "storageSlots-" + modelData
+                            text: String(modelData)
+                            hint: modelData + " recording slot" + (modelData === 1 ? "" : "s")
+                            width: 78
+                            framed: true
+                            Accessible.role: Accessible.RadioButton
+                            Accessible.checked: form.slotCount === modelData
+                            fill: form.slotCount === modelData ? app.mint : "transparent"
+                            ink: form.slotCount === modelData ? "#11243a" : "white"
+                            onClicked: form.slotCount = modelData
+                        }
+                    }
+                }
             }
         }
         LabelText {
@@ -82,7 +99,7 @@ SportsDialog {
             wrapMode: Text.Wrap
             color: "#c4d5e2"
             px: 20
-            text: "Recordings can stop at either space limit. Existing audio stays on disk. Choose 1–3 simultaneous recordings."
+            text: "Recordings can stop at either space limit. Existing audio stays on disk."
         }
         LabelText {
             width: parent.width
@@ -104,7 +121,7 @@ SportsDialog {
                 form.saving = true;
                 if (!form.dvr.send("settings", {settings: {
                     folder: folder.text.trim(), storageCapBytes: Number(cap.text) * Forms.MiB,
-                    freeSpaceReserveBytes: Number(reserve.text) * Forms.MiB, concurrency: Number(slots.text)
+                    freeSpaceReserveBytes: Number(reserve.text) * Forms.MiB, concurrency: form.slotCount
                 }}))
                     form.saving = false;
             }

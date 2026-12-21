@@ -4,11 +4,16 @@ import "RecordForms.js" as Forms
 
 Item {
     id: page
+    function padding(seconds) {
+        return seconds % 60 ? seconds + " sec" : (seconds || 0) / 60 + " min";
+    }
     property string confirming: ""
     readonly property var missed: app.dvr.recordings.filter(r => r.status === "missed")
     LabelText {
         width: parent.width
-        height: 42
+        height: Math.max(42, implicitHeight)
+        id: notice
+        wrapMode: Text.Wrap
         px: 20
         color: "#c4d5e2"
         text: app.dvr.managed ? "The login recorder runs after Quit. Stay signed in and keep the computer awake."
@@ -17,7 +22,7 @@ Item {
     ListView {
         id: list
         objectName: "scheduleList"
-        y: 52
+        y: notice.height + 10
         width: parent.width
         height: parent.height - y
         boundsBehavior: Flickable.StopAtBounds
@@ -38,35 +43,53 @@ Item {
             Column {
                 id: details
                 x: 18
-                width: parent.width - (line.missed ? 36 : 344)
+                width: parent.width - (line.missed ? 36 : controls.width + 54)
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 3
                 LabelText {
                     width: parent.width
-                    px: 22
-                    bold: true
-                    text: app.dvr.title(line.row) + "   ·   " + line.row.stationName
-                }
-                LabelText {
-                    width: parent.width
-                    px: 19
-                    text: line.missed ? "Missed   ·   " + Qt.formatDateTime(new Date(line.row.plannedStart), "ddd MMM d, HH:mm t")
-                                      : Forms.ruleText(line.row)
-                }
-                LabelText {
-                    width: parent.width
                     wrapMode: Text.Wrap
-                    px: 18
+                    px: 21
+                    bold: true
                     color: line.missed ? "#ffccaa" : app.mint
                     objectName: "scheduleStatus-" + line.row.id
                     text: line.missed ? line.row.reason || "No reason reported"
                         : !line.row.enabled ? "Paused"
                         : !line.row.nextCaptureStart ? "No upcoming capture"
-                        : "Next with padding (local)   " + Qt.formatDateTime(new Date(line.row.nextCaptureStart), "MMM d HH:mm:ss")
-                          + " – " + Qt.formatDateTime(new Date(line.row.nextCaptureEnd), "MMM d HH:mm:ss")
+                        : "Next   " + Qt.formatDateTime(new Date(line.row.nextCaptureStart), "MMM d HH:mm:ss t")
+                          + " – " + Qt.formatDateTime(new Date(line.row.nextCaptureEnd), "MMM d HH:mm:ss t")
+                }
+                Row {
+                    width: parent.width
+                    spacing: 8
+                    Glyph {
+                        visible: app.dvr.masked
+                        name: "hide"
+                        width: 22
+                        height: width
+                    }
+                    LabelText {
+                        width: parent.width - (app.dvr.masked ? 30 : 0)
+                        px: 20
+                        objectName: "scheduleTitle-" + line.row.id
+                        text: {
+                            const title = app.dvr.masked ? "Protected game" : app.dvr.title(line.row);
+                            return title === line.row.stationName ? title : title + "   ·   " + line.row.stationName;
+                        }
+                    }
+                }
+                LabelText {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    px: 18
+                    color: "#dce5f2"
+                    text: line.missed ? "Missed   ·   " + Qt.formatDateTime(new Date(line.row.plannedStart), "ddd MMM d, HH:mm t")
+                        : Forms.ruleText(line.row) + "   ·   " + page.padding(line.row.preRollSeconds) + " early, "
+                            + page.padding(line.row.postRollSeconds) + " extra"
                 }
             }
             Row {
+                id: controls
                 visible: !line.missed
                 anchors.right: parent.right
                 anchors.rightMargin: 16
@@ -75,7 +98,7 @@ Item {
                 ActionKey {
                     objectName: "editSchedule-" + line.row.id
                     framed: true
-                    px: 20
+                    px: 18
                     text: line.confirming ? "Cancel" : "Edit"
                     onClicked: {
                         if (line.confirming)
@@ -101,11 +124,19 @@ Item {
                 }
             }
         }
-        LabelText {
+        Column {
             anchors.centerIn: parent
             visible: !list.count
-            text: "No schedules yet. Choose New schedule to record once or weekly."
-            px: 22
+            spacing: 14
+            LabelText { text: "No schedules yet"; px: 28; bold: true }
+            ActionKey {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "New schedule"
+                framed: true
+                glyph: "plus"
+                enabled: !!app.dvr.available
+                onClicked: app.dvr.openRecord("once", app.session.stationId, "")
+            }
         }
     }
 }

@@ -3,8 +3,8 @@ import QtQuick
 SportsDialog {
     id: form
     panelWidth: 1160
-    panelHeight: 830
-    title: "Recording metadata"
+    panelHeight: columns.y + columns.implicitHeight + 128
+    title: "Back up or restore recording metadata"
     readonly property var dvr: app.dvr
     readonly property var metadata: dvr.state.metadata ?? ({})
     readonly property var backups: metadata.backups ?? []
@@ -90,7 +90,8 @@ SportsDialog {
         text: "Backups include schedules, storage settings, recording details, clips and bookmarks. Keep them private because they contain file paths and stream addresses. Audio files are excluded."
     }
     Row {
-        y: description.height + 28
+        id: columns
+        y: description.height + 22
         width: parent.width
         spacing: 38
         Column {
@@ -163,6 +164,14 @@ SportsDialog {
                     form.dvr.problem = "";
                 }
             }
+            Note {
+                objectName: "metadataStatus"
+                visible: !!text
+                maximumLineCount: 3
+                color: form.warning ? "#ffccaa" : app.mint
+                text: form.pending ? "Working…" : form.warning || (form.token && !form.review
+                    ? "The library changed. Preview the backup again." : form.feedback)
+            }
             Row {
                 spacing: 12
                 Button {
@@ -209,11 +218,6 @@ SportsDialog {
                     + " recordings\n" + (form.review.clips || 0) + " clips  ·  " + (form.review.bookmarks || 0) + " bookmarks"
             }
             Note {
-                text: !form.review ? "" : form.review.availableAudio + " audio files available  ·  "
-                    + form.review.unavailableAudio + " unavailable"
-                color: form.review?.unavailableAudio ? "#ffccaa" : "#c4d5e2"
-            }
-            Note {
                 visible: !!form.review?.legacyIndex
                 color: "#ffccaa"
                 text: "Legacy index without a checksum. Only restore a file you trust."
@@ -224,7 +228,18 @@ SportsDialog {
                     : (form.review?.retainedNewer ?? 0) + " newer recordings or clips retained. Current bookmarks and edits are kept."
             }
             Note {
-                text: "Confirm to replace settings and schedules. Restored schedules will be paused. Audio files stay untouched."
+                text: "Restoring replaces settings and schedules. Audio files stay untouched."
+            }
+            Note {
+                bold: true
+                text: !form.review ? "" : form.review.schedules + " schedules will be paused  ·  "
+                    + form.review.unavailableAudio + " audio files unavailable  ·  " + form.review.availableAudio + " available"
+                color: form.review?.unavailableAudio ? "#ffccaa" : app.mint
+            }
+            Note {
+                visible: !!form.warning
+                color: "#ffccaa"
+                text: form.warning
             }
             Row {
                 spacing: 12
@@ -243,13 +258,5 @@ SportsDialog {
                 }
             }
         }
-    }
-    Note {
-        objectName: "metadataStatus"
-        anchors.bottom: parent.bottom
-        maximumLineCount: 3
-        color: form.warning ? "#ffccaa" : app.mint
-        text: form.pending ? "Working…" : form.warning || (form.token && !form.review
-            ? "The library changed. Preview the backup again." : form.feedback)
     }
 }

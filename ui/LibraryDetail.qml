@@ -1,8 +1,15 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-Item {
+Flickable {
     id: detail
+    clip: true
+    boundsBehavior: Flickable.StopAtBounds
+    contentWidth: width
+    contentHeight: content.height
+    ScrollBar.vertical: ScrollBar {}
+    readonly property string displayedId: row.id || ""
+    onDisplayedIdChanged: contentY = 0
     required property var library
     readonly property var dvr: library.dvr
     readonly property var row: library.selected || ({})
@@ -47,14 +54,23 @@ Item {
     }
 
     component Button: ActionKey {
-        height: 44
-        px: 19
+        height: 42
+        px: detail.width < 540 ? 17 : 19
         enabled: !detail.dvr.busy
         opacity: enabled ? 1 : 0.5
+        onVisualFocusChanged: {
+            if (!visualFocus || detail.contentHeight <= detail.height)
+                return;
+            const top = mapToItem(content, 0, 0).y;
+            if (top < detail.contentY)
+                detail.contentY = top;
+            else if (top + height > detail.contentY + detail.height)
+                detail.contentY = top + height - detail.height;
+        }
     }
     Column {
         id: content
-        width: parent.width
+        width: detail.width - 16
         spacing: 10
         LabelText {
             width: parent.width
@@ -68,7 +84,8 @@ Item {
             width: parent.width
             color: "#dce5f2"
             px: 19
-            text: [detail.part, detail.library.dateText(detail.row), detail.row.stationName].filter(Boolean).join("   ·   ")
+            visible: !!text
+            text: detail.part
         }
         LabelText {
             width: parent.width
@@ -81,7 +98,7 @@ Item {
                 if (!r.id)
                     return "";
                 if (detail.active)
-                    return "Recording until " + Qt.formatDateTime(new Date(r.captureEnd || r.plannedEnd), "MMM d, HH:mm t")
+                    return "Recording " + r.stationName + " until " + Qt.formatDateTime(new Date(r.captureEnd || r.plannedEnd), "MMM d, HH:mm t")
                         + (detail.dvr.managed ? ". Stay signed in and keep the computer awake."
                                               : ". Keep the app running and the computer awake.");
                 const status = detail.library.stateText(r);
@@ -102,8 +119,9 @@ Item {
             wrapMode: Text.Wrap
             maximumLineCount: 2
         }
-        Row {
-            spacing: 10
+        Flow {
+            width: parent.width
+            spacing: 8
             visible: detail.active || detail.playable || (detail.library.clips && !!detail.row.sourceRecordingId)
             Button {
                 objectName: "stopRecord"
@@ -115,15 +133,14 @@ Item {
             }
             Button {
                 objectName: "playSaved"
-                visible: detail.playable
+                visible: detail.playable && !detail.current
                 framed: true
                 ink: "#11243a"
                 fill: app.mint
-                glyph: detail.current && detail.player.playing ? "pause" : "play"
+                glyph: "play"
                 iconSize: 19
-                text: detail.current ? detail.player.playing ? "Pause" : "Play"
-                    : detail.row.resumePosition ? "Resume" : "Play"
-                onClicked: detail.current ? detail.player.togglePlayback() : detail.send("playSaved")
+                text: detail.row.resumePosition ? "Resume" : "Play"
+                onClicked: detail.send("playSaved")
             }
             Button {
                 visible: detail.playable && (detail.current || !!detail.row.resumePosition)
@@ -142,6 +159,8 @@ Item {
             Button {
                 visible: detail.playable && !detail.library.clips
                 objectName: "makeClip"
+                framed: detail.current
+                ink: detail.current ? app.mint : "white"
                 text: "Clip"
                 glyph: "clip"
                 iconSize: 20
@@ -155,12 +174,6 @@ Item {
                 iconSize: 18
                 onClicked: detail.edit("bookmark")
             }
-            Button {
-                visible: detail.current
-                objectName: "stopSaved"
-                text: "Stop"
-                onClicked: detail.player.stop()
-            }
         }
         Row {
             visible: detail.current
@@ -171,7 +184,7 @@ Item {
                 Button {
                     required property real modelData
                     objectName: "savedSpeed-" + modelData
-                    width: 78
+                    width: Math.min(78, (content.width - 105) / 5)
                     text: modelData + "×"
                     framed: true
                     ink: detail.dvr.speed === modelData ? app.mint : "white"
@@ -180,9 +193,55 @@ Item {
                 }
             }
         }
-        Row {
+        LabelText {
+            visible: bookmarks.count > 0
+            text: "Bookmarks"
+            bold: true
+            px: 20
+        }
+        ListView {
+            id: bookmarks
+            objectName: "savedBookmarks"
+            width: parent.width
+            height: Math.min(168, contentHeight)
+            visible: count > 0
+            model: detail.playable ? detail.row.bookmarks || [] : []
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar {}
+            delegate: Row {
+                id: mark
+                required property var modelData
+                readonly property string label: detail.dvr.masked ? "Bookmark" : modelData.name
+                width: bookmarks.width - 18
+                Button {
+                    objectName: "jumpBookmark-" + mark.modelData.id
+                    width: parent.width - 50
+                    hint: "Play from " + mark.label
+                    onClicked: detail.send("playSaved", {positionMs: Math.round(mark.modelData.position * 1000),
+                        speed: detail.current ? detail.dvr.speed : 1})
+                    LabelText {
+                        x: 10
+                        width: parent.width - 20
+                        height: parent.height
+                        px: 19
+                        text: detail.library.lengthText(mark.modelData.position) + "    " + mark.label
+                    }
+                }
+                Button {
+                    objectName: "removeBookmark-" + mark.modelData.id
+                    glyph: "close"
+                    iconSize: 17
+                    hint: "Remove bookmark " + mark.label
+                    onClicked: detail.send("removeBookmark", {bookmarkId: mark.modelData.id})
+                }
+            }
+        }
+        Rectangle { visible: !detail.active; width: parent.width; height: 1; color: "#4affffff" }
+        Flow {
+            width: parent.width
             visible: !detail.active
-            spacing: 12
+            spacing: 8
             Button { objectName: "renameSaved"; text: "Rename"; onClicked: detail.edit("rename") }
             Button {
                 objectName: "revealSaved"
@@ -206,52 +265,8 @@ Item {
                 objectName: "deleteSaved"
                 visible: !detail.current && detail.playable
                 text: "Delete audio"
-                ink: "#ffccaa"
+                ink: "#ff9898"
                 onClicked: detail.edit("delete")
-            }
-        }
-        LabelText {
-            visible: bookmarks.count > 0
-            text: "Bookmarks"
-            bold: true
-            px: 20
-        }
-    }
-    ListView {
-        id: bookmarks
-        objectName: "savedBookmarks"
-        y: content.height + 6
-        width: parent.width
-        height: Math.max(0, parent.height - y)
-        model: detail.playable ? detail.row.bookmarks || [] : []
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ScrollBar {}
-        delegate: Row {
-            id: mark
-            required property var modelData
-            readonly property string label: detail.dvr.masked ? "Bookmark" : modelData.name
-            width: bookmarks.width - 18
-            Button {
-                objectName: "jumpBookmark-" + mark.modelData.id
-                width: parent.width - 50
-                hint: "Play from " + mark.label
-                onClicked: detail.send("playSaved", {positionMs: Math.round(mark.modelData.position * 1000),
-                    speed: detail.current ? detail.dvr.speed : 1})
-                LabelText {
-                    x: 10
-                    width: parent.width - 20
-                    height: parent.height
-                    px: 19
-                    text: detail.library.lengthText(mark.modelData.position) + "    " + mark.label
-                }
-            }
-            Button {
-                objectName: "removeBookmark-" + mark.modelData.id
-                glyph: "close"
-                iconSize: 17
-                hint: "Remove bookmark " + mark.label
-                onClicked: detail.send("removeBookmark", {bookmarkId: mark.modelData.id})
             }
         }
     }

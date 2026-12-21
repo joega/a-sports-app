@@ -4,8 +4,8 @@ import "RecordForms.js" as Forms
 SportsDialog {
     id: form
     panelWidth: 1250
-    panelHeight: 900
-    title: manual ? "Record now" : draft.id ? "Edit schedule" : "Schedule a recording"
+    panelHeight: Math.max(820, fields.implicitHeight + 126)
+    title: reviewed ? "Review recording" : manual ? "Record now" : draft.id ? "Edit schedule" : "Schedule a recording"
     readonly property var dvr: app.dvr
     readonly property var draft: dvr.draft
     readonly property bool privateTitle: !!draft.id && !!dvr.masked
@@ -16,7 +16,9 @@ SportsDialog {
     property var selectedDays: Array.from(draft.weekdays || [])
     property string stationId: draft.stationId || ""
     readonly property var station: app.session.catalog.stations[stationId]
-    readonly property double changed: draft.gameId ? dvr.changedStart(draft) : 0
+    property double acknowledgedStart: draft.originalStartMs || 0
+    readonly property double changed: draft.gameId
+        ? dvr.changedStart({gameId: draft.gameId, originalStartMs: acknowledgedStart}) : 0
     property double now: Date.now()
     property string pending: ""
     property string submitted: ""
@@ -36,8 +38,27 @@ SportsDialog {
     readonly property bool expired: reviewed && armed && !review.schedule.nextCaptureEnd
     onSignatureChanged: review = null
 
+    function useNewTime() {
+        // A matchup starts at an instant. Return to the recorder's local zone
+        // and preserve the edited duration, padding, title and station.
+        const next = changed;
+        const first = Forms.clock(start.text), last = Forms.clock(end.text);
+        const duration = (last - first + 1440) % 1440;
+        const length = first >= 0 && last >= 0 && duration && duration <= 720 ? duration : 180;
+        const begin = new Date(next);
+        const finish = new Date(next + length * 60000);
+        const local = dvr.state.localTimezone || "UTC";
+        const utc = local === "UTC";
+        weekly = false;
+        zone.text = local;
+        dateField.text = utc ? begin.toISOString().slice(0, 10) : Qt.formatDate(begin, "yyyy-MM-dd");
+        start.text = utc ? begin.toISOString().slice(11, 16) : Qt.formatTime(begin, "HH:mm");
+        end.text = utc ? finish.toISOString().slice(11, 16) : Qt.formatTime(finish, "HH:mm");
+        acknowledgedStart = next;
+    }
+
     function submit() {
-        if (problem || pending || dvr.busy || expired)
+        if (changed || problem || pending || dvr.busy || expired)
             return;
         const action = manual ? "record" : reviewed ? "schedule" : "preflight";
         const schedule = manual ? {stationId, label: row.label} : Object.assign({}, row, {
@@ -90,6 +111,23 @@ SportsDialog {
         Accessible.checked: selected
         Accessible.role: Accessible.CheckBox
     }
+    component PaddingChoices: Row {
+        required property var field
+        spacing: 6
+        Repeater {
+            model: [0, 5, 15, 30]
+            Choice {
+                required property int modelData
+                selected: !!parent.field.text && Number(parent.field.text) === modelData * 60
+                text: modelData + "m"
+                hint: modelData + " minutes"
+                width: 66
+                height: 36
+                px: 17
+                onClicked: parent.field.text = String(modelData * 60)
+            }
+        }
+    }
     Column {
         width: 574
         height: parent.height
@@ -98,7 +136,7 @@ SportsDialog {
         StationList {
             objectName: "recordStationList"
             width: parent.width
-            height: parent.height - (form.changed ? 275 : 165)
+            height: parent.height - 170
             pairing: true
             selected: form.stationId
             onChosen: id => {
@@ -112,27 +150,15 @@ SportsDialog {
                 : "Keep the app running and the computer awake through the end of the recording. Quitting stops the recorder."
         }
         Note {
-            objectName: "gameTimeChange"
-            visible: !!form.changed
-            color: "#ffccaa"
-            text: form.changed ? "Game moved to " + Qt.formatDateTime(new Date(form.changed), "MMM d, HH:mm t")
-                + ". Review your times to keep them, or reload the matchup." : ""
-        }
-        ActionKey {
-            visible: !!form.changed
-            text: "Reload matchup"
-            framed: true
-            onClicked: form.dvr.openRecord("once", form.stationId, form.draft.gameId)
-        }
-        Note {
             visible: !!form.draft.gameId
             text: "The online stream may not carry this game."
         }
     }
     Column {
+        id: fields
         x: 604
         width: parent.width - x
-        spacing: 12
+        spacing: 9
         LabelText {
             width: parent.width
             bold: true
@@ -173,7 +199,10 @@ SportsDialog {
             }
             Note {
                 visible: !form.problem
-                text: form.problem ? "" : "Ends around " + Qt.formatDateTime(new Date(form.now + Number(minutes.text) * 60000), "ddd MMM d, HH:mm t")
+                color: app.mint
+                // Match the recorder's nominal 24 kbit/s VBR estimate.
+                text: form.problem ? "" : "From now until " + Qt.formatDateTime(new Date(form.now + Number(minutes.text) * 60000), "ddd MMM d, HH:mm t")
+                    + "  ·  ~" + Math.ceil(Number(minutes.text) * 60 * 3000 / Forms.MiB) + "\u00a0MiB"
             }
             Note { text: form.dvr.state.activeCount + " of " + form.dvr.settings.concurrency + " recording slots in use" }
         }
@@ -226,6 +255,12 @@ SportsDialog {
             RecordField { id: early; width: 285; fieldName: "scheduleEarly"; caption: "Start early (seconds)"; text: String(form.draft.preRollSeconds ?? 0) }
             RecordField { id: late; width: 285; fieldName: "scheduleLate"; caption: "Overtime padding (seconds)"; text: String(form.draft.postRollSeconds ?? 0) }
         }
+        Row {
+            visible: !form.manual
+            spacing: 12
+            PaddingChoices { field: early }
+            PaddingChoices { field: late }
+        }
         Choice {
             visible: !!form.draft.gameId
             text: "Protect game from spoilers"
@@ -233,16 +268,43 @@ SportsDialog {
             onClicked: form.protect = !form.protect
         }
         Note {
-            visible: !form.manual && !form.reviewed && !form.problem
+            visible: !form.manual && !form.reviewed && !form.problem && !form.changed
             text: "Earlier end times finish the next day. Add up to 7,200 seconds (2 hours) on either side."
         }
         Note {
+            objectName: "gameTimeChange"
+            visible: !!form.changed
+            color: "#ffccaa"
+            bold: true
+            text: !form.changed ? "" : "Game moved from " + Qt.formatDateTime(new Date(form.acknowledgedStart), "MMM d, HH:mm t")
+                + " to " + Qt.formatDateTime(new Date(form.changed), "MMM d, HH:mm t")
+        }
+        Row {
+            visible: !!form.changed
+            spacing: 12
+            ActionKey {
+                objectName: "useNewGameTime"
+                text: "Use new game time"
+                framed: true
+                px: 20
+                onClicked: form.useNewTime()
+            }
+            ActionKey {
+                objectName: "keepGameTimes"
+                text: "Keep my times"
+                framed: true
+                px: 20
+                onClicked: form.acknowledgedStart = form.changed
+            }
+        }
+        Note {
+            objectName: "recordWindow"
             visible: form.reviewed && !form.expired
             color: app.mint
             text: !form.reviewed ? "" : !form.armed ? "Paused · No capture until enabled"
-                : "With padding (local)  " + Qt.formatDateTime(new Date(form.review.schedule.nextCaptureStart), "MMM d HH:mm:ss")
-                + " – " + Qt.formatDateTime(new Date(form.review.schedule.nextCaptureEnd), "MMM d HH:mm:ss")
-                + "  ·  ~" + Math.ceil(form.review.preflight.estimatedBytes / Forms.MiB) + " MiB"
+                : "With padding  " + Qt.formatDateTime(new Date(form.review.schedule.nextCaptureStart), "MMM d HH:mm:ss t")
+                + " – " + Qt.formatDateTime(new Date(form.review.schedule.nextCaptureEnd), "MMM d HH:mm:ss t")
+                + "  ·  ~" + Math.ceil(form.review.preflight.estimatedBytes / Forms.MiB) + "\u00a0MiB"
         }
         Note {
             objectName: "recordWarning"
@@ -253,8 +315,8 @@ SportsDialog {
         ActionKey {
             objectName: "submitRecording"
             text: form.manual ? "Start recording" : !form.reviewed ? "Review recording"
-                : form.changed ? "Keep my times and save" : form.warning ? "Save despite warning" : "Save schedule"
-            enabled: !form.problem && !form.pending && !form.dvr.busy && !form.expired
+                : form.warning ? "Save despite warning" : "Save schedule"
+            enabled: !form.changed && !form.problem && !form.pending && !form.dvr.busy && !form.expired
             opacity: enabled ? 1 : 0.5
             framed: true
             fill: app.mint

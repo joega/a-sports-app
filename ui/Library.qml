@@ -11,13 +11,13 @@ Item {
         text: "Library"
         bold: true
         shadow: true
-        px: 42
+        px: library.header < 95 ? 33 : 42
     }
     LabelText {
         id: libraryStatus
         y: title.y + title.height + 6
         width: Math.max(0, actions.x - 14)
-        px: 19
+        px: library.header < 95 ? 17 : 19
         color: library.dvr.error ? "#ffccaa" : "#e3edf7"
         wrapMode: Text.Wrap
         maximumLineCount: 2
@@ -31,8 +31,9 @@ Item {
         id: actions
         anchors.right: parent.right
         y: (library.header - height) / 2
-        spacing: 12
+        spacing: library.width < 1050 ? 6 : 12
         ActionKey {
+            px: library.width < 1050 ? 19 : 23
             objectName: "recordNow"
             text: "Record now"
             dot: true
@@ -42,6 +43,7 @@ Item {
             onClicked: library.dvr.openRecord("now", app.session.stationId, "")
         }
         ActionKey {
+            px: library.width < 1050 ? 19 : 23
             objectName: "newSchedule"
             glyph: "plus"
             text: "New schedule"
@@ -51,17 +53,11 @@ Item {
             onClicked: library.dvr.openRecord("once", app.session.stationId, "")
         }
         ActionKey {
-            objectName: "openStorage"
-            text: "Storage"
-            glyph: "settings"
-            framed: true
-            enabled: library.dvr.available
-            opacity: enabled ? 1 : 0.5
-            onClicked: app.overlay = "Storage"
-        }
-        ActionKey {
+            px: library.width < 1050 ? 19 : 23
             objectName: "openRecorder"
-            text: "Recorder"
+            text: library.width < 1050 ? "Settings" : "Recording settings"
+            hint: "Recording settings"
+            glyph: "settings"
             framed: true
             ink: library.dvr.managed ? app.mint : "white"
             onClicked: {
@@ -70,6 +66,7 @@ Item {
             }
         }
         ActionKey {
+            px: library.width < 1050 ? 19 : 23
             objectName: "libraryRefresh"
             hint: "Refresh library"
             glyph: "refresh"

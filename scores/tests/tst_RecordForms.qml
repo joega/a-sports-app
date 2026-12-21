@@ -45,11 +45,12 @@ TestCase {
         property var preview
         property double moved: 0
         property string tab: ""
+        signal libraryOpened(string id)
         signal completed(string action, bool success)
         signal pathChosen(string purpose, string path)
         function send(a, f) { action = a; fields = f; return true; }
         function showLibrary(t) { tab = t; }
-        function changedStart(d) { return moved; }
+        function changedStart(d) { return moved === d.originalStartMs ? 0 : moved; }
         function editSchedule(row) { draft = row; }
     }
     Component { id: recording; Ui.RecordDialog { anchors.fill: parent } }
@@ -66,7 +67,7 @@ TestCase {
         dvr.recordings = [];
         dvr.moved = 0;
         dvr.draft = {mode: "once", stationId: "b", date: "2028-02-29", label: "The game", startTime: "23:00",
-            endTime: "01:00", timezone: "UTC", preRollSeconds: 30, postRollSeconds: 3600, gameId: "g"};
+            endTime: "01:00", timezone: "UTC", preRollSeconds: 30, postRollSeconds: 3600, gameId: "g", originalStartMs: Date.parse("2028-02-29T23:00:00Z")};
         dvr.preview = {revision: 27, schedule: {nextCaptureStart: "2028-02-29T22:59:30Z", nextCaptureEnd: "2028-03-01T02:00:00Z"},
             preflight: {estimatedBytes: 12345, libraryBytes: 400, conflict: {at: "2028-02-29T23:10Z"}}};
     }
@@ -111,6 +112,10 @@ TestCase {
         dvr.completed("preflight", true);
         verify(!form.reviewed);
         verify(findChild(form, "gameTimeChange").visible);
+        verify(!findChild(form, "submitRecording").enabled);
+        findChild(form, "keepGameTimes").clicked();
+        compare(form.row.startTime, "23:00");
+        compare(form.row.endTime, "02:00");
         form.submit();
         dvr.completed("preflight", true);
         form.submit();
@@ -119,6 +124,25 @@ TestCase {
         compare(dvr.fields.protectGame, true);
         dvr.completed("schedule", true);
         compare(dvr.tab, "Schedules");
+    }
+    function test_useNewGameTime() {
+        const form = createTemporaryObject(recording, app);
+        findChild(form, "recordTitle").text = "My game";
+        dvr.moved = Date.parse("2028-03-01T00:30:00Z");
+        findChild(form, "useNewGameTime").clicked();
+        compare(form.row.date, "2028-03-01");
+        compare(form.row.startTime, "00:30");
+        compare(form.row.endTime, "02:30");
+        compare(form.row.label, "My game");
+        compare(form.row.preRollSeconds, "30");
+        compare(form.row.postRollSeconds, "3600");
+        form.submit();
+        dvr.completed("preflight", true);
+        verify(form.reviewed);
+        verify(findChild(form, "recordWindow").text.includes("MiB"));
+        dvr.moved = dvr.draft.originalStartMs;
+        verify(!form.reviewed);
+        verify(!findChild(form, "submitRecording").enabled);
     }
     function test_pausedSchedule() {
         dvr.draft = Object.assign({}, dvr.draft, {id: "existing", enabled: false});
@@ -159,10 +183,9 @@ TestCase {
         const form = createTemporaryObject(storage, app);
         verify(form);
         dvr.pathChosen("folder", "/new");
-        const slots = findChild(form, "storageSlots");
-        slots.text = "4";
-        verify(form.problem);
-        slots.text = "3";
+        compare(form.slotCount, 2);
+        verify(!findChild(form, "storageSlots-4"));
+        findChild(form, "storageSlots-3").clicked();
         findChild(form, "storageReserve").text = "0";
         compare(form.problem, "");
         findChild(form, "saveStorage").clicked();
@@ -312,6 +335,7 @@ TestCase {
         findChild(page, "playSaved").clicked();
         compare(dvr.fields, {kind: "recording", id: "b"});
         dvr.savedId = "b";
+        verify(!findChild(page, "playSaved").visible);
         verify(!findChild(page, "removeSaved").visible);
         verify(!findChild(page, "deleteSaved").visible);
         findChild(page, "savedSpeed-1.25").clicked();
@@ -333,6 +357,10 @@ TestCase {
         verify(!findChild(page, "deleteSaved").visible);
         findChild(page, "searchLibrary").text = "unknown";
         compare(page.selectedId, "");
+        dvr.tab = "Recordings";
+        dvr.recordings = [saved, active];
+        dvr.libraryOpened("a");
+        compare(page.selectedId, "a");
     }
     function test_scheduleList() {
         dvr.schedules = [Object.assign({}, dvr.draft, {kind: "once", id: "r", stationName: "Radio B"})];
@@ -345,6 +373,11 @@ TestCase {
         tryVerify(() => !!list.itemAtIndex(0));
         tryVerify(() => !!list.itemAtIndex(1));
         compare(findChild(list.itemAtIndex(1), "scheduleStatus-miss").text, "Out of space");
+        const title = findChild(list.itemAtIndex(0), "scheduleTitle-r");
+        dvr.masked = true;
+        compare(title.text, "Protected game   ·   Radio B");
+        dvr.masked = false;
+        compare(title.text, "The game   ·   Radio B");
         findChild(list.itemAtIndex(0), "editSchedule-r").clicked();
         compare(dvr.draft.id, "r");
         const remove = findChild(list.itemAtIndex(0), "removeSchedule-r");

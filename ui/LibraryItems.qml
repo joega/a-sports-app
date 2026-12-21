@@ -61,10 +61,12 @@ Item {
             list.positionViewAtIndex(list.currentIndex, ListView.Contain);
             list.forceActiveFocus();
         }
-        function onLibraryOpened() {
+        function onLibraryOpened(id) {
             search.clear();
-            page.selectedId = page.ids[0] || "";
+            page.selectedId = page.ids.includes(id) ? id : page.ids[0] || "";
             list.currentIndex = page.ids.indexOf(page.selectedId);
+            if (list.currentIndex >= 0)
+                list.positionViewAtIndex(list.currentIndex, ListView.Contain);
         }
     }
     function stateText(row) {
@@ -94,7 +96,8 @@ Item {
                 objectName: "library" + modelData
                 text: modelData
                 framed: page.dvr.tab === text
-                width: 172
+                width: Math.min(172, (page.width * 0.62 - 36) / 3)
+                px: page.width < 930 ? 19 : 23
                 ink: framed ? app.mint : "white"
                 fill: framed ? "#303fcfbd" : "transparent"
                 onClicked: page.dvr.tab = text
@@ -166,13 +169,27 @@ Item {
             color: "#dce5f2"
             px: 21
         }
+        ActionKey {
+            anchors.horizontalCenter: parent.horizontalCenter
+            framed: true
+            text: search.text ? "Clear search" : page.clips ? "Open Radio" : "Record now"
+            enabled: !!search.text || page.clips || !!page.dvr.available
+            onClicked: {
+                if (search.text)
+                    search.clear();
+                else if (page.clips)
+                    app.navigate(3);
+                else
+                    page.dvr.openRecord("now", app.session.stationId, "");
+            }
+        }
     }
     ListView {
         id: list
         objectName: "libraryList"
         visible: !page.schedules && count > 0
         y: 78
-        width: Math.min(page.width * 0.49, page.width - 614)
+        width: Math.min(page.width * 0.49, Math.max(page.width * 0.41, page.width - 590))
         height: parent.height - y
         clip: true
         spacing: 5
@@ -237,8 +254,9 @@ Item {
                 width: parent.width - x - 16
                 px: 18
                 color: "#dce5f2"
-                text: [page.dateText(entry.row), entry.row.durationSeconds ? page.lengthText(entry.row.durationSeconds) : "",
-                    entry.row.stationName].filter(Boolean).join("   ·   ")
+                text: [page.dateText(entry.row),
+                    entry.row.stationName !== page.dvr.title(entry.row) ? entry.row.stationName : "",
+                    entry.row.durationSeconds ? page.lengthText(entry.row.durationSeconds) : ""].filter(Boolean).join("   ·   ")
             }
             Rectangle {
                 visible: !!entry.row.resumePosition && !!entry.row.durationSeconds

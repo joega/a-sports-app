@@ -2,9 +2,9 @@ import QtQuick
 
 SportsDialog {
     id: form
-    title: "Recorder"
+    title: "Recording settings"
     panelWidth: 1010
-    panelHeight: 826
+    panelHeight: settingsColumn.implicitHeight + 128
     readonly property var dvr: app.dvr
     readonly property var snapshot: dvr.state
     readonly property var options: snapshot.options ?? ({})
@@ -81,6 +81,7 @@ SportsDialog {
     }
 
     Column {
+        id: settingsColumn
         width: parent.width
         spacing: 13
         Row {
@@ -152,6 +153,26 @@ SportsDialog {
             width: parent.width
             visible: !form.confirm
             spacing: 12
+            Row {
+                spacing: 16
+                RecordField {
+                    id: duration
+                    fieldName: "DefaultRecording"
+                    width: 470
+                    caption: "Default recording duration in minutes (1–720)"
+                    text: String(form.dvr.recordMinutes)
+                }
+                Button {
+                    objectName: "applyDefaultRecording"
+                    anchors.bottom: parent.bottom
+                    text: "Save default"
+                    enabled: /^[0-9]{1,3}$/.test(duration.text) && Number(duration.text) >= 1 && Number(duration.text) <= 720
+                    onClicked: {
+                        if (app.session.save({recordMinutes: Number(duration.text)}))
+                            app.notify("Default recording duration saved.");
+                    }
+                }
+            }
             Option { key: "sleepProtection"; label: "Prevent sleep during capture" }
             Note {
                 text: !form.linux ? "Sleep protection requires Linux with systemd-inhibit."

@@ -38,7 +38,7 @@ QtObject {
     signal originalOpened(string id)
     property var cut: ({})
     property var editState: ({})
-    signal libraryOpened()
+    signal libraryOpened(string id)
     signal completed(string action, bool success)
     signal pathChosen(string purpose, string path)
 
@@ -49,12 +49,12 @@ QtObject {
             return row.stationName || "Saved audio";
         return row.label || row.title || row.sourceTitle || row.stationName || "Saved audio";
     }
-    function showLibrary(section) {
+    function showLibrary(section, id = "") {
         if (owner.compact)
             owner.switchSize();
         tab = section;
         owner.navigate(4);
-        libraryOpened();
+        libraryOpened(id);
     }
     readonly property int recordMinutes: owner.profile?.settings.recordMinutes ?? 60
     function openRecord(mode, stationId, gameId) {

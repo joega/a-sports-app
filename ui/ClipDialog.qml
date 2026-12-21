@@ -5,7 +5,7 @@ SportsDialog {
     id: editor
     objectName: "clipEditor"
     panelWidth: 980
-    panelHeight: 904
+    panelHeight: controls.implicitHeight + 126
     title: cut.kind === "live" ? "Clip live history" : "Clip a recording"
     readonly property var dvr: app.dvr
     readonly property var cut: dvr.cut
@@ -175,13 +175,25 @@ SportsDialog {
         opacity: enabled ? 1 : .5
     }
     Column {
+        id: controls
         width: parent.width
-        spacing: 11
-        LabelText {
+        spacing: 9
+        Row {
             width: parent.width
-            px: 25
-            bold: true
-            text: editor.sourceName
+            spacing: 16
+            LabelText {
+                id: selectedLength
+                px: 25
+                color: app.mint
+                bold: true
+                text: editor.timeLabel(editor.toMs - editor.fromMs) + " selected"
+            }
+            LabelText {
+                width: parent.width - selectedLength.width - 16
+                px: 23
+                bold: true
+                text: editor.sourceName
+            }
         }
         LabelText {
             width: parent.width
@@ -191,6 +203,7 @@ SportsDialog {
             text: (editor.cut.kind === "live" ? "Live history is frozen." : "Times are relative to the recording.")
                 + " Drag the handles or click the lower waveform.\nUse ← or → to move a handle or the cursor by 50 ms. Hold Shift to move by one second."
         }
+        LabelText { text: "Overview"; px: 20; bold: true }
         RangeSlider {
             id: range
             objectName: "clipRange"
@@ -227,10 +240,9 @@ SportsDialog {
             LabelText {
                 width: parent.width / 3
                 horizontalAlignment: Text.AlignHCenter
-                color: app.mint
-                bold: true
-                px: 20
-                text: editor.timeLabel(editor.toMs - editor.fromMs) + " selected"
+                color: "#ffcc88"
+                px: 19
+                text: "Cursor   " + editor.timeLabel(editor.offset + editor.cursorMs)
             }
             LabelText {
                 width: parent.width / 3
@@ -245,8 +257,8 @@ SportsDialog {
                 width: 258
                 height: 48
                 px: 20
-                color: "#ffcc88"
-                text: "Cursor   " + editor.timeLabel(editor.offset + editor.cursorMs)
+                bold: true
+                text: "Selection"
             }
             ClipButton {
                 objectName: "markStart"
@@ -347,6 +359,7 @@ SportsDialog {
                 onClicked: editor.previewEdge(editor.toMs)
             }
         }
+        Rectangle { width: parent.width; height: 1; color: app.divider }
         RecordField {
             id: clipTitle
             width: parent.width

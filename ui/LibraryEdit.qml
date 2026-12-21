@@ -3,7 +3,7 @@ import QtQuick
 SportsDialog {
     id: editor
     panelWidth: 820
-    panelHeight: 520
+    panelHeight: fields.implicitHeight + 124
     readonly property var dvr: app.dvr
     readonly property var edit: dvr.editState
     readonly property var row: edit.row
@@ -43,6 +43,7 @@ SportsDialog {
         }
     }
     Column {
+        id: fields
         width: parent.width
         spacing: 18
         LabelText {
