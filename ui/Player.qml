@@ -250,7 +250,8 @@ GlassCard {
             objectName: "volume"
             Accessible.name: "Volume"
             anchors.verticalCenter: parent.verticalCenter
-            width: player.small ? 80 : player.strip ? Math.min(160, player.width * 0.09) : 220
+            width: player.small ? (app.audioService ? Math.min(80, transport.x - volumeRow.x - 84) : 80)
+                                : player.strip ? Math.min(160, player.width * 0.09) : 220
             height: player.small ? 32 : 44
             padding: 0
             value: app.session.volume
@@ -276,6 +277,22 @@ GlassCard {
                 radius: width / 2
                 color: volume.activeFocus ? app.mint : "white"
             }
+        }
+        ActionKey {
+            visible: !!app.audioService
+            objectName: visible ? "outputButton" : ""
+            glyph: "headphones"
+            ink: app.audioService?.outputId ? app.mint : "white"
+            iconSize: player.small ? 21 : 28
+            width: player.small ? 38 : 46
+            height: width
+            hint: "Choose audio output"
+            onClicked: {
+                app.outputOrigin = this;
+                app.overlay = "Outputs";
+            }
+            Keys.onReturnPressed: clicked()
+            Keys.onEnterPressed: clicked()
         }
     }
     ActionKey {

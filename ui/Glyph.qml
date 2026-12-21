@@ -108,6 +108,14 @@ Canvas {
             line([13, 0, 7, 4, 13, 8], true);
             c.restore();
             break;
+        case "headphones":
+            ring(12, 12, 9, Math.PI, 2 * Math.PI);
+            c.strokeRect(3, 12, 5, 8);
+            c.strokeRect(16, 12, 5, 8);
+            break;
+        case "check":
+            line([4, 12, 10, 18, 20, 6]);
+            break;
         case "volume":
         case "mute":
             line([2, 9, 6, 9, 12, 4, 12, 20, 6, 15, 2, 15], true);

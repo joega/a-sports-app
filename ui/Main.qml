@@ -7,6 +7,11 @@ ApplicationWindow {
     // The design grid is 1400 x 1120 for full view and 480 x 320 for compact.
     required property string initialView
     property var audioService: null
+    readonly property string outputError: audioService?.outputError ?? ""
+    onOutputErrorChanged: {
+        if (outputError && overlay !== "Outputs")
+            notify(outputError);
+    }
     property var desktopService: null
     property var profile: null
     property var migration: null
@@ -140,7 +145,17 @@ ApplicationWindow {
     }
     property string overlay: ""
     property bool clipOpen: false
+    property Item outputOrigin: null
     onOverlayChanged: {
+        if (outputOrigin && overlay !== "Outputs") {
+            const button = outputOrigin;
+            outputOrigin = null;
+            // Wait for the player loader to be enabled again.
+            Qt.callLater(function () {
+                if (!app.overlay && button?.visible)
+                    button.forceActiveFocus(Qt.TabFocusReason);
+            });
+        }
         if (overlay)
             pendingMatch = null;
         if (overlay === "Clip")
@@ -419,6 +434,7 @@ ApplicationWindow {
     Shortcut {
         sequence: "Space"
         enabled: !app.overlay && !app.activeFocusItem?.objectName.startsWith("search")
+            && app.activeFocusItem?.objectName !== "outputButton"
         onActivated: app.session.player.togglePlayback()
     }
 
@@ -480,7 +496,7 @@ ApplicationWindow {
         Loader {
             anchors.fill: parent
             active: app.overlay !== ""
-            source: ({"Background": "BackgroundPicker.qml", "Providers": "ProviderStatus.qml",
+            source: ({"Background": "BackgroundPicker.qml", "Providers": "ProviderStatus.qml", "Outputs": "OutputPicker.qml",
                       "Recorder": "RecorderDialog.qml", "Metadata": "MetadataDialog.qml",
                       "Import": "ImportDialog.qml", "Record": "RecordDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",
                       "LibraryEdit": "LibraryEdit.qml", "Clip": "ClipDialog.qml", "Following": "Preferences.qml", "Details": "GameDetails.qml",
