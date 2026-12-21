@@ -1,5 +1,20 @@
 # Phase 9B screen comparisons
 
+## Navigation follow-up
+
+The header was refined after the screen review. These captures show the same
+1100 × 734 Following fixture before and after the change.
+
+![Original header](navigation-before.png)
+
+![Grouped navigation with Following selected](navigation-after.png)
+
+The 760 × 560 tiled window keeps all five tabs and all four tools visible.
+
+![Tiled header with Radio selected](navigation-tiled.png)
+
+## Initial screen review
+
 Linux Qt 6.12.1, software rendering and temporary profiles. The left column shows the original audit at `97d8da3`. The right column shows the same scenarios after the refinements. Select an image for its original resolution. Fixture times, playback positions and waveform samples can vary.
 
 | Screen | Before | After |

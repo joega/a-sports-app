@@ -504,9 +504,12 @@ cmake --build build/demo --config Release --parallel 4
 | P / Ctrl+P in clip editor | Preview once / loop the selection. Press either again to stop |
 | Escape | Dismiss an overlay, expand the player or return to Following |
 
-In live mode, the upper-left button opens team preferences and the circular
-arrow requests a refresh subject to provider limits. In the offline modes
-these buttons open the scene chooser and switch sample slates.
+The [desktop header](docs/phase9b/navigation-after.png) groups Following,
+Scores and Standings on the left, followed by Radio and Library. A translucent
+background marks the current screen. The toolbar on the right contains
+Teams and leagues, Refresh scores, Settings and Compact mode. Refresh
+respects provider limits. In offline modes the first two buttons open the
+scene chooser and switch sample slates.
 
 In Radio, switch between Favorites and All stations, search, or click a
 heart. The sliders button opens [Settings](docs/phase9b/settings-after.png).
