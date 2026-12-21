@@ -27,6 +27,10 @@ class Audio final : public QObject {
     Q_PROPERTY(double volume READ volume NOTIFY volumeChanged)
     Q_PROPERTY(QVariantList peaks READ peaks NOTIFY peaksChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
+    Q_PROPERTY(QVariantList outputDevices READ outputDevices NOTIFY outputChanged)
+    Q_PROPERTY(QString outputId READ outputId NOTIFY outputChanged)
+    Q_PROPERTY(bool outputBusy READ outputBusy NOTIFY outputChanged)
+    Q_PROPERTY(QString outputError READ outputError NOTIFY outputChanged)
   public:
     explicit Audio(QString program, QStringList arguments = {}, int timeoutMs = 5000);
     ~Audio() override;
@@ -50,6 +54,12 @@ class Audio final : public QObject {
     double volume() const { return level; }
     QVariantList peaks() const { return waveform; }
     QString error() const { return failure.isEmpty() ? streamError : failure; }
+    QVariantList outputDevices() const { return devices; }
+    QString outputId() const { return selectedOutput; }
+    bool outputBusy() const { return switching; }
+    QString outputError() const { return deviceError; }
+    Q_INVOKABLE void refreshOutputs();
+    Q_INVOKABLE void selectOutput(const QString &id);
     Q_INVOKABLE void retry();
     Q_INVOKABLE void tune(const QString &id);
     Q_INVOKABLE void tuneCustom(const QString &id, const QString &url);
@@ -70,6 +80,7 @@ class Audio final : public QObject {
     void volumeChanged();
     void peaksChanged();
     void errorChanged();
+    void outputChanged();
 
   private:
     void startTune(const QString &id, const QString &url);
@@ -78,6 +89,7 @@ class Audio final : public QObject {
     void readFrames();
     void accept(const QJsonObject &frame);
     void acceptLibrary(const QJsonObject &frame);
+    void acceptOutput(const QJsonValue &value);
     void fail(const QString &message);
     void shutdown();
 
@@ -94,6 +106,10 @@ class Audio final : public QObject {
     int normalTimeout = 0;
     int nextId = 0;
     int pending = 0;
+    QString pendingOp;
+    QVariantList devices;
+    QString selectedOutput, deviceError;
+    bool switching = false;
     bool live = false;
     int generation = 0;
     int issuedGeneration = 0;

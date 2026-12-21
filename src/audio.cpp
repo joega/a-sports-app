@@ -4,15 +4,30 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QRegularExpression>
+#include <QSet>
 #include <QUrl>
 #include <algorithm>
 #include <cmath>
 #include <tuple>
+#include <utility>
 
 namespace {
 constexpr int maxFrame = 64 * 1024;
 constexpr int maxCommands = 32;
 bool normalized(QJsonValue n) { return n.isDouble() && n.toDouble() >= 0 && n.toDouble() <= 1; }
+bool validOutputId(const QString &id) {
+    static const QRegularExpression pattern(R"(^[a-z0-9-]{1,64}\z)");
+    return id.size() <= 64 && pattern.match(id).hasMatch();
+}
+
+bool validOutputText(const QString &text, int limit) {
+    return text.size() <= limit && text.isValidUtf16() && text.toUtf8().size() <= limit &&
+           text == text.trimmed() &&
+           std::all_of(text.cbegin(), text.cend(), [](QChar c) {
+               return c.category() != QChar::Other_Control && c.category() != QChar::Other_Format &&
+                      c != QChar::LineSeparator && c != QChar::ParagraphSeparator;
+           });
+}
 } // namespace
 
 QString Audio::bundledPath() {
@@ -86,6 +101,11 @@ void Audio::fail(const QString &message) {
     if (child.state() != QProcess::NotRunning)
         child.kill();
     connected = active = false;
+    devices.clear();
+    selectedOutput.clear();
+    deviceError.clear();
+    switching = false;
+    emit outputChanged();
     station.clear();
     title.clear();
     saved.clear();
@@ -170,6 +190,29 @@ void Audio::setVolume(double value) {
         enqueue({{"op", "volume"}, {"volume", qBound(0.0, value, 1.0)}});
 }
 
+void Audio::refreshOutputs() {
+    if (!connected || (pending && pendingOp == "outputs") || queue.size() >= maxCommands)
+        return;
+    for (const auto &command : std::as_const(queue))
+        if (command["op"] == "outputs")
+            return;
+    enqueue({{"op", "outputs"}});
+}
+
+void Audio::selectOutput(const QString &id) {
+    if (!connected || (!id.isEmpty() && !validOutputId(id)))
+        return;
+    // Only the newest choice matters, even if transport requests intervene.
+    for (auto &command : queue) {
+        if (command["op"] == "output") {
+            command["outputId"] = id;
+            return;
+        }
+    }
+    if (queue.size() < maxCommands)
+        enqueue({{"op", "output"}, {"outputId", id}});
+}
+
 void Audio::enqueue(QJsonObject command) {
     if (!connected)
         return;
@@ -192,6 +235,7 @@ void Audio::dispatch() {
     if (request["op"] == "tune")
         issuedGeneration = request["generation"].toInt();
     pending = ++nextId;
+    pendingOp = request["op"].toString();
     request.insert("v", 1);
     request.insert("id", pending);
     const auto bytes = QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n';
@@ -233,6 +277,48 @@ void Audio::acceptLibrary(const QJsonObject &frame) {
         emit libraryResult(frame["result"].toObject().toVariantMap());
 }
 
+void Audio::acceptOutput(const QJsonValue &value) {
+    if (value.isUndefined())
+        return;
+    const auto invalid = [this] {
+        const auto message = tr("Invalid audio output information.");
+        if (deviceError != message || switching) {
+            deviceError = message;
+            switching = false;
+            emit outputChanged();
+        }
+    };
+    const auto data = value.toObject();
+    const auto list = data["devices"].toArray();
+    const auto selected = data["selected"].toString();
+    const auto message = data["error"].toString();
+    if (!data["devices"].isArray() || list.size() > 32 || !data["busy"].isBool() ||
+        !data["selected"].isString() || (!selected.isEmpty() && !validOutputId(selected)) ||
+        !data["error"].isString() || !validOutputText(message, 256))
+        return invalid();
+
+    QVariantList next;
+    QSet<QString> seen;
+    for (const auto &item : list) {
+        const auto device = item.toObject();
+        const auto id = device["id"].toString();
+        const auto name = device["name"].toString();
+        if (!validOutputId(id) || seen.contains(id) || name.isEmpty() || !validOutputText(name, 128))
+            return invalid();
+        seen.insert(id);
+        next.append(QVariantMap{{"id", id}, {"name", name}});
+    }
+    // A disconnected device can still be the selected output.
+    const bool busy = data["busy"].toBool();
+    if (devices == next && selectedOutput == selected && switching == busy && deviceError == message)
+        return;
+    devices = next;
+    selectedOutput = selected;
+    switching = busy;
+    deviceError = message;
+    emit outputChanged();
+}
+
 void Audio::accept(const QJsonObject &frame) {
     const int id = frame["id"].toInt(-1);
     if (frame["v"].toInt() != 1 || !frame["ok"].isBool() || id < 0 ||
@@ -243,7 +329,8 @@ void Audio::accept(const QJsonObject &frame) {
         if (received < 0 || received > issuedGeneration || (id && received != issuedGeneration))
             return fail(tr("Invalid audio generation."));
         if (received < generation) {
-            // Tuning supersedes audio progress, never a completed recording edit.
+            // Tuning supersedes audio progress, never device or recording changes.
+            acceptOutput(frame["output"]);
             acceptLibrary(frame);
             // A superseded command still owns its reply slot. Progress events
             // can never release that slot or refresh its deadline.
@@ -254,7 +341,8 @@ void Audio::accept(const QJsonObject &frame) {
             return;
         }
     }
-    if (!frame["ok"].toBool())
+    const bool outputReply = id && (pendingOp == "outputs" || pendingOp == "output");
+    if (!frame["ok"].toBool() && !outputReply)
         return fail(tr("Audio unavailable. Check your output device."));
     const auto samples = frame["peaks"].toArray();
     const int end = frame["durationMs"].toInt(-1);
@@ -318,6 +406,7 @@ void Audio::accept(const QJsonObject &frame) {
     }
     if (oldError != streamError)
         emit errorChanged();
+    acceptOutput(frame["output"]);
     acceptLibrary(frame);
     if (first)
         emit readyChanged();

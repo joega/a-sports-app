@@ -9,6 +9,7 @@
 static int fakeHelper(QString mode) {
     int generation = 0;
     QString station;
+    QString selected;
     int minutes = 30;
     std::string input;
     while (std::getline(std::cin, input)) {
@@ -70,10 +71,51 @@ static int fakeHelper(QString mode) {
         }
         if (mode == "peaks")
             reply["peaks"] = QJsonArray{1.1};
+        if (op == "output" || op == "outputs") {
+            if (op == "output") {
+                if (!request["outputId"].isString())
+                    return 5;
+                selected = request["outputId"].toString();
+            }
+            const QJsonObject device{{"id", "usb-1"}, {"name", "USB speakers"}};
+            QJsonArray devices{device};
+            QJsonObject output{{"selected", selected}, {"busy", op == "output"},
+                               {"error", ""}};
+            if (selected == "offline") {
+                output["busy"] = false;
+                output["error"] = "Output disconnected.";
+                reply["ok"] = false;
+            } else if (selected == "duplicate") {
+                devices.append(device);
+            } else if (selected == "oversized") {
+                devices.append(QJsonObject{{"id", "usb-2"}, {"name", QString(65, QChar(0xe9))}});
+            } else if (selected == "whitespace") {
+                devices.append(QJsonObject{{"id", "usb-2"}, {"name", " Headphones"}});
+            } else if (selected == "count") {
+                for (int i = 0; i < 32; ++i)
+                    devices.append(QJsonObject{{"id", QString::number(i)}, {"name", "Speakers"}});
+            } else if (selected == "invalid") {
+                output["selected"] = "bad id";
+            } else if (selected == "partial") {
+                output.remove("busy");
+            } else if (selected == "long-error") {
+                output["error"] = QString(257, 'x');
+            }
+            output["devices"] = devices;
+            reply["output"] = output;
+        }
         const auto bytes = QJsonDocument(reply).toJson(QJsonDocument::Compact).toStdString();
         std::cout << bytes.substr(0, 10) << std::flush;
         QThread::msleep(5);
         std::cout << bytes.substr(10) << '\n' << std::flush;
+        if (op == "output" && mode == "event") {
+            auto output = reply["output"].toObject();
+            output["busy"] = false;
+            reply["output"] = output;
+            reply["id"] = 0;
+            std::cout << QJsonDocument(reply).toJson(QJsonDocument::Compact).toStdString()
+                      << '\n' << std::flush;
+        }
         if (mode == "live" && generation == 2 && op == "tune") {
             reply["id"] = 0;
             reply["generation"] = 1;
@@ -116,14 +158,83 @@ class AudioTests : public QObject {
         audio.retry();
         QTRY_VERIFY(audio.ready());
         QCOMPARE(audio.peaks().size(), 3);
+        audio.selectOutput("usb-1");
+        QTRY_COMPARE(audio.outputId(), "usb-1");
+        QVERIFY(audio.outputBusy());
         audio.play();
         QTRY_VERIFY(!audio.error().isEmpty());
+        QVERIFY(audio.outputId().isEmpty());
+        QVERIFY(audio.outputDevices().isEmpty());
+        QVERIFY(!audio.outputBusy());
+        QVERIFY(audio.outputError().isEmpty());
         QVERIFY(!audio.playing());
         QVERIFY(audio.peaks().isEmpty());
         audio.retry();
         QTRY_VERIFY(audio.ready());
         QVERIFY(audio.error().isEmpty());
         QVERIFY(!audio.playing());
+    }
+    void sampleOutputs() {
+        Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "event"});
+        audio.retry();
+        QTRY_VERIFY(audio.ready());
+        QSignalSpy updates(&audio, &Audio::outputChanged);
+        QSignalSpy replies(&audio, &Audio::timelineChanged);
+        for (int i = 0; i < 100; ++i) {
+            audio.refreshOutputs();
+            audio.selectOutput("bad id");
+            audio.selectOutput(QString(65, 'a'));
+            audio.selectOutput(i == 99 ? "usb-1" : "other");
+        }
+        QTRY_COMPARE(updates.count(), 3); // discovery, opening, then unsolicited completion
+        QCOMPARE(replies.count(), 2);
+        QCOMPARE(audio.outputId(), "usb-1");
+        QVERIFY(!audio.outputBusy());
+        QCOMPARE(audio.outputDevices().size(), 1);
+        const auto device = audio.outputDevices().first().toMap();
+        QCOMPARE(device["id"].toString(), "usb-1");
+        QCOMPARE(device["name"].toString(), "USB speakers");
+        audio.play();
+        QTRY_VERIFY(audio.playing());
+        QCOMPARE(updates.count(), 3);
+        QCOMPARE(audio.outputId(), "usb-1");
+        audio.selectOutput("");
+        QTRY_VERIFY(audio.outputId().isEmpty());
+        QVERIFY(audio.ready());
+    }
+    void outputDuringTune() {
+        Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "live", "--live"});
+        audio.retry();
+        QTRY_VERIFY(audio.ready());
+        audio.selectOutput("usb-1");
+        audio.tune("wbz-fm");
+        QTRY_VERIFY(audio.playing());
+        QCOMPARE(audio.outputId(), "usb-1");
+        audio.selectOutput("offline");
+        QTRY_COMPARE(audio.outputError(), "Output disconnected.");
+        QCOMPARE(audio.outputId(), "offline");
+        QVERIFY(audio.error().isEmpty());
+        QVERIFY(audio.playing());
+        audio.selectOutput("");
+        QTRY_VERIFY(audio.outputError().isEmpty());
+        QVERIFY(audio.playing());
+    }
+    void malformedOutputs() {
+        Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "sample"});
+        audio.retry();
+        QTRY_VERIFY(audio.ready());
+        for (const char *bad : {"duplicate", "oversized", "whitespace", "count", "invalid",
+                                "partial", "long-error"}) {
+            audio.selectOutput("usb-1");
+            QTRY_VERIFY(audio.outputBusy());
+            QVERIFY(audio.outputError().isEmpty());
+            audio.selectOutput(bad);
+            QTRY_VERIFY(!audio.outputError().isEmpty());
+            QVERIFY(!audio.outputBusy());
+            QCOMPARE(audio.outputId(), "usb-1");
+            QCOMPARE(audio.outputDevices().size(), 1);
+            QVERIFY(audio.ready());
+        }
     }
     void customRadio() {
         Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "live", "--live"});
