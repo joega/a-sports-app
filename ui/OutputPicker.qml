@@ -92,7 +92,7 @@ Rectangle {
                 width: picker.small ? 20 : 24
                 height: width
                 anchors.verticalCenter: parent.verticalCenter
-                name: choice.saved ? "heart" : choice.airplay ? "airplay" : choice.sonos ? "speaker" : "cast"
+                name: choice.airplay ? "airplay" : choice.sonos ? "speaker" : choice.cast ? "cast" : "headphones"
                 ink: choice.selected ? app.mint : "white"
             }
             LabelText {
@@ -114,7 +114,8 @@ Rectangle {
                 objectName: choice.saved ? "reconnectLabel-" + choice.deviceId : ""
                 width: Math.ceil(implicitWidth) + 3
                 horizontalAlignment: Text.AlignRight
-                text: "Reconnect"
+                text: "Saved\nReconnect"
+                lineHeight: 1.05
                 px: picker.small ? 14 : 18
                 color: app.mint
             }
@@ -133,7 +134,7 @@ Rectangle {
 
     MouseArea {
         anchors.fill: parent
-        onClicked: app.overlay = ""
+        onClicked: app.backFromPanel()
     }
     Rectangle {
         anchors.centerIn: parent
@@ -154,7 +155,7 @@ Rectangle {
             height: closeButton.height + 2 * closeButton.y
             bold: true
             px: picker.small ? 20 : 30
-            text: picker.pairing ? "Pair AirPlay" : picker.managing ? "Output settings" : "Audio output"
+            text: picker.pairing ? "Pair AirPlay" : picker.managing ? "Output & delay" : "Audio output"
         }
         Row {
             id: discovery
@@ -271,7 +272,7 @@ Rectangle {
             px: refreshButton.px
             iconSize: refreshButton.iconSize
             glyph: "settings"
-            text: "Settings"
+            text: picker.small ? "Delay" : "Output & delay"
             hint: "Remember this output or adjust live radio delay"
             ink: app.mint
             onClicked: {
@@ -324,7 +325,7 @@ Rectangle {
             iconSize: picker.small ? 18 : 23
             glyph: "close"
             hint: "Close audio outputs"
-            onClicked: app.overlay = ""
+            onClicked: app.backFromPanel()
         }
         Column {
             id: settings
@@ -485,6 +486,7 @@ Rectangle {
                     width: picker.small ? 70 : 96
                     px: picker.small ? 14 : 18
                     framed: true
+                    ink: "#ffc0b4"
                     text: "Forget"
                     Accessible.name: "Forget " + device.deviceName
                     enabled: !picker.busy

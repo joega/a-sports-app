@@ -3,7 +3,7 @@ import QtQuick
 SportsDialog {
     title: "Listening options"
     panelWidth: 770
-    panelHeight: 755
+    panelHeight: 660
     component Minutes: Row {
         id: control
         required property string name
@@ -34,7 +34,7 @@ SportsDialog {
     }
     Column {
         width: parent.width
-        spacing: 20
+        spacing: 13
         LabelText { text: "Rewind history"; bold: true }
         Row {
             spacing: 12
@@ -90,15 +90,25 @@ SportsDialog {
             text: app.session.sleepUntil ? "Playback stops at " + Qt.formatTime(new Date(app.session.sleepUntil), "h:mm AP") : "The timer stops playback without closing the app."
         }
         Rectangle { width: parent.width; height: 1; color: "#4affffff" }
-        Minutes {
-            name: "DefaultRecording"
-            caption: "Default recording duration"
-            limit: 720
-            initial: app.dvr.recordMinutes
-            action: "Save default"
-            onApply: minutes => {
-                if (app.session.save({recordMinutes: minutes}))
-                    app.notify("Default recording duration saved.");
+        Row {
+            spacing: 14
+            ActionKey {
+                objectName: "listeningOutput"
+                text: "Output & delay  ·  " + (app.outputs.delayMs / 1000).toFixed(1) + " s"
+                glyph: "headphones"
+                framed: true
+                px: 19
+                onClicked: app.overlay = "Outputs"
+            }
+            ActionKey {
+                objectName: "listeningRecorder"
+                text: "Recording settings  ·  " + app.dvr.recordMinutes + " min"
+                framed: true
+                px: 19
+                onClicked: {
+                    app.dvr.problem = "";
+                    app.overlay = "Recorder";
+                }
             }
         }
     }

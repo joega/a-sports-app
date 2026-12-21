@@ -6,6 +6,7 @@ Item {
     id: directory
     property bool pairing: false
     property bool compact: false
+    readonly property bool narrow: !compact && !pairing && width < 1190
     required property string selected
     signal chosen(string id)
     readonly property var catalog: app.session.catalog
@@ -43,7 +44,7 @@ Item {
         y: directory.compact ? 47 : 4
         spacing: directory.compact ? 4 : 8
         LabelText {
-            visible: !directory.pairing && !directory.compact
+            visible: !directory.pairing && !directory.compact && !directory.narrow
             text: "Stations"
             bold: true
             px: 29
@@ -56,11 +57,11 @@ Item {
                 required property string modelData
                 objectName: modelData === "Favorites" ? "filter" : "filter" + modelData
                 text: modelData
-                px: directory.compact ? 15 : 21
+                px: directory.compact ? 15 : directory.narrow ? 18 : 21
                 height: directory.compact ? 34 : 48
                 ink: directory.filter === text ? app.mint : "#ebf3ff"
                 fill: directory.filter === text ? "#343ab49e" : "transparent"
-                width: directory.compact ? (directory.width - 24) / 5 : implicitWidth + 18
+                width: directory.compact ? (directory.width - 24) / 5 : implicitWidth + (directory.narrow ? 8 : 18)
                 onClicked: directory.filter = text
             }
         }
@@ -81,7 +82,7 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: directory.compact ? 48 : 8
         y: directory.compact ? 0 : 5
-        width: directory.compact ? parent.width - 52 : directory.pairing ? 356 : 342
+        width: directory.compact ? parent.width - 52 : directory.pairing ? 356 : directory.narrow ? Math.min(340, parent.width * 0.34) : 342
         height: directory.compact ? 40 : 46
         color: "#42122131"
         radius: 12
@@ -103,7 +104,7 @@ Item {
             font.family: app.typeface
             color: "white"
             placeholderTextColor: "#cfdfec"
-            placeholderText: "Station, city or country"
+            placeholderText: directory.narrow ? "Search stations" : "Station, city or country"
             background: null
             onAccepted: directory.choose(directory.matches[list.currentIndex])
             Keys.onDownPressed: if (list.count) list.forceActiveFocus()
@@ -162,7 +163,7 @@ Item {
             readonly property bool selected: modelData === directory.selected
             width: list.width - 16
             height: directory.compact ? 53 : directory.pairing ? 62
-                : list.height / Math.max(3, Math.round(list.height / 78))
+                : list.height / Math.max(2, Math.round(list.height / (directory.narrow ? 60 : 72)))
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: 1

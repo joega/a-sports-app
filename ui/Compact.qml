@@ -19,6 +19,7 @@ Item {
         x: 39
         y: 5
         px: 15
+        visible: !app.dvr.activeCount
         text: app.sampleMode ? "A Sports App   ·   Demo scores" : "A Sports App"
         bold: true
         shadow: true

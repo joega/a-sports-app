@@ -4,17 +4,20 @@ import "StationSearch.js" as StationSearch
 
 Item {
     id: radio
-    readonly property real playerHeight: Math.min(268, Math.max(218, stage.height * 0.212))
-    readonly property real stationsHeight: Math.max(300, height - heroHeight - playerHeight - stage.panelGap)
-    readonly property real heroHeight: Math.min(510, stage.height * 0.416 - 82)
-    readonly property var linkedGame: app.session.radio.linkedGame
+    readonly property bool shortPage: height < 810
+    readonly property real playerHeight: fullPlayer.idle ? (shortPage ? 112 : 134)
+        : Math.min(268, Math.max(166, stage.height * 0.216))
+    readonly property real stationsHeight: height - heroHeight - playerHeight - stage.panelGap
+    readonly property real heroHeight: Math.min(510, Math.max(192, Math.min(stage.height * 0.416 - 82, height - stage.panelGap - 404)))
+    readonly property real noticeY: fullPlayer.y
+    readonly property var linkedGame: app.dvr.saved ? null : app.session.radio.linkedGame
     property bool favoritesOnly: !app.liveMode
     readonly property var matches: app.liveMode ? [] : StationSearch.matches(app.session.catalog.stations,
         app.session.catalog.stationIds.filter(id => !favoritesOnly || app.session.favorites.includes(id)), "All", search.text)
     ActionKey {
         visible: app.liveMode
         anchors.right: parent.right
-        y: 32
+        y: 16
         objectName: "playbackOptions"
         framed: true
         text: app.session.sleepUntil ? "Sleep at " + Qt.formatTime(new Date(app.session.sleepUntil), "h:mm AP") : "Listening options"
@@ -25,10 +28,10 @@ Item {
     Column {
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.max(8, (fullPlayer.y - height) * 0.32)
-        spacing: 10
+        spacing: radio.shortPage ? 4 : 10
         Artwork {
             sample: app.sampleMode
-            width: Math.min(150, stage.height * 0.13)
+            width: Math.min(150, radio.heroHeight - (radio.shortPage ? 132 : 158), stage.height * 0.13)
             height: width
             anchors.horizontalCenter: parent.horizontalCenter
         }
@@ -37,10 +40,10 @@ Item {
             spacing: 7
             LabelText {
                 text: app.dvr.saved ? app.dvr.title(app.dvr.playingRow) : app.sampleMode ? "Ballpark" : app.session.station.name
-                width: app.liveMode ? Math.min(implicitWidth, 1040) : implicitWidth
+                width: app.liveMode ? Math.min(implicitWidth, radio.width - 80) : implicitWidth
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 26
-                px: 46
+                px: radio.shortPage ? 36 : 46
                 bold: true
                 shadow: true
             }
@@ -72,16 +75,22 @@ Item {
                 return app.session.station.city + "   ·   " + app.session.radio.matchup
                     + (game.masked ? "   ·   Score protected" : "");
             }
-            hint: "Open paired game"
+            hint: "Open game details"
             onClicked: app.openLiveGame(app.session.radio.linkedId, app.session.radio.pairedGames[app.session.radio.linkedId]?.gameDay)
         }
         LabelText {
             visible: !radio.linkedGame
             objectName: "programTitle"
-            width: Math.min(implicitWidth, 1030)
+            width: Math.min(implicitWidth, radio.width - 30)
             readonly property string program: app.liveMode && !app.session.radio.spoilerMode && !app.session.radio.protectedGames.length
                 && app.session.player.delay < 2 ? app.audioService.metadata : ""
-            text: app.dvr.saved ? "Library   ·   " + app.dvr.speed + "×" : program || (app.sampleMode ? (app.session.player.silent ? "Local sample   ·   Silent output" : "Local audio sample   ·   MP3 loop") : app.session.station.call + "   ·   " + app.session.station.city)
+            text: {
+                if (app.dvr.saved)
+                    return [fullPlayer.savedKind, app.dvr.playingRow?.stationName].filter(Boolean).join("   ·   ");
+                if (app.sampleMode)
+                    return app.session.player.silent ? "Local sample   ·   Silent output" : "Local audio sample   ·   MP3 loop";
+                return program || app.session.station.call + "   ·   " + app.session.station.city;
+            }
             px: 24
             anchors.horizontalCenter: parent.horizontalCenter
             shadow: true
@@ -91,7 +100,7 @@ Item {
         id: fullPlayer
         objectName: "radioPlayer"
         mode: "full"
-        y: radio.height - radio.stationsHeight - stage.panelGap - height
+        y: radio.heroHeight
         width: parent.width
         height: radio.playerHeight
     }

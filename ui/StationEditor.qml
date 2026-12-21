@@ -10,6 +10,8 @@ SportsDialog {
     readonly property bool editing: !!key
     readonly property var current: app.session.catalog.stations[key]
     property bool confirmRemove: false
+    property bool missingName: false
+    property string problem: ""
 
     component Entry: TextField {
         width: parent.width
@@ -28,7 +30,7 @@ SportsDialog {
     }
     Column {
         width: parent.width
-        spacing: 14
+        spacing: 10
         LabelText { text: "Station name"; px: 20 }
         Entry {
             id: stationName
@@ -36,6 +38,13 @@ SportsDialog {
             text: editor.current?.name || ""
             placeholderText: "Local radio"
             maximumLength: 70
+            onTextEdited: editor.missingName = false
+        }
+        LabelText {
+            visible: editor.missingName
+            color: "#ffccaa"
+            px: 19
+            text: "Enter a station name."
         }
         LabelText { text: "City (optional)"; px: 20 }
         Entry {
@@ -51,17 +60,19 @@ SportsDialog {
             text: editor.editing ? app.stationStore.url(editor.key) : ""
             placeholderText: "https://…"
             maximumLength: 2048
+            onTextEdited: editor.problem = ""
         }
         LabelText {
             width: parent.width
             height: 78
             wrapMode: Text.Wrap
             px: 20
-            color: app.stationStore.error ? "#ffccaa" : "#c4d5e2"
-            text: app.stationStore.error || "Use a public MP3, AAC or HLS stream. The address is saved locally in plain text. Don’t include passwords or access tokens."
+            color: editor.problem ? "#ffccaa" : "#c4d5e2"
+            text: editor.problem || "Use a public MP3, AAC or HLS stream. The address is saved locally in plain text. Don’t include passwords or access tokens."
         }
-        Row {
-            spacing: 18
+        Item {
+            width: parent.width
+            height: 48
             ActionKey {
                 text: "Save station"
                 objectName: "saveStation"
@@ -69,9 +80,23 @@ SportsDialog {
                 fill: app.mint
                 ink: "#11243a"
                 onClicked: {
-                    const id = app.stationStore.store(editor.key, stationName.text, city.text, address.text);
-                    if (!id)
+                    editor.missingName = !stationName.text.trim();
+                    if (editor.missingName) {
+                        stationName.forceActiveFocus();
                         return;
+                    }
+                    const id = app.stationStore.store(editor.key, stationName.text, city.text, address.text);
+                    if (!id) {
+                        const url = address.text.trim();
+                        if (!url || !/^https?:\/\/[^/?#@\s]+(?:[/?][^#\s]*)?$/i.test(url)) {
+                            editor.problem = url ? "Use a direct HTTP or HTTPS stream URL without credentials or a # fragment."
+                                                 : "Enter a direct stream URL.";
+                            address.forceActiveFocus();
+                        } else {
+                            editor.problem = app.stationStore.error;
+                        }
+                        return;
+                    }
                     if (!editor.editing && !app.session.favorites.includes(id))
                         app.session.toggleFavorite(id);
                     app.overlay = "";
@@ -79,6 +104,7 @@ SportsDialog {
                 }
             }
             ActionKey {
+                anchors.right: parent.right
                 visible: editor.editing
                 objectName: "deleteStation"
                 text: editor.confirmRemove ? "Confirm removal" : "Remove"
