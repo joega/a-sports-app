@@ -60,7 +60,7 @@ func TestRelayBoundaries(t *testing.T) {
 }
 
 func TestReceiver(t *testing.T) {
-	for _, mode := range []string{"play", "rejected", "remote stop", "cancel launch", "takeover"} {
+	for _, mode := range []string{"play", "rejected", "codec failure", "remote stop", "cancel launch", "takeover"} {
 		t.Run(mode, func(t *testing.T) {
 			template := httptest.NewTLSServer(nil)
 			defer template.Close()
@@ -144,6 +144,14 @@ func TestReceiver(t *testing.T) {
 			data := make([]byte, 4)
 			if _, err = io.ReadFull(resp.Body, data); err != nil || string(data) != "OggS" {
 				t.Fatal(err)
+			}
+			tell("player", media, payload{"type": "MEDIA_STATUS", "requestId": 2, "status": []payload{{"mediaSessionId": 42, "playerState": "BUFFERING"}}})
+			if mode == "codec failure" {
+				tell("player", media, payload{"type": "MEDIA_STATUS", "status": []payload{{"mediaSessionId": 42, "playerState": "IDLE", "idleReason": "ERROR"}}})
+				if <-result != nil {
+					t.Fatal("buffering acknowledged before successful playback")
+				}
+				return
 			}
 			tell("player", media, payload{"type": "MEDIA_STATUS", "requestId": 2, "status": []payload{{"mediaSessionId": 42, "playerState": "PLAYING"}}})
 			closeDevice := <-result

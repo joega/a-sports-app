@@ -5,6 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -14,6 +17,7 @@ import (
 
 	"github.com/gen2brain/malgo"
 	"github.com/joega/a-sports-app/audio/internal/cast"
+	"github.com/joega/a-sports-app/audio/internal/recording"
 )
 
 func TestCastAudio(t *testing.T) {
@@ -157,4 +161,78 @@ func TestCastRouteAndLoss(t *testing.T) {
 	if s := awaitOutputs(t, o); s.Error != "" || s.Selected != "" {
 		t.Fatal(s)
 	}
+}
+
+// Keep the production decoder, recorder, rewind ring and Cast encoder in
+// the loop. Only the receiver transport and station are fixtures.
+func TestCastGameNight(t *testing.T) {
+	var opens, sessions atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		opens.Add(1)
+		w.Write(fixture[:80000])
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}))
+	t.Cleanup(server.Close)
+	d := testDVR(t, t.TempDir())
+	d.startCast = func(ctx context.Context, _ cast.Receiver, stream cast.Stream, stopped func()) (func(), error) {
+		sessions.Add(1)
+		ctx, cancel := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			_ = stream(ctx, io.Discard)
+			stopped()
+		}()
+		return func() { cancel(); <-done }, nil
+	}
+	output := "cast-test"
+	d.output.routes.receivers = []cast.Receiver{{ID: output, Name: "TV"}}
+	apply := func(cmd request) {
+		t.Helper()
+		if err := d.apply(cmd); err != nil {
+			t.Fatal(err)
+		}
+	}
+	route := func(id string) {
+		t.Helper()
+		apply(request{Op: "output", OutputID: &id})
+		if s := awaitOutputs(t, d.routeState()); s.Selected != id || s.Error != "" {
+			t.Fatal(s)
+		}
+	}
+	schedule := recording.Schedule{StationID: "custom-test", StationName: "Test", StreamURL: server.URL, Label: "Game"}
+	apply(request{Op: "tune", Station: schedule.StationID, Generation: 1, StreamURL: server.URL})
+	waitDVR(t, d, func(s reply) bool { return s.Playing && s.Position > 0 && s.Duration > 4000 })
+	s := dvrCommand(t, d, libraryRequest{Action: "record", DurationMinutes: 1, Schedule: schedule}, false)
+	row := s.Library.Recordings[0]
+	route(output)
+	waitDVR(t, d, func(s reply) bool { return s.Playing && s.Position > 500 })
+	apply(request{Op: "pause"})
+	pos := 250
+	apply(request{Op: "seek", Position: &pos})
+	route("")
+	if s := d.snapshot(1, nil); s.Position != pos || s.State != "paused" || s.Generation != 1 {
+		t.Fatal("lost rewind on return")
+	}
+	route(output)
+	apply(request{Op: "play"})
+	waitDVR(t, d, func(s reply) bool { return s.Playing && s.Position > 1000 })
+	if opens.Load() != 2 || d.store.Snapshot().ActiveCount != 1 {
+		t.Fatal("switch disturbed independent streams")
+	}
+	s = dvrCommand(t, d, libraryRequest{Action: "stopRecord", ID: row.ID}, false)
+	if s.Library.ActiveCount != 0 {
+		s = waitDVR(t, d, func(s reply) bool { return s.Library != nil && s.Library.ActiveCount == 0 })
+	}
+	if !s.Library.Recordings[0].Playable {
+		t.Fatal("capture unavailable")
+	}
+	dvrCommand(t, d, libraryRequest{Action: "playSaved", ID: row.ID, Kind: "recording"}, false)
+	waitDVR(t, d, func(s reply) bool { return s.SavedID == row.ID && s.Playing && s.Position > 250 })
+	if sessions.Load() != 3 {
+		t.Fatal("saved playback did not use Cast")
+	}
+	route("")
+	waitDVR(t, d, func(s reply) bool { return s.SavedID == row.ID && s.Playing && s.Position > 350 })
 }

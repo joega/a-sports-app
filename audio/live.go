@@ -19,6 +19,7 @@ type LiveFields struct {
 }
 
 type radio struct {
+	startCast  castStart
 	override   func([]byte) bool
 	rewind     int
 	output     *player
@@ -37,7 +38,7 @@ func newRadio(silent bool) (*radio, error) {
 		return nil, err
 	}
 	output.rate = Rate
-	return &radio{output: output, rewind: 30}, nil
+	return &radio{output: output, rewind: 30, startCast: cast.Start}, nil
 }
 
 func (r *radio) close() {
@@ -231,7 +232,7 @@ func (r *radio) startOutput() {
 		} else {
 			clear(out)
 		}
-	}, r.output.radioOpener(cast.Start), time.Second)
+	}, r.output.radioOpener(r.startCast), time.Second)
 }
 
 func (r *radio) snapshot(id uint64, err error) reply {

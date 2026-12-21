@@ -90,9 +90,9 @@ func session(ctx context.Context, d Receiver, stream Stream, ready chan struct{}
 	request := relay.ready
 	var transport string
 	var mediaID int64
-	started := false
+	started, playing := false, false
 	for {
-		if !started && mediaID != 0 && request == nil {
+		if !started && playing && mediaID != 0 && request == nil {
 			close(ready)
 			started = true
 			launch.Stop()
@@ -211,6 +211,7 @@ func session(ctx context.Context, d Receiver, stream Stream, ready chan struct{}
 					} else if s.MediaSessionID != mediaID || s.PlayerState == "IDLE" || (s.Media.ContentID != "" && s.Media.ContentID != relay.url) {
 						return
 					}
+					playing = s.PlayerState == "PLAYING"
 				}
 			}
 		}
