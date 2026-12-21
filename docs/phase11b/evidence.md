@@ -1,6 +1,6 @@
 # Game radio evidence
 
-Reviewed December 21, 2026 against the [station catalog](../../audio/stations.json). These are published assignments. No audio was played for this review. A team page can establish which station was scheduled without establishing what the app’s stream carried.
+Reviewed December 21, 2026 against the [station catalog](../../audio/stations.json). These are published assignments. The schedule checks use no audio. A team page can establish which station was scheduled without establishing what the app’s stream carried.
 
 ## Dated NHL assignments
 
@@ -28,7 +28,22 @@ The [Rangers schedule](https://www.nhl.com/rangers/team/broadcast) lists both 88
 
 The station guides describe their own services. To verify online play-by-play separately, record the game, side, local time, listening region, station and what was audible during live play. Distinguish game commentary, replacement programming, an explicit restriction and a connection failure. A successful connection alone leaves the game audio unverified.
 
-The other six rows in [the reviewed NHL assignments](../../ui/NhlRadio.js) come from the [Rangers broadcast schedule](https://www.nhl.com/rangers/team/broadcast). ESPN 880 AM is listed for December 15, 22 and 29, and ESPN 1050 AM for December 16, 27 and 31. Dates here use Eastern time. Match the [NHL scoreboard](https://api-web.nhle.com/v1/score/2026-12-21) game ID, both teams and UTC start exactly. A changed start or different game gets no credit from this table. This is a small set of reviewed games, with no recurring assumption about the next one.
+## Reviewed NHL schedules
+
+The [Blue Jackets](https://www.nhl.com/bluejackets/multimedia/broadcast-schedule) published 59 assignments from December through April. They listed WBNS-FM for 43 games and 93.3 The Bus for 16. For example, [December 21 at Philadelphia](https://www.nhl.com/bluejackets/news/game-preview-122126) uses WBNS. December 22 against Montréal moves to The Bus, which is absent from this catalog. The [Rangers](https://www.nhl.com/rangers/team/broadcast) published 14 December assignments, ten on ESPN 880 and four on ESPN 1050. The tables overlap on December 13, so there are 72 distinct games plus the three [Toronto previews](../../ui/NhlRadio.js).
+
+The [offline converter](../../tools/nhl-radio.py) matches each club’s local date, Eastern time, opponent and side to the official season schedule. Its frequency mappings apply only within that club’s own radio column. Review the generated diff before replacing [the bundled schedule](../../ui/NhlRadioSchedule.js). Blank cells supply no assignments. The app makes no requests to team websites. Runtime checks require the NHL game ID, both teams and exact UTC start, and defer to typed game listings. A rescheduled game loses the old assignment. These snapshots need a fresh review when teams announce changes.
+
+To reproduce with Python 3.11 or later, save the four responses under `build` and compare with the bundled results. The team sites roll forward during the season, so later runs may differ.
+
+```sh
+curl -fsS https://www.nhl.com/bluejackets/multimedia/broadcast-schedule -o build/11b-bluejackets.html
+curl -fsS https://www.nhl.com/rangers/team/broadcast -o build/11b-rangers.html
+for club in CBJ NYR; do
+    curl -fsS "https://api-web.nhle.com/v1/club-schedule-season/$club/20262027" -o "build/11b-$club.json"
+done
+python3 tools/nhl-radio.py build > build/11b-generated.js && diff -u ui/NhlRadioSchedule.js build/11b-generated.js
+```
 
 ## MLB schedule checks
 

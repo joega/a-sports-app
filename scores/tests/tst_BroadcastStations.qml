@@ -89,6 +89,22 @@ TestCase {
         compare(report(nyr).missing, [{side:"away", label:"ESPN 1050 AM"}])
     }
 
+    function test_published_club_schedules() {
+        const ids = ["wbns-fm", "espn-new-york", "tsn-690"]
+        function report(id, a, b, time) {
+            const g = {id:"nhl:" + id, league:"NHL", a:"nhl:" + a, b:"nhl:" + b, start:Date.parse(time)}
+            return Broadcasts.resolve(g, [g], [], ids, [], {}, "")
+        }
+        const both = report(2026020528, 29, 3, "2026-12-13T23:00Z")
+        compare(both.feeds, [{station:"espn-new-york", side:"home", reason:"Team listing"},
+                             {station:"wbns-fm", side:"away", reason:"Team listing"}])
+        const tonight = report(2026020587, 29, 4, "2026-12-22T00:00Z")
+        compare(tonight.feeds, [{station:"wbns-fm", side:"away", reason:"Team listing"}])
+        const alternate = report(2026020594, 8, 29, "2026-12-23T00:00Z")
+        compare(alternate.feeds, [{station:"tsn-690", side:"away", reason:"Team radio"}])
+        compare(alternate.missing, [{side:"home", label:"93.3 The Bus"}])
+    }
+
     function test_shared_flagship() {
         const bruins = {id:"nhl:1", a:"nhl:6", b:"nhl:10", live:true, start:game.start}
         const celtics = {id:"nba:1", a:"nba:2", b:"nba:13", live:true, start:game.start}
