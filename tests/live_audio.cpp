@@ -619,6 +619,11 @@ class LiveAudioTests : public QObject {
         )JS");
         click("tab0");
         QTRY_COMPARE(label("heroScore"), hockey ? "3 – 2" : "4 – 3");
+        QVERIFY(!item("favoriteStations") && !item("playerStrip"));
+        auto *scores = item("followingScores");
+        QVERIFY(scores);
+        const auto idleHeight = scores->height();
+        capture(league + "-idle");
         QCOMPARE(label("listenGame"), "Choose station");
         click("listenGame");
         click(hockey ? "pairingStation1" : "pairingStation0");
@@ -629,6 +634,8 @@ class LiveAudioTests : public QObject {
         click("pairingListen");
         QTRY_VERIFY_WITH_TIMEOUT(audio.playing() && audio.durationMs() > 38000, 10000);
         QCOMPARE(audio.stationId(), station);
+        QTRY_VERIFY(item("playerStrip") && scores->height() < idleHeight);
+        QVERIFY(!item("recordingStatus"));
         QCOMPARE(profile.settings()["teamStations"].toMap()[hockey ? "nhl:6" : "mlb:2"].toString(), station);
         QCOMPARE(label("heroScore"), hockey ? "• – •" : "4 – 3");
         QCOMPARE(label("listenGame"), hockey ? "Paired  ·  98.5" : "Paired  ·  WEEI");
@@ -789,10 +796,15 @@ class LiveAudioTests : public QObject {
         const auto bytesAfterSwitch = QFileInfo(partial).size();
         QTRY_VERIFY(QFileInfo(partial).size() > bytesAfterSwitch);
         checkRecording();
-        click("tab4");
+        QTRY_VERIFY(item("playerStrip") && item("recordingStatus"));
+        QVERIFY(label("recordingStatus").contains(hockey ? "98.5" : "WEEI"));
+        capture(league + "-recording-only");
+        click("recordingStatus");
+        QTRY_COMPARE(window->property("page").toInt(), 4);
         click("stopRecord");
         QTRY_VERIFY_WITH_TIMEOUT(item("playSaved") && !recorder, 10000);
         QCOMPARE(audio.library()["activeCount"].toInt(), 0);
+        QTRY_VERIFY(!item("playerStrip"));
         QCOMPARE(recordings().size(), 1);
         const auto saved = recording();
         QCOMPARE(saved["id"].toString(), id);
@@ -803,8 +815,10 @@ class LiveAudioTests : public QObject {
         QVERIFY(!QFile::exists(partial));
         click("playSaved");
         QTRY_VERIFY(audio.playing() && audio.savedId() == id && audio.positionMs() > 0);
+        QVERIFY(item("playerStrip"));
         click("stop");
         QTRY_COMPARE(audio.state(), "idle");
+        QTRY_VERIFY(!item("playerStrip"));
     }
 
   private slots:
@@ -1268,6 +1282,12 @@ class LiveAudioTests : public QObject {
             return;
         }
 
+        for (int i = 0; i < 5; ++i) {
+            click(QString("tab%1").arg(i));
+            QVERIFY(!item("playerStrip"));
+            QCOMPARE(item("play") != nullptr, i == 3);
+        }
+        click("tab3");
         click("compactButton");
         QTRY_COMPARE(window->size(), QSize(480, 320));
         QTest::keyClick(window, Qt::Key_F1);
@@ -1355,6 +1375,7 @@ class LiveAudioTests : public QObject {
             click(QString("tab%1").arg(i));
             QCOMPARE(window->property("page").toInt(), i);
             QCOMPARE(audio.state(), "paused");
+            QCOMPARE(item("playerStrip") != nullptr, i != 3);
             QVERIFY(!item("record"));
         }
         click("compactButton");

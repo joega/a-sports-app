@@ -15,6 +15,8 @@ GlassCard {
     readonly property bool small: mode === "compact"
     readonly property bool strip: mode === "strip"
     readonly property bool full: mode === "full"
+    // Recording jobs run independently of the station queued for Play.
+    readonly property bool recordingOnly: strip && !source.hasSession && app.dvr.activeCount > 0
     readonly property int center: full ? height * 0.74 : small ? height * 0.785 : height / 2
     readonly property int playSize: small ? 46 : full ? 80 : 68
     readonly property int labelSize: small ? 17 : 22
@@ -61,6 +63,8 @@ GlassCard {
                 text: {
                     if (player.saved)
                         return player.savedTime;
+                    if (player.recordingOnly)
+                        return "Ready to play";
                     if (player.radio && player.showWave)
                         return [player.source.status, app.session.radio.matchup].filter(Boolean).join("  ·  ");
                     if (player.sample)
@@ -103,9 +107,24 @@ GlassCard {
         width: player.strip ? Math.max(1, (live.visible ? live.x : volumeRow.x) - 22 - x) : parent.width - 2 * x
         height: player.small ? 26 : player.strip ? 54 : parent.height * 0.29
     }
+    ActionKey {
+        objectName: "recordingStatus"
+        visible: player.recordingOnly
+        readonly property var job: visible ? app.dvr.recordings.find(row => row.status === "recording") : null
+        readonly property string station: app.session.catalog.stations[job?.stationId]?.shortName || job?.stationName || ""
+        text: app.dvr.activeCount > 1 ? app.dvr.activeCount + " recordings in progress"
+              : station && station.length <= 18 ? "Recording  ·  " + station : "Recording in progress"
+        hint: "View recordings in Library"
+        x: wave.x + (wave.width - width) / 2
+        anchors.verticalCenter: parent.verticalCenter
+        framed: true
+        dot: true
+        px: 20
+        onClicked: app.dvr.showLibrary("Recordings")
+    }
     LabelText {
         objectName: "audioError"
-        visible: (player.sample || player.radio) && !player.showWave
+        visible: (player.sample || player.radio) && !player.showWave && !player.recordingOnly
         text: player.failed ? player.source.error : player.radio ? player.source.status : "Connecting to audio helper…"
         x: wave.x
         width: wave.width

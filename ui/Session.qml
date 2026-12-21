@@ -29,8 +29,6 @@ QtObject {
     property var hiddenGames: []
     readonly property bool hiddenScore: liveMode ? !!game.masked : hiddenGames.includes(gameId)
     property var favorites: liveMode ? catalog.featuredStations.slice() : catalog.stationIds.slice()
-    readonly property var featuredStations: liveMode ? favorites.filter(id => catalog.stationIds.includes(id))
-        : catalog.featuredStations.filter(id => favorites.includes(id))
     property int rewindMinutes: 30
     property double sleepUntil: 0
     property int sleepDuration: 0

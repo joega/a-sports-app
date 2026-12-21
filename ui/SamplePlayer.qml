@@ -5,6 +5,7 @@ import QtQuick
 QtObject {
     id: sample
     required property QtObject service
+    readonly property bool hasSession: playing || (positionMs > 0 && positionMs < durationMs)
     readonly property bool ready: service.ready
     readonly property bool playing: service.playing
     readonly property string error: service.error

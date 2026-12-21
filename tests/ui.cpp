@@ -273,7 +273,8 @@ class DemoWindowTests : public QObject {
                     continue;
                 }
                 if (!i) {
-                    checkStack({"followingScores", "favoriteStations", "playerStrip"});
+                    QVERIFY(!find("favoriteStations"));
+                    checkStack({"followingScores", "playerStrip"});
                     QVERIFY(bounds("matchupActions").bottom() < bounds("followingScores").top());
                     dock = bounds("playerStrip");
                 } else {

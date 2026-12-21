@@ -2,16 +2,15 @@ import QtQuick
 
 Item {
     id: following
-    // A short slate gives the skyline more space. Keep the player and
-    // station shortcuts fixed when a game arrives or leaves the list.
-    readonly property real standardHero: Math.max(316, height * 0.445)
+    // Size the matchup against the window so starting or stopping audio
+    // only changes how many scores fit below it.
+    readonly property real standardHero: Math.max(316, stage.height * 0.34)
     readonly property int slateRows: app.liveMode ? app.session.following.length : 3
     readonly property real hero: {
         const extra = slateRows === 1 ? 98 : slateRows === 2 ? 48 : 0;
         const minList = slateRows === 1 ? 186 : 248;
-        return Math.min(520, standardHero + extra, height - stationHeight - 2 * stage.panelGap - minList);
+        return Math.min(520, standardHero + extra, height - minList);
     }
-    readonly property int stationHeight: 112
     readonly property bool empty: app.liveMode && !app.session.gameId
     component GameAction: ActionKey {
         framed: true
@@ -213,109 +212,6 @@ Item {
         objectName: "followingScores"
         width: parent.width
         y: following.hero
-        height: stations.y - stage.panelGap - y
-    }
-    GlassCard {
-        id: stations
-        objectName: "favoriteStations"
-        anchors.bottom: parent.bottom
-        width: parent.width
-        height: following.stationHeight
-        Column {
-            x: 28
-            anchors.verticalCenter: parent.verticalCenter
-            LabelText {
-                text: app.sampleMode ? "Sample stations" : "Favorite stations"
-                px: 23
-                bold: true
-            }
-            ActionKey {
-                x: -6
-                objectName: "openRadio"
-                text: "Open Radio  ›"
-                px: 20
-                height: 40
-                ink: app.mint
-                onClicked: app.navigate(3)
-            }
-        }
-        Flickable {
-            id: stationStrip
-            x: 244
-            y: 12
-            width: parent.width - x - 16
-            height: parent.height - 2 * y
-            clip: true
-            contentWidth: favoriteRow.width
-            boundsBehavior: Flickable.StopAtBounds
-            Row {
-                id: favoriteRow
-                height: stationStrip.height
-                Repeater {
-                    model: app.session.featuredStations
-                    ActionKey {
-                        required property string modelData
-                        property var info: app.session.catalog.stations[modelData]
-                        width: stationStrip.width / (app.liveMode ? Math.min(4, Math.max(2, app.session.featuredStations.length)) : 4)
-                        height: parent.height
-                        hint: (app.sampleMode ? "Select " : "Tune to ") + info.name
-                        onClicked: app.session.tune(modelData)
-                        Rectangle {
-                            width: 1
-                            height: parent.height * 0.62
-                            color: "#4effffff"
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-                        Artwork {
-                            id: art
-                            stationId: modelData
-                            x: 18
-                            width: Math.min(60, parent.width * 0.21)
-                            height: width
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-                        Column {
-                            x: art.x + art.width + 14
-                            width: parent.width - x - (playingIcon.visible ? 32 : 10)
-                            spacing: 3
-                            anchors.verticalCenter: parent.verticalCenter
-                            LabelText {
-                                text: info.name
-                                px: 21
-                                bold: true
-                                width: parent.width
-                                wrapMode: Text.Wrap
-                                maximumLineCount: 2
-                                fontSizeMode: Text.HorizontalFit
-                                minimumPixelSize: 17
-                            }
-                            LabelText {
-                                text: info.city.split(",")[0]
-                                width: parent.width
-                                px: 19
-                                color: "#d4e4f4"
-                            }
-                        }
-                        Glyph {
-                            id: playingIcon
-                            visible: !app.sampleMode && modelData === app.session.stationId && app.session.playing
-                            name: "bars"
-                            ink: app.mint
-                            width: 24
-                            height: 24
-                            x: parent.width - 34
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-                    }
-                }
-                ActionKey {
-                    visible: !app.session.featuredStations.length
-                    text: "Choose stations"
-                    glyph: "heart"
-                    onClicked: app.navigate(3)
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-            }
-        }
+        height: parent.height - y
     }
 }

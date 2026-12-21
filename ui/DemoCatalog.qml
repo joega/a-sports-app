@@ -6,7 +6,6 @@ QtObject {
     readonly property var games: Data.games
     readonly property var stations: Data.stations
     readonly property var stationIds: Object.keys(stations)
-    readonly property var featuredStations: ["wbz-fm", "weei-fm", "wscr", "wzgc-fm"]
     readonly property string baseball: "mlb-bos-nyy"
     readonly property string upcoming: "mlb-chc-stl"
     readonly property string hockey: "nhl-bru-tor"

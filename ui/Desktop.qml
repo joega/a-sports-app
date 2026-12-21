@@ -91,13 +91,13 @@ Item {
         anchors.leftMargin: stage.gutter
         anchors.rightMargin: stage.gutter
         anchors.topMargin: 82
-        anchors.bottomMargin: stage.gutter + (app.page === 3 ? 0 : dock.height + stage.panelGap)
+        anchors.bottomMargin: stage.gutter + (dock.visible ? dock.height + stage.panelGap : 0)
         source: app.liveMode && app.page === 4 ? "Library.qml" : app.liveMode && ![0,3].includes(app.page) ? "LiveBrowse.qml" : ["Following.qml", "Browse.qml", "Browse.qml", "Radio.qml", "Browse.qml"][app.page]
     }
     Player {
         id: dock
         objectName: "playerStrip"
-        visible: app.page !== 3
+        visible: app.page !== 3 && (app.session.player.hasSession || app.dvr.activeCount > 0)
         mode: "strip"
         x: stage.gutter
         width: parent.width - 2 * x

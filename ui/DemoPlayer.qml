@@ -3,6 +3,7 @@ import QtQuick
 // Entirely in memory. Its clock and synthetic history only exist in demo mode.
 QtObject {
     id: simulator
+    readonly property bool hasSession: true
     readonly property bool ready: true
     property bool playing: true
     property real volume: 0.68

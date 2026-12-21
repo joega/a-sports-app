@@ -7,6 +7,7 @@ QtObject {
     signal stopped()
     required property var service
     required property string selectedId
+    readonly property bool hasSession: state !== "idle" || pendingStation !== "" || !!service.savedId || service.previewing
     readonly property bool ready: service.ready
     readonly property bool playing: service.playing
     readonly property string stationId: service.stationId

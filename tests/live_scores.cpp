@@ -1202,8 +1202,11 @@ class LiveScoreTests : public QObject {
             QVERIFY(session && source && catalog);
             audio.retry();
             QTRY_VERIFY(!audio.error().isEmpty());
-            QVERIFY(item("retryAudio"));
+            QVERIFY(!item("playerStrip"));
             QVERIFY(item("emptyTitle"));
+            click("tab3");
+            QVERIFY(item("retryAudio"));
+            click("tab0");
             fixtures(engine, QDateTime::currentMSecsSinceEpoch());
             QTRY_COMPARE(label("heroScore"), "1 – 2");
             QCOMPARE(session->property("gameId").toString(), "nhl:123");
