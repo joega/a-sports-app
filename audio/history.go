@@ -67,6 +67,7 @@ type Player struct {
 	tail                                   [recent * 2]int16
 	reader                                 reader
 	end, cursor, played                    int64
+	syncDelay, syncApplied                 int64
 	paused, connected, interrupted, failed bool
 	floor                                  int64
 	volume                                 float64
@@ -256,11 +257,26 @@ func (p *Player) Render(out []byte) {
 	clear(out)
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.paused || p.rebuffering && p.end-p.cursor < startupFrames {
+	if p.paused {
+		return
+	}
+	p.trimSyncDelayLocked()
+	// Consume silence on the output clock, even when a whole HLS
+	// segment has arrived at once. Never count it as played audio.
+	if p.syncApplied < p.syncDelay {
+		hold := min(int64(len(out)/4), p.syncDelay-p.syncApplied)
+		p.syncApplied += hold
+		out = out[4*hold:]
+		if len(out) < 4 {
+			return
+		}
+	}
+	edge := p.end - p.syncDelay
+	if p.rebuffering && edge-p.cursor < startupFrames {
 		return
 	}
 	p.rebuffering = false
-	for len(out) >= 4 && p.cursor < p.end {
+	for len(out) >= 4 && p.cursor < edge {
 		var pcm []int16
 		if p.cursor >= p.end-recent {
 			pcm = p.tail[p.cursor%recent*2:]
@@ -274,7 +290,7 @@ func (p *Player) Render(out []byte) {
 				return
 			}
 		}
-		n := min(int64(len(pcm)/2), int64(len(out)/4), p.end-p.cursor)
+		n := min(int64(len(pcm)/2), int64(len(out)/4), edge-p.cursor)
 		if p.volume != 0 {
 			dst := out[:4*n]
 			for i, v := range pcm[:2*n] {
