@@ -12,6 +12,7 @@ import (
 )
 
 var ErrUnavailable = errors.New("Sonos room unavailable")
+var ErrNoStream = errors.New("Sonos did not request audio")
 
 func newClient(timeout time.Duration) *http.Client {
 	return &http.Client{

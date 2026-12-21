@@ -116,8 +116,12 @@ func TestSession(t *testing.T) {
 			}, func() { close(exited) })
 			switch mode {
 			case "play failed", "no GET", "decoder failed", "connection lost":
-				if stop != nil || err != ErrUnavailable {
-					t.Fatal("failed launch was accepted")
+				want := ErrUnavailable
+				if mode == "no GET" || mode == "play failed" {
+					want = ErrNoStream
+				}
+				if stop != nil || err != want {
+					t.Fatal("wrong launch result", err)
 				}
 				select {
 				case <-exited:

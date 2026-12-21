@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"slices"
 	"sync"
 
@@ -120,6 +121,7 @@ func (o *outputRoutes) open(start func(string) error) error {
 	o.mu.Unlock()
 
 	err := start(target)
+	noStream := err == sonos.ErrNoStream
 	rollback := err != nil && switching && target != previous
 	if rollback {
 		target = previous
@@ -134,6 +136,11 @@ func (o *outputRoutes) open(start func(string) error) error {
 			o.selected, o.switching = target, false
 		}
 		switch {
+		case noStream && (err == nil || !rollback):
+			o.problem = fmt.Sprintf("Sonos didn’t connect. Check firewall access to TCP %d.", relay.Port)
+			if rollback {
+				o.problem += " Previous output restored."
+			}
 		case err == sonos.ErrUnavailable:
 			o.problem = "Sonos stopped. Choose an output to resume."
 		case err == cast.ErrUnavailable:

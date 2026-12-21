@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -266,6 +267,28 @@ func TestNetworkOutputCapacity(t *testing.T) {
 		rows := o.visible()
 		if len(rows) != 32 || rows[slot].ID != selected || rows[24].ID != "local-0" {
 			t.Fatal("output list lost active or local devices", rows)
+		}
+	}
+}
+
+func TestSonosFirewallHint(t *testing.T) {
+	const id = "sonos-test"
+	for _, active := range []bool{true, false} {
+		o := outputRoutes{rooms: []sonos.Room{{ID: id}}}
+		selected := id
+		o.choose(&selected, active)
+		err := o.open(func(target string) error {
+			if target == id {
+				return sonos.ErrNoStream
+			}
+			return nil
+		})
+		s := o.take()
+		if s.Busy || !strings.Contains(s.Error, "TCP 24783") || strings.Contains(s.Error, "restored") != active {
+			t.Fatal(s)
+		}
+		if active && (err != nil || s.Selected != "") || !active && (err != sonos.ErrNoStream || s.Selected != id) {
+			t.Fatal(err, s)
 		}
 	}
 }

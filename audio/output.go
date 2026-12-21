@@ -54,7 +54,7 @@ func superviseOutput(ctx context.Context, render func([]byte), open deviceOpen, 
 			})
 			if err != nil {
 				m.recovering.Store(true)
-				if err == cast.ErrUnavailable || err == sonos.ErrUnavailable {
+				if err == cast.ErrUnavailable || err == sonos.ErrUnavailable || err == sonos.ErrNoStream {
 					select {
 					case <-ctx.Done():
 						return

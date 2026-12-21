@@ -315,7 +315,8 @@ The Linux checks ran independently of 9A personal review. See the [measurements 
 - [x] `d4d030f`, `c5ea419` and `db8bf92` add **Find Sonos** and parallel SSDP and Bonjour discovery. SSDP alone missed this network. Both speakers reported one visible coordinator. The Linux full and compact pickers showed one Sonos destination and still found both Cast receivers.
 - [x] `269fc04` routes the shared player to Sonos. Two runs with Go’s race detector covered live rewind, saved playback, independent recording jobs and handoff back to local audio.
 - [x] Verify receiver ownership, failed starts and local handoff with simulated speakers. Recheck the coordinator and visible group membership before changing the source. The read-only check passed on Linux. The picker reminds listeners to check room volume before starting.
-- [ ] Check playback on physical Sonos hardware and native Windows and macOS builds.
+- [x] Use one predictable LAN relay port, TCP 24783, for Cast and Sonos. Allow only the selected receiver’s address and a fresh per-session URL. After a blocked connection, the picker suggests checking that port. A source-specific firewall rule allowed the soundbar’s request through.
+- [ ] Confirm sustained playback on physical Sonos hardware. Check Windows and macOS natively.
 
 **Later work.** 10D covers AirPlay and 10E covers remembered devices, reconnection and delay adjustment.
 

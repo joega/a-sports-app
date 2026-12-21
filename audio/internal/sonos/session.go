@@ -96,7 +96,12 @@ func start(parent context.Context, addr netip.AddrPort, stream relay.Stream, sto
 		t.stop()
 		r.Close()
 		t.client.CloseIdleConnections()
-		return nil, ErrUnavailable
+		select {
+		case <-r.Ready:
+			return nil, ErrUnavailable
+		default:
+			return nil, ErrNoStream
+		}
 	}
 
 	ctx, cancel := context.WithCancel(parent)

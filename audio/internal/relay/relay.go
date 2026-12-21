@@ -37,12 +37,20 @@ type Relay struct {
 	started, closed bool
 }
 
+// Keep the LAN port predictable so a firewall can allow a single receiver
+// on a single TCP port. Each session still has a fresh unguessable path.
+const Port = 24783
+
 func Serve(local, peer netip.Addr, stream Stream, format Format) (*Relay, error) {
 	extension, mime := ".ogg", "audio/ogg"
 	if format == MP3 {
 		extension, mime = ".mp3", "audio/mpeg"
 	}
-	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: local.AsSlice()})
+	port := Port
+	if local.IsLoopback() {
+		port = 0 // Isolate concurrent simulated receivers.
+	}
+	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: local.AsSlice(), Port: port})
 	if err != nil {
 		return nil, err
 	}
