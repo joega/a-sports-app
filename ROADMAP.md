@@ -25,8 +25,8 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 8 · City and venue artwork (station coverage and 8D verified on Linux) | See local scenery for all 37 stations and games across 19 markets | 7D |
 | 9A · Layout and visual consistency (Linux verified, personal review pending) | Move between games, radio and saved audio with consistent spacing and a visible paired matchup | 8 |
 | 9C · Performance and reliability (Linux fixtures verified, field checks pending) | Keep radio, recordings and scores running efficiently while switching views or working in the background | 7D |
-| 9D · Release and data protection (in progress) | Upgrade a packaged installation, recover a damaged library and keep recording through a game | 9C |
-| 9E · Maintainability (planned) | Keep builds repeatable and diagnostics useful without exposing personal data | 9D |
+| 9D · Release and data protection (Linux package verified) | Upgrade a packaged installation, recover a damaged library and keep recording through a game | 9C |
+| 9E · Maintainability (in progress) | Keep builds repeatable and diagnostics useful without exposing personal data | 9D |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -274,7 +274,13 @@ The Linux checks ran independently of 9A personal review. See the [measurements 
 - [x] `45eaaa6` refuses to overwrite a profile restored, replaced or removed during a session. Isolated tests exercise an abandoned write, malformed data, future versions, links and valid older preferences.
 - [x] `6f87ae7` adds native architecture checks, explicit Mac helper signing and Unicode staging paths to the [desktop workflow](.github/workflows/desktop.yml). The workflow passed lint. The recorder tests cross-compiled without cgo for Windows x64 and both Mac architectures. Native builds and devices remain open.
 - [x] [Package checks](bin/check-package) exercised a Phase 8D installation and the new Qt 6.12.1 candidate with temporary profiles. The previous app selected the import. The new app kept favorite teams and stations, recovered a truncated recording index, reconnected a moved file, played both parts and rolled back. Source data and backups matched byte for byte.
-- [ ] Exercise simultaneous protected scores, recording and station outages and recheck the relocated archive.
+- [x] `470f8d1` exercises protected scores, retuning, recorder growth and replay through a listener outage. Hockey and baseball passed three consecutive runs each. The recorder connection stays up during the simulated listener and score outages.
+- [x] `f14d8ce` verifies the relocated Linux x86-64 archive (113.3 MiB) against the prior 8D package. Its checksum, bundled Qt library resolution, 28 backgrounds, silent playback, restore and rollback checks passed from a Unicode path. All 18 Release groups passed. The archive is for local testing. Native Windows and Mac playback, distribution signing and physical device checks remain open.
+
+## 9E · Maintainability
+
+- [ ] Keep test fixtures and optional desktop integrations out of the packaged QML dependency scan. Retain the offline demo and sample modes as regression tools.
+- [ ] Review duplicate code, diagnostics and failure handling. Document reproducible checks and verify the release after cleanup.
 
 ## Platform checks throughout
 
