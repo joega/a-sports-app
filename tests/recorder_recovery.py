@@ -5,13 +5,15 @@ import argparse
 import datetime as dt
 import http.server
 import json
-import queue
-import subprocess
+import sys
 import tempfile
 import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
+
+sys.dont_write_bytecode = True
+from recorder_helper import helper
 
 
 @contextmanager
@@ -25,6 +27,7 @@ def stream(mp3):
 
         def do_GET(self):
             connections.append(self.path)
+            self.connection.settimeout(3)
             self.send_response(200)
             self.send_header("Content-Type", "audio/mpeg")
             self.end_headers()
@@ -48,73 +51,6 @@ def stream(mp3):
             thread.join()
 
 
-class Helper:
-    def __init__(self, executable, library):
-        self.child = subprocess.Popen(
-            [executable, "--live", "--null-output", "--library", library],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
-        self.seq = 0
-        self.library = {}
-        self.messages = queue.Queue()
-        self.reader = threading.Thread(target=self.read, daemon=True)
-        self.reader.start()
-
-    def read(self):
-        for line in self.child.stdout:
-            self.messages.put(line)
-        self.messages.put(None)
-
-    def wait(self, predicate, timeout=12):
-        deadline = time.monotonic() + timeout
-        while True:
-            try:
-                line = self.messages.get(timeout=max(0, deadline - time.monotonic()))
-            except queue.Empty:
-                raise AssertionError(f"Helper timeout, last library was {self.library}") from None
-            if line is None:
-                raise AssertionError(f"Helper exited early ({self.child.poll()})")
-            reply = json.loads(line)
-            self.library = reply.get("library", self.library)
-            if not reply["ok"] or reply.get("result", {}).get("error"):
-                raise AssertionError(reply)
-            if predicate(reply):
-                return reply
-
-    def send(self, op, **fields):
-        self.seq += 1
-        request = dict(v=1, id=self.seq, op=op, **fields)
-        print(json.dumps(request), file=self.child.stdin, flush=True)
-        return self.wait(lambda reply: reply["id"] == self.seq)
-
-    def dvr(self, action, **fields):
-        return self.send("dvr", dvr=dict(action=action, revision=self.library["revision"], **fields))
-
-    def kill(self):
-        self.child.kill()
-        self.child.wait(timeout=5)
-
-
-@contextmanager
-def helper(executable, library):
-    owner = Helper(executable, library)
-    try:
-        # Desktop startup can block the first QProcess write for several ticks.
-        time.sleep(0.35)
-        hello = owner.send("hello")
-        assert "library" in hello, "initial library must arrive with the handshake"
-        yield owner
-        if owner.child.poll() is None:
-            owner.send("quit")
-            if owner.child.wait(timeout=5):
-                raise AssertionError("helper did not exit cleanly")
-    finally:
-        if owner.child.poll() is None:
-            owner.kill()
-        owner.reader.join(timeout=5)
-        owner.child.stdin.close()
-        owner.child.stdout.close()
-
-
 def recording_ready(reply):
     library = reply.get("library", {})
     return (library.get("activeCount") == 1 and
@@ -124,7 +60,7 @@ def recording_ready(reply):
 
 def exercise(executable, folder, url, connections):
     with helper(executable, folder) as first:
-        assert first.library["available"], first.library
+        assert first.library["available"]
         # The default reserve can exceed the available space on a CI tmpfs.
         first.dvr("settings", settings=dict(first.library["settings"], freeSpaceReserveBytes=0))
         now = dt.datetime.now(dt.timezone.utc)
@@ -137,8 +73,8 @@ def exercise(executable, folder, url, connections):
         first.wait(recording_ready)
         original, = first.library["recordings"]
         with helper(executable, folder) as second:
-            assert not second.library["available"], second.library
-            assert "already owns" in second.library["error"], second.library
+            assert not second.library["available"]
+            assert "already owns" in second.library["error"]
         first.kill()
         partial = Path(original["folder"]) / original["filename"]
         retained = partial.read_bytes()
@@ -147,13 +83,13 @@ def exercise(executable, folder, url, connections):
     with helper(executable, folder) as resumed:
         resumed.wait(recording_ready)
         rows = resumed.library["recordings"]
-        assert len(rows) == 2, rows
+        assert len(rows) == 2
         recovered, = [r for r in rows if r["id"] == original["id"]]
-        assert recovered["status"] == "partial" and recovered["playable"], recovered
-        assert recovered["durationSeconds"] > 0 and not recovered["endedAt"], recovered
+        assert recovered["status"] == "partial" and recovered["playable"]
+        assert recovered["durationSeconds"] > 0 and not recovered["endedAt"]
         active, = [r for r in rows if r["status"] == "recording"]
-        assert active["parentId"] == original["id"], active
-        assert active["showId"] == recovered["showId"], active
+        assert active["parentId"] == original["id"]
+        assert active["showId"] == recovered["showId"]
         resumed.dvr("stopRecord", id=active["id"])
         resumed.wait(lambda reply: reply.get("library", {}).get("activeCount") == 0)
 
@@ -168,12 +104,12 @@ def exercise(executable, folder, url, connections):
         time.sleep(max(0, poll_after - time.monotonic()))
         reopened.dvr("refresh")
         state = reopened.library
-        assert state["activeCount"] == 0 and len(state["recordings"]) == 2, state
-        assert all(r["playable"] and r["status"] == "partial" for r in state["recordings"]), state
+        assert state["activeCount"] == 0 and len(state["recordings"]) == 2
+        assert all(r["playable"] and r["status"] == "partial" for r in state["recordings"])
 
     index = json.loads((folder / "recordings.json").read_text(encoding="utf-8"))
-    assert len(index["seen"]) == 1 and len(index["recordings"]) == 2, index
-    assert connections == ["/radio.mp3", "/radio.mp3"], connections
+    assert len(index["seen"]) == 1 and len(index["recordings"]) == 2
+    assert connections == ["/radio.mp3", "/radio.mp3"]
     assert partial.read_bytes() == retained, "Recovery modified the interrupted file"
 
 

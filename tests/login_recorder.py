@@ -15,7 +15,9 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-from recorder_recovery import helper, recording_ready, stream
+sys.dont_write_bytecode = True
+from recorder_helper import CommandError, helper
+from recorder_recovery import recording_ready, stream
 
 
 # Keep the service a direct child of this test so even a failed assertion
@@ -23,6 +25,7 @@ from recorder_recovery import helper, recording_ready, stream
 SHIM = """
 import json, os, socket, sys
 with socket.socket(socket.AF_UNIX) as conn:
+    conn.settimeout(8)
     conn.connect(os.path.join(os.environ["XDG_RUNTIME_DIR"], "control"))
     conn.sendall(json.dumps(sys.argv[1:]).encode() + b"\\n")
     sys.exit(0 if conn.recv(1) == b"1" else 1)
@@ -77,6 +80,7 @@ def mock_systemd(root, library):
 
     class Control(socketserver.StreamRequestHandler):
         def handle(self):
+            self.connection.settimeout(5)
             result = units.run(json.loads(self.rfile.readline()))
             self.wfile.write(b"0" if result is False else b"1")
 
@@ -131,15 +135,15 @@ def exercise(executable, library, units, url, connections, after_quit):
             units.reject = action
             try:
                 first.dvr("enableLogin")
-            except AssertionError as error:
-                assert f"Cannot {action}" in str(error), error
+            except CommandError as error:
+                assert f"Cannot {action}" in error.detail, error
             else:
                 raise AssertionError("unexpected login success")
             assert first.library["loginEnabled"] == managed
             assert first.library["available"] != managed
         units.reject = None
         first.dvr("retryLogin")
-        assert first.library["loginEnabled"] and first.library["available"], first.library
+        assert first.library["loginEnabled"] and first.library["available"]
         first.dvr("disableLogin")
         assert first.library["available"] and not first.library["loginEnabled"]
         first.dvr("enableLogin")
@@ -179,8 +183,8 @@ def exercise(executable, library, units, url, connections, after_quit):
             assert active["id"] == original["id"]
         try:
             second.dvr("disableLogin")
-        except AssertionError as error:
-            assert "still active" in str(error), error
+        except CommandError as error:
+            assert "still active" in error.detail, error
         else:
             raise AssertionError("active owner allowed disable")
         assert units.service.poll() is None
@@ -191,28 +195,28 @@ def exercise(executable, library, units, url, connections, after_quit):
         wait_for(lambda: "released" in lock.read_text())
         wait_for(lambda: len(notices.read_text().splitlines()) >= 2)
         messages = notices.read_text()
-        assert len(messages.splitlines()) == 2 and "Partial recording saved" in messages, messages
-        assert all(private not in messages for private in ("Loopback", "Login test", url)), messages
-        assert connections == ["/radio.mp3"], connections
+        assert len(messages.splitlines()) == 2 and "Partial recording saved" in messages
+        assert all(private not in messages for private in ("Loopback", "Login test", url))
+        assert connections == ["/radio.mp3"]
 
     # Fail between sessions. The marker must prevent a silent local takeover.
     units.service.kill()
     units.service.wait(timeout=5)
     with helper(executable, library) as third:
-        assert third.library["loginEnabled"] and not third.library["available"], third.library
+        assert third.library["loginEnabled"] and not third.library["available"]
         assert third.library["error"]
         third.dvr("retryLogin")
-        assert third.library["available"] and third.library["loginEnabled"], third.library
+        assert third.library["available"] and third.library["loginEnabled"]
         assert units.starts == 3
         third.dvr("disableLogin")
-        assert third.library["available"] and not third.library.get("loginEnabled"), third.library
+        assert third.library["available"] and not third.library.get("loginEnabled")
         assert units.unit is None
     with helper(executable, library) as local:
         assert local.library["available"] and not local.library.get("loginEnabled")
         row, = local.library["recordings"]
-        assert row["id"] == active["id"] and row["playable"], row
+        assert row["id"] == active["id"] and row["playable"]
         assert notices.read_text() == messages
-        assert connections == ["/radio.mp3"], connections
+        assert connections == ["/radio.mp3"]
 
 
 if __name__ == "__main__":

@@ -5,19 +5,21 @@ The default 10-second smoke run stops manually. Whole-minute runs must
 finish on their own. Linux /proc provides helper CPU and resident memory.
 """
 import argparse
-import json
 import math
 import os
 from pathlib import Path
-import queue
 import signal
-import subprocess
+import sys
 import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / "tests"))
+from recorder_helper import helper
+
 CLOCK = time.monotonic
 
 
@@ -58,76 +60,6 @@ class Stream(BaseHTTPRequestHandler):
             pass  # the helper disconnected
 
 
-class Session:
-    def __init__(self, helper, folder):
-        self.seq = 0
-        self.library = {}
-        self.inbox = queue.Queue(maxsize=128)
-        self.child = subprocess.Popen(
-            [helper, "--live", "--library", folder, "--null-output"],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
-            env={**os.environ, "XDG_CACHE_HOME": folder, "NO_PROXY": "127.0.0.1"},
-            start_new_session=True)
-        threading.Thread(target=self.read, daemon=True).start()
-
-    def read(self):
-        for line in self.child.stdout:
-            self.inbox.put(line)
-        self.inbox.put(None)
-
-    def next(self, deadline):
-        try:
-            line = self.inbox.get(timeout=max(0, min(5, deadline - CLOCK())))
-        except queue.Empty:
-            raise TimeoutError("no timely helper reply") from None
-        require(line, "unexpected helper exit")
-        row = json.loads(line)
-        self.library = row.get("library", self.library)
-        for obj in [row, row.get("result", {}), self.library]:
-            require(not obj.get("error"), obj.get("error"))
-        require(row["ok"], "command failed")
-        return row
-
-    def wait(self, predicate, timeout=10):
-        deadline = CLOCK() + timeout
-        while CLOCK() < deadline:
-            row = self.next(deadline)
-            if predicate(row):
-                return row
-        raise TimeoutError("helper did not reach expected state")
-
-    def command(self, op, **fields):
-        self.seq += 1
-        msg = dict(v=1, id=self.seq, op=op, **fields)
-        self.child.stdin.write(json.dumps(msg) + "\n")
-        self.child.stdin.flush()
-        return self.wait(lambda r: r["id"] == self.seq)
-
-    def dvr(self, action, **fields):
-        return self.command("dvr", dvr=dict(action=action,
-                            revision=self.library["revision"], **fields))
-
-    def close(self):
-        try:
-            self.command("quit")
-            require(self.child.wait(timeout=10) == 0, "helper exit failed")
-        finally:
-            try:
-                self.child.stdin.close()
-            except BrokenPipeError:
-                pass
-            if self.child.poll() is None:
-                self.child.kill()
-                self.child.wait(timeout=5)
-            if os.name == "posix":
-                try:
-                    os.killpg(self.child.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                else:
-                    raise RuntimeError("helper left a process behind")
-
-
 def resources(pid):
     stat = Path(f"/proc/{pid}/stat")
     if not stat.exists():
@@ -164,11 +96,10 @@ def check_pages(path, duration):
 
 def exercise(s, server, seconds):
     base = f"http://127.0.0.1:{server.server_port}"
-    s.command("hello")
     # Do not require a gigabyte of spare space on a small CI temp volume.
     if seconds <= 60:
         s.dvr("settings", settings=dict(s.library["settings"], freeSpaceReserveBytes=0))
-    s.command("tune", stationId="custom-a", generation=1, streamUrl=base+"/a")
+    s.send("tune", stationId="custom-a", generation=1, streamUrl=base+"/a")
     s.wait(lambda r: r["playing"] and r["positionMs"] > 300)
     start = CLOCK()
     initial_cpu, baseline = resources(s.child.pid)
@@ -216,7 +147,8 @@ def exercise(s, server, seconds):
             stopped = True
     item, = s.library["recordings"]
     expected = ("partial", "stopped by user") if manual else ("complete", "")
-    require((item["status"], item["reason"]) == expected and item["playable"], item)
+    require((item["status"], item["reason"]) == expected and item["playable"],
+            "unexpected recording outcome or unplayable file")
     duration = item["durationSeconds"]
     require(abs(duration - seconds) < 1.5, f"recorded {duration:.3f}s for {seconds}s")
     require(server.opens == {"/a": 1, "/b": 1}, f"unexpected requests {server.opens}")
@@ -225,7 +157,7 @@ def exercise(s, server, seconds):
     check_pages(path, duration)
     s.dvr("playSaved", kind="recording", id=item["id"], positionMs=0)
     s.wait(lambda r: r.get("savedId") == item["id"] and r["positionMs"] >= 300)
-    s.command("seek", positionMs=int(duration * 1000) - 1000)
+    s.send("seek", positionMs=int(duration * 1000) - 1000)
     s.wait(lambda r: r.get("savedId") == item["id"] and r["state"] == "paused"
            and r["positionMs"] == r["durationMs"], timeout=20)
     print(f"recorded={duration:.3f}s peak RSS={peak:.1f} MiB "
@@ -253,13 +185,12 @@ def main():
         server.stop = threading.Event()
         server.opens = {"/a": 0, "/b": 0}
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        s = Session(args.helper.resolve(), folder)
         try:
-            exercise(s, server, seconds)
+            with helper(args.helper.resolve(), folder, strict=True) as session:
+                exercise(session, server, seconds)
         finally:
             server.stop.set()
             server.shutdown()
-            s.close()
     print("PASS  helper exited and temporary library removed")
 
 
