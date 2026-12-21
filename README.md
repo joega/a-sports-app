@@ -204,7 +204,8 @@ player to open that job in Library. **Stop playback** ends listening. Use
   Saved schedules use the times you confirmed. Check for later postponements.
 - **New schedule** in Library supports one-time and weekly shows. Review the
   capture window, estimated space and conflicts before saving. The **Schedules**
-  tab lists upcoming times and missed runs. Saved schedules retain the stream
+  tab lists upcoming times and missed runs. A missed run links to storage,
+  the recorder, the matching schedule or its recording details. Saved schedules retain the stream
   address they were given. Edit a schedule to pick up a changed custom URL.
 - **Keep the computer awake.** By default the app needs to stay running for
   schedules and captures. On Linux you can use the [login recorder](#unattended-recording)
@@ -334,7 +335,8 @@ Click the station name in [compact mode](docs/phase7/compact-stations.png)
 or press **Ctrl+K** to find stations. Combine words in any order, such as
 `Hub Boston`. Press **Down** to focus results, **F** to toggle a favorite and
 **Enter** to choose. **Escape** closes the compact picker without expanding.
-Filter by Favorites, Sports, News or Custom. **Add** saves
+Favorites appear first. Select **Favorites** to see only those stations, then
+narrow the list with **Sports**, **News** or **Custom**. **Add** saves
 a direct MP3, AAC or HLS address and favorites the new station. Custom
 addresses are stored in plain text in `live/stations.json`. Use public
 URLs without credentials or access tokens. Editing a station leaves the

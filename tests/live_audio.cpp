@@ -473,6 +473,8 @@ class LiveAudioTests : public QObject {
         QCOMPARE(label("searchStations"), "pmr");
         QCOMPARE(audio.volume(), 0.32);
         QCOMPARE(audio.state(), "idle");
+        enter("searchStations", "England");
+        QTRY_COMPARE(count(), 3);
         enter("searchStations", "  USA   Boston  wbUR ");
         QTRY_COMPARE(count(), 1);
         QTest::keyClick(window, Qt::Key_Down);
@@ -488,11 +490,30 @@ class LiveAudioTests : public QObject {
         QCOMPARE(count(), 24);
         click("filterNews");
         QCOMPARE(count(), 13);
+        // WBUR follows WBZ-AM in the catalog. F moves it to the top and
+        // a second F must still target WBUR after the list reorders.
+        enter("searchStations", "Boston");
+        QTRY_COMPARE(count(), 2);
+        click("searchStations");
+        QTest::keyClick(window, Qt::Key_Down);
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_COMPARE(list->property("currentIndex").toInt(), 1);
+        QTest::keyClick(window, Qt::Key_F);
+        QTRY_VERIFY(favorites().contains("wbur"));
+        QTRY_COMPARE(list->property("currentIndex").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_F);
+        QTRY_VERIFY(!favorites().contains("wbur"));
+        QTRY_COMPARE(list->property("currentIndex").toInt(), 1);
         enter("searchStations", "  wBuR  ");
         QTRY_COMPARE(count(), 1);
         click("heart-wbur");
         QVERIFY(favorites().contains("wbur"));
         click("filter");
+        enter("searchStations", {});
+        QCOMPARE(count(), 1);
+        click("filterSports");
+        QCOMPARE(count(), 2);
+        click("filterNews");
         QCOMPARE(count(), 1);
         click("heart-wbur");
         QCOMPARE(count(), 0);
@@ -1656,6 +1677,61 @@ class LiveAudioTests : public QObject {
         QVERIFY(!item("waveform"));
         window->close();
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+    void missedRecordingActions() {
+        QQmlApplicationEngine engine;
+        engine.loadData(R"QML(
+            import QtQuick
+            Window {
+                id: app
+                visible: true
+                width: 800
+                height: 600
+                property color mint: "lightgreen"
+                property string typeface: "Sans"
+                property string overlay: ""
+                property string reason: "library storage cap reached"
+                property bool hasRule: true
+                property bool pending: false
+                property QtObject dvr: QtObject {
+                    property bool managed: false
+                    property bool masked: true
+                    property bool available: true
+                    property bool busy: app.pending
+                    property string problem: ""
+                    property var schedules: app.hasRule ? [{id: "rule", kind: "once", date: "2026-01-02",
+                        stationName: "Test", startTime: "01:00", endTime: "02:00", timezone: "UTC"}] : []
+                    property var recordings: [{id: "miss", scheduleId: "rule", label: "Private title",
+                        stationName: "Test", plannedStart: "2026-01-02T01:00:00Z", status: "missed", reason: app.reason}]
+                    function editSchedule(rule) { app.overlay = "Edit " + rule.id }
+                    function showLibrary(tab, id) { app.overlay = tab + " " + id }
+                }
+                Schedules { anchors.fill: parent }
+            }
+        )QML", QUrl("qrc:/ui/MissedTest.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        const QString action = "missedAction-miss";
+        auto check = [&](const QString &reason, const QString &button, const QString &result) {
+            window->setProperty("overlay", QString());
+            window->setProperty("reason", reason);
+            QTRY_COMPARE(label(action), button);
+            QVERIFY(label("scheduleStatus-miss").contains(reason));
+            QVERIFY(!label("scheduleTitle-miss").contains("Private title"));
+            click(action);
+            QTRY_COMPARE(window->property("overlay").toString(), result);
+        };
+        check("library storage cap reached", "Storage", "Storage");
+        check("scheduled interval elapsed while app was unavailable", "Recorder", "Recorder");
+        check("simultaneous recording limit reached", "Edit schedule", "Edit rule");
+        check("start time does not exist because of a timezone transition", "Edit schedule", "Edit rule");
+        window->setProperty("hasRule", false);
+        check("simultaneous recording limit reached", "Details", "Recordings miss");
+        check("unknown failure", "Details", "Recordings miss");
+        window->setProperty("pending", true);
+        QTRY_VERIFY(item(action) && !item(action)->isEnabled());
     }
 };
 

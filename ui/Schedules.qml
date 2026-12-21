@@ -7,6 +7,43 @@ Item {
     function padding(seconds) {
         return seconds % 60 ? seconds + " sec" : (seconds || 0) / 60 + " min";
     }
+    // Keep the recorder's exact reason visible alongside a suggested next step.
+    function guidance(row) {
+        switch (row.reason) {
+        case "library storage cap reached":
+            return ["Review the library size limit.", "Storage"];
+        case "free-space reserve reached":
+            return ["Free disk space or review the reserve.", "Storage"];
+        case "recording folder is unavailable or unwritable":
+        case "cannot inspect recording free space":
+            return ["Check the recording drive and folder.", "Storage"];
+        case "simultaneous recording limit reached":
+            return ["Check for overlapping shows.", "Edit schedule"];
+        case "start time does not exist because of a timezone transition":
+        case "end time does not exist or is not after start":
+            return ["Check the time zone and clock change.", "Edit schedule"];
+        }
+        if (row.reason?.includes("app was unavailable") || row.reason?.startsWith("app unavailable")
+                || row.reason?.includes("plugin unavailable") || row.reason?.includes("plugin was unavailable"))
+            return ["Check recorder availability before the next show.", "Recorder"];
+        return ["", "Details"];
+    }
+    function recover(id) {
+        const row = missed.find(r => r.id === id);
+        if (!row || app.dvr.busy || !app.dvr.available)
+            return;
+        const action = guidance(row)[1];
+        app.dvr.problem = "";
+        if (action === "Storage" || action === "Recorder") {
+            app.overlay = action;
+            return;
+        }
+        const rule = app.dvr.schedules.find(s => s.id === row.scheduleId);
+        if (action === "Edit schedule" && rule)
+            app.dvr.editSchedule(rule);
+        else
+            app.dvr.showLibrary("Recordings", id);
+    }
     property string confirming: ""
     readonly property var missed: app.dvr.recordings.filter(r => r.status === "missed")
     LabelText {
@@ -35,6 +72,8 @@ Item {
             required property var modelData
             readonly property var row: modelData
             readonly property bool missed: row.status === "missed"
+            readonly property var help: missed ? page.guidance(row) : []
+            readonly property bool hasRule: missed && app.dvr.schedules.some(s => s.id === row.scheduleId)
             readonly property bool confirming: page.confirming === row.id
             width: list.width - 20
             height: Math.max(112, details.height + 24)
@@ -43,7 +82,7 @@ Item {
             Column {
                 id: details
                 x: 18
-                width: parent.width - (line.missed ? 36 : controls.width + 54)
+                width: parent.width - controls.width - 54
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 3
                 LabelText {
@@ -53,7 +92,7 @@ Item {
                     bold: true
                     color: line.missed ? "#ffccaa" : app.mint
                     objectName: "scheduleStatus-" + line.row.id
-                    text: line.missed ? line.row.reason || "No reason reported"
+                    text: line.missed ? [line.help[0], line.row.reason || "No reason reported"].filter(Boolean).join("  ·  ")
                         : !line.row.enabled ? "Paused"
                         : !line.row.nextCaptureStart ? "No upcoming capture"
                         : "Next   " + Qt.formatDateTime(new Date(line.row.nextCaptureStart), "MMM d HH:mm:ss t")
@@ -90,12 +129,21 @@ Item {
             }
             Row {
                 id: controls
-                visible: !line.missed
                 anchors.right: parent.right
                 anchors.rightMargin: 16
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 10
                 ActionKey {
+                    objectName: "missedAction-" + line.row.id
+                    visible: line.missed
+                    framed: true
+                    px: 18
+                    enabled: app.dvr.available && !app.dvr.busy
+                    text: !line.missed ? "" : line.help[1] === "Edit schedule" && !line.hasRule ? "Details" : line.help[1]
+                    onClicked: page.recover(line.row.id)
+                }
+                ActionKey {
+                    visible: !line.missed
                     objectName: "editSchedule-" + line.row.id
                     framed: true
                     px: 18
@@ -108,6 +156,7 @@ Item {
                     }
                 }
                 ActionKey {
+                    visible: !line.missed
                     objectName: "removeSchedule-" + line.row.id
                     text: line.confirming ? "Confirm removal" : "Remove"
                     enabled: !app.dvr.busy

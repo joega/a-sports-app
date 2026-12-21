@@ -1,15 +1,22 @@
 .pragma library
 
 // Match Yakker's picker across fields, regardless of word order.
-const countries = {US: "United States USA", CA: "Canada", GB: "United Kingdom UK", IE: "Ireland"};
+const countries = {US: "United States USA", CA: "Canada", GB: "United Kingdom UK England", IE: "Ireland"};
 
-function matches(stations, ids, filter, query) {
+function matches(stations, ids, filter, query, favorites = [], favoritesOnly = false) {
     const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    return ids.filter(id => {
+    const first = [], rest = [];
+    for (const id of ids) {
         const s = stations[id];
-        if (!s || (filter !== "All" && filter !== "Favorites" && s.category !== filter.toLowerCase()))
-            return false;
+        if (!s || (filter !== "All" && s.category !== filter.toLowerCase()))
+            continue;
         const detail = [s.name, s.call, s.city, s.country, countries[s.country], s.category].join(" ").toLowerCase();
-        return terms.every(term => detail.includes(term));
-    });
+        if (!terms.every(term => detail.includes(term)))
+            continue;
+        if (favorites.includes(id))
+            first.push(id);
+        else if (!favoritesOnly)
+            rest.push(id);
+    }
+    return first.concat(rest);
 }

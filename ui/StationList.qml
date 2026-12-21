@@ -11,8 +11,9 @@ Item {
     signal chosen(string id)
     readonly property var catalog: app.session.catalog
     property string filter: "All"
-    readonly property var matches: StationSearch.matches(catalog.stations,
-        filter === "Favorites" ? app.session.favorites : catalog.stationIds, filter, search.text)
+    property bool favoritesOnly: false
+    readonly property var matches: StationSearch.matches(catalog.stations, catalog.stationIds,
+        filter, search.text, app.session.favorites, favoritesOnly)
     function choose(id) {
         if (id)
             chosen(id);
@@ -26,8 +27,9 @@ Item {
         if (index < 0)
             return;
         app.session.toggleFavorite(id);
-        // Removing a favorite advances to its neighbor, including at the end.
-        list.currentIndex = Math.min(index, matches.length - 1);
+        // Follow a reordered station. Only a filtered-out row needs a neighbor.
+        const next = matches.indexOf(id);
+        list.currentIndex = next >= 0 ? next : Math.min(index, matches.length - 1);
         if (matches.length)
             list.forceActiveFocus();
         else
@@ -59,10 +61,17 @@ Item {
                 text: modelData
                 px: directory.compact ? 15 : directory.narrow ? 18 : 21
                 height: directory.compact ? 34 : 48
-                ink: directory.filter === text ? app.mint : "#ebf3ff"
-                fill: directory.filter === text ? "#343ab49e" : "transparent"
+                readonly property bool selected: text === "Favorites" ? directory.favoritesOnly : directory.filter === text
+                Accessible.checked: selected
+                ink: selected ? app.mint : "#ebf3ff"
+                fill: selected ? "#343ab49e" : "transparent"
                 width: directory.compact ? (directory.width - 24) / 5 : implicitWidth + (directory.narrow ? 8 : 18)
-                onClicked: directory.filter = text
+                onClicked: {
+                    if (text === "Favorites")
+                        directory.favoritesOnly = !directory.favoritesOnly;
+                    else
+                        directory.filter = text;
+                }
             }
         }
         ActionKey {
@@ -246,7 +255,7 @@ Item {
         y: list.y
         height: list.height
         horizontalAlignment: Text.AlignHCenter
-        text: !directory.compact && directory.filter === "Custom" && !search.text ? "Add a direct stream to see it here." : "No matching stations"
+        text: !directory.compact && !directory.favoritesOnly && directory.filter === "Custom" && !search.text ? "Add a direct stream to see it here." : "No matching stations"
         px: 22
     }
 }
