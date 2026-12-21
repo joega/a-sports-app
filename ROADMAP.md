@@ -330,7 +330,14 @@ The Linux checks ran independently of 9A personal review. See the [measurements 
 - [x] `acef440` checks a real sender's PIN request, cancellation, rejected code and unsupported access modes against a local simulator. A fresh [optional installation](audio/README.md#airplay) passed the loopback and discovery tests with the Go race detector. All 18 Linux Qt 6.12.1 Release groups, Go vet, module verification and workflow lint passed. AirPlay tests cross-compiled for Windows x64 and Intel and Apple silicon Macs.
 - [ ] With a receiver in sight, check a real four-digit code and low-volume playback on a compatible TV or Roku. Check return to System default and repeated connections. Verify Apple TV and native Windows and macOS builds when available.
 
-**Later work.** 10E covers remembered devices, reconnection and delay adjustment. Remembering AirPlay credentials across restarts needs secure OS storage and an explicit way to forget a receiver.
+## 10E · Remembered outputs, reconnection and live radio delay
+
+- [x] `ea2f863` validates up to 12 saved output shortcuts and per-output delay settings. The profile contains a display name, opaque ID, delay and optional indication of an AirPlay pairing. Each session starts on System default.
+- [x] `bd20d24` and `ce79c96` add delay on the live playback clock and test changes during playback, pause, seek, Go Live and a failed speaker switch. Delay ranges from 0 to 30 seconds in 0.1-second steps.
+- [x] `df3e1c8` and `e145032` add optional AirPlay credential storage through Linux Secret Service, macOS Keychain or Windows Credential Manager. Saving, restoring and forgetting use the helper's private connection. A simulated vault covers unavailable storage and deletion while the receiver is offline.
+- [x] `461c69c` adds Settings, Remember, Reconnect and Forget in both picker sizes.
+- [ ] Verify the integrated picker across restarts, fresh discovery, offline receivers and failure to unlock the keyring.
+- [ ] Check a physical speaker against a TV broadcast, including reconnect and return to System default. Verify real keyring prompts, pairing reuse and deletion on Linux, Windows and macOS.
 
 ## Following and game radio
 
