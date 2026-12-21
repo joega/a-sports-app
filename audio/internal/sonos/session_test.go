@@ -16,7 +16,7 @@ import (
 )
 
 func TestSession(t *testing.T) {
-	for _, mode := range []string{"play", "takeover", "remote stop", "lost ownership at stop", "play failed", "no GET", "decoder failed", "connection lost"} {
+	for _, mode := range []string{"play", "probe then play", "takeover", "remote stop", "lost ownership at stop", "play failed", "no GET", "decoder failed", "connection lost"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Parallel()
 			ctx, cancel := context.WithTimeout(t.Context(), 6*time.Second)
@@ -68,7 +68,24 @@ func TestSession(t *testing.T) {
 					if mode == "no GET" {
 						break
 					}
-					resp, err := client.Get("http:" + strings.TrimPrefix(uri.Load().(string), "x-rincon-mp3radio:"))
+					url := "http:" + strings.TrimPrefix(uri.Load().(string), "x-rincon-mp3radio:")
+					if mode == "probe then play" {
+						probe, err := client.Get(url)
+						if err != nil {
+							t.Error(err)
+							w.WriteHeader(500)
+							return
+						}
+						var header [4]byte
+						_, err = io.ReadFull(probe.Body, header[:])
+						probe.Body.Close()
+						if err != nil || header[0] != 0xff {
+							t.Error("missing probe data")
+						}
+					}
+					get, _ := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+					get.Header.Set("Icy-MetaData", "1")
+					resp, err := client.Do(get)
 					if err != nil {
 						t.Error(err)
 						w.WriteHeader(500)
@@ -140,7 +157,7 @@ func TestSession(t *testing.T) {
 			if mode == "remote stop" {
 				remoteStop.Store(true)
 			}
-			if mode == "play" || mode == "lost ownership at stop" {
+			if mode == "play" || mode == "probe then play" || mode == "lost ownership at stop" {
 				stop()
 			}
 			select {
@@ -148,7 +165,8 @@ func TestSession(t *testing.T) {
 				t.Fatal("session did not finish")
 			case <-exited:
 			}
-			if (mode == "play" && stops.Load() != 1) || (mode != "play" && stops.Load() != 0) {
+			shouldStop := mode == "play" || mode == "probe then play"
+			if (shouldStop && stops.Load() != 1) || (!shouldStop && stops.Load() != 0) {
 				t.Fatal("unexpected Stop count", stops.Load())
 			}
 		})

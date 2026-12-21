@@ -29,12 +29,12 @@ const (
 )
 
 type Relay struct {
-	URL             string
-	server          *http.Server
-	cancel          context.CancelFunc
-	Ready, Ended    chan struct{}
-	mu              sync.Mutex
-	started, closed bool
+	URL                     string
+	server                  *http.Server
+	cancel                  context.CancelFunc
+	Ready, Ended            chan struct{}
+	mu                      sync.Mutex
+	probed, started, closed bool
 }
 
 // Keep the LAN port predictable so a firewall can allow a single receiver
@@ -94,16 +94,55 @@ func Serve(local, peer netip.Addr, stream Stream, format Format) (*Relay, error)
 			w.WriteHeader(http.StatusConflict)
 			return
 		}
+		// Sonos first sniffs the MP3 data with a short GET, then opens
+		// the radio stream with Icy-MetaData. A probe must neither advance
+		// the playback cursor nor signal the end of the listening session.
+		probe := format == MP3 && !r.probed && req.Header.Get("Icy-MetaData") == ""
+		if probe {
+			r.probed = true
+			r.mu.Unlock()
+			if !probeRadio(w, req, r.Ready) {
+				return
+			}
+			r.mu.Lock()
+			if r.started || r.closed {
+				r.mu.Unlock()
+				return
+			}
+		}
 		r.started = true
 		r.mu.Unlock()
 		defer close(r.Ended)
-		w.WriteHeader(http.StatusOK)
-		w.(http.Flusher).Flush()
+		if !probe {
+			w.WriteHeader(http.StatusOK)
+			w.(http.Flusher).Flush()
+		}
 		close(r.Ready)
 		_ = stream(req.Context(), w)
 	})
 	go func() { _ = r.server.Serve(listener) }()
 	return r, nil
+}
+
+// Four silent MPEG-1 Layer III frames (128 kb/s, 48 kHz stereo) let a
+// receiver recognize the format. If it keeps this connection instead of
+// making a second request, continue streaming on the original connection.
+func probeRadio(w http.ResponseWriter, req *http.Request, ready <-chan struct{}) bool {
+	frame := [384]byte{0xff, 0xfb, 0x94, 0x00}
+	for range 4 {
+		if _, err := w.Write(frame[:]); err != nil {
+			return false
+		}
+	}
+	w.(http.Flusher).Flush()
+	select {
+	case <-req.Context().Done():
+		return false
+	case <-ready:
+		return false
+	case <-time.After(300 * time.Millisecond):
+		return true
+	}
 }
 
 // Join the render loop before another output can touch the same timeline.
