@@ -128,21 +128,28 @@ def exercise(helper, root, children):
         command("tune", generation=1, stationId="weei-fm")
         routed("first")
         eventually(lambda: command("hello")["positionMs"] > 0)
+        # An output-clock delay must hold the cursor even with this bursty
+        # station, then resume on the same stream and sink.
+        hold = command("syncDelay", outputId="", delayMs=1200)
+        assert hold["syncing"] and not hold["playing"]
+        time.sleep(0.15)
+        assert command("hello")["positionMs"] == hold["positionMs"]
+        eventually(lambda: command("hello")["positionMs"] > hold["positionMs"])
         paused = command("pause")["positionMs"]
 
-        def switch(device):
-            frame = command("output", outputId=device)
+        def switch(device, delay=0):
+            frame = command("output", outputId=device, delayMs=delay)
             while frame.get("output", {}).get("busy", True):
                 frame = json.loads(player.stdout.readline())
             assert frame["state"] == "paused" and frame["positionMs"] == paused
             return frame["output"]
 
-        assert switch(devices["second"])["selected"] == devices["second"]
+        assert switch(devices["second"], 700)["selected"] == devices["second"]
         routed("second")
         # Remove a previously listed target between discovery and selection.
         pulse("unload-module", modules["first"])
         eventually(lambda: "first" not in sinks())
-        state = switch(devices["first"])
+        state = switch(devices["first"], 1500)
         assert state["error"] and state["selected"] == devices["second"]
         routed("second")
         assert set(scan()) == {"second"}
@@ -155,7 +162,7 @@ def exercise(helper, root, children):
         stop.set()
         server.shutdown()
         assert requests == ["/fixture"]
-    print("Verified native routing, stale-device rollback and return to system default.")
+    print("Verified native routing, radio delay, stale-device rollback and return to system default.")
 
 
 def timeout(*_):

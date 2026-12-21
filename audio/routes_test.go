@@ -62,6 +62,22 @@ func TestRouteDiscovery(t *testing.T) {
 	}
 }
 
+func TestSavedOutputAfterLoss(t *testing.T) {
+	o := &outputRoutes{selected: "lost"}
+	o.interrupted()
+	o.scan(func() ([]outputDevice, error) { return []outputDevice{{"other", "Speaker"}}, nil })
+	if s := awaitOutputs(t, o); s.Error != "" || s.Selected != "lost" || !o.unavailable {
+		t.Fatal("device loss masked a successful search or changed the selection", s)
+	}
+	id := "other"
+	if !o.chooseWithDelay(&id, true, 900) || o.open(func(string) error { return nil }) != nil {
+		t.Fatal("could not switch to the available speaker")
+	}
+	if s := o.take(); s.Selected != id || o.unavailable || o.delayMs.Load() != 900 {
+		t.Fatal(s)
+	}
+}
+
 func TestRouteSwitchAndRecovery(t *testing.T) {
 	id := "test"
 	o := &outputRoutes{devices: []outputDevice{{id, "Speaker"}}}

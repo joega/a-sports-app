@@ -78,9 +78,9 @@ func (o *outputRoutes) scan(list func() ([]outputDevice, error)) {
 			return
 		}
 		o.devices = devices
-		if !o.unavailable || slices.ContainsFunc(devices, func(d outputDevice) bool { return d.ID == o.selected }) {
-			o.problem = ""
-		}
+		// A previous device loss must not look like a failed search for
+		// another saved speaker. Keep unavailable until a route opens.
+		o.problem = ""
 	}()
 }
 
