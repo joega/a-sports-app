@@ -56,7 +56,7 @@ def profiles(root):
         transitionDedupe={"fingerprint": "old-alert"}))
     station = "user-" + "a" * 32
     write(legacy / "yakker-desktop/desktop.json", dict(
-        Listening=dict(Volume=33, Station="wbz-fm"), Buffer=5, Minutes=93,
+        Listening=dict(Volume=33, Muted=True, Station="wbz-fm"), Buffer=5, Minutes=93,
         Favorites={"wbz-fm": True, "weei-fm": True},
         Custom=[dict(ID=station, Name="Desktop", StreamURL="https://private.invalid/desktop")]))
     write(legacy / "yakker-widget/shell.json", dict(bar={"right": [
@@ -103,6 +103,7 @@ def verify_files(target, station, original, originals):
     assert set(settings["watchedGames"]) == {"nhl:123"}
     assert settings["recordMinutes"] == 93
     assert settings["volume"] == 0.81 and settings["rewindMinutes"] == 15
+    assert "unmuteVolume" not in settings  # The muted desktop lost to the widget.
     assert settings["stationId"] == station and "private.invalid" not in json.dumps(settings)
     for key, preferred, rest in [
         ("favoriteTeams", ["nba:19", "mlb:3"], ["nhl:4", "nfl:2"]),
@@ -218,6 +219,11 @@ def run(app, executable, mp3, root, previous_app=None):
     assert not target.exists()
     cli("activate", token, fail=True)
     cli("stage", token, fail=True, radio="desktop")
+    if not previous_app:
+        muted = cli("preview", radio="desktop")["token"]
+        cli("stage", muted, radio="desktop")
+        levels = read(root / "data/imports" / muted / "profile/profile.json")["settings"]
+        assert levels["volume"] == 0 and levels["unmuteVolume"] == 0.33
     path = widget / "stations.json"
     write(path, [dict(read(path)[0], name="Changed after review")])
     cli("stage", token, fail=True)

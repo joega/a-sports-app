@@ -77,9 +77,11 @@ void listening(const QJsonObject &row, bool widget, QVariantMap &settings, QStri
         next["stationId"] = id;
     else if (!station.isUndefined() && station != "")
         warnings << "Ignored an invalid radio station ID.";
-    if (muted)
+    if (muted) {
         next["volume"] = 0.0;
-    else if (volume.toDouble(-1) >= 0 && volume.toDouble() <= 100)
+        if (!settings.contains("volume") && volume.toDouble() > 0 && volume.toDouble() <= 100)
+            next["unmuteVolume"] = volume.toDouble() / 100;
+    } else if (volume.toDouble(-1) >= 0 && volume.toDouble() <= 100)
         next["volume"] = volume.toDouble() / 100;
     else if (!volume.isUndefined())
         warnings << "Ignored an invalid radio volume.";

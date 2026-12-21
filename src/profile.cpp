@@ -79,8 +79,8 @@ bool valid(const QJsonObject &data) {
         } else if (key == "defaultDelayMs") {
             if (!validDelay(v))
                 return false;
-        } else if (key == "volume") {
-            if (!v.isDouble() || v.toDouble() < 0 || v.toDouble() > 1)
+        } else if (key == "volume" || key == "unmuteVolume") {
+            if (!v.isDouble() || v.toDouble() < 0 || v.toDouble() > 1 || (key == "unmuteVolume" && v.toDouble() == 0))
                 return false;
         } else if (key == "sceneTreatment") {
             if (!sceneTreatment(v.toString()))

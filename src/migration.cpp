@@ -312,6 +312,11 @@ struct Plan {
             for (auto it = input.settings.cbegin(); it != input.settings.cend(); ++it) {
                 const auto key = it.key();
                 const auto value = it.value();
+                // Only the winning radio source can supply the pre-mute level.
+                if (key == "unmuteVolume")
+                    continue;
+                if (radio && key == "volume" && !seen.contains(key) && input.settings.contains("unmuteVolume"))
+                    settings["unmuteVolume"] = input.settings.value("unmuteVolume");
                 const bool station =
                     QStringList{"stationId", "favoriteStations", "rewindMinutes", "recordMinutes", "volume"}.contains(key);
                 if (station != radio && key != "background")

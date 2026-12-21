@@ -248,6 +248,9 @@ class ProfileTests : public QObject {
         file.close();
         for (const auto &patch :
              QList<QVariantMap>{{{"volume", 1.5}},
+                                {{"unmuteVolume", 1.01}},
+                                {{"unmuteVolume", 0}},
+                                {{"unmuteVolume", false}},
                                 {{"volume", "0.7"}},
                                 {{"favoriteTeams", QStringList{"bos", "bos"}}},
                                 {{"gameStations", QVariantMap{{"foo", "file:///etc"}}}},

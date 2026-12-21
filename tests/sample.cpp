@@ -109,6 +109,7 @@ class SampleTests : public QObject {
             click("mute");
             QTRY_COMPARE(audio.volume(), 0.);
             QTRY_COMPARE(profile.settings()["volume"].toDouble(), 0.);
+            QCOMPARE(profile.settings()["unmuteVolume"].toDouble(), 0.27);
             click("stop");
             QTRY_COMPARE(audio.positionMs(), 0);
             click("restore");
@@ -116,7 +117,21 @@ class SampleTests : public QObject {
             click("option0");
             QVERIFY(profile.settings()["highContrast"].toBool());
             QTest::keyClick(window, Qt::Key_Escape);
-            click("tab3");
+            window->close();
+            QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        }
+        {
+            Profile profile(tmp.path());
+            Audio audio(path, {"--null-output"});
+            QQmlApplicationEngine engine;
+            loadSportsWindow(engine, "radio", {{"audioService", QVariant::fromValue(&audio)},
+                                                {"profile", QVariant::fromValue(&profile)}});
+            QVERIFY(!engine.rootObjects().isEmpty());
+            window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+            QVERIFY(window && QTest::qWaitForWindowExposed(window));
+            audio.retry();
+            QTRY_VERIFY(audio.ready() && audio.volume() == 0.);
+            QVERIFY(!audio.playing());
             click("mute");
             QTRY_COMPARE(audio.volume(), 0.27);
             window->close();

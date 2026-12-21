@@ -22,7 +22,7 @@ QtObject {
     property string gameId: liveMode ? catalog.selectGame(radio.rows) : initialView === "hockey" ? catalog.hockey : catalog.baseball
     property string stationId: catalog.startingStation(initialView)
     readonly property var game: (liveMode ? radio.rows : catalog.games)[gameId] || catalog.empty
-    readonly property var station: catalog.stations[stationId]
+    readonly property var station: catalog.stations[stationId] ?? catalog.stations["weei-fm"]
     readonly property bool hockey: game.league === "NHL"
     readonly property string alternateGameId: liveMode ? "" : hockey ? catalog.baseball : catalog.hockey
     readonly property var following: liveMode ? catalog.following : hockey ? catalog.winter : catalog.summer
@@ -66,13 +66,14 @@ QtObject {
     function removeStation(id) {
         if (!catalog.stations[id]?.custom)
             return false;
-        if (id === stationId) {
-            player.stop();
-            stationId = "weei-fm";
-        }
         if (!app.stationStore.remove(id)) {
             message(app.stationStore.error);
             return false;
+        }
+        if (id === stationId) {
+            if (player.stationId === id || player.pendingStation === id)
+                player.stop();
+            stationId = "weei-fm";
         }
         favorites = favorites.filter(key => key !== id);
         const kept = map => {
@@ -111,6 +112,7 @@ QtObject {
             motion = prefs.motion ?? true;
             sceneTreatment = prefs.sceneTreatment ?? treatments[0].id;
             preferredVolume = prefs.volume ?? 0.68;
+            lastVolume = preferredVolume || prefs.unmuteVolume || 0.68;
             rewindMinutes = prefs.rewindMinutes ?? 30;
         }
         loaded = true;
@@ -136,16 +138,15 @@ QtObject {
     }
     readonly property Timer volumeSave: Timer {
         interval: 300
-        onTriggered: session.save({
-            volume: session.preferredVolume
-        })
+        onTriggered: session.saveVolume()
+    }
+    function saveVolume() {
+        save({volume: preferredVolume, unmuteVolume: lastVolume});
     }
     function flushVolume() {
         if (volumeSave.running) {
             volumeSave.stop();
-            save({
-                volume: preferredVolume
-            });
+            saveVolume();
         } else if (radio.protectionUnsaved)
             save({});
     }
@@ -153,6 +154,8 @@ QtObject {
         if (!ready || value === preferredVolume)
             return;
         preferredVolume = value;
+        if (value > 0)
+            lastVolume = value;
         player.setVolume(value);
         if (profile)
             volumeSave.restart();
@@ -194,18 +197,14 @@ QtObject {
         hiddenGames = hiddenScore ? hiddenGames.filter(id => id !== gameId) : hiddenGames.concat([gameId]);
     }
     function toggleFavorite(id) {
-        favorites = favorites.includes(id) ? favorites.filter(v => v !== id) : favorites.concat([id]);
-        save({
-            favoriteStations: favorites
-        });
+        const next = favorites.includes(id) ? favorites.filter(v => v !== id) : favorites.concat([id]);
+        if (!save({favoriteStations: next}))
+            return false;
+        favorites = next;
+        return true;
     }
     function toggleMute() {
-        if (volume > 0) {
-            lastVolume = volume;
-            setVolume(0);
-        } else {
-            setVolume(lastVolume);
-        }
+        setVolume(preferredVolume > 0 ? 0 : lastVolume);
     }
     function tune(id) {
         if (!catalog.stationIds.includes(id))

@@ -2,17 +2,20 @@
 
 Compared Yakker Desktop `d1449db` with A Sports App `08f145f` and the Phase 11A picker changes. Yakker paths below are relative to `../yakker/tools/desktop/`. This review covers the desktop radio and compact player. It excludes recording, migration and system integrations.
 
-## Findings in priority order
+## Corrected in this pass
 
-1. **Unexpected volume after restart.** At baseline, muting at 37% saved zero. After restarting, unmute used the 68% default because `ui/Session.qml` kept the previous level only in memory. Yakker saves volume and mute separately in `settings_listening.go`. Its `TestListeningRestart` checks this exact combination. Verify that restarting muted stays silent and unmuting restores 37%.
-2. **Failed saves could change the session.** At baseline, `ui/Session.qml` changed favorites even on profile write failure and stopped the selected station before its removal succeeded. Yakker’s `settings.go` rolls back failed changes and stops only after saving. Check both failure paths with a temporary profile and verify selection, sound and hearts remain unchanged.
-3. **Custom directory details are incomplete.** Yakker’s `settings.go` and `browser.go` store and search an optional country and website. `ui/StationEditor.qml` and `src/stations.cpp` retain only ID, name, city and stream address. A listener cannot find a custom station by country or website alone. Add optional fields and test save, reopen, search and edit against `browser_test.go`’s custom station cases. Keep stream addresses out of search results.
+- **Unmuting after restart.** Yakker’s `settings_listening.go` and `TestListeningRestart` preserve the pre-mute level. The combined app used to fall back to 68%. [Session.qml](../../ui/Session.qml) now stores the previous level alongside the effective volume. The sample test restarted muted and restored 27%. The migration fixture imported a muted 33% desktop preference and separately verified that choosing the widget did not inherit that value. An older profile saved at zero with no previous level has no value to recover.
+- **Failed writes.** Yakker’s `settings.go` keeps the current station when deletion fails. The combined player now waits for the station file write before stopping it, and updates a heart only after the profile save succeeds. `liveSession(controls)` blocked the file replacement during playback and independently simulated a profile change. Playback, selection and favorite state survived the respective failures. The station file and profile remain separate writes. A later profile failure can leave a stale ID on disk.
+
+## Remaining difference
+
+**Custom directory details are incomplete.** Yakker’s `settings.go` and `browser.go` store and search an optional country and website. `ui/StationEditor.qml` and `src/stations.cpp` retain only ID, name, city and stream address. A listener cannot find a custom station by country or website alone. Add optional fields and test save, reopen, search and edit against `browser_test.go`’s custom station cases. Keep stream addresses out of search results.
 
 ## Picker changes in this pass
 
 `ui/StationSearch.js` and `ui/StationList.qml` now put favorites first within matching results, combine Favorites with a category and recognize England for GB. Pressing F follows the station when it moves. Removing a station from a favorites-only list selects the nearest remaining row. Compare Yakker’s `TestStationBrowserSearchAndSelection` in `browser_test.go`.
 
-A direct JavaScript check against the bundled catalog confirmed all 37 entries, three England matches, favorite-first Boston news results and separate favorite sports and news results. `tests/live_audio.cpp` adds Qt checks in `liveSession`’s `controls` row, including two F presses on WBUR. The JavaScript check does not exercise Qt focus.
+A direct JavaScript check against the bundled catalog confirmed all 37 entries, three England matches, favorite-first Boston news results and separate favorite sports and news results. `tests/live_audio.cpp` adds Qt checks in `liveSession`’s `controls` row, including two F presses on WBUR. The Qt test passed against a local stream with silent output.
 
 ## Existing coverage
 

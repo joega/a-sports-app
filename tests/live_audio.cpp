@@ -628,6 +628,17 @@ class LiveAudioTests : public QObject {
         click("deleteStation");
         QCOMPARE(label("deleteStation"), "Confirm removal");
         QVERIFY(audio.playing());
+        // Make the station file unwritable even when the test runs as root.
+        const auto file = profile.directory() + "/stations.json";
+        QVERIFY(QFile::rename(file, file + ".bak"));
+        QVERIFY(QDir().mkdir(file));
+        click("deleteStation");
+        QVERIFY(!store->error().isEmpty());
+        QCOMPARE(session->property("stationId").toString(), id);
+        QVERIFY(favorites().contains(id));
+        QVERIFY(audio.playing());
+        QVERIFY(QDir().rmdir(file));
+        QVERIFY(QFile::rename(file + ".bak", file));
         click("deleteStation");
         QTRY_COMPARE(audio.state(), "idle");
         QCOMPARE(count(), 0);
@@ -635,6 +646,16 @@ class LiveAudioTests : public QObject {
         QCOMPARE(profile.settings()["stationId"].toString(), "weei-fm");
         QCOMPARE(Stations(profile.directory()).entries().size(), 37);
         QCOMPARE(original, 1);
+
+        // A concurrent profile replacement must not leave a phantom favorite.
+        const auto prefs = profile.directory() + "/profile.json";
+        QVERIFY(QFile::rename(prefs, prefs + ".bak"));
+        const auto oldFavorites = session->property("favorites").value<QJSValue>().toVariant().toStringList();
+        QVERIFY(oldFavorites.contains("weei-fm"));
+        QVERIFY(QMetaObject::invokeMethod(session, "toggleFavorite", Q_ARG(QVariant, QVariant("weei-fm"))));
+        QVERIFY(!profile.error().isEmpty());
+        QCOMPARE(session->property("favorites").value<QJSValue>().toVariant().toStringList(), oldFavorites);
+        QVERIFY(QFile::rename(prefs + ".bak", prefs));
     }
 
     void gameNight(const QString &league, QQmlApplicationEngine &engine, Audio &audio,

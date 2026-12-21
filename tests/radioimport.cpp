@@ -31,6 +31,9 @@ void RadioImportTests::desktop() {
              QStringList({"wbz-fm", "weei-fm", "custom-b", "custom-a"}));
     QCOMPARE(settings["stationId"], "custom-a");
     QCOMPARE(settings["volume"].toDouble(), .37);
+    const auto muted = RadioImport::convert(QByteArray(data).replace("false", "true"), false, warnings, error);
+    QCOMPARE(muted["settings"].toMap()["volume"], 0.0);
+    QCOMPARE(muted["settings"].toMap()["unmuteVolume"], 0.37);
     QCOMPARE(settings["rewindMinutes"].toInt(), 0);
     QCOMPARE(settings["background"], true);
     QCOMPARE(settings["recordMinutes"].toInt(), 85);
@@ -76,6 +79,7 @@ void RadioImportTests::widget() {
     QCOMPARE(settings["favoriteStations"].toStringList(), QStringList({"weei-fm", id, "wbz-fm"}));
     QCOMPARE(settings["stationId"], id);
     QCOMPARE(settings["volume"], 0.0);
+    QCOMPARE(settings["unmuteVolume"], 0.81);
     QCOMPARE(settings["rewindMinutes"], 15);
     const auto stations = RadioImport::convert(R"([{"id":"user-0123456789abcdef0123456789abcdef",
         "name":"A","city":"Boston","streamUrl":"https://example.org/a"}])", true, warnings, error);

@@ -97,10 +97,10 @@ SportsDialog {
                         }
                         return;
                     }
-                    if (!editor.editing && !app.session.favorites.includes(id))
-                        app.session.toggleFavorite(id);
+                    const favorite = editor.editing || app.session.favorites.includes(id) || app.session.toggleFavorite(id);
                     app.overlay = "";
-                    app.notify(editor.editing ? "Station updated. Retune to use the new stream." : "Station saved to Favorites.");
+                    app.notify(editor.editing ? "Station updated. Retune to use the new stream."
+                        : favorite ? "Station saved to Favorites." : "Station saved, but Favorites could not be updated.");
                 }
             }
             ActionKey {

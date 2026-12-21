@@ -340,7 +340,8 @@ narrow the list with **Sports**, **News** or **Custom**. **Add** saves
 a direct MP3, AAC or HLS address and favorites the new station. Custom
 addresses are stored in plain text in `live/stations.json`. Use public
 URLs without credentials or access tokens. Editing a station leaves the
-current connection alone until you tune it again.
+current connection alone until you tune it again. Muting and restarting keeps
+the player silent. Unmute restores the previous listening volume when available.
 
 **Listening options** sets 5, 15 or 30 minutes of history or **Live only**.
 Reducing history can discard earlier audio. Pausing in live-only mode opens
