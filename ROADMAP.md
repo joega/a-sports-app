@@ -24,6 +24,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 7D · Radio and Library (Linux verified) | Pick stations in compact mode, trim clips precisely and diagnose playback privately | 5 + 7B |
 | 8 · City and venue artwork (station coverage and 8D verified on Linux) | See local scenery for all 37 stations and games across 19 markets | 7D |
 | 9A · Layout and visual consistency (Linux verified, personal review pending) | Move between games, radio and saved audio with consistent spacing and a visible paired matchup | 8 |
+| 9C · Performance and reliability (in progress) | Keep radio, recordings and scores running efficiently while switching views or working in the background | 7D |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -254,6 +255,15 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 - [x] `baae7ca` gives short slates more room for the scene, keeps the paired teams visible during playback and separates matchup actions from statistics. Compact mode fits longer team codes and scores. The information dialogs share a darker backdrop and clearer headings.
 - [x] Linux Qt 6.12.1 passed all 18 test groups. The prototype suite also passed at 150% scale. Checked the player and card bounds at 760 × 560, 1400 × 1120, 1280 × 720 and 800 × 960. Captured all 19 radio markets, four dedicated venues or configurations and five sport backgrounds using test data.
 - [ ] **Personal review.** Compare a [short Fenway slate](docs/phase9a/fenway.png) with a busy day. Pause a paired game, move from [Following](docs/phase9a/nhl-protected.png) to [Scores](docs/phase9a/nhl-scores.png) and open [game details](docs/phase9a/details.png). Check whether the player, game actions and station shortcuts feel distinct. Compare [Radio](docs/phase9a/mlb-radio.png) with [compact mode](docs/phase9a/mlb-compact.png) on your usual display. These captures use fixtures.
+
+## 9C · Performance and reliability
+
+Work on these checks while 9A awaits personal review. Keep the layout and artwork unchanged.
+
+- [x] `af91595` shares pending score requests across calendar and scoreboard views, honors manual refresh and ages borrowed results. The isolated Linux suite passed 292 score checks and eight provider gate checks, including offline backoff and recovery.
+- [x] `0f2c594` rebuilds the startup buffer after underruns, avoids repeated rewind encoding during jitter and keeps unrelated connections open on a retune. The radio race tests and a full rewind buffer soak passed.
+- [x] `7d853ae` lets adjacent shows and linked retries wait for a stopping recording to release its slot. Empty failures retain their error without leaving an empty capture. The regression cases passed five repeated race runs.
+- [ ] Measure idle, playback, hidden and compact workloads against the same local stream, verify desktop controls and repeat simultaneous recording and playback.
 
 ## Platform checks throughout
 

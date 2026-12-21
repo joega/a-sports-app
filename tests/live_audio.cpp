@@ -12,6 +12,8 @@
 #include <QTcpSocket>
 #include <QtTest>
 #include <algorithm>
+#include <atomic>
+#include <ctime>
 
 class LiveAudioTests : public QObject {
     Q_OBJECT
@@ -29,6 +31,62 @@ class LiveAudioTests : public QObject {
             if (auto *match = item(name, child))
                 return match;
         return nullptr;
+    }
+
+    // An opt-in measurement row, never a wall-clock threshold in CI.
+    void measureRuntime(Audio &audio, Profile &profile) {
+        const int interval = qEnvironmentVariableIntValue("SPORTS_BENCHMARK_MS");
+        QVERIFY(interval >= 1000);
+        auto measure = [&](const char *phase) {
+            QTest::qWait(400); // let the page transition settle
+            std::atomic_int frames = 0;
+            int updates = 0;
+            QEventLoop loop;
+            connect(window, &QQuickWindow::frameSwapped, &loop, [&] { ++frames; }, Qt::DirectConnection);
+            connect(&audio, &Audio::stateChanged, &loop, [&] { ++updates; });
+            QElapsedTimer wall;
+            wall.start();
+            const auto start = std::clock();
+            QTimer::singleShot(interval, Qt::PreciseTimer, &loop, &QEventLoop::quit);
+            loop.exec(); // no polling while measuring idle CPU
+            const double cpu = double(std::clock() - start) / CLOCKS_PER_SEC;
+            const double seconds = wall.nsecsElapsed() / 1e9;
+            QFile status("/proc/self/status");
+            QVERIFY(status.open(QIODevice::ReadOnly));
+            const auto lines = status.readAll().split('\n');
+            int rss = 0;
+            for (const auto &line : lines)
+                if (line.startsWith("VmRSS:"))
+                    rss = line.simplified().split(' ').value(1).toInt();
+            QVERIFY(rss > 0);
+            qInfo("runtime %s seconds=%.2f cpu=%.2f%% rss=%.1fMiB fds=%d frames=%d stateSignals=%d",
+                  phase, seconds, cpu * 100 / seconds, rss / 1024.,
+                  int(QDir("/proc/self/fd").entryList(QDir::AllEntries | QDir::NoDotAndDotDot).size()), frames.load(), updates);
+        };
+        measure("idle");
+        QTest::keyClick(window, Qt::Key_R);
+        QTRY_VERIFY_WITH_TIMEOUT(audio.playing() && audio.durationMs() > 38000, 10000);
+        QVERIFY(item("waveform"));
+        measure("radio");
+        QVERIFY(profile.save({{"background", "busy"}}));
+        QVERIFY(!window->close());
+        QVERIFY(!window->isVisible());
+        const auto cursor = audio.positionMs();
+        measure("hidden");
+        QVERIFY(audio.playing() && audio.positionMs() > cursor);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        click("compactButton");
+        QTRY_COMPARE(window->size(), QSize(480, 320));
+        measure("compact");
+        click("play");
+        QTRY_COMPARE(audio.state(), "paused");
+        const auto paused = audio.positionMs();
+        measure("paused");
+        QCOMPARE(audio.positionMs(), paused);
+        click("stop");
+        QTRY_COMPARE(audio.state(), "idle");
+        measure("stopped");
     }
 
     void click(const QString &name) {
@@ -947,6 +1005,10 @@ class LiveAudioTests : public QObject {
     void liveSession_data() {
         QTest::addColumn<QString>("league");
         QTest::addColumn<bool>("controls");
+#ifdef Q_OS_LINUX
+        if (qEnvironmentVariableIsSet("SPORTS_BENCHMARK_MS"))
+            QTest::newRow("runtime") << QString("runtime") << false;
+#endif
         QTest::newRow("dvr") << QString("dvr") << false;
         QTest::newRow("radio") << QString() << false;
         QTest::newRow("controls") << QString() << true;
@@ -1020,7 +1082,7 @@ class LiveAudioTests : public QObject {
         QVERIFY(profile.save({{"volume", 0.32}, {"stationId", "weei-fm"}}));
         TestDesktop desktop;
         QStringList arguments{"--live", "--null-output"};
-        if (league == "dvr")
+        if (league == "dvr" || league == "runtime")
             arguments << "--library" << tmp.filePath("DVR");
         Audio audio(helper, arguments);
         QQmlApplicationEngine engine;
@@ -1049,7 +1111,11 @@ class LiveAudioTests : public QObject {
         QVERIFY(!item("waveform"));
         QCOMPARE(weei + wbz, 0);
         if (controls || !league.isEmpty()) {
-            if (league == "dvr")
+            if (league == "runtime") {
+                measureRuntime(audio, profile);
+                QCOMPARE(weei, 1);
+                QCOMPARE(wbz, 0);
+            } else if (league == "dvr")
                 libraryControls(audio, tmp.path(), weei, wbz, engine, desktop, profile);
             else if (controls)
                 radioControls(audio, profile, session, QString::fromLatin1(base), weei, wbz);
