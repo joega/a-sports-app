@@ -4,91 +4,95 @@ Item {
     id: desktop
     readonly property real noticeY: page.y + (page.item?.noticeY ?? 0)
     readonly property bool condensed: stage.narrow || stage.shortWindow
-    Row {
+
+    component PageTab: ActionKey {
+        required property int pageIndex
+        objectName: "tab" + pageIndex
+        readonly property bool current: app.page === pageIndex
+        Accessible.role: Accessible.PageTab
+        Accessible.selected: current
+        width: implicitWidth + (stage.narrow ? 14 : 26)
+        height: header.height
+        px: stage.narrow ? 22 : 25
+        fill: current ? (app.highContrast ? "#ef112438" : "#38ffffff") : "transparent"
+        ink: current && app.highContrast ? app.mint : "white"
+        onClicked: app.navigate(pageIndex)
+    }
+
+    component ToolKey: ActionKey {
+        width: stage.narrow ? 48 : 54
+        height: header.height - 6
+        iconSize: 26
+    }
+
+    Item {
+        id: header
         visible: !app.liveMode || app.overlay !== "Background"
         x: stage.gutter
-        y: desktop.condensed ? 9 : 18
-        spacing: 24
-        ActionKey {
-            glyph: "panel"
-            framed: true
-            width: 58
-            height: 50
-            hint: app.liveMode ? "Manage teams and leagues" : "Choose a scene"
-            objectName: "scenes"
-            onClicked: app.overlay = app.liveMode ? "Following" : "Scenes"
-        }
-        LabelText {
-            visible: !stage.narrow
-            text: "A Sports App"
-            px: 28
-            bold: true
-            height: 50
-            shadow: true
-        }
-    }
-    Row {
-        visible: !app.liveMode || app.overlay !== "Background"
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.horizontalCenterOffset: stage.narrow ? -50 : 28
-        spacing: stage.narrow ? 4 : stage.width < 1370 ? 10 : 18
-        Repeater {
-            model: ["Following", "Scores", "Standings", "Radio", "Library"]
-            ActionKey {
-                required property string modelData
-                required property int index
-                objectName: "tab" + index
-                y: desktop.condensed ? 4 : 10
-                height: desktop.condensed ? 54 : 60
-                width: implicitWidth + (stage.narrow ? 14 : 24)
-                dot: index === 4 && app.dvr.activeCount > 0
-                text: modelData
-                px: stage.narrow ? 22 : 25
-                onClicked: app.navigate(index)
+        y: desktop.condensed ? 8 : 15
+        width: parent.width - 2 * x
+        height: desktop.condensed ? 52 : 56
+
+        Row {
+            Accessible.role: Accessible.PageTabList
+            Accessible.name: "Main navigation"
+            spacing: stage.narrow ? 4 : 8
+            PageTab { pageIndex: 0; text: "Following" }
+            PageTab { pageIndex: 1; text: "Scores" }
+            PageTab { pageIndex: 2; text: "Standings" }
+            Item {
+                width: stage.narrow ? 24 : 36
+                height: header.height
                 Rectangle {
-                    visible: app.page === parent.index
-                    width: parent.width - 8
-                    height: 4
-                    radius: 2
-                    color: "white"
-                    anchors.bottom: parent.bottom
-                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.centerIn: parent
+                    width: 1.5
+                    height: 28
+                    color: "#62ffffff"
                 }
             }
+            PageTab { pageIndex: 3; text: "Radio" }
+            PageTab { pageIndex: 4; text: "Library"; dot: app.dvr.activeCount > 0 }
         }
-    }
-    Row {
-        visible: !app.liveMode || app.overlay !== "Background"
-        anchors.right: parent.right
-        anchors.rightMargin: stage.gutter
-        y: desktop.condensed ? 9 : 18
-        spacing: stage.narrow ? 8 : 14
-        ActionKey {
-            glyph: "refresh"
-            width: 56
-            height: 50
-            framed: true
-            hint: app.liveMode ? "Refresh scores" : "Switch sample matchup"
-            objectName: "refresh"
-            onClicked: app.liveMode ? app.session.catalog.source.refresh() : app.chooseGame(app.session.alternateGameId)
-        }
-        ActionKey {
-            glyph: "settings"
-            width: 56
-            height: 50
-            framed: true
-            objectName: "settings"
-            hint: "Settings"
-            onClicked: app.overlay = "Settings"
-        }
-        ActionKey {
-            glyph: "compact"
-            width: 56
-            height: 50
-            framed: true
-            hint: "Compact mode  ·  Ctrl+E"
-            objectName: "compactButton"
-            onClicked: app.switchSize()
+
+        Rectangle {
+            anchors.right: parent.right
+            width: tools.width + 8
+            height: header.height
+            radius: 16
+            antialiasing: true
+            color: app.highContrast ? "#ef112438" : "#50102134"
+            border.pixelAligned: false
+            border.color: "#55ffffff"
+            border.width: 1.2
+            Row {
+                id: tools
+                anchors.centerIn: parent
+                spacing: stage.narrow ? 2 : 6
+                ToolKey {
+                    glyph: app.liveMode ? "teams" : "panel"
+                    hint: app.liveMode ? "Manage teams and leagues" : "Choose a scene"
+                    objectName: "scenes"
+                    onClicked: app.overlay = app.liveMode ? "Following" : "Scenes"
+                }
+                ToolKey {
+                    glyph: "refresh"
+                    hint: app.liveMode ? "Refresh scores" : "Switch sample matchup"
+                    objectName: "refresh"
+                    onClicked: app.liveMode ? app.session.catalog.source.refresh() : app.chooseGame(app.session.alternateGameId)
+                }
+                ToolKey {
+                    glyph: "settings"
+                    objectName: "settings"
+                    hint: "Settings"
+                    onClicked: app.overlay = "Settings"
+                }
+                ToolKey {
+                    glyph: "compact"
+                    hint: "Compact mode  ·  Ctrl+E"
+                    objectName: "compactButton"
+                    onClicked: app.switchSize()
+                }
+            }
         }
     }
     Loader {

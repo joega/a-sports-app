@@ -573,6 +573,52 @@ class LiveScoreTests : public QObject {
         QVERIFY(frame.wait());
     }
 
+    void desktopNavigation() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        for (const auto size : {QSize(1100, 734), QSize(760, 560)}) {
+            // The two Rows reposition their children in the next polish pass.
+            QSignalSpy frame(window, &QQuickWindow::frameSwapped);
+            window->resize(size);
+            window->update();
+            QVERIFY(frame.wait());
+            QCOMPARE(window->size(), size);
+            const QStringList controls{"tab0", "tab1", "tab2", "tab3", "tab4",
+                                       "scenes", "refresh", "settings", "compactButton"};
+            QRectF previous;
+            qreal tabGap = 0;
+            for (const auto &name : controls) {
+                auto *key = item(name);
+                QVERIFY2(key, qPrintable(name));
+                const auto box = key->mapRectToScene(key->boundingRect());
+                QVERIFY2(QRectF(QPointF(), size).contains(box), qPrintable(name));
+                const auto gap = box.left() - previous.right();
+                QVERIFY2(gap >= 0, qPrintable(name));
+                if (name == "tab1")
+                    tabGap = gap;
+                if (name == "tab3")
+                    QVERIFY(gap > tabGap);
+                previous = box;
+            }
+            for (int page = 0; page < 5; ++page) {
+                click(QString("tab%1").arg(page));
+                QCOMPARE(window->property("page").toInt(), page);
+                for (int i = 0; i < 5; ++i) {
+                    const auto fill = item(QString("tab%1").arg(i))->property("fill").value<QColor>();
+                    QCOMPARE(fill.alpha() > 0, i == page);
+                }
+            }
+            QCOMPARE(item("scenes")->property("glyph").toString(), "teams");
+            click("scenes");
+            QVERIFY(item("closeFollowing"));
+            click("closeFollowing");
+        }
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void smallDesktopSettings() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());

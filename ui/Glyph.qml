@@ -56,9 +56,31 @@ Canvas {
             c.strokeRect(2, 4, 20, 16);
             line([9, 4, 9, 20]);
             break;
+        case "teams":
+            ring(9, 7.5, 3.75);
+            c.beginPath();
+            c.moveTo(2, 20);
+            c.lineTo(2, 18.5);
+            c.bezierCurveTo(2, 12.5, 16, 12.5, 16, 18.5);
+            c.lineTo(16, 20);
+            c.moveTo(16, 4);
+            c.bezierCurveTo(20.5, 5, 20.5, 10, 16, 11);
+            c.moveTo(18, 14.5);
+            c.bezierCurveTo(21, 15.5, 22, 17, 22, 20);
+            c.stroke();
+            break;
         case "refresh":
-            ring(12, 12, 8, -0.8, 4.25);
-            line([18, 3, 18, 9, 12, 9]);
+            // Opposing arrows share their tips with the ends of the curves.
+            for (let i = 0; i < 2; ++i) {
+                c.beginPath();
+                c.moveTo(3, 10);
+                c.bezierCurveTo(4.6, 3, 13, 0.8, 18, 5.8);
+                c.lineTo(21, 9);
+                c.stroke();
+                line([21, 3.5, 21, 9, 15.5, 9]);
+                c.translate(24, 24);
+                c.rotate(Math.PI);
+            }
             break;
         case "settings":
             for (let i = 0; i < 3; i++) {
