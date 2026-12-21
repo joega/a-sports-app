@@ -28,6 +28,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 9D · Release and data protection (Linux package verified) | Upgrade a packaged installation, recover a damaged library and keep recording through a game | 9C |
 | 9E · Maintainability (Linux verified) | Keep builds repeatable and diagnostics useful without exposing personal data | 9D |
 | 10A · Speaker selection (Linux virtual outputs verified, listening check pending) | Send live and saved audio to an output connected to this computer | 9E |
+| 10B · Google Cast (in progress) | Discover nearby TVs and speakers and play the app’s audio through one of them | 10A |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -296,7 +297,13 @@ The Linux checks ran independently of 9A personal review. See the [measurements 
 - [x] `a115825` adds a [private Linux audio test](tests/output_linux.py). Three runs verified actual stream destinations on two virtual PipeWire outputs, unchanged desktop default, stale-device rollback and return to System default with a single loopback station connection. A separate desktop scan listed an output without starting playback.
 - [ ] Listen on physical speakers and a connected Bluetooth device, disconnect and reconnect it, then try System default. Repeat on Windows and macOS.
 
-**Later work.** 10B covers Google Cast, 10C covers Sonos, 10D covers AirPlay and 10E covers remembered devices, reconnection and delay adjustment. The system picker can use speakers already exposed by the OS.
+**Later work.** 10C covers Sonos, 10D covers AirPlay and 10E covers remembered devices, reconnection and delay adjustment. The system picker can use speakers already exposed by the OS.
+
+## 10B · Google Cast
+
+- [ ] Browse Cast receivers on demand from Audio output. Keep addresses out of the profile and UI protocol.
+- [ ] Route live and saved playback through a short-lived local stream. Verify switching, disconnects, rewind and recording isolation.
+- [ ] Listen on a physical Nest speaker and a Cast-enabled Sony TV, then check Windows and macOS.
 
 ## Platform checks throughout
 

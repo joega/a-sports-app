@@ -324,4 +324,6 @@ ffmpeg -i testdata/tone.aac -c:a copy -f mpegts testdata/tone.ts
 - [m3u8](licenses/m3u8.txt) v0.12.1, BSD, handles playlists.
 - [go-astits](licenses/go-astits.txt) v1.13.0 and
   [go-astikit](licenses/go-astikit.txt) v0.30.0, MIT, handle MPEG-TS.
-- [x/sys](licenses/sys.txt) v0.35.0, BSD, opens private Windows rewind files.
+- [x/sys](licenses/sys.txt) v0.39.0, BSD, opens private Windows rewind files.
+- [x/net](licenses/net.txt) v0.48.0, BSD, supplies multicast and DNS primitives.
+- [protobuf](licenses/protobuf.txt) v1.36.12, BSD, encodes Cast control frames.
