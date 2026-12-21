@@ -110,12 +110,6 @@ func (p *player) render(out, _ []byte, _ uint32) {
 	p.frame = offset / frameSize
 }
 
-func (p *player) play() error {
-	return p.open(p.render)
-}
-func (p *player) open(render malgo.DataProc) error {
-	return p.openCallbacks(malgo.DeviceCallbacks{Data: render})
-}
 func (p *player) openCallbacks(cb malgo.DeviceCallbacks) error {
 	if p.device != nil && p.device.IsStarted() {
 		return nil

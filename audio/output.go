@@ -30,7 +30,7 @@ func (m *outputManager) close() { m.cancel(); <-m.done }
 type deviceOpen func(malgo.DeviceCallbacks) (func(), error)
 
 // The OS handles normal default-route changes. When a backend stops calling
-// us, reopen the default device from this goroutine, never from a callback.
+// us, reopen the selected device from this goroutine, never from a callback.
 // Each generation has its own signals so teardown cannot stop its successor.
 func superviseOutput(ctx context.Context, render func([]byte), open deviceOpen, interval time.Duration) *outputManager {
 	ctx, cancel := context.WithCancel(ctx)

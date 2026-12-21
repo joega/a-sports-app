@@ -27,6 +27,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 9C · Performance and reliability (Linux fixtures verified, field checks pending) | Keep radio, recordings and scores running efficiently while switching views or working in the background | 7D |
 | 9D · Release and data protection (Linux package verified) | Upgrade a packaged installation, recover a damaged library and keep recording through a game | 9C |
 | 9E · Maintainability (Linux verified) | Keep builds repeatable and diagnostics useful without exposing personal data | 9D |
+| 10A · Speaker selection (in progress) | Send live and saved audio to an output connected to this computer | 9E |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -284,6 +285,14 @@ The Linux checks ran independently of 9A personal review. See the [measurements 
 - [x] `2e4c2e0` keeps imported and live data within the same profile and station limits. `dced83d` shares visible-control lookup, registers Frost once and gives the application window a name that covers all three modes. Retain the demo and sample paths for offline checks. The existing prototype test name and the original Sportray profile path remain compatible.
 - [x] `62e703f` supplies missing dialog colors in two test windows. All 18 Linux groups passed on both Qt 6.8.3 and 6.12.1. The nine Qt-only groups and the 150% demo check passed. Following, hockey, Radio and compact demo captures matched 9C byte for byte.
 - [x] `5b06208` adds [Linux archive creation and developer notes](README.md#make-a-linux-test-archive). Two packages from the same Qt 6.12.1 build were byte-identical. The installation shrank from 204.9 to 194.3 MiB and the archive from 113.3 to 110.5 MiB. Both Qt kits passed installed checks. The final archive also passed the 8D upgrade rehearsal and separate live launches with a private desktop bus, disposable profiles and silent output.
+
+## 10A · Speaker selection
+
+- [x] `2aed536`, `55f854f` and `5104422` add native audio discovery, an optional output snapshot on the private helper connection and a keyboard-accessible picker beside volume. The silent device, protocol and isolated keyboard tests passed on Linux.
+- [ ] Verify live radio, saved audio, sample playback, paused rewind and independent recordings across switches. Test failure recovery with isolated Linux outputs.
+- [ ] Listen on physical speakers and a connected Bluetooth device, disconnect and reconnect it, then try System default. Repeat on Windows and macOS.
+
+**Later work.** 10B covers Google Cast, 10C covers Sonos, 10D covers AirPlay and 10E covers remembered devices, reconnection and delay adjustment. The system picker can use speakers already exposed by the OS.
 
 ## Platform checks throughout
 

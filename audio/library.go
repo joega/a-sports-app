@@ -94,8 +94,7 @@ func (d *dvrSession) load(id, kind string, position *int, speed float64, paused 
 func (d *dvrSession) endPreview() {
 	d.preview.Close()
 	if d.history == nil && d.saved.Head().ID == "" && d.manager != nil {
-		d.manager.close()
-		d.manager = nil
+		d.radio.close()
 	}
 }
 

@@ -18,6 +18,7 @@ const (
 )
 
 type request struct {
+	OutputID   *string         `json:"outputId,omitempty"`
 	DVR        *libraryRequest `json:"dvr,omitempty"`
 	StreamURL  string          `json:"streamUrl,omitempty"`
 	Rewind     *int            `json:"rewindMinutes"`
@@ -31,6 +32,7 @@ type request struct {
 }
 
 type reply struct {
+	Output *outputSnapshot `json:"output,omitempty"`
 	*dvrFields
 	*LiveFields
 	Version  int       `json:"v"`
@@ -61,8 +63,15 @@ func (p *player) snapshot(id uint64, err error) reply {
 func (p *player) apply(cmd request) error {
 	switch cmd.Op {
 	case "hello": // snapshot only
+	case "outputs":
+		p.routes.scan(p.listOutputs)
+	case "output":
+		if p.routes.choose(cmd.OutputID, p.device != nil) {
+			p.pause()
+			p.playRouted()
+		}
 	case "play":
-		return p.play()
+		p.playRouted()
 	case "pause":
 		p.pause()
 	case "stop", "quit":
@@ -87,6 +96,7 @@ func (p *player) apply(cmd request) error {
 }
 
 type controller interface {
+	routeState() *outputRoutes
 	apply(request) error
 	snapshot(uint64, error) reply
 	close()
@@ -100,7 +110,8 @@ func (p *player) tick() (bool, error) {
 	}
 	if !p.device.IsStarted() {
 		p.pause()
-		return true, errors.New("audio device stopped")
+		p.routes.interrupted()
+		return true, nil
 	}
 	return true, nil
 }
@@ -133,6 +144,7 @@ func serve(p controller, in io.Reader, out io.Writer) error {
 	for {
 		var cmd request
 		var err error
+		var outputs *outputSnapshot
 		select {
 		case line, ok := <-lines:
 			if !ok {
@@ -160,11 +172,17 @@ func serve(p controller, in io.Reader, out io.Writer) error {
 			}
 			var active bool
 			active, err = p.tick()
-			if !active {
+			outputs = p.routeState().take()
+			if !active && outputs == nil {
 				continue
 			}
 		}
-		if writeErr := enc.Encode(p.snapshot(cmd.ID, err)); writeErr != nil {
+		if cmd.ID != 0 {
+			outputs = p.routeState().take()
+		}
+		frame := p.snapshot(cmd.ID, err)
+		frame.Output = outputs
+		if writeErr := enc.Encode(frame); writeErr != nil {
 			return writeErr
 		}
 		if err == nil && cmd.Op == "quit" {

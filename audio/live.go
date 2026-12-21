@@ -47,6 +47,7 @@ func (r *radio) close() {
 	if r.manager != nil {
 		r.manager.close()
 		r.manager = nil
+		r.output.routes.stopped()
 	}
 	if r.history == nil {
 		return
@@ -86,6 +87,14 @@ func (r *radio) tuneAddress(c request) (string, error) {
 func (r *radio) apply(c request) error {
 	switch c.Op {
 	case "hello":
+		return nil
+	case "outputs":
+		r.output.routes.scan(r.output.listOutputs)
+		return nil
+	case "output":
+		if r.output.routes.choose(c.OutputID, r.manager != nil) {
+			r.manager.refresh()
+		}
 		return nil
 	case "rewind":
 		if c.Rewind == nil {
@@ -216,7 +225,7 @@ func (r *radio) startOutput() {
 			clear(out)
 		}
 	}, func(cb malgo.DeviceCallbacks) (func(), error) {
-		if err := r.output.openCallbacks(cb); err != nil {
+		if err := r.output.routes.open(func(id string) error { return r.output.openOutput(id, cb) }); err != nil {
 			return nil, err
 		}
 		return r.output.pause, nil
