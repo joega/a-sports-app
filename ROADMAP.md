@@ -24,7 +24,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 7D · Radio and Library (Linux verified) | Pick stations in compact mode, trim clips precisely and diagnose playback privately | 5 + 7B |
 | 8 · City and venue artwork (station coverage and 8D verified on Linux) | See local scenery for all 37 stations and games across 19 markets | 7D |
 | 9A · Layout and visual consistency (Linux verified, personal review pending) | Move between games, radio and saved audio with consistent spacing and a visible paired matchup | 8 |
-| 9B · Screen refinement (in progress) | Keep the game legible in a tiled window and distinguish live, saved and recording audio | 9A |
+| 9B · Screen refinement (Linux verified, personal review pending) | Keep the game legible in a tiled window and distinguish live, saved and recording audio | 9A |
 | 9C · Performance and reliability (Linux fixtures verified, field checks pending) | Keep radio, recordings and scores running efficiently while switching views or working in the background | 7D |
 | 9D · Release and data protection (Linux package verified) | Upgrade a packaged installation, recover a damaged library and keep recording through a game | 9C |
 | 9E · Maintainability (Linux verified) | Keep builds repeatable and diagnostics useful without exposing personal data | 9D |
@@ -267,11 +267,12 @@ Compared A Sports App `719f19e` with Yakker `d1449db` and Sportray `546a494` on 
 ## 9B · Refine the everyday screens
 
 - [x] Audited 170 Linux fixture captures across 36 topics at `97d8da3`. Keep the city artwork, Soft dusk, centered venue information and conditional player. Compare the same fixtures as each change lands.
-- [x] `526fe5b` reflows live pages at 760 × 560, groups settings in one index and keeps scene controls out of the player. The narrowest dock keeps mute and output selection. Use Radio for the slider. Import now has a numbered, expandable list with no 100-item cutoff and a separate profile confirmation.
+- [x] `526fe5b` reflows live pages at 760 × 560, groups settings in one index and keeps scene controls out of the player. The narrowest dock keeps mute and output selection. Use Radio for the slider. `9bf30e1` gives import a numbered, expandable list with no 100-item cutoff and a separate profile confirmation.
 - [x] `01ea356` collapses the duplicate game on short slates, consolidates the Scores toolbar, pins standings labels and shows seven dates at a time in team and favorites schedules. A quiet day offers Next day. Detached Scores remembers its height for the session.
 - [x] `2c5c176` names saved audio, live destinations and active recording jobs across Radio, the dock and compact mode. Stop playback is separate from the job in Library. Idle Radio shows more stations.
 - [x] `34ed699` gives the dock transport controls, puts recording settings together and places both game times beside the decision. Recording review includes padding, time zone and estimated space.
-- [ ] Verify the Qt build, compare original and revised captures, and review on a real listening day.
+- [x] Linux Qt 6.12.1 Release passed all 18 groups and the prototype passed at 150% scale. Confirmed both moved-game choices, an import list with 120 entries, a saved 98.5 show with WEEI selected and keyboard navigation at the desktop minimum. Captured 41 comparisons and retained [seven before-and-after pairs](docs/phase9b/README.md) in the repository.
+- [ ] **Personal review.** Try a busy game day at 1100 × 734 and in a narrow tile, switch between a saved show and live radio, and confirm the dock and recording indicator are easy to distinguish in compact mode. Native Windows and macOS checks remain open.
 
 ## 9C · Performance and reliability
 
@@ -383,7 +384,7 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-For 10E, choose a speaker at low volume, open **Audio output → Settings** and try **Remember**. Restart with playback stopped. Confirm System default is selected, reconnect the saved output, then try the delay against a TV picture. Verify that **Go live** keeps the adjustment and **Reset** clears it. With an AirPlay receiver in sight, check the first code, a second connection after restart and **Forget**.
+For 10E, choose a speaker at low volume, open **Audio output → Output & delay** and try **Remember**. Restart with playback stopped. Confirm System default is selected, reconnect the saved output, then try the delay against a TV picture. Verify that **Go live** keeps the adjustment and **Reset** clears it. With an AirPlay receiver in sight, check the first code, a second connection after restart and **Forget**.
 
 Compare the 9B revisions with the original screens before changing more artwork.
 

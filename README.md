@@ -8,7 +8,7 @@ adapted from Sportray supplies the main window, compact view, ticker and alerts.
 One [audio helper](audio/README.md) keeps Yakker’s rewind history across all
 views. Neither original app needs to be installed.
 
-[Roadmap](ROADMAP.md) · [Scores](docs/phase9a/nhl-scores.png) · [Game details](docs/phase9a/details.png) · [Paired hockey](docs/phase9a/nhl-protected.png) · [Boston radio](docs/phase9a/mlb-radio.png) · [Compact player](docs/phase9a/mlb-compact.png) · [Local audio](docs/sample.png)
+[Roadmap](ROADMAP.md) · [Before and after](docs/phase9b/README.md) · [Scores](docs/phase9b/scores-after.png) · [Game details](docs/phase9a/details.png) · [Paired hockey](docs/phase9a/nhl-protected.png) · [Boston radio](docs/phase9a/mlb-radio.png) · [Compact player](docs/phase9b/compact-after.png) · [Local audio](docs/sample.png)
 
 ## Try it
 
@@ -51,14 +51,14 @@ player tries the previous output. After a disconnection the OS may move
 sound to another speaker. Refresh the list to check availability.
 
 **Remember a speaker.** In live mode, select an output, then open
-**Audio output → Settings → Remember**. Save up to 12 shortcuts. Each
+**Audio output → Output & delay → Remember**. Save up to 12 shortcuts. Each
 launch starts on **System default**. Choose **Reconnect** to look for
 that exact device again. If a Sonos group's rooms have changed, find
 the new group and check who will hear it before selecting it.
 **Forget** removes the shortcut without stopping the current stream.
 
 **Match radio to TV.** If the announcer is ahead of the picture, open
-**Audio output → Settings** and add a second at a time. Fine-tune with
+**Audio output → Output & delay** and add a second at a time. Fine-tune with
 the 0.1 s buttons, up to 30 s. **Go live** keeps this delay. **Reset**
 removes it. System default and remembered outputs keep separate settings
 across launches. Other outputs keep theirs for this session. A linked
@@ -128,10 +128,11 @@ demo sessions leave both profiles alone. Legacy data is imported only on request
 
 ## Import from Sportray and Yakker
 
-1. In live mode open **Settings → Import from Sportray and Yakker**.
+1. In live mode open **Settings → Import from Sportray & Yakker**.
    The [preview](docs/phase6/import.png) lists each desktop and widget source
    separately, alongside the active A Sports App profile. Check the counts,
-   conflicts, missing audio and free space. Preview leaves the sources alone.
+   conflicts, missing audio and free space. Use **Review all** to expand a long
+   list of conflicts and warnings. Preview leaves the sources alone.
 2. Choose **Desktop**, **Widget** or **This app** separately for scores and
    radio. The preferred source wins conflicts and supplies the first favorites.
    Unique favorites from the other sources follow in order. Review warnings
@@ -190,13 +191,16 @@ workspace.
 
 In **Radio**, press **Record** and choose the station and duration. You can keep
 listening to WEEI while [recording 98.5](docs/phase5/recording.png). The red dot
-on **Library** means a recorder is active. The player’s **Stop** button ends
-listening. Use **Stop recording** in Library to end a capture early.
+on **Library** means a recorder is active. Choose the named recording in the
+player to open that job in Library. **Stop playback** ends listening. Use
+**Stop recording** in Library to end a capture early.
 
 - **Record a game** from its **Details** panel. Check the station and title,
   end time, time zone and overtime padding. A game starts with a three-hour
   window plus 30 minutes of padding. If the feed moves the start while you
-  are reviewing, [reload or explicitly keep your times](docs/phase5/matchup.png).
+  are reviewing, [compare the start times](docs/phase9b/matchup-after.png).
+  **Use new game time** moves the window and keeps the edited duration.
+  **Keep my times** leaves it in place. Review the padded window before saving.
   Saved schedules use the times you confirmed. Check for later postponements.
 - **New schedule** in Library supports one-time and weekly shows. Review the
   capture window, estimated space and conflicts before saving. The **Schedules**
@@ -210,7 +214,8 @@ listening. Use **Stop recording** in Library to end a capture early.
   when both timestamps are known. A gap in live audio is lost.
 - **[Recordings](docs/phase5/library.png)** lets you resume, change speed,
   bookmark or restart a show. Selecting saved audio replaces live playback
-  and clears that rewind buffer. Go live tunes the selected station again.
+  and clears that rewind buffer. The player names the live station that
+  will replace the [saved audio](docs/phase9b/saved-radio-after.png).
   While any game is protected, the Library uses station names and generic
   bookmark labels to avoid revealing results in saved titles.
 - **[Clip](docs/phase7/clip.png)** freezes up to two minutes of buffered radio
@@ -223,8 +228,8 @@ listening. Use **Stop recording** in Library to end a capture early.
   including the correct part of a recovered show. Use **Locate file** on a
   missing recording to reconnect it after a move. **Remove entry** keeps the
   file on disk. **Delete audio** asks before erasing the audio.
-- **Storage** sets the folder for future recordings, the library limit, free
-  space reserve and up to three simultaneous recordings. The initial limits
+- Under **Recording settings → Storage settings**, choose the folder for
+  future recordings, the library limit, free space reserve and up to three simultaneous recordings. The initial limits
   are 5 GiB and 1 GiB respectively. Qt’s local application data directory
   holds `dvr/recordings.json` and, by default, `dvr/Audio`. Keep this directory
   private. Schedules can contain plain-text stream addresses. The recorder
@@ -232,7 +237,7 @@ listening. Use **Stop recording** in Library to end a capture early.
 
 ### Unattended recording
 
-Open **Library → [Recorder](docs/phase7/recorder.png)** to check the next
+Open **Library → Recording settings** to check the next
 schedule, storage and recorder connection. Choose **Refresh** after fixing a
 problem. All three Linux features below start off.
 
@@ -255,7 +260,7 @@ without systemd.
 
 ### Back up the recording library
 
-In **Library → Recorder → [Back up or restore metadata](docs/phase7/metadata.png)**,
+In **Library → Recording settings → Back up or restore metadata**,
 choose **Back up now** or export to a new JSON file. The library keeps up
 to eight verified snapshots, including automatic backups. Keep exported files
 private because they include file paths and stream addresses. **Back up audio
@@ -294,8 +299,9 @@ highlights its row when Motion is on. Final results show W and L when there
 is a clear winner. Protected games hide those cues and disable Live only.
 
 - **Teams → Order leagues** sets the priority of followed leagues beneath
-  favorite teams and individually watched games. Use **Undo** within eight
-  seconds to reverse the last favorite edit or watch change.
+  favorite teams and individually watched games. **Order favorites** changes
+  team priority. Use **Undo** within eight seconds to reverse the last
+  favorite edit or watch change.
 - **[Calendar](docs/phase7/calendar.png)** previews the selected day. Pick a
   matchup to feature it or choose **Open scores** for the day. **Back to
   agenda** restores the selected row and scroll position.
@@ -303,7 +309,8 @@ is a clear winner. Protected games hide those cues and disable Live only.
   first 32 eligible favorites and lists a matchup once when you follow both
   teams. The first page covers 14 days back through 20 days ahead. Page by
   35 days in either direction or choose **Today** to reset. The coverage
-  strip distinguishes confirmed, partial and unknown days. Missing games
+  strip shows seven dates around the selection. Pick a date to center it
+  and see the games on that day. Missing games
   on a partial day can still appear on a later refresh.
 - **[Details](docs/phase7/pregame.png)** offers favorite and watch actions,
   provider links, period or inning summaries and available statistics.
@@ -337,8 +344,8 @@ current connection alone until you tune it again.
 Reducing history can discard earlier audio. Pausing in live-only mode opens
 a temporary buffer until you return to live. Set a sleep timer for 1–240
 minutes. It stops playback even if you switch stations. Captures keep running.
-A full quit clears the timer. Save a default duration of 1–720 minutes for
-new recordings and schedules. The initial value is 60 minutes. Games keep
+A full quit clears the timer. In **Recording settings**, save a default
+duration of 1–720 minutes for new recordings and schedules. The initial value is 60 minutes. Games keep
 their three-hour window and padding.
 Where available, stream titles appear near the live edge. Pairing, delayed
 playback and score protection can hide them to avoid spoilers.
@@ -352,7 +359,7 @@ recording titles, logs and audio. The app sends nothing automatically.
 
 ## Desktop and alerts
 
-Open **Settings → Desktop and alerts** in live mode. The ticker, tray mode
+Open **Settings → Alerts, ticker & desktop** in live mode. The ticker, tray mode
 and alerts start off for a new profile.
 
 - **Ticker** shows live games from Following even while you browse another day.
@@ -360,7 +367,7 @@ and alerts start off for a new profile.
   Motion is off. Hover, press **P** or use the tray to pause. Arrow keys step
   through games. Select a matchup to open it. On Wayland, automatic placement
   needs a compatible compositor and LayerShellQt. Otherwise use the drag handle.
-- **Run in tray** cycles between **Exit on close**, **Always use tray** and
+- **Desktop** cycles between **Exit on close**, **Always use tray** and
   **Keep if busy**. The last choice keeps the app running for playing or
   paused audio, local recordings and enabled local schedules. Reopen from
   the tray or launcher. Without a tray, closing quits. **Ctrl+Q** requests
@@ -373,7 +380,7 @@ and alerts start off for a new profile.
   Snooze lasts an hour unless you resume early. Protected games, stale data
   and historical slates stay silent. Suppressed events stay suppressed after
   restart. Enable alerts in only one app while testing alongside Sportray.
-- **Teams** lets each favorite override the five alert switches. Either team
+- **Team alerts** lets each favorite override the five alert switches. Either team
   can trigger an alert. A watched game also uses the global switches.
   All teams share the reminder time. Removing a favorite clears its overrides.
 - Choose **Desktop** or **In app** and use **Send test** to check delivery,
@@ -405,13 +412,13 @@ The screenshots use test games and example settings.
    **Listen** tunes the current stream, even before kickoff. Online coverage
    can differ from the local broadcast. Tuning this way leaves preferences
    and score visibility alone when starting at the live edge.
-3. For a manual choice, open **Details → Radio** even when there's no match.
+3. For a manual choice, open **Details → Game radio settings** even when there's no match.
    Choose **This game only** or either team, check **Protect this game from
    the start** and press **Listen**. Protection defaults to on in this dialog.
    Pausing or rewinding protects the linked game even if you opted out of
    initial protection. Choosing a team replaces the override for that game.
 4. Click the matchup under the station name in Radio to return to it while
-   it is on the selected slate. The **Paired** button reopens preferences.
+   it is on the selected slate. The **Listening on** button reopens game radio settings.
    Stop or select another station to unlink. Saved choices and protection
    survive. Reopening a pairing on the same station keeps its rewind buffer.
 
@@ -420,7 +427,7 @@ names, venue and TV listings. Scores, clocks and game status stay hidden
 across views and restarts until **Reveal score**. Go live never reveals a
 result. The broadcast may still be behind the scoreboard.
 
-For every game, enable **Settings → Spoiler mode for all games**. Revealing
+For every game, enable **Settings → Hide all scores**. Revealing
 one game under this setting shows it for this session. Other games remain
 hidden. If you want to avoid seeing scores before selecting a game, turn on
 global protection in advance.
@@ -502,7 +509,10 @@ arrow requests a refresh subject to provider limits. In the offline modes
 these buttons open the scene chooser and switch sample slates.
 
 In Radio, switch between Favorites and All stations, search, or click a
-heart. The sliders button opens display settings and live desktop preferences.
+heart. The sliders button opens [Settings](docs/phase9b/settings-after.png).
+Use the back arrow or Escape to return from a settings panel. In a narrow
+desktop window the player keeps mute and output selection. Open Radio for
+the volume slider.
 
 The compact player requests 480 × 320. Drag the scene to move it and the
 bottom-right corner to resize it. A tiling compositor can override the
