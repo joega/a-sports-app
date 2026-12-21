@@ -10,6 +10,9 @@ import tempfile
 
 
 def check_linux_qt(app, root, env):
+    for name in ("QtTest", "Quickshell"):
+        if (root / "qml" / name).exists():
+            raise SystemExit(f"Unexpected {name} module. Stage into an empty directory.")
     # A developer machine with system Qt can hide missing deployed libraries.
     output = subprocess.check_output(["ldd", app], env=env, text=True, timeout=15)
     found = False
