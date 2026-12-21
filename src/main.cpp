@@ -196,7 +196,7 @@ static int runWindow(QApplication &app, ImportService &migration) {
     QQmlApplicationEngine engine;
     if (capture || smoke)
         QObject::connect(&engine, &QQmlEngine::warnings, &engine, [&qmlFailed] { qmlFailed = true; });
-    loadPrototype(engine, view, properties);
+    loadSportsWindow(engine, view, properties);
     if (engine.rootObjects().isEmpty())
         return 1;
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());

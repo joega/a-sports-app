@@ -1,3 +1,4 @@
+#include "QuickItems.h"
 #include "TestDesktop.h"
 #include "audio.h"
 #include "backend.h"
@@ -18,25 +19,11 @@ class LiveScoreTests : public QObject {
     QQuickWindow *window = nullptr;
     QStringList warnings;
     QQuickItem *item(const QString &name, QQuickItem *parent = nullptr) {
-        if (!parent)
-            parent = window->contentItem();
-        if (!parent->isVisible())
-            return nullptr;
-        if (parent->objectName() == name)
-            return parent;
-        for (auto *child : parent->childItems())
-            if (auto *found = item(name, child))
-                return found;
-        return nullptr;
+        return QuickItems::visible(parent ? parent : window->contentItem(), name);
     }
     void click(const QString &name) {
         QCoreApplication::processEvents();
-        auto *key = item(name);
-        QVERIFY2(key && key->isEnabled(), qPrintable(name));
-        auto point = key->mapToScene(key->boundingRect().center()).toPoint();
-        QVERIFY2(QRect(QPoint(), window->size()).contains(point), qPrintable(name));
-        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point);
-        QCoreApplication::processEvents();
+        QuickItems::clickCenter(window, name);
     }
     QString label(const QString &name) {
         auto *target = item(name);
@@ -56,7 +43,7 @@ class LiveScoreTests : public QObject {
             for (const auto &e : errors)
                 warnings << e.toString();
         });
-        loadPrototype(engine, "following",
+        loadSportsWindow(engine, "following",
                       {{"liveMode", true},
                        {"scorePolling", false},
                        {"desktopService", QVariant::fromValue(desktop)},

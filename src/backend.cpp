@@ -173,9 +173,10 @@ void Frost::paint(QPainter *p) {
     p->drawPath(shape);
 }
 
-void loadPrototype(QQmlApplicationEngine &engine, QString view, QVariantMap properties) {
+void loadSportsWindow(QQmlApplicationEngine &engine, QString view, QVariantMap properties) {
     registerScoreTransport();
-    qmlRegisterType<Frost>("Sports", 1, 0, "Frost");
+    static const int frostType = qmlRegisterType<Frost>("Sports", 1, 0, "Frost");
+    Q_UNUSED(frostType)
     engine.addImageProvider("badges", new Badges);
     auto *photos = new ScenePhotos;
     engine.addImageProvider("scenes", photos);

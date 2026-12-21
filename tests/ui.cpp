@@ -1,3 +1,4 @@
+#include "QuickItems.h"
 #include "backend.h"
 #include <QQmlComponent>
 #include <QQmlContext>
@@ -5,7 +6,7 @@
 #include <QQuickWindow>
 #include <QtTest>
 
-class PrototypeTests : public QObject {
+class DemoWindowTests : public QObject {
     Q_OBJECT
     QQmlApplicationEngine engine;
     QQuickWindow *window = nullptr;
@@ -13,18 +14,7 @@ class PrototypeTests : public QObject {
     QObject *session = nullptr;
     QObject *player = nullptr;
 
-    static QQuickItem *lookup(QQuickItem *parent, const QString &name) {
-        if (!parent->isVisible())
-            return nullptr;
-        if (parent->objectName() == name)
-            return parent;
-        for (auto *child : parent->childItems())
-            if (auto *match = lookup(child, name))
-                return match;
-        return nullptr;
-    }
-
-    QQuickItem *find(const QString &name) { return lookup(window->contentItem(), name); }
+    QQuickItem *find(const QString &name) { return QuickItems::visible(window->contentItem(), name); }
 
     QRectF bounds(const QString &name) {
         auto *item = find(name);
@@ -48,12 +38,7 @@ class PrototypeTests : public QObject {
 
     void click(const QString &name) {
         QCoreApplication::processEvents();
-        auto *item = find(name);
-        QVERIFY2(item, qPrintable(name));
-        auto point = item->mapToScene(item->boundingRect().center()).toPoint();
-        QVERIFY2(QRect(QPoint(), window->size()).contains(point), qPrintable(name));
-        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point);
-        QCoreApplication::processEvents();
+        QuickItems::clickCenter(window, name);
     }
     QVariant state(const char *property) const { return window->property(property); }
   private slots:
@@ -63,7 +48,7 @@ class PrototypeTests : public QObject {
             for (const auto &e : errors)
                 warnings << e.toString();
         });
-        loadPrototype(engine, "following");
+        loadSportsWindow(engine, "following");
         QVERIFY(!engine.rootObjects().isEmpty());
         window = qobject_cast<QQuickWindow *>(engine.rootObjects().at(0));
         QVERIFY(window);
@@ -304,5 +289,5 @@ class PrototypeTests : public QObject {
     }
 };
 
-QTEST_MAIN(PrototypeTests)
+QTEST_MAIN(DemoWindowTests)
 #include "ui.moc"

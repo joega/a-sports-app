@@ -1,3 +1,4 @@
+#include "QuickItems.h"
 #include "audio.h"
 #include "backend.h"
 #include "profile.h"
@@ -11,26 +12,12 @@ class SampleTests : public QObject {
     QStringList warnings;
 
     QQuickItem *item(const QString &name, QQuickItem *parent = nullptr) {
-        if (!parent)
-            parent = window->contentItem();
-        if (!parent->isVisible())
-            return nullptr;
-        if (parent->objectName() == name)
-            return parent;
-        for (auto *child : parent->childItems())
-            if (auto *match = item(name, child))
-                return match;
-        return nullptr;
+        return QuickItems::visible(parent ? parent : window->contentItem(), name);
     }
 
     void click(const QString &name) {
         QCoreApplication::processEvents();
-        auto *key = item(name);
-        QVERIFY2(key && key->isEnabled(), qPrintable(name));
-        const auto center = key->mapToScene(key->boundingRect().center()).toPoint();
-        QVERIFY2(QRect(QPoint(), window->size()).contains(center), qPrintable(name));
-        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center);
-        QCoreApplication::processEvents();
+        QuickItems::clickCenter(window, name);
     }
   private slots:
     void sampleSession() {
@@ -49,7 +36,7 @@ class SampleTests : public QObject {
                 for (const auto &e : errors)
                     warnings << e.toString();
             });
-            loadPrototype(engine, "radio",
+            loadSportsWindow(engine, "radio",
                           {{"audioService", QVariant::fromValue(&audio)},
                            {"profile", QVariant::fromValue(&profile)}});
             QVERIFY(!engine.rootObjects().isEmpty());

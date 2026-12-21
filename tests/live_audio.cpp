@@ -1,3 +1,4 @@
+#include "QuickItems.h"
 #include "TestDesktop.h"
 #include "audio.h"
 #include "backend.h"
@@ -21,16 +22,7 @@ class LiveAudioTests : public QObject {
     QStringList warnings;
 
     QQuickItem *item(const QString &name, QQuickItem *parent = nullptr) {
-        if (!parent)
-            parent = window->contentItem();
-        if (!parent->isVisible())
-            return nullptr;
-        if (parent->objectName() == name)
-            return parent;
-        for (auto *child : parent->childItems())
-            if (auto *match = item(name, child))
-                return match;
-        return nullptr;
+        return QuickItems::visible(parent ? parent : window->contentItem(), name);
     }
 
     // An opt-in measurement row, never a wall-clock threshold in CI.
@@ -93,12 +85,7 @@ class LiveAudioTests : public QObject {
         QCoreApplication::processEvents();
         // QML exposes newly visible actions before their Row has laid them out.
         QVERIFY(QQuickTest::qWaitForPolish(window));
-        auto *key = item(name);
-        QVERIFY2(key && key->isEnabled(), qPrintable(name));
-        const auto center = key->mapToScene(key->boundingRect().center()).toPoint();
-        QVERIFY2(QRect(QPoint(), window->size()).contains(center), qPrintable(name));
-        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center);
-        QCoreApplication::processEvents();
+        QuickItems::clickCenter(window, name);
     }
     QString label(const QString &name) {
         auto *target = item(name);
@@ -805,7 +792,7 @@ class LiveAudioTests : public QObject {
             for (const auto &e : errors)
                 warnings << e.toString();
         });
-        loadPrototype(engine, "library",
+        loadSportsWindow(engine, "library",
                       {{"liveMode", true},
                        {"scorePolling", false},
                        {"desktopService", QVariant::fromValue(&desktop)},
@@ -936,7 +923,7 @@ class LiveAudioTests : public QObject {
                 for (const auto &e : errors)
                     warnings << e.toString();
             });
-            loadPrototype(engine, "library",
+            loadSportsWindow(engine, "library",
                           {{"liveMode", true},
                            {"scorePolling", false},
                            {"audioService", QVariant::fromValue(&audio)},
@@ -1012,7 +999,7 @@ class LiveAudioTests : public QObject {
             for (const auto &e : errors)
                 warnings << e.toString();
         });
-        loadPrototype(engine, "radio",
+        loadSportsWindow(engine, "radio",
                       {{"liveMode", true},
                        {"scorePolling", true},
                        {"audioService", QVariant::fromValue(&audio)},
@@ -1145,7 +1132,7 @@ class LiveAudioTests : public QObject {
             for (const auto &e : errors)
                 warnings << e.toString();
         });
-        loadPrototype(engine, "radio",
+        loadSportsWindow(engine, "radio",
                       {{"liveMode", true},
                        {"scorePolling", false},
                        {"desktopService", QVariant::fromValue(&desktop)},
