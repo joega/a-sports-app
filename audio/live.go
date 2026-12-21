@@ -14,6 +14,7 @@ import (
 )
 
 type LiveFields struct {
+	Syncing    bool   `json:"syncing,omitempty"`
 	Metadata   string `json:"metadata"`
 	Rewind     int    `json:"rewindMinutes"`
 	Station    string `json:"stationId"`
@@ -22,6 +23,7 @@ type LiveFields struct {
 }
 
 type radio struct {
+	vault                               airplayVault
 	startCast, startSonos, startAirplay networkStart
 	prepareAirplay                      airplayPrepare
 	verification                        *verification
@@ -44,7 +46,8 @@ func newRadio(silent bool) (*radio, error) {
 	}
 	output.rate = Rate
 	client := &airplay.Client{}
-	return &radio{output: output, rewind: 30, startCast: cast.Start, startSonos: sonos.Start, startAirplay: client.Start, prepareAirplay: client.Prepare}, nil
+	return &radio{output: output, rewind: 30, startCast: cast.Start, startSonos: sonos.Start,
+		startAirplay: client.Start, prepareAirplay: client.Prepare, vault: client}, nil
 }
 
 func (r *radio) close() {
@@ -74,8 +77,7 @@ func (h *Player) configureRewind(minutes int) {
 	if minutes == 0 {
 		minutes = 15 // Temporary history starting at Pause, until Go Live.
 		if h.liveOnly {
-			h.cursor = max(h.first(), h.end-Rate/8)
-			h.rebuffering = false
+			h.goLiveLocked()
 		}
 		h.floor = h.cursor
 	}
@@ -96,6 +98,9 @@ func (r *radio) apply(c request) error {
 	switch c.Op {
 	case "hello":
 		return nil
+	case "rememberAirplay", "forgetAirplay":
+		r.manageAirplay(c)
+		return nil
 	case "pairAirplay":
 		r.answerAirplay(c)
 		return nil
@@ -114,12 +119,27 @@ func (r *radio) apply(c request) error {
 	case "outputs":
 		r.output.routes.scan(r.output.listOutputs)
 		return nil
-	case "output":
-		if c.OutputID != nil && strings.HasPrefix(*c.OutputID, "airplay-") {
-			r.verifyAirplay(*c.OutputID)
+	case "syncDelay", "output":
+		if c.DelayMs < 0 || c.DelayMs > maxSyncDelayMs || c.DelayMs%100 != 0 {
+			return errors.New("invalid delayMs")
+		}
+		if c.Op == "syncDelay" {
+			o := r.routeState()
+			o.mu.Lock()
+			if !o.switching && c.OutputID != nil && *c.OutputID == o.selected {
+				o.delayMs.Store(int32(c.DelayMs))
+				if r.history != nil {
+					r.history.setSyncDelay(c.DelayMs)
+				}
+			}
+			o.mu.Unlock()
 			return nil
 		}
-		if r.output.routes.choose(c.OutputID, r.manager != nil) {
+		if c.OutputID != nil && strings.HasPrefix(*c.OutputID, "airplay-") {
+			r.verifyAirplay(*c.OutputID, c.Stored, c.DelayMs)
+			return nil
+		}
+		if r.output.routes.chooseWithDelay(c.OutputID, r.manager != nil, c.DelayMs) {
 			r.manager.refresh()
 		}
 		return nil
@@ -153,6 +173,7 @@ func (r *radio) apply(c request) error {
 		}
 		// A private unlinked file, or a bounded memory ring on storage failure.
 		h.configureRewind(r.rewind)
+		h.setSyncDelay(int(r.routeState().delayMs.Load()))
 		if cache, err := os.UserCacheDir(); err == nil && r.rewind != 0 {
 			_ = h.UseDiskHistory(filepath.Join(cache, "a-sports-app", "rewind"))
 		}
@@ -203,13 +224,10 @@ func (r *radio) apply(c request) error {
 		if c.Position == nil || *c.Position < 0 || *c.Position > int((h.end-h.first())*1000/Rate) {
 			return errors.New("invalid positionMs")
 		}
-		h.cursor = h.first() + int64(*c.Position)*Rate/1000
-		h.rebuffering = false
-		h.warm()
+		h.seekLocked(h.first() + int64(*c.Position)*Rate/1000)
 	case "live":
-		h.cursor = max(h.first(), h.end-Rate/8)
+		h.goLiveLocked()
 		h.paused = false
-		h.rebuffering = false
 		h.liveOnly = r.rewind == 0
 		if h.liveOnly {
 			h.floor = h.cursor
@@ -243,11 +261,21 @@ func (r *radio) tick() (bool, error) {
 
 func (r *radio) startOutput() {
 	h := r.history
+	// Only the render loop reads this copy. A failed handoff keeps the old offset.
+	lastDelay := int32(-1)
 	r.manager = superviseOutput(context.Background(), func(out []byte) {
 		if r.override != nil && r.override(out) {
 			return
 		}
 		if h != nil {
+			if r.output.routes.delayMs.Load() != lastDelay {
+				// Read again under the same lock as a concurrent delay edit.
+				// Applying a stale shorter delay could skip audio permanently.
+				h.mu.Lock()
+				lastDelay = r.output.routes.delayMs.Load()
+				h.setSyncDelayLocked(int(lastDelay))
+				h.mu.Unlock()
+			}
 			h.Render(out)
 		} else {
 			clear(out)
@@ -279,7 +307,9 @@ func (r *radio) snapshot(id uint64, err error) reply {
 		s.Position = int((h.cursor - h.first()) * 1000 / Rate)
 		s.Duration = int((h.end - h.first()) * 1000 / Rate)
 	}
-	s.Playing = r.manager != nil && r.manager.ready.Load() && !h.paused && !h.rebuffering && h.cursor < h.end
+	ready := r.manager != nil && r.manager.ready.Load() && !h.paused
+	s.Syncing = ready && h.holdingSyncDelayLocked()
+	s.Playing = ready && !s.Syncing && !h.rebuffering && h.cursor < h.end
 	switch {
 	case h.paused:
 		s.State = "paused"

@@ -97,6 +97,9 @@ func TestSyncCommandsValidateAndSwitch(t *testing.T) {
 		var attempts []string
 		if err := o.open(func(id string) error {
 			attempts = append(attempts, id)
+			if (id == speaker && o.delayMs.Load() != maxSyncDelayMs) || (id == system && o.delayMs.Load() != 700) {
+				t.Fatal("first render would use the wrong delay", id, o.delayMs.Load())
+			}
 			if fail && id == speaker {
 				return errors.New("speaker unavailable")
 			}

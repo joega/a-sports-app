@@ -7,6 +7,10 @@ const maxSyncDelayMs = 30_000
 func (p *Player) setSyncDelay(ms int) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.setSyncDelayLocked(ms)
+}
+
+func (p *Player) setSyncDelayLocked(ms int) {
 	p.syncDelay = int64(min(max(ms, 0), maxSyncDelayMs)) * Rate / 1000
 	if !p.paused {
 		p.trimSyncDelayLocked()

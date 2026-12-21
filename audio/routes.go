@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"github.com/gen2brain/malgo"
 	"github.com/joega/a-sports-app/audio/internal/airplay"
@@ -15,6 +16,10 @@ import (
 // Only the control loop, the discovery worker and the output supervisor
 // share this state. The render callback never needs the routing lock.
 type outputRoutes struct {
+	pairedID                                string
+	storageResult                           *storageResult
+	delayMs                                 atomic.Int32
+	pendingDelay                            int
 	receivers, rooms, airplayDevices        []relay.Device
 	mu                                      sync.Mutex
 	devices                                 []outputDevice
@@ -22,7 +27,14 @@ type outputRoutes struct {
 	scanning, switching, unavailable, dirty bool
 }
 
+type storageResult struct {
+	ID     string `json:"id"`
+	Forget bool   `json:"forget"`
+	OK     bool   `json:"ok"`
+}
 type outputSnapshot struct {
+	Paired   bool           `json:"paired,omitempty"`
+	Storage  *storageResult `json:"storage,omitempty"`
 	Pairing  string         `json:"pairing,omitempty"`
 	Devices  []outputDevice `json:"devices"`
 	Selected string         `json:"selected"`
@@ -40,7 +52,12 @@ func (o *outputRoutes) take() *outputSnapshot {
 		return nil
 	}
 	o.dirty = false
-	return &outputSnapshot{Pairing: o.pairing, Devices: o.visible(), Selected: o.selected, Busy: o.scanning || o.switching, Error: o.problem}
+	result := o.storageResult
+	o.storageResult = nil
+	return &outputSnapshot{
+		Paired: o.pairedID != "" && o.pairedID == o.selected, Storage: result, Pairing: o.pairing,
+		Devices: o.visible(), Selected: o.selected, Busy: o.scanning || o.switching, Error: o.problem,
+	}
 }
 
 func (o *outputRoutes) scan(list func() ([]outputDevice, error)) {
@@ -61,7 +78,7 @@ func (o *outputRoutes) scan(list func() ([]outputDevice, error)) {
 			return
 		}
 		o.devices = devices
-		if !o.unavailable {
+		if !o.unavailable || slices.ContainsFunc(devices, func(d outputDevice) bool { return d.ID == o.selected }) {
 			o.problem = ""
 		}
 	}()
@@ -70,6 +87,10 @@ func (o *outputRoutes) scan(list func() ([]outputDevice, error)) {
 // Idle choices take effect on the next play. During playback, keep the
 // current selection until the driver confirms that the new one opened.
 func (o *outputRoutes) choose(id *string, active bool) bool {
+	return o.chooseWithDelay(id, active, 0)
+}
+
+func (o *outputRoutes) chooseWithDelay(id *string, active bool, delay int) bool {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.dirty = true
@@ -81,15 +102,17 @@ func (o *outputRoutes) choose(id *string, active bool) bool {
 		return false
 	}
 	if !o.unavailable && o.selected == *id {
+		o.delayMs.Store(int32(delay))
 		o.problem = ""
 		return false
 	}
 	o.problem = ""
 	if !active {
 		o.selected, o.unavailable = *id, false
+		o.delayMs.Store(int32(delay))
 		return false
 	}
-	o.pending, o.switching = *id, true
+	o.pending, o.switching, o.pendingDelay = *id, true, delay
 	return true
 }
 
@@ -106,6 +129,7 @@ func (o *outputRoutes) stopped() {
 	if o.switching || o.unavailable {
 		if o.switching {
 			o.selected = o.pending
+			o.delayMs.Store(int32(o.pendingDelay))
 		}
 		o.switching, o.unavailable, o.problem, o.dirty = false, false, "", true
 	}
@@ -117,8 +141,11 @@ func (o *outputRoutes) open(start func(string) error) error {
 	o.mu.Lock()
 	previous, switching := o.selected, o.switching
 	target := previous
+	previousDelay := o.delayMs.Load()
 	if switching {
 		target = o.pending
+		// The new device may render before start returns.
+		o.delayMs.Store(int32(o.pendingDelay))
 	}
 	o.mu.Unlock()
 
@@ -126,6 +153,9 @@ func (o *outputRoutes) open(start func(string) error) error {
 	noStream := err == sonos.ErrNoStream
 	airplayProblem := airplay.Problem(err)
 	rollback := err != nil && switching && target != previous
+	if err != nil && switching {
+		o.delayMs.Store(previousDelay)
+	}
 	if rollback {
 		target = previous
 		err = start(previous)
