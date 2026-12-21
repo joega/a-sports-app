@@ -36,6 +36,7 @@ type player struct {
 	frame  int
 	volume float64
 
+	routes   outputRoutes
 	backends []malgo.Backend
 	context  *malgo.AllocatedContext
 	device   *malgo.Device
@@ -47,7 +48,7 @@ func newOutput(silent bool) (*player, error) {
 		// malgo v0.11.24's Go enum skips the C ma_backend_custom entry
 		// immediately before ma_backend_null. Never pass an empty list,
 		// which would let the library auto-select a real output in tests.
-		p.backends = []malgo.Backend{malgo.BackendNull + 1}
+		p.backends = []malgo.Backend{nullBackend}
 	} else {
 		switch runtime.GOOS {
 		case "linux":
@@ -119,17 +120,29 @@ func (p *player) openCallbacks(cb malgo.DeviceCallbacks) error {
 	if p.device != nil && p.device.IsStarted() {
 		return nil
 	}
-	p.pause()
-	ctx, err := malgo.InitContext(p.backends, malgo.ContextConfig{}, nil)
+	return p.openOutput("", cb)
+}
+
+func (p *player) openOutput(id string, cb malgo.DeviceCallbacks) error {
+	ctx, backend, err := p.outputContext()
 	if err != nil {
-		return errors.New("could not initialize audio output")
+		return err
 	}
+	var native *malgo.DeviceID
+	if id != "" {
+		_, native, err = discoverOutputs(ctx, backend, id)
+		if err != nil || native == nil {
+			freeOutputContext(ctx)
+			return errors.New("selected audio output unavailable")
+		}
+	}
+	p.pause()
 	p.context = ctx
 	config := malgo.DefaultDeviceConfig(malgo.Playback)
 	config.Playback.Format = malgo.FormatS16
 	config.Playback.Channels = 2
 	config.SampleRate = uint32(p.rate)
-	p.device, err = malgo.InitDevice(ctx.Context, config, cb)
+	p.device, err = initPlayback(ctx.Context, config, native, cb)
 	if err != nil || p.device.Start() != nil {
 		p.pause()
 		return errors.New("could not start audio device")
@@ -145,8 +158,7 @@ func (p *player) pause() {
 		p.device = nil
 	}
 	if p.context != nil {
-		_ = p.context.Uninit()
-		p.context.Free()
+		freeOutputContext(p.context)
 		p.context = nil
 	}
 }
