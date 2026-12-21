@@ -34,7 +34,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 10D · AirPlay (Linux discovery and simulator verified, TV check pending) | Find compatible audio receivers and enter an on-screen pairing code | 10A |
 | 10E · Saved speakers and live delay (Linux isolated checks passed, listening check pending) | Reconnect a saved speaker and match the radio broadcast to the TV picture | 10A–10D |
 | 11A · Functional parity audit (review complete) | Compare everyday tasks against Yakker and Sportray and identify what still matters before switching | 7 + 9B + 10E |
-| 11B · Game radio | Check the Listen choices against game broadcasts and online restrictions | 11A |
+| 11B · Game radio (Linux verified, in-game check pending) | Check the Listen choices against game broadcasts and online restrictions | 11A |
 | 11C · Performance and endurance | Exercise extended listening, simultaneous recording and recovery from interruptions | 11A + 9C |
 | 11D · Real-world qualification | Complete the weekly trial with speakers, alerts and unattended recordings | 11B + 11C |
 | 11E · Cross-platform release | Verify native packages, upgrades and rollback on the target systems | 11D |
@@ -400,6 +400,8 @@ The goal is to tell a listener which team a station covers and why it appears. A
 - [x] Show the evidence for Listen in Following and Details, including unavailable assignments and streaming limitations. Preserve one-click listening, manual pairing and score protection.
 - [x] Refresh visible MLB listings on their own deadline, including protected games. Unknown station names keep shared flagships out of inferred results. A saved game choice stays in place with a warning if the listed team moved to an alternate.
 - [ ] Compare published listings with the actual internet broadcast during a game. Record restrictions, location and alternate programming separately from automated matches.
+
+**Verification on December 21, 2026** · All 18 Linux Release groups passed together on Qt 6.12.1 at `3d87d3e`, including 310 score tests. The three radio UI workflows also passed at 150% scaling. [Small-window picker](docs/phase11b/listen.png) · [Sources and field checks](docs/phase11b/evidence.md)
 
 ## Platform checks throughout
 

@@ -2,6 +2,10 @@
 
 Reviewed December 21, 2026 against the [station catalog](../../audio/stations.json). These are published assignments. The schedule checks use no audio. A team page can establish which station was scheduled without establishing what the app’s stream carried.
 
+## Player checks
+
+The [760 × 560 picker](listen.png) shows a **fixture** with the Yankees at Boston. The two station choices and their regional notes come from the production UI. The playback test uses a local audio source. A separate protected-game test keeps the result hidden as a listing changes, a saved choice conflicts and the game ends.
+
 ## Dated NHL assignments
 
 Dates are local to the arena. Each linked label comes from that team’s game preview. A blank side means this review has no game-specific evidence for it.
