@@ -1,6 +1,7 @@
 package airplay
 
 import (
+	"encoding/json"
 	"net/netip"
 	"regexp"
 	"strings"
@@ -50,5 +51,27 @@ func TestRejectInvalidRAOPServices(t *testing.T) {
 		if _, ok := receiver(s); ok {
 			t.Errorf("accepted address %s", addr)
 		}
+	}
+}
+
+func TestRAOPInfo(t *testing.T) {
+	pk := strings.Repeat("a", 128)
+	s := mdns.Service{
+		Instance: "001122aabbcc@Room." + service,
+		Address:  netip.MustParseAddrPort("10.0.0.5:5000"),
+		TXT: map[string]string{
+			"pk": pk, "pw": "true", "cn": "0,1", "sf": "0x4", "am": "Living \"Room\"",
+			"vs": strings.Repeat("é", 65), "tp": "\xff", "unknown": "ignored",
+		},
+	}
+	d, ok := receiver(s)
+	if !ok || d.AirPlayInfo != `{"am":"Living \"Room\"","cn":"0,1","pk":"`+pk+`","pw":"true","sf":"0x4"}` {
+		t.Fatal(d)
+	}
+	if data, err := json.Marshal(d); err != nil || strings.Contains(string(data), pk) {
+		t.Fatal("receiver serialization exposed private metadata or failed", err)
+	}
+	if airPlayInfo(nil) != "{}" {
+		t.Fatal("missing TXT should produce an empty object")
 	}
 }

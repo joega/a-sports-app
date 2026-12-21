@@ -4,6 +4,7 @@ package airplay
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"slices"
 	"strings"
 	"unicode"
@@ -14,6 +15,22 @@ import (
 )
 
 const service = "_raop._tcp.local."
+
+// Retain only the protocol and authentication properties needed by the sender.
+// Never truncate flags or keys into a different, apparently valid value.
+func airPlayInfo(txt map[string]string) string {
+	info := map[string]string{}
+	for _, key := range []string{
+		"am", "sf", "ft", "flags", "features", "pw", "act", "acl", "et",
+		"md", "sr", "ss", "ch", "cn", "tp", "vs", "vn", "pk",
+	} {
+		if value, ok := txt[key]; ok && len(value) <= 128 && utf8.ValidString(value) {
+			info[key] = value
+		}
+	}
+	data, _ := json.Marshal(info)
+	return string(data)
+}
 
 // RAOP uses a single DNS label containing a 48-bit ID followed by @ and
 // the display name. Only the opaque ID survives a rename or address change.
@@ -44,7 +61,7 @@ func receiver(r mdns.Service) (relay.Device, bool) {
 		return relay.Device{}, false
 	}
 	sum := sha256.Sum256(mac)
-	return relay.Device{ID: "airplay-" + hex.EncodeToString(sum[:16]), Name: name, Address: addr}, true
+	return relay.Device{ID: "airplay-" + hex.EncodeToString(sum[:16]), Name: name, Address: addr, AirPlayInfo: airPlayInfo(r.TXT)}, true
 }
 
 func receivers(services []mdns.Service) []relay.Device {
