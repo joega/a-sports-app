@@ -693,12 +693,24 @@ bottom-right corner to resize it. Below 414 logical pixels in height it
 switches to a shorter layout that fits at 480 × 320 or as small as 360 × 240.
 Resize it taller to switch back. The app remembers the compact size
 for this profile across launches, separately from the full window.
-A tiling compositor can override the requested window size. Use a floating
-window to see the intended dimensions.
-On Wayland, compact mode keeps the same window decoration policy as full
-view so repeated switches preserve the client size.
+
+On Omarchy with Hyprland, live mode uses `hyprctl` to float the compact
+player at your preferred size. Press **Ctrl+E** again to return to a tile
+if you started tiled. A full window that started floating stays floating.
+This affects only the app’s main window and leaves desktop rules alone.
+
+Other tiling desktops may override the requested size. You can float the
+window manually. In a large tile the scenery fills the available space
+and the controls stay at their usual size.
 
 ## Test playback and rendering
+
+To check window placement on Linux, run
+`python3 -B tests/hyprland_windowing.py build/a-sports-app`.
+The test runs Hyprland inside a private virtual KWin display with a
+temporary profile, isolated session buses and silent audio. It needs
+`kwin_wayland`, Hyprland with Lua dispatchers, `hyprctl`, `dbus-daemon`
+and `wtype`. Set `KWIN_PREFIX` for a staged KWin installation.
 
 The Linux runtime benchmark measures idle,
 visible, hidden, compact and paused playback with a local stream and silent
