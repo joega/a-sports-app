@@ -164,7 +164,7 @@ SportsDialog {
         visible: page.present && (page.linked || page.broadcastWindow)
         width: parent.width
         anchors.bottom: parent.bottom
-        height: 106
+        height: Math.max(106, stationInfo.implicitHeight + 24)
         radius: 16
         color: "#16ffffff"
         Artwork {
@@ -176,6 +176,7 @@ SportsDialog {
             anchors.verticalCenter: parent.verticalCenter
         }
         Column {
+            id: stationInfo
             x: page.station ? 98 : 18
             width: controls.x - x - 12
             anchors.verticalCenter: parent.verticalCenter
@@ -200,6 +201,8 @@ SportsDialog {
                 visible: !!text
                 text: page.linked ? "" : page.failed ? qsTr("Stream unavailable. Try again or choose another station.") : page.feed?.note ?? ""
                 color: "#ffcf9a"
+                wrapMode: Text.Wrap
+                maximumLineCount: 3
                 px: 17
             }
         }

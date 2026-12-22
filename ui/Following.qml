@@ -169,7 +169,7 @@ Item {
                 required property string modelData
                 width: Math.min(parent.width * 0.294, 460)
                 height: parent.height
-                x: parent.width / 2 + (index ? 1 : -1) * parent.teamOffset - width / 2
+                x: parent.width / 2 + (index ? 1 : -1) * matchup.teamOffset - width / 2
                 ActionKey {
                     visible: app.liveMode
                     objectName: "heroTeam-" + modelData

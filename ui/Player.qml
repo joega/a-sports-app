@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls.Basic
 
 GlassCard {
     id: player
