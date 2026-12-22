@@ -33,10 +33,7 @@ func (p *MigrationPlan) prepareMigrationDir(dir string) error {
 	if err := p.checkDestination(dir); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return err
-	}
-	if err := ownedDirectory(dir, 0077); err != nil {
+	if err := preparePrivateDirectory(dir); err != nil {
 		return err
 	}
 	files, err := os.ReadDir(dir)

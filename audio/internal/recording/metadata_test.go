@@ -350,8 +350,14 @@ func TestMetadataRejectsUnsafeInvalidAndStaleInputs(t *testing.T) {
 			case "oversized":
 				_ = os.WriteFile(bad, bytes.Repeat([]byte("x"), metadataLimit+1), 0600)
 			case "shared-write":
-				_ = os.WriteFile(bad, raw, 0600)
-				_ = os.Chmod(bad, 0666)
+				// Prove that only changing the access rules invalidates this export.
+				bad = export
+				if err := m.MetadataPreview(bad, ""); err != nil {
+					t.Fatal(err)
+				}
+				if err := grantSharedWrite(bad); err != nil {
+					t.Fatal(err)
+				}
 			}
 			before, _ := os.ReadFile(m.path)
 			if err := m.MetadataPreview(bad, ""); err == nil {

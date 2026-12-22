@@ -15,6 +15,7 @@ func LocalStorageSupported() bool { return false }
 // Unknown hosts must fail before creating or changing the index.
 var errPrivateStorage = fmt.Errorf("secure recorder storage: %w", errors.ErrUnsupported)
 
+func preparePrivateDirectory(string) error                     { return errPrivateStorage }
 func ownedDirectory(string, os.FileMode) error                 { return errPrivateStorage }
 func lockFile(string, string) (*os.File, error)                { return nil, errPrivateStorage }
 func openClipFile(string) (*os.File, error)                    { return nil, errPrivateStorage }

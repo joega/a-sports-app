@@ -28,6 +28,13 @@ func ownedDirectory(path string, insecure os.FileMode) error {
 	return nil
 }
 
+func preparePrivateDirectory(dir string) error {
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	return ownedDirectory(dir, 0077)
+}
+
 func lockFile(dir, name string) (*os.File, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, err

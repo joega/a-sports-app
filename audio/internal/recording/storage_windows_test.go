@@ -90,6 +90,18 @@ func TestWindowsRejectsPublicDirectory(t *testing.T) {
 	if files, err := os.ReadDir(dir); err != nil || len(files) != 0 {
 		t.Fatal("modified public directory", files, err)
 	}
+	var plan MigrationPlan
+	if err := plan.prepareMigrationDir(dir); err == nil {
+		t.Fatal("accepted an existing public import directory")
+	}
+	// A new import must not inherit Everyone access from the staging area.
+	child := filepath.Join(dir, "stage")
+	if err := plan.prepareMigrationDir(child); err != nil {
+		t.Fatal(err)
+	}
+	if err := ownedDirectory(child, 0077); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestWindowsStorageDefaultOwner(t *testing.T) {
@@ -128,4 +140,23 @@ func TestWindowsStorageDefaultOwner(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Windows chmod controls the read-only attribute, not other users' access.
+// Keep the export readable by its owner and give Everyone write access only.
+func grantSharedWrite(path string) error {
+	account, err := windows.GetCurrentProcessToken().GetTokenUser()
+	if err != nil {
+		return err
+	}
+	sd, err := windows.SecurityDescriptorFromString("D:P(A;;FA;;;" + account.User.Sid.String() + ")(A;;FW;;;WD)")
+	if err != nil {
+		return err
+	}
+	acl, _, err := sd.DACL()
+	if err != nil {
+		return err
+	}
+	return windows.SetNamedSecurityInfo(path, windows.SE_FILE_OBJECT,
+		windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, nil, acl, nil)
 }

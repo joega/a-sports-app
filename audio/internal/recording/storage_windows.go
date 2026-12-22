@@ -162,7 +162,9 @@ func ownedDirectory(path string, _ os.FileMode) error {
 	return checkWindowsHandle(windows.Handle(f.Fd()), true, true)
 }
 
-func lockFile(dir, name string) (*os.File, error) {
+// New import and backup directories need the same inheritable, user-specific
+// permissions as a live library, regardless of the staging parent's ACL.
+func privateDirectory(dir string) (*windows.SecurityAttributes, error) {
 	if err := os.MkdirAll(filepath.Dir(dir), 0700); err != nil {
 		return nil, err
 	}
@@ -179,6 +181,19 @@ func lockFile(dir, name string) (*os.File, error) {
 		return nil, err
 	}
 	if err = ownedDirectory(dir, 0077); err != nil {
+		return nil, err
+	}
+	return sa, nil
+}
+
+func preparePrivateDirectory(dir string) error {
+	_, err := privateDirectory(dir)
+	return err
+}
+
+func lockFile(dir, name string) (*os.File, error) {
+	sa, err := privateDirectory(dir)
+	if err != nil {
 		return nil, err
 	}
 	p, err := windows.UTF16PtrFromString(filepath.Join(dir, name))
