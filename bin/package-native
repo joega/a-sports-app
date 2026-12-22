@@ -35,12 +35,46 @@ def archive_mac(stage, archive):
     run("ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", bundle, archive)
 
 
+def check_mac_runtime(contents, arch):
+    # Framework executables have no extension. Inspect the actual files once,
+    # skipping the aliases preserved by ditto.
+    binaries = {contents / "MacOS" / name for name in ("a-sports-app", "a-sports-audio")}
+    for path in contents.rglob("*"):
+        if path.is_symlink() or not path.is_file():
+            continue
+        with path.open("rb") as stream:
+            magic = stream.read(4)
+        if path.suffix == ".dylib" or magic in (
+                b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf"):
+            binaries.add(path)
+    for binary in sorted(binaries):
+        run("lipo", binary, "-verify_arch", arch)
+        listing = subprocess.check_output(["otool", "-arch", arch, "-L", binary], text=True)
+        for line in listing.splitlines()[1:]:
+            name = line.strip().partition(" (compatibility version")[0]
+            if name.startswith(("/System/Library/", "/usr/lib/")):
+                continue
+            base, _, relative = name.partition("/")
+            if base == "@rpath":
+                # Qt frameworks must be present even for plugins that never
+                # load during a software-rendered smoke test.
+                if not re.match(r"Qt[^/]+\.framework/", relative):
+                    continue
+                target = contents / "Frameworks" / relative
+            elif base in ("@executable_path", "@loader_path"):
+                target = (contents / "MacOS" if base == "@executable_path" else binary.parent) / relative
+            else:
+                raise SystemExit(f"External install name in {binary}: {name}")
+            if contents.resolve() not in target.resolve().parents or not target.is_file():
+                raise SystemExit(f"Unbundled install name in {binary}: {name}")
+    print(f"Checked {len(binaries)} Mach-O files for {arch}")
+
+
 def check_mac(prefix, arch, version):
     bundle = prefix / "a-sports-app.app"
     contents = bundle / "Contents"
     helper = contents / "MacOS/a-sports-audio"
-    for binary in (contents / "MacOS/a-sports-app", helper):
-        run("lipo", binary, "-verify_arch", arch)
+    check_mac_runtime(contents, arch)
     with (contents / "Info.plist").open("rb") as stream:
         info = plistlib.load(stream)
     expected = {"CFBundleName": "A Sports App", "CFBundleIdentifier": "io.github.joega.a-sports-app",
@@ -59,14 +93,26 @@ def check_mac(prefix, arch, version):
     run("codesign", "--verify", "--deep", "--strict", bundle)
 
 
-def check_windows(prefix, version):
+def check_windows_runtime(prefix):
     # Use the same MinGW toolchain as the cgo build, even with MSVC on PATH.
     objdump = Path(os.environ.get("CC", "gcc.exe")).with_name("objdump.exe")
-    for name in ("a-sports-app.exe", "a-sports-audio.exe"):
-        binary = prefix / "bin" / name
-        output = subprocess.check_output([objdump, "-f", name], cwd=binary.parent)
+    binaries = {prefix / "bin" / name for name in ("a-sports-app.exe", "a-sports-audio.exe")}
+    binaries.update(path for path in prefix.rglob("*") if path.suffix.lower() in (".exe", ".dll"))
+    deployed = {path.name.lower() for path in binaries if path.parent == prefix / "bin"}
+    for binary in sorted(binaries):
+        output = subprocess.check_output([objdump, "-p", binary.name], cwd=binary.parent)
         if b"file format pei-x86-64" not in output:
             raise SystemExit(f"Expected an x64 Windows binary: {binary}")
+        for raw in re.findall(rb"DLL Name:\s*([^\r\n]+)", output):
+            dependency = raw.strip().decode("ascii").lower()
+            if dependency.startswith(("qt6", "libgcc_s_", "libstdc++", "libwinpthread", "libssp")):
+                if dependency not in deployed:
+                    raise SystemExit(f"Missing Windows runtime in bin for {binary}: {dependency}")
+    print(f"Checked {len(binaries)} x64 Windows binaries")
+
+
+def check_windows(prefix, version):
+    check_windows_runtime(prefix)
 
     metadata = subprocess.check_output([
         "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
@@ -121,7 +167,15 @@ def main():
             check.extend(["--previous", args.previous.resolve()])
         run(*check)
 
-        save_candidate(archive, prefix, output)
+        # A surviving Windows process can keep the helper or a plugin locked.
+        # Require a clean uninstall before exposing the verified candidate.
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=output.parent) as pending:
+            candidate = Path(pending) / "candidate"
+            save_candidate(archive, prefix, candidate)
+            shutil.rmtree(unpack)
+            candidate.rename(output)
+        print(f"Saved {output / archive.name}")
 
 
 if __name__ == "__main__":

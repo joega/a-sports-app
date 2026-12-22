@@ -10,6 +10,8 @@ if(BUILD_TESTING)
     if(SPORTS_BUILD_AUDIO)
         find_package(Python3 COMPONENTS Interpreter)
         if(Python3_Interpreter_FOUND)
+            add_test(NAME native_archives COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_archives.py")
             add_test(NAME release_inventory COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/release_inventory.py")
             add_test(NAME recorder_recovery COMMAND "${Python3_EXECUTABLE}"

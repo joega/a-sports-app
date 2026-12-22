@@ -464,6 +464,9 @@ The Library now explains whether a delayed connection used up early padding or m
   - [x] Built the [private audio source kit](docs/phase11e/audio-source.md) twice with identical hashes. From empty caches the extracted ZIP rebuilt both native codecs, relinked the helper, passed playback and encoder checks and rejected a modified module archive.
   - [x] [Runtime review](docs/phase11e/runtime.md) matched all 142 deployed Qt, QML and ICU files to the SDK. The updated AppImage adds 14 notice files. A fresh extraction matched all 220 inventory entries and the Linux tarball passed separately. Each desktop packager now records file hashes, link targets, versions and the archive digest.
 - [ ] **11E.5 · Native qualification.** Collect runner results and exercise native playback, desktop controls, notifications and device changes on the target systems.
+  - [x] Check architecture and dependencies across Windows DLLs and executables and Mac frameworks, plugins and helpers. A locked extraction blocks delivery. Local archive fixtures passed. Native runner evidence is pending.
+  - [x] [Linux virtual audio](docs/phase11e/linux-audio.md) passed three runs on the extracted helper. Both private outputs received audio, switching preserved the default and an unavailable device recovered to the working output.
+  - [ ] Exercise the packaged Linux desktop, then record native and physical checks separately.
 
 ## Platform checks throughout
 
