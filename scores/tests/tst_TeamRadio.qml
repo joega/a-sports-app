@@ -9,7 +9,7 @@ TestCase {
     visible: true
     width: 996
     height: 480
-    property string typeface: "Sans Serif"
+    property string typeface: Qt.application.font.family
     property color mint: "#7df4d2"
     property string overlay: "Team"
     property var gameAlerts: null
