@@ -47,7 +47,7 @@ SportsDialog {
                     text: modelData ? modelData + " min" : "Live only"
                     framed: true
                     ink: app.session.rewindMinutes === modelData ? app.mint : "white"
-                    fill: app.session.rewindMinutes === modelData ? "#323fcfbd" : "transparent"
+                    fill: app.session.rewindMinutes === modelData ? app.accentFill(0x32, "#323fcfbd") : "transparent"
                     onClicked: app.session.setRewind(modelData)
                 }
             }

@@ -11,7 +11,8 @@ if(MSVC)
     add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:/utf-8>")
 endif()
 
-add_library(sports_core STATIC src/backend.cpp src/backend.h src/stations.cpp src/stations.h)
+add_library(sports_core STATIC src/backend.cpp src/backend.h src/stations.cpp src/stations.h
+    src/desktopaccent.cpp src/desktopaccent.h)
 target_include_directories(sports_core PUBLIC src)
 target_link_libraries(sports_core PUBLIC Qt6::Quick Qt6::QuickControls2 Qt6::Svg)
 add_subdirectory(scores)

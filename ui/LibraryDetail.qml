@@ -285,7 +285,7 @@ Flickable {
                     text: modelData + "×"
                     framed: true
                     ink: detail.dvr.speed === modelData ? app.mint : "white"
-                    fill: detail.dvr.speed === modelData ? "#323fcfbd" : "transparent"
+                    fill: detail.dvr.speed === modelData ? app.accentFill(0x32, "#323fcfbd") : "transparent"
                     onClicked: detail.dvr.send("speed", {speed: modelData})
                 }
             }

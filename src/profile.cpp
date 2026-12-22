@@ -89,7 +89,7 @@ bool valid(const QJsonObject &data) {
             // Preserve the original true (always) / false (exit) values.
             if (!v.isBool() && v != "busy")
                 return false;
-        } else if (key == "highContrast" || key == "motion" || key == "spoilerMode"
+        } else if (key == "omarchyAccent" || key == "highContrast" || key == "motion" || key == "spoilerMode"
                    || key == "showOdds" || key == "ticker"
                    || key == "alerts" || key == "scoreAlerts" || key == "finalAlerts"
                    || key == "startAlerts" || key == "closeAlerts" || key == "desktopAlerts"
@@ -241,6 +241,10 @@ bool Profile::save(const QVariantMap &changes) {
     const auto patch = QJsonObject::fromVariantMap(changes);
     for (auto i = patch.begin(); i != patch.end(); ++i)
         next.insert(i.key(), i.value());
+    // Off is the default. Removing this optional key on opt-out lets
+    // earlier clients with a strict settings list read the profile again.
+    if (patch.value("omarchyAccent") == QJsonValue(false))
+        next.remove("omarchyAccent");
     if (!valid(next))
         return setError(tr("Unsupported profile setting."));
     // The session lock covers other app instances. A restore or manual edit

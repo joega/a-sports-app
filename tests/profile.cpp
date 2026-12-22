@@ -5,6 +5,22 @@
 class ProfileTests : public QObject {
     Q_OBJECT
   private slots:
+    void desktopAccentOptIn() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        {
+            Profile owner(dir.path());
+            QVERIFY(owner.save({{"motion", false}, {"omarchyAccent", true}}));
+        }
+        {
+            Profile next(dir.path());
+            QCOMPARE(next.settings()["omarchyAccent"], QVariant(true));
+            QVERIFY(!next.save({{"omarchyAccent", 0}}));
+            QVERIFY(next.save({{"omarchyAccent", false}}));
+        }
+        const QVariantMap expected{{"motion", false}};
+        QCOMPARE(Profile(dir.path()).settings(), expected);
+    }
     void rememberedOutputs() {
         QTemporaryDir dir;
         QVariantMap speaker{{"id", "airplay-0123456789abcdef0123456789abcdef"},

@@ -233,7 +233,7 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         anchors.margins: 1
-                        color: selected ? "#367ae6c7" : "transparent"
+                        color: selected ? app.accentFill(0x36, "#367ae6c7") : "transparent"
                         radius: 11
                     }
                     ActionKey {

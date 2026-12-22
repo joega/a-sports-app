@@ -116,7 +116,7 @@ Rectangle {
                     width: panel.leagueWidth
                     height: panel.rowHeight
                     radius: 13
-                    color: selected ? "#247df4d2" : "#13ffffff"
+                    color: selected ? app.accentFill(0x24) : "#13ffffff"
                     border.color: selected ? app.mint : "transparent"
                     Row {
                         visible: picker.leagueOrder

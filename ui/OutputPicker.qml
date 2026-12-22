@@ -72,7 +72,7 @@ Rectangle {
             radius: 10
             border.width: choice.visualFocus ? 2 : 0
             border.color: app.mint
-            color: choice.down ? "#44ffffff" : choice.selected ? "#303fcfbd" : choice.hovered ? "#22ffffff" : "transparent"
+            color: choice.down ? "#44ffffff" : choice.selected ? app.accentFill(0x30, "#303fcfbd") : choice.hovered ? "#22ffffff" : "transparent"
         }
         onClicked: {
             if (!picker.busy) {

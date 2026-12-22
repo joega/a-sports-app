@@ -1,4 +1,6 @@
 #include "backend.h"
+#include "desktopaccent.h"
+#include <QDir>
 #include "scenetreatment.h"
 #ifdef SPORTS_LAYER_SHELL
 #include "tickerplacement.h"
@@ -186,6 +188,15 @@ void loadSportsWindow(QQmlApplicationEngine &engine, QString view, QVariantMap p
 #endif
     if (properties.value("liveMode").toBool()) {
         auto *profile = properties.value("profile").value<Profile *>();
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+        if (profile) {
+            auto state = qEnvironmentVariable("XDG_STATE_HOME");
+            if (!QDir::isAbsolutePath(state))
+                state = QDir::homePath() + "/.local/state";
+            auto *accent = new DesktopAccent(*profile, state + "/omarchy/current", &engine);
+            properties.insert("desktopAccent", QVariant::fromValue(accent));
+        }
+#endif
         auto *stations = new Stations(profile ? profile->directory() : QString(), &engine);
         properties.insert("stationStore", QVariant::fromValue(stations));
     }

@@ -53,7 +53,7 @@ Column {
                     width: pairing.width - (clear.visible ? clear.width : 0)
                     height: 48
                     hint: choice.label
-                    fill: choice.selected ? "#207df4d2" : "transparent"
+                    fill: choice.selected ? app.accentFill(0x20) : "transparent"
                     Accessible.role: Accessible.RadioButton
                     Accessible.checked: choice.selected
                     onClicked: pairing.scope = choice.scope

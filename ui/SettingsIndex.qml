@@ -73,6 +73,15 @@ SportsDialog {
                     value: app.motion ? "On" : "Off"
                     onClicked: app.session.toggleMotion()
                 }
+                Entry {
+                    objectName: "omarchyAccent"
+                    visible: !!app.desktopAccent
+                    readonly property bool following: !!app.profile?.settings.omarchyAccent
+                    caption: qsTr("Omarchy accent")
+                    link: false
+                    value: !following ? qsTr("Off") : app.desktopAccent?.available ? qsTr("On") : qsTr("Waiting for theme")
+                    onClicked: app.session.save({omarchyAccent: !following})
+                }
             }
             Group {
                 heading: "Scores & alerts"

@@ -104,7 +104,7 @@ SportsDialog {
     component Choice: ActionKey {
         required property bool selected
         ink: selected ? app.mint : "white"
-        fill: selected ? "#323fcfbd" : "transparent"
+        fill: selected ? app.accentFill(0x32, "#323fcfbd") : "transparent"
         framed: true
         px: 19
         height: 43

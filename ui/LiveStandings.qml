@@ -46,7 +46,7 @@ GlassCard {
                 readonly property bool selected: modelData === page.league
                 px: page.narrow ? 19 : 22
                 width: implicitWidth + (page.narrow ? 8 : 22)
-                fill: selected ? "#343ab49e" : "transparent"
+                fill: selected ? app.accentFill(0x34, "#343ab49e") : "transparent"
                 Accessible.role: Accessible.RadioButton
                 Accessible.checked: selected
                 text: page.catalog.leagueName(modelData)
@@ -165,7 +165,7 @@ GlassCard {
             width: list.width - 14
             height: page.narrow ? 58 : 66
             radius: 10
-            color: favorite ? "#247df4d2" : rowIndex % 2 ? "#12ffffff" : "transparent"
+            color: favorite ? app.accentFill(0x24) : rowIndex % 2 ? "#12ffffff" : "transparent"
             ActionKey {
                 height: parent.height
                 width: metrics.x

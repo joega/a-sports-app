@@ -1175,6 +1175,75 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void desktopAccent() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+#ifdef Q_OS_LINUX
+        const auto previous = qgetenv("XDG_STATE_HOME");
+        const auto reset = qScopeGuard([&] {
+            if (previous.isNull())
+                qunsetenv("XDG_STATE_HOME");
+            else
+                qputenv("XDG_STATE_HOME", previous);
+        });
+        QVERIFY(qputenv("XDG_STATE_HOME", QFile::encodeName(tmp.path())));
+#endif
+        Profile profile(tmp.path());
+        QVERIFY(!profile.save({{"omarchyAccent", "yes"}}));
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        const QColor mint("#7df4d2");
+        const auto accent = [&] { return window->property("mint").value<QColor>(); };
+        QCOMPARE(accent(), mint);
+        click("settings");
+        QTRY_VERIFY(item("option1"));
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+        click("omarchyAccent");
+        QTRY_VERIFY(profile.settings()["omarchyAccent"].toBool());
+        QCOMPARE(accent(), mint);
+        const auto current = tmp.filePath("omarchy/current");
+        const auto theme = current + "/theme";
+        QVERIFY(QDir().mkpath(theme));
+        const auto save = [&](const QByteArray &line) {
+            QSaveFile file(theme + "/colors.toml");
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            QCOMPARE(file.write(line), line.size());
+            QVERIFY(file.commit());
+        };
+        save("accent = '#ffde87' # sunny\n");
+        QTRY_COMPARE(accent(), QColor("#ffde87"));
+        capture("omarchy-accent");
+        engine.globalObject().setProperty("themeWindow", engine.newQObject(window));
+        QCOMPARE(engine.evaluate("themeWindow.accentFill(50, '#323fcfbd')").toVariant().value<QColor>(),
+                 QColor(255, 222, 135, 50));
+        save("accent = #011255\n");
+        QTRY_VERIFY(accent() != QColor("#ffde87"));
+        QVERIFY(accent() != mint && accent().blue() > accent().red() && accent().red() > 150);
+        save("invalid_accent = '#ffaabb'\naccent = bad\n");
+        QTRY_COMPARE(accent(), mint);
+        QVERIFY(QDir().rename(theme, tmp.filePath("old")));
+        QVERIFY(QDir().mkpath(tmp.filePath("new")));
+        QVERIFY(QFile::link(tmp.filePath("new"), theme));
+        save("accent = \"#8effee\"\n");
+        QTRY_COMPARE(accent(), QColor("#8effee"));
+        QVERIFY(QFile::remove(theme));
+        QVERIFY(QFile::link(tmp.filePath("old"), theme));
+        QTRY_COMPARE(accent(), mint);
+        save("accent = #aaffaa\n");
+        QTRY_COMPARE(accent(), QColor("#aaffaa"));
+        click("omarchyAccent");
+        QTRY_COMPARE(accent(), mint);
+        QVERIFY(!profile.settings()["omarchyAccent"].toBool());
+        QVERIFY(!profile.settings().contains("sceneTreatment"));
+#else
+        QVERIFY(!item("omarchyAccent"));
+        QVERIFY(profile.save({{"omarchyAccent", true}}));
+        QCOMPARE(accent(), mint);
+#endif
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void watchedLeagueFilter() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());

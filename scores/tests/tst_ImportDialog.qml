@@ -9,6 +9,7 @@ Item {
     property string overlay: ""
     property string typeface: Qt.application.font.family
     property color mint: "#7df4d2"
+    function accentFill(alpha, original = "") { return original || Qt.rgba(mint.r, mint.g, mint.b, alpha / 255); }
     readonly property color dialogShade: "#ad061020"
     readonly property color dialogSurface: "#fc10263c"
     readonly property color divider: "#39ffffff"

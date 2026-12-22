@@ -26,13 +26,15 @@ Rectangle {
         x: wave.xFor(wave.fromMs)
         width: Math.max(0, wave.xFor(wave.toMs) - x)
         height: parent.height
-        color: "#207df4d2"
+        color: app.accentFill(0x20)
     }
     onFirstMsChanged: plot.requestPaint()
     onLastMsChanged: plot.requestPaint()
     onFromMsChanged: plot.requestPaint()
     onToMsChanged: plot.requestPaint()
     onPeaksChanged: plot.requestPaint()
+    readonly property color selectionInk: app.mint
+    onSelectionInkChanged: plot.requestPaint()
     Canvas {
         id: plot
         anchors.fill: parent
@@ -52,7 +54,7 @@ Rectangle {
                 for (let j = first; j < last; j++)
                     peak = Math.max(peak, wave.peaks[j]);
                 const h = Math.max(2, peak * wave.gain * height);
-                ctx.fillStyle = ms >= wave.fromMs && ms < wave.toMs ? app.mint : "#7793ae";
+                ctx.fillStyle = ms >= wave.fromMs && ms < wave.toMs ? wave.selectionInk : "#7793ae";
                 ctx.fillRect(i * step + step * .15, (height - h) / 2, step * .7, h);
             }
         }

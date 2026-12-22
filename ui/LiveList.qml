@@ -112,6 +112,7 @@ GlassCard {
             background: Rectangle {
                 radius: 13
                 color: "#240a1b30"
+                border.pixelAligned: false
                 border.color: picker.activeFocus ? app.mint : "#7fffffff"
             }
             contentItem: LabelText {
@@ -207,7 +208,7 @@ GlassCard {
         ActionKey {
             readonly property bool differentDate: !!panel.board && panel.board.dateKey !== panel.dataSource.dateKey
             ink: differentDate || (panel.board ? panel.board.dateKey : panel.dataSource.dateKey) ? app.mint : "white"
-            fill: differentDate ? "#343ab49e" : "transparent"
+            fill: differentDate ? app.accentFill(0x34, "#343ab49e") : "transparent"
             text: panel.board ? panel.board.dayLabel : panel.dataSource.dayLabel
             hint: "Return to today"
             objectName: "today"
@@ -232,7 +233,7 @@ GlassCard {
                 required property string modelData
                 objectName: "filter-" + modelData
                 readonly property bool selected: modelData === panel.league
-                fill: selected ? "#343ab49e" : "transparent"
+                fill: selected ? app.accentFill(0x34, "#343ab49e") : "transparent"
                 Accessible.role: Accessible.RadioButton
                 Accessible.checked: selected
                 text: modelData ? panel.dataSource.leagueName(modelData) : "All leagues"
@@ -363,7 +364,7 @@ GlassCard {
                 visible: pulse.running && row.inView && !row.game.masked && !row.game.stale && app.motion
                 anchors.fill: parent
                 radius: 12
-                color: "#327df4d2"
+                color: app.accentFill(0x32)
             }
             width: games.width - 12
             height: panel.allGames ? 82 : Math.max(52, Math.min(88, games.height / Math.min(3, Math.max(1, games.count))))

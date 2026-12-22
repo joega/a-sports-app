@@ -83,7 +83,7 @@ SportsDialog {
                 width: 171
                 height: 44
                 ink: selected ? app.mint : "white"
-                fill: selected ? "#323fcfbd" : "transparent"
+                fill: selected ? app.accentFill(0x32, "#323fcfbd") : "transparent"
                 enabled: !dialog.migration.busy && !dialog.staged && !dialog.confirmation
                 onClicked: dialog.preview(choice.sport ? modelData : dialog.sports,
                                           choice.sport ? dialog.radio : modelData)

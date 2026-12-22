@@ -64,7 +64,7 @@ Item {
                 readonly property bool selected: text === "Favorites" ? directory.favoritesOnly : directory.filter === text
                 Accessible.checked: selected
                 ink: selected ? app.mint : "#ebf3ff"
-                fill: selected ? "#343ab49e" : "transparent"
+                fill: selected ? app.accentFill(0x34, "#343ab49e") : "transparent"
                 width: directory.compact ? (directory.width - 24) / 5 : implicitWidth + (directory.narrow ? 8 : 18)
                 onClicked: {
                     if (text === "Favorites")
@@ -176,7 +176,7 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: 1
-                color: row.selected ? "#367ae6c7" : "transparent"
+                color: row.selected ? app.accentFill(0x36, "#367ae6c7") : "transparent"
                 radius: 10
                 border.width: list.currentIndex === row.index && (list.activeFocus || search.activeFocus) ? 2 : 0
                 border.color: app.mint

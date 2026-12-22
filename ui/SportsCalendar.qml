@@ -177,7 +177,7 @@ SportsDialog {
                 objectName: "calendarScores"
                 text: qsTr("Open scores")
                 glyph: "right"
-                fill: "#287df4d2"
+                fill: app.accentFill(0x28)
                 ink: app.mint
                 width: 182
                 px: 21

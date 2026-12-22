@@ -213,7 +213,7 @@ Item {
                 width: Math.min(172, (page.width - search.width - 44) / 4)
                 px: page.width < 810 ? 16 : page.width < 1050 ? 19 : 23
                 ink: framed ? app.mint : "white"
-                fill: framed ? "#303fcfbd" : "transparent"
+                fill: framed ? app.accentFill(0x30, "#303fcfbd") : "transparent"
                 onClicked: page.dvr.tab = text
             }
         }
@@ -343,7 +343,7 @@ Item {
             objectName: "libraryRow-" + (multi ? modelData : row.id)
             width: list.width - 18
             height: 94
-            fill: active ? "#367ae6c7" : "transparent"
+            fill: active ? app.accentFill(0x36, "#367ae6c7") : "transparent"
             framed: list.activeFocus && active
             activeFocusOnTab: false
             hint: page.rowTitle(row) + " · " + status.text + (multi ? " · " + group.length + " parts" : "")

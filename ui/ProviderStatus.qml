@@ -148,7 +148,7 @@ SportsDialog {
                 width: parent.width
                 height: parent.height - 9
                 radius: 15
-                color: row.current ? "#1c7df4d2" : "#11ffffff"
+                color: row.current ? app.accentFill(0x1c) : "#11ffffff"
                 border.color: row.current ? app.mint : "transparent"
                 LabelText {
                     id: league

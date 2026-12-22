@@ -44,7 +44,7 @@ SportsDialog {
         framed: true
         px: 21
         ink: selected ? app.mint : "white"
-        fill: selected ? "#323fcfbd" : "transparent"
+        fill: selected ? app.accentFill(0x32, "#323fcfbd") : "transparent"
     }
 
     component Toggle: ActionKey {

@@ -133,7 +133,14 @@ ApplicationWindow {
         ? Scenes.resolve(session.game, session.station, page, compact, browseLeague)
         : Scenes.resolveDemo(session.game, session.station, page, compact, browseLeague)
     readonly property string typeface: Qt.platform.os === "windows" ? "Segoe UI" : Qt.platform.os === "osx" ? Qt.application.font.family : "Adwaita Sans"
-    readonly property color mint: "#7df4d2"
+    property var desktopAccent: null
+    readonly property color mint: desktopAccent?.color ?? "#7df4d2"
+    // Keep the original glass tints unless the user follows a desktop theme.
+    function accentFill(alpha, original = "") {
+        if (original && !desktopAccent?.available)
+            return original;
+        return Qt.rgba(mint.r, mint.g, mint.b, alpha / 255);
+    }
     readonly property color dialogShade: "#ad061020"
     readonly property color dialogSurface: "#fc10263c"
     readonly property color divider: "#39ffffff"

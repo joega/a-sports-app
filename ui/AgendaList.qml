@@ -84,7 +84,7 @@ ListView {
         objectName: "scheduleGame-" + game.id
         width: list.width - 14
         height: list.stride - list.spacing
-        fill: activeFocus ? "#287df4d2" : index % 2 ? "#0affffff" : "#14ffffff"
+        fill: activeFocus ? app.accentFill(0x28) : index % 2 ? "#0affffff" : "#14ffffff"
         hint: [Dates.shortDateLabel(game.dateKey), league, name(game.awayTeam), qsTr("at"), name(game.homeTeam), result].join(" ")
         onClicked: list.open(index)
         Keys.onUpPressed: list.focusRow(index - 1)

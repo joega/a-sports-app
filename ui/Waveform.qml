@@ -49,7 +49,7 @@ Item {
                 return wave.height * (0.19 + 0.22 * Math.abs(Math.sin(sample * 0.24)) + 0.56 * Math.pow(Math.sin(sample * 9.3 + Math.cos(sample * 2.51) * 8.4), 2));
             }
             anchors.verticalCenter: parent.verticalCenter
-            color: x < wave.width * wave.head ? app.mint : wave.decoded ? "#9983e3cc" : "#60bdc9d4"
+            color: x < wave.width * wave.head ? app.mint : wave.decoded ? app.accentFill(0x99, "#9983e3cc") : "#60bdc9d4"
             radius: width / 2
             antialiasing: true
         }
