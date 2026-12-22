@@ -94,7 +94,6 @@ func (r *Recorder) Start(parent context.Context, o recording.CaptureOptions) (re
 	go func() {
 		defer close(j.finished)
 		defer close(j.done)
-		defer j.timer.Stop()
 		defer cancel()
 		var h playlistCursor
 		var conv converter
@@ -111,6 +110,11 @@ func (r *Recorder) Start(parent context.Context, o recording.CaptureOptions) (re
 			return conv.push(window.push, samples, rate)
 		})
 		watchdog.Stop()
+		// Finalization can take time. Retire the deadline before draining
+		// so a late extension cannot report success on a dead stream.
+		window.mu.Lock()
+		j.timer.Stop()
+		window.mu.Unlock()
 		ended := time.Now()
 		if ctx.Err() != nil {
 			err = nil

@@ -105,7 +105,7 @@ func (m *Manager) changeEnd(revision int64, id string, minutes int, update *Game
 			return errors.New("Game tracking is not active for this recording.")
 		}
 		seen := parseTime(update.ObservedAt)
-		if seen.After(now) || now.Sub(seen) > 2*time.Minute || !seen.After(parseTime(row.LastObservation)) {
+		if seen.Before(parseTime(row.StartedAt)) || seen.After(now) || now.Sub(seen) > 2*time.Minute || !seen.After(parseTime(row.LastObservation)) {
 			return errors.New("Game update is stale or out of order.")
 		}
 		switch update.GameState {
