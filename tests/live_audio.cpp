@@ -2250,6 +2250,8 @@ class LiveAudioTests : public QObject {
         click("liveButton");
         QTRY_VERIFY(audio.playing() && audio.durationMs() - audio.positionMs() < 1000);
         capture("radio-tall");
+        window->resize(941, 1026);
+        capture("radio-tiled");
         window->resize(480, 320);
         capture("radio-mini");
         window->resize(360, 240);

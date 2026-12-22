@@ -541,7 +541,8 @@ ApplicationWindow {
         // retains its original fixed grid.
         readonly property real desktopScale: Math.min(app.width / 1310, app.height / 990,
             Math.sqrt(app.width * app.height / 1568000))
-        readonly property real unit: app.compact ? Math.min(app.width / 480, app.height / (app.tallRadio ? 414 : 320), Math.max(1, app.height / 480))
+        // Small windows can shrink the controls. Extra room belongs to the skyline.
+        readonly property real unit: app.compact ? Math.min(1, app.width / 480, app.height / (app.tallRadio ? 414 : 320))
             : app.liveMode ? Math.max(0.8, desktopScale) : desktopScale
         transformOrigin: Item.TopLeft
         scale: unit

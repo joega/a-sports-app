@@ -1748,15 +1748,24 @@ class LiveScoreTests : public QObject {
             QVERIFY(!item("compactMatchup") && item("compactStations"));
             QCOMPARE(window->property("tallRadio").toBool(), pass != 1);
             if (pass == 0) {
-                for (const auto size : {QSize(360, 240), QSize(480, 413), QSize(480, 414), QSize(480, 320)}) {
+                for (const auto size : {QSize(360, 240), QSize(480, 413), QSize(480, 414),
+                                        QSize(941, 1026), QSize(1440, 320), QSize(480, 320)}) {
                     window->resize(size);
                     QTRY_COMPARE(window->property("tallRadio").toBool(), size.height() >= 414);
+                    auto *scene = item("sceneBackdrop");
+                    QTRY_COMPARE(scene->mapRectToScene(scene->boundingRect()).size().toSize(), size);
                     QVERIFY(QQuickTest::qWaitForPolish(window));
                     for (const auto *name : {"compactStations", "play", "volume", "restore", "outputButton"}) {
                         auto *button = item(name);
                         QVERIFY2(button, name);
                         QVERIFY2(QRectF(QPointF(), size).contains(button->mapRectToScene(button->boundingRect())), name);
                     }
+                    auto *deck = item("compactPlayer");
+                    const auto box = deck->mapRectToScene(deck->boundingRect());
+                    QVERIFY(box.width() <= 534 && box.height() <= 247);
+                    QVERIFY(qAbs(box.center().x() - size.width() / 2.) <= 1);
+                    auto *play = item("play");
+                    QVERIFY(play->mapRectToScene(play->boundingRect()).height() <= 74);
                 }
                 click("restore");
                 QTRY_COMPARE(window->size(), QSize(1120, 896));

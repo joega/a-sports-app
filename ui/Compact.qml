@@ -5,6 +5,9 @@ Item {
     property string tab: "Listen"
     readonly property bool tall: app.tallRadio
     readonly property bool listening: tab === "Listen"
+    // Keep the station and transport together even in a full-height tile.
+    readonly property real listenWidth: Math.min(width, 560)
+    readonly property real inset: Math.max(0, Math.floor((height - 540) / 2))
     readonly property var station: app.radioStation
     readonly property bool saved: app.dvr.saved
     readonly property bool favorite: app.session.favorites.includes(app.session.stationId)
@@ -84,10 +87,10 @@ Item {
     Item {
         id: identity
         visible: compact.listening
-        x: 22
-        width: parent.width - x * 2
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: compact.listenWidth - 44
         height: compact.tall ? 98 : 75
-        y: 52 + Math.max(0, player.y - height - 52) * 0.32
+        y: 52 + compact.inset + Math.max(0, player.y - compact.inset - height - 52) * 0.32
         ActionKey {
             objectName: "compactStations"
             width: heart.visible ? heart.x - 8 : parent.width
@@ -180,10 +183,10 @@ Item {
         id: player
         objectName: "compactPlayer"
         visible: compact.listening
-        x: 13
-        width: parent.width - 26
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: compact.listenWidth - 26
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 12
+        anchors.bottomMargin: 12 + compact.inset
         height: compact.tall ? 247 : 162
     }
     Loader {
