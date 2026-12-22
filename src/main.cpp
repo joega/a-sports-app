@@ -4,6 +4,9 @@
 #include "backend.h"
 #include "profile.h"
 #include "desktop.h"
+#ifdef Q_OS_LINUX
+#include "compactplacement.h"
+#endif
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QDir>
@@ -178,6 +181,10 @@ static int runWindow(QApplication &app, ImportService &migration) {
                 desktop = std::make_unique<Desktop>();
                 desktop->listenForActivation(path);
                 properties.insert("desktopService", QVariant::fromValue(desktop.get()));
+#ifdef Q_OS_LINUX
+                if (auto *placement = CompactPlacement::create(desktop.get()))
+                    properties.insert("compactPlacement", QVariant::fromValue(placement));
+#endif
             }
             properties.insert("profile", QVariant::fromValue(profile.get()));
         }

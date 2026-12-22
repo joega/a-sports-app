@@ -18,6 +18,7 @@ ApplicationWindow {
             notify(outputError);
     }
     property var desktopService: null
+    property var compactPlacement: null
     property var profile: null
     property var migration: null
     property var stationStore: null
@@ -247,7 +248,11 @@ ApplicationWindow {
     height: compact ? fitCompact(smallSize).height : fullSize.height
     function rememberSize() {
         sizeSave.stop();
-        if (!compact || visibility !== Window.Windowed || width < 360 || height < 240)
+        // Qt can keep reporting Maximized after Hyprland floats a tile.
+        const resizable = compactPlacement ? compactPlacement.canRemember()
+            && (visibility === Window.Windowed || visibility === Window.Maximized)
+            : visibility === Window.Windowed;
+        if (!compact || !resizable || width < 360 || height < 240)
             return;
         const next = Qt.size(width, height);
         if (next === smallSize)
@@ -257,8 +262,15 @@ ApplicationWindow {
             notify(qsTr("Could not save the compact window size."));
     }
     Timer { id: sizeSave; interval: 450; onTriggered: app.rememberSize() }
-    onWidthChanged: if (compact && visible) sizeSave.restart()
-    onHeightChanged: if (compact && visible) sizeSave.restart()
+    function compactResized() {
+        if (compact && visible) {
+            compactPlacement?.resized();
+            sizeSave.restart();
+        }
+    }
+    onWidthChanged: compactResized()
+    onHeightChanged: compactResized()
+    onVisibleChanged: if (visible && compact) compactPlacement?.place(true, fitCompact(smallSize))
     minimumWidth: compact ? 360 : 760
     minimumHeight: compact ? 240 : 560
     color: "#132639"
@@ -444,7 +456,7 @@ ApplicationWindow {
     function switchSize() {
         if (compact)
             rememberSize();
-        else if (visibility !== Window.Maximized && visibility !== Window.FullScreen)
+        else if ((compactPlacement || visibility !== Window.Maximized) && visibility !== Window.FullScreen)
             fullSize = Qt.size(width, height);
         if (visibility === Window.Maximized || visibility === Window.FullScreen)
             showNormal();
@@ -454,6 +466,7 @@ ApplicationWindow {
         width = s.width;
         height = s.height;
         show();
+        compactPlacement?.place(compact, s);
     }
     function clock(seconds) {
         return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
