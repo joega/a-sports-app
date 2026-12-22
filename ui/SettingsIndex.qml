@@ -60,6 +60,11 @@ SportsDialog {
                     onClicked: app.openSetting("Background")
                 }
                 Entry {
+                    objectName: "settingsPersonalization"
+                    caption: qsTr("Personalization")
+                    onClicked: app.openSetting("Personalization")
+                }
+                Entry {
                     objectName: "option0"
                     caption: "High contrast"
                     link: false
