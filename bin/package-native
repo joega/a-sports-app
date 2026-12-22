@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Build and verify a Windows or macOS test ZIP from a native Release build."""
+
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import platform
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+def run(*args):
+    subprocess.run(args, check=True)
+
+
+def project_version(build):
+    cache = (build / "CMakeCache.txt").read_text(encoding="utf-8")
+    match = re.search(r"^CMAKE_PROJECT_VERSION:STATIC=([0-9]+(?:\.[0-9]+){0,3})$", cache, re.M)
+    if not match:
+        raise SystemExit("Missing project version in CMakeCache.txt")
+    return match[1]
+
+
+def archive_mac(stage, archive):
+    bundle = stage / "a-sports-app.app"
+    run("codesign", "--force", "--sign", "-", bundle / "Contents/MacOS/a-sports-audio")
+    run("codesign", "--force", "--deep", "--sign", "-", bundle)
+    # Preserve framework symlinks, executable bits and signature metadata.
+    run("ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", bundle, archive)
+
+
+def check_mac(prefix, arch, version):
+    bundle = prefix / "a-sports-app.app"
+    contents = bundle / "Contents"
+    helper = contents / "MacOS/a-sports-audio"
+    for binary in (contents / "MacOS/a-sports-app", helper):
+        run("lipo", binary, "-verify_arch", arch)
+    with (contents / "Info.plist").open("rb") as stream:
+        info = plistlib.load(stream)
+    expected = {"CFBundleName": "A Sports App", "CFBundleIdentifier": "io.github.joega.a-sports-app",
+                "CFBundleVersion": version, "CFBundleShortVersionString": version,
+                "CFBundleIconFile": "a-sports-app.icns"}
+    for key, value in expected.items():
+        if info.get(key) != value:
+            raise SystemExit(f"Expected {key} = {value} in the archived app")
+    if not (contents / "Resources" / info["CFBundleIconFile"]).is_file():
+        raise SystemExit("Missing macOS app icon")
+    if not all(name in info["NSLocalNetworkUsageDescription"] for name in ("Google Cast", "Sonos")):
+        raise SystemExit("Missing speaker access description")
+    if info["NSBonjourServices"] != ["_googlecast._tcp", "_sonos._tcp", "_raop._tcp"]:
+        raise SystemExit("Unexpected Bonjour service declarations")
+    run("codesign", "--verify", "--strict", helper)
+    run("codesign", "--verify", "--deep", "--strict", bundle)
+
+
+def check_windows(prefix, version):
+    # Use the same MinGW toolchain as the cgo build, even with MSVC on PATH.
+    objdump = Path(os.environ.get("CC", "gcc.exe")).with_name("objdump.exe")
+    for name in ("a-sports-app.exe", "a-sports-audio.exe"):
+        binary = prefix / "bin" / name
+        output = subprocess.check_output([objdump, "-f", name], cwd=binary.parent)
+        if b"file format pei-x86-64" not in output:
+            raise SystemExit(f"Expected an x64 Windows binary: {binary}")
+
+    metadata = subprocess.check_output([
+        "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+        "$v = (Get-Item -LiteralPath ./a-sports-app.exe).VersionInfo; "
+        "$v.ProductName; $v.FileVersion; $v.ProductVersion"
+    ], cwd=prefix / "bin", text=True)
+    if metadata.splitlines() != ["A Sports App", version, version]:
+        raise SystemExit(f"Unexpected Windows version information: {metadata!r}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("build", type=Path, help="Release build with SPORTS_DEPLOY_QT enabled")
+    parser.add_argument("output", type=Path, help="new directory for the verified ZIP and checksum")
+    parser.add_argument("--previous", type=Path, help="extracted earlier installation for upgrade testing")
+    args = parser.parse_args()
+    arch = platform.machine().lower()
+    if sys.platform == "win32" and arch in ("amd64", "x86_64"):
+        target = "windows-x86_64"
+    elif sys.platform == "darwin" and arch in ("arm64", "x86_64"):
+        target = "macos-" + arch
+    else:
+        parser.error("Run natively on Windows x64, macOS Intel or macOS Apple Silicon.")
+    output = args.output.resolve()
+    if output.exists():
+        parser.error("Use a new output directory to keep previous builds intact.")
+    version = project_version(args.build)
+    name = f"a-sports-app-{version}-{target}"
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        archive = work / (name + ".zip")
+        with tempfile.TemporaryDirectory(dir=work) as staging:
+            stage = Path(staging) / name
+            run("cmake", "--install", args.build.resolve(), "--config", "Release", "--prefix", stage)
+            if sys.platform == "darwin":
+                archive_mac(stage, archive)
+            else:
+                shutil.make_archive(str(work / name), "zip", staging, name)
+
+        unpack = work / "Release – Montréal"
+        unpack.mkdir()
+        if sys.platform == "darwin":
+            run("ditto", "-x", "-k", archive, unpack)
+            prefix = unpack
+            check_mac(prefix, arch, version)
+        else:
+            shutil.unpack_archive(archive, unpack)
+            prefix = unpack / name
+            check_windows(prefix, version)
+        check = [sys.executable, Path(__file__).with_name("check-package"), prefix, "--expected-version", version]
+        if args.previous:
+            check.extend(["--previous", args.previous.resolve()])
+        run(*check)
+
+        digest = hashlib.sha256()
+        with archive.open("rb") as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(block)
+        output.mkdir(parents=True)
+        shutil.copyfile(archive, output / archive.name)
+        (output / (archive.name + ".sha256")).write_bytes(
+            f"{digest.hexdigest()}  {archive.name}\n".encode("ascii"))
+        print(f"Verified {output / archive.name}")
+
+
+if __name__ == "__main__":
+    main()

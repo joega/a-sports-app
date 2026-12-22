@@ -455,7 +455,7 @@ The Library now explains whether a delayed connection used up early padding or m
 Build candidates alongside the 11D trial. Use temporary profiles, recordings and service fixtures throughout. Keep distribution and replacement of the trial installation separate from these checks.
 
 - [x] **11E.1 · Linux candidate.** Built the versioned x86-64 AppImage with the app, audio helper, Qt, artwork and launcher. Checked the extracted payload and the single-file extraction fallback. A mounted FUSE launch remains a field check. [AirPlay setup](audio/README.md#airplay) stays optional.
-- [ ] **11E.2 · Windows and macOS candidates.** Produce versioned ZIPs with checksums, icons and metadata. Test the extracted files from a Unicode path on each native runner. Keep the Intel and Apple Silicon builds separate.
+- [x] **11E.2 · Native package preparation.** The desktop workflow now creates versioned Windows x64 and separate Intel and Apple Silicon ZIPs, checks the extracted payloads from a Unicode path and uploads verified packages with SHA-256 checksums. Workflow lint, local archive fixtures, Windows resource compilation and recorder test cross-compiles passed. Native runner results are still required.
 - [ ] **11E.3 · Upgrade and rollback.** Rehearse replacing an older package while keeping schedules, recordings, listening progress, speaker choices and alerts. Verify the separate Linux login recorder and the rollback path.
 - [ ] **11E.4 · Distribution review.** Review dependency notices, artwork rights, signing, notarization and update policy before public distribution.
 - [ ] **11E.5 · Native qualification.** Collect runner results and exercise native playback, desktop controls, notifications and device changes on the target systems.
