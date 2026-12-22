@@ -68,7 +68,7 @@ GlassCard {
     }
     Shortcut {
         sequence: "Down"
-        enabled: panel.visible && panel.enabled && games.count > 0 && !games.activeFocus && !search.activeFocus
+        enabled: panel.visible && panel.enabled && games.count > 0 && !games.activeFocus && !search.activeFocus && !picker.activeFocus && !picker.popup.visible
             && (!!panel.board || !app.overlay)
         onActivated: panel.focusRow(games.currentIndex)
     }
@@ -84,6 +84,56 @@ GlassCard {
         anchors.rightMargin: 20
         y: 11
         spacing: panel.narrow ? 6 : 16
+        ComboBox {
+            id: picker
+            objectName: "favoritePicker"
+            visible: !panel.allGames && count > 1
+            Accessible.name: qsTr("Filter by league or favorite team")
+            model: panel.allGames ? [] : panel.dataSource.followingChoices
+            currentIndex: model.indexOf(panel.dataSource.followingFilter)
+            onActivated: index => panel.dataSource.followingFilter = model[index]
+            width: panel.narrow || app.agendaOrigin ? 168 : 210
+            height: 48
+            indicator: Glyph {
+                name: "right"
+                rotation: 90
+                width: 18
+                height: width
+                x: picker.width - width - 12
+                y: (picker.height - height) / 2
+                ink: app.mint
+            }
+            palette.buttonText: app.mint
+            palette.text: "white"
+            palette.window: app.dialogSurface
+            palette.base: app.dialogSurface
+            palette.highlight: "#305269"
+            palette.highlightedText: app.mint
+            background: Rectangle {
+                radius: 13
+                color: "#240a1b30"
+                border.color: picker.activeFocus ? app.mint : "#7fffffff"
+            }
+            contentItem: LabelText {
+                text: panel.dataSource.filterLabel(panel.dataSource.followingFilter, true)
+                color: app.mint
+                px: 18
+                leftPadding: 6
+            }
+            delegate: ItemDelegate {
+                required property string modelData
+                required property int index
+                width: picker.popup.width - 2
+                height: 44
+                highlighted: picker.highlightedIndex === index
+                contentItem: LabelText {
+                    text: panel.dataSource.filterLabel(modelData)
+                    px: 18
+                }
+            }
+            popup.width: 320
+            popup.x: width - popup.width
+        }
         ActionKey {
             visible: !panel.board
             objectName: "manageTeams"

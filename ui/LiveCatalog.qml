@@ -171,7 +171,32 @@ QtObject {
             remember({id, index: from, message: "Favorite moved"});
         }
     }
+    property string followingFilter: ""
+    readonly property var followingChoices: {
+        // Derive choices from subscriptions so an empty day keeps its filter.
+        const represented = new Set(followedLeagues);
+        for (const id of favoriteTeams.concat(Object.keys(watches)))
+            represented.add(id.split(":")[0]);
+        return [""].concat(Array.from(represented), favoriteTeams)
+            .filter(id => !id || enabledLeagues.includes(id.split(":")[0]));
+    }
+    onFollowingChoicesChanged: {
+        if (!followingChoices.includes(followingFilter))
+            followingFilter = "";
+    }
+    readonly property string followingTeam: followingFilter.includes(":") ? followingFilter : ""
+    function filterLabel(id, shortName = false) {
+        if (!id)
+            return qsTr("All followed");
+        if (!id.includes(":"))
+            return leagueName(id);
+        const team = teams[id];
+        return (shortName && team?.code && team.code !== "–" ? team.code : team?.name || id)
+            + "  ·  " + leagueName(id.split(":")[0]);
+    }
     function feature(id) {
+        if (id && !following.includes(id))
+            followingFilter = "";
         pinned = id;
         save({
             gameId: id || "auto"
@@ -359,10 +384,13 @@ QtObject {
     // Sportray orders favorites, individual watches and whole leagues without
     // duplicating a game when both teams are favorites. The hero independently
     // prioritizes live games and then the earliest scheduled favorite.
-    readonly property var following: Following.select(source.games, favoriteTeams,
+    readonly property var combined: Following.select(source.games, favoriteTeams,
         Object.keys(watches).map(gameId => ({gameId})), followedLeagues).map(game => game.id).filter(id => games[id])
+    readonly property var following: !followingFilter ? combined : combined.filter(id =>
+        followingTeam ? games[id].a === followingTeam || games[id].b === followingTeam
+                      : id.startsWith(followingFilter + ":"))
     function selectGame(rows) {
-        if (games[pinned])
+        if (games[pinned] && (!followingFilter || following.includes(pinned)))
             return pinned;
         const available = following.filter(id => !!games[id]);
         const favorites = available.filter(id => favoriteTeams.includes(games[id].a) || favoriteTeams.includes(games[id].b));

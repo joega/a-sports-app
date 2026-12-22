@@ -238,6 +238,7 @@ SportsDialog {
     AgendaList {
         id: list
         objectName: "agendaList"
+        table: page.table
         y: 248
         width: parent.width
         height: parent.height - y

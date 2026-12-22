@@ -1175,6 +1175,85 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void watchedLeagueFilter() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        fixtures(engine, QDate::currentDate().startOfDay().addSecs(12 * 3600).toMSecsSinceEpoch());
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        evaluate(engine, R"JS(
+            var catalog = win.session.catalog;
+            catalog.watch("nhl:456");
+            catalog.favorite("nhl:6");
+            catalog.followingFilter = "nhl";
+        )JS");
+        QCOMPARE(engine.evaluate("catalog.followingChoices.join(',')").toString(), ",mlb,nhl,mlb:2");
+        QCOMPARE(engine.evaluate("catalog.following.join(',')").toString(), "nhl:456");
+        QCOMPARE(engine.evaluate("catalog.followedLeagues.length").toInt(), 0);
+        evaluate(engine, "catalog.followLeague('nhl')");
+        QCOMPARE(engine.evaluate("catalog.followingChoices.join(',')").toString(), ",nhl,mlb,mlb:2");
+        QCOMPARE(engine.evaluate("catalog.following.length").toInt(), 2);
+        evaluate(engine, "catalog.followLeague('nhl'); catalog.watch('nhl:456')");
+        QCOMPARE(engine.evaluate("catalog.followingFilter").toString(), "");
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+    void followingFiltersAndEmptyDay() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        window->resize(760, 560);
+        fixtures(engine, QDate::currentDate().startOfDay().addSecs(12 * 3600).toMSecsSinceEpoch());
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        evaluate(engine, R"JS(
+            var catalog = win.session.catalog;
+            feed.scheduleFixtures = {"nhl:6": [hockey, game("nhl:900",6,24,"Arena","final",4,3)]};
+        )JS");
+        auto *picker = item("favoritePicker");
+        QVERIFY(picker);
+        picker->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_COMPARE(engine.evaluate("catalog.followingFilter").toString(), "nhl");
+        QCOMPARE(engine.evaluate("catalog.followedLeagues.length").toInt(), 0);
+        QCOMPARE(engine.evaluate("catalog.following.join(',')").toString(), "nhl:123");
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_COMPARE(engine.evaluate("catalog.followingFilter").toString(), "mlb");
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_COMPARE(engine.evaluate("catalog.followingFilter").toString(), "nhl:6");
+        QCOMPARE(engine.evaluate("catalog.following.length").toInt(), 1);
+        evaluate(engine, "feed.applyFixture('nhl',[other],fixtureTime)");
+        QTRY_VERIFY(item("emptyTitle"));
+        capture("following-empty-team");
+        click("followingRecent");
+        QTRY_VERIFY(item("agendaDetails-nhl:900"));
+        click("agendaDetails-nhl:900");
+        QTRY_COMPARE(label("detailScore"), "4 – 3");
+        QVERIFY(label("agendaDetailSource").contains("Schedule only"));
+        QVERIFY(!item("recordGame") && !item("detailListen") && !item("detailWatch"));
+        evaluate(engine, "win.session.radio.toggleSpoilerMode()");
+        QTRY_VERIFY(!item("detailScore") && !item("agendaDetailSource"));
+        evaluate(engine, "win.session.radio.toggleSpoilerMode()");
+        QTRY_COMPARE(label("detailScore"), "4 – 3");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(item("agendaDetails-nhl:900") && item("agendaDetails-nhl:900")->hasActiveFocus());
+        click("closeSports");
+        click("followingUpcoming");
+        QTRY_VERIFY(item("scheduleGame-nhl:123"));
+        click("closeSports");
+        click("nextDay");
+        QCOMPARE(engine.evaluate("catalog.followingFilter").toString(), "nhl:6");
+        click("today");
+        evaluate(engine, "win.session.radio.toggleSpoilerMode()");
+        QVERIFY(!item("followingUpcoming") && !item("followingRecent"));
+        evaluate(engine, "catalog.favorite('nhl:6')");
+        QTRY_COMPARE(engine.evaluate("catalog.followingFilter").toString(), "");
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void scheduleResultClassification() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());
@@ -1229,6 +1308,12 @@ class LiveScoreTests : public QObject {
         QVERIFY(list->setProperty("contentY", 1380.0));
         QTRY_VERIFY(item("scheduleGame-nhl:118"));
         const double offset = list->property("contentY").toDouble();
+        click("agendaDetails-nhl:118");
+        QTRY_COMPARE(label("detailScore"), "1 – 2");
+        QVERIFY(label("agendaDetailSource").contains("Scoreboard"));
+        click("panelBack");
+        QTRY_VERIFY(item("agendaDetails-nhl:118") && item("agendaDetails-nhl:118")->hasActiveFocus());
+        QVERIFY(qAbs(item("agendaList")->property("contentY").toDouble() - offset) < 1.0);
         click("scheduleGame-nhl:118");
         QTRY_COMPARE(profile.settings()["gameId"].toString(), "nhl:118");
         click("backToAgenda");

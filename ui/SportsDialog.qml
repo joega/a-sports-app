@@ -7,13 +7,20 @@ Rectangle {
     property int panelWidth: 960
     property int panelHeight: 810
     property bool compactHeader: false
+    readonly property bool agendaBack: app.overlay === "AgendaDetails"
+    function dismiss() {
+        if (agendaBack)
+            app.backFromPanel();
+        else
+            app.overlay = "";
+    }
     default property alias contents: body.data
     color: app.dialogShade
     // Keep the dialog's own chrome outside the content alias.
     property Item backdrop: MouseArea {
         parent: dialog
         anchors.fill: parent
-        onClicked: app.overlay = ""
+        onClicked: dialog.dismiss()
         Rectangle {
             id: surface
             anchors.centerIn: parent
@@ -29,9 +36,9 @@ Rectangle {
             MouseArea { anchors.fill: parent }
             ActionKey {
                 id: back
-                visible: !!app.fromSettings
+                visible: !!app.fromSettings || dialog.agendaBack
                 objectName: "panelBack"
-                hint: "Back to Settings"
+                hint: dialog.agendaBack ? qsTr("Back to agenda") : "Back to Settings"
                 x: 14
                 y: 14
                 width: 48
@@ -56,7 +63,7 @@ Rectangle {
                 framed: true
                 glyph: "close"
                 hint: "Dismiss"
-                onClicked: app.overlay = ""
+                onClicked: dialog.dismiss()
                 Component.onCompleted: forceActiveFocus(Qt.TabFocusReason)
             }
             Rectangle {

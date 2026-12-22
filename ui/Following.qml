@@ -13,6 +13,17 @@ Item {
         return Math.max(260, Math.min(520, standardHero + extra, available - minList));
     }
     readonly property bool empty: app.liveMode && !app.session.gameId
+    readonly property var catalog: app.liveMode ? app.session.catalog : null
+    readonly property bool showSchedule: !!catalog && (!catalog.followingFilter || !!catalog.followingTeam)
+        && catalog.favoriteTeams.some(id => (!catalog.followingTeam || id === catalog.followingTeam)
+            && catalog.enabledLeagues.includes(id.split(":")[0])
+            && !app.session.radio.standingsHidden(id.split(":")[0])
+            && catalog.source.teamCatalog.some(team => team.id === id))
+    function schedule(recent) {
+        app.previewId = catalog.followingTeam;
+        app.agendaReturn = {overlay: "Schedule", team: app.previewId, page: 0, recent};
+        app.overlay = "Schedule";
+    }
     component GameAction: ActionKey {
         framed: true
         fill: "#80102134"
@@ -23,10 +34,17 @@ Item {
         visible: following.empty
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.max(8, (following.hero - height) / 2)
-        spacing: 20
+        spacing: 16
         LabelText {
             objectName: "emptyTitle"
-            text: app.liveMode ? app.session.catalog.emptyTitle : ""
+            width: parent.width - 48
+            horizontalAlignment: Text.AlignHCenter
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: 24
+            text: !following.catalog ? "" : following.catalog.followingFilter
+                && following.catalog.health(following.catalog.followingFilter.split(":")[0]).state === "fresh"
+                ? qsTr("No games for %1").arg(following.catalog.filterLabel(following.catalog.followingFilter))
+                : following.catalog.emptyTitle
             px: 48
             shadow: true
             bold: true
@@ -38,9 +56,27 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             maximumLineCount: 2
-            text: app.liveMode ? app.session.catalog.summary : ""
+            text: !following.catalog ? "" : following.catalog.followingFilter
+                ? following.catalog.status(following.catalog.followingFilter.split(":")[0]) : following.catalog.summary
             px: 22
             shadow: true
+        }
+        Row {
+            visible: following.showSchedule
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 18
+            GameAction {
+                objectName: "followingUpcoming"
+                text: qsTr("Upcoming")
+                ink: app.mint
+                onClicked: following.schedule(false)
+            }
+            GameAction {
+                objectName: "followingRecent"
+                text: qsTr("Recent results")
+                ink: app.mint
+                onClicked: following.schedule(true)
+            }
         }
         Row {
             anchors.horizontalCenter: parent.horizontalCenter

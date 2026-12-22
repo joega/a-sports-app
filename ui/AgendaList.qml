@@ -6,6 +6,7 @@ ListView {
     id: list
     required property var games
     required property var context
+    required property var table
     property string team: ""
     property bool singleDay: false
     property var restore: null
@@ -24,18 +25,26 @@ ListView {
         positionViewAtIndex(index, ListView.Contain);
         contentY = originY + Math.max(0, Math.min(contentHeight - height,
             index * stride - restore.offset));
+        const details = restore.details;
         restore = null;
-        currentItem?.forceActiveFocus(Qt.TabFocusReason);
+        if (details)
+            currentItem?.focusDetails();
+        else
+            currentItem?.forceActiveFocus(Qt.TabFocusReason);
     }
     onGamesChanged: Qt.callLater(restoreRow)
     onRestoreChanged: Qt.callLater(restoreRow)
-    function open(index) {
+    function open(index, details = false) {
         const game = games[index];
         if (!game || app.session.radio.standingsHidden(game.id.split(":")[0]))
             return;
-        app.openAgendaGame(game, Object.assign({}, context, {
+        const origin = Object.assign({}, context, {details,
             gameId: game.id, date: game.dateKey.replace(/-/g, ""), offset: index * stride - (contentY - originY)
-        }));
+        });
+        if (details)
+            app.showAgendaDetails(game, origin, {stale: table.stale, partial: table.partial, updated: table.lastSuccessAt});
+        else
+            app.openAgendaGame(game, origin);
     }
     function focusRow(index) {
         currentIndex = Math.max(0, Math.min(count - 1, index));
@@ -71,6 +80,7 @@ ListView {
         function name(side) {
             return list.catalog.teams[side.id]?.name || side.name || side.abbreviation || side.id;
         }
+        function focusDetails() { detailsButton.forceActiveFocus(Qt.TabFocusReason); }
         objectName: "scheduleGame-" + game.id
         width: list.width - 14
         height: list.stride - list.spacing
@@ -132,14 +142,29 @@ ListView {
             id: resultLabel
             objectName: "result-" + row.game.id
             anchors.right: parent.right
-            anchors.rightMargin: 38
+            anchors.rightMargin: 122
             horizontalAlignment: Text.AlignRight
             height: parent.height
-            width: list.singleDay ? 163 : 220
+            width: list.singleDay ? 136 : 220
             text: row.result
             color: row.live ? app.mint : "white"
             px: list.singleDay ? 19 : 22
             bold: true
+        }
+        ActionKey {
+            id: detailsButton
+            objectName: "agendaDetails-" + row.game.id
+            anchors.right: parent.right
+            anchors.rightMargin: 6
+            anchors.verticalCenter: parent.verticalCenter
+            text: qsTr("Details")
+            ink: app.mint
+            px: 18
+            width: 86
+            fill: "#16ffffff"
+            onClicked: list.open(row.index, true)
+            Keys.onReturnPressed: list.open(row.index, true)
+            Keys.onEnterPressed: list.open(row.index, true)
         }
         Glyph {
             name: "right"
@@ -147,7 +172,7 @@ ListView {
             width: 19
             height: width
             anchors.right: parent.right
-            anchors.rightMargin: 10
+            anchors.rightMargin: 98
             anchors.verticalCenter: parent.verticalCenter
         }
     }

@@ -98,6 +98,11 @@ ApplicationWindow {
     }
     property var agendaOrigin: null
     property var agendaReturn: null
+    property var agendaDetail: null
+    function showAgendaDetails(game, context, freshness) {
+        agendaDetail = {game, context, freshness};
+        overlay = "AgendaDetails";
+    }
     function openAgendaDate(day, context) {
         navigate(1);
         session.catalog.selectDate(day);
@@ -157,11 +162,19 @@ ApplicationWindow {
         overlay = panel;
     }
     function backFromPanel() {
+        if (overlay === "AgendaDetails" && agendaDetail) {
+            agendaReturn = agendaDetail.context;
+            previewId = agendaReturn.team || "";
+            overlay = agendaReturn.overlay;
+            return;
+        }
         overlay = fromSettings ? "Settings" : "";
     }
     property bool clipOpen: false
     property Item outputOrigin: null
     onOverlayChanged: {
+        if (overlay !== "AgendaDetails")
+            agendaDetail = null;
         if (!overlay || overlay === "Settings" || overlay === "Quit")
             fromSettings = false;
         if (outputOrigin && overlay !== "Outputs") {
@@ -530,7 +543,7 @@ ApplicationWindow {
                       "Recorder": "RecorderDialog.qml", "Metadata": "MetadataDialog.qml",
                       "Import": "ImportDialog.qml", "Record": "RecordDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",
                       "LibraryEdit": "LibraryEdit.qml", "Clip": "ClipDialog.qml", "Following": "Preferences.qml", "Details": "GameDetails.qml",
-                      "Schedule": "TeamSchedule.qml", "Calendar": "SportsCalendar.qml",
+                      "Schedule": "TeamSchedule.qml", "Calendar": "SportsCalendar.qml", "AgendaDetails": "GameDetails.qml",
                       "Shortcuts": "ShortcutHelp.qml", "Stations": "CompactStations.qml", "Diagnostics": "Diagnostics.qml",
                       "Daily": "DailySettings.qml", "Station": "StationEditor.qml", "Playback": "PlaybackOptions.qml"})[app.overlay] || "Overlay.qml"
         }

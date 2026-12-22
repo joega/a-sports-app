@@ -6,11 +6,31 @@ import "../scores/model/RecentForm.js" as Form
 SportsDialog {
     id: detail
     readonly property var catalog: app.session.catalog
-    property string gameId
-    Component.onCompleted: gameId = app.previewId
-    readonly property var game: app.session.radio.rows[gameId] ?? catalog.empty
+    property string preview: ""
+    // Preserve the loaded entry until the dialog is destroyed. Returning to
+    // the agenda releases the window's shared navigation state immediately.
+    property var agenda: null
+    Component.onCompleted: {
+        preview = app.previewId;
+        agenda = app.agendaDetail;
+    }
+    readonly property var entry: agenda?.game
+    readonly property string gameId: !entry ? preview : catalog.matchupId({
+        id: entry.id, day: agenda.context.date, league: entry.league,
+        origin: {away: entry.awayTeam.id, home: entry.homeTeam.id, start: entry.timeKnown ? Date.parse(entry.startTime) : 0}
+    })
+    readonly property bool cached: !!entry && !gameId
+    readonly property var game: {
+        if (entry && radio.standingsHidden(entry.league))
+            return catalog.empty;
+        if (!entry || !cached)
+            return radio.rows[gameId] ?? catalog.empty;
+        // A schedule entry can have a date without a confirmed kickoff time.
+        const scheduled = entry.timeKnown ? entry : Object.assign({}, entry, {startTime: ""});
+        return catalog.row(scheduled, false, {date: agenda.context.date, state: agenda.freshness.stale ? "stale" : "fresh"});
+    }
     readonly property bool protectedScore: !game.id || !!game.masked
-    readonly property var snapshot: protectedScore ? null : catalog.source.games.find(g => g.id === gameId)
+    readonly property var snapshot: protectedScore ? null : cached ? entry : catalog.source.games.find(g => g.id === gameId)
     readonly property var links: Details.providerLinks(snapshot)
     // A game reveal does not reveal the results of other protected games.
     readonly property bool showHistory: snapshot?.status === "scheduled"
@@ -32,7 +52,7 @@ SportsDialog {
     function code(side) {
         return catalog.teams[side === "away" ? game.a : game.b]?.code ?? "";
     }
-    title: game.id ? catalog.leagueName(game.league) + "   ·   " + game.detail : "Game no longer on this slate"
+    title: entry && !game.id ? qsTr("Schedule hidden to protect scores") : game.id ? catalog.leagueName(game.league) + "   ·   " + game.detail : "Game no longer on this slate"
     panelWidth: 1000
     panelHeight: Math.min(900, content.height + 136)
     Flickable {
@@ -46,6 +66,20 @@ SportsDialog {
             width: parent.width - 24
             x: 12
             spacing: 18
+            LabelText {
+                objectName: "agendaDetailSource"
+                visible: !!detail.entry && !!detail.game.id
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                color: detail.cached ? "#ffcf9a" : app.mint
+                px: 20
+                text: !visible ? "" : [detail.entry.dateKey, detail.cached ? qsTr("Schedule only") : qsTr("Scoreboard"),
+                    detail.cached && detail.agenda.freshness.stale ? qsTr("Stale") : "",
+                    detail.cached && detail.agenda.freshness.partial ? qsTr("Partial") : "",
+                    detail.cached && detail.agenda.freshness.updated ? qsTr("Updated %1").arg(
+                        Qt.formatDateTime(new Date(detail.agenda.freshness.updated), "MMM d h:mm AP")) : ""].filter(Boolean).join("   ·   ")
+            }
             Item {
                 width: parent.width
                 height: 178
@@ -87,7 +121,8 @@ SportsDialog {
                             id: name
                             y: 103
                             width: parent.width
-                            text: detail.catalog.teams[team.modelData]?.name ?? ""
+                            text: detail.catalog.teams[team.modelData]?.name ||
+                                (team.index ? detail.entry?.homeTeam.name : detail.entry?.awayTeam.name) || team.modelData
                             bold: true
                             horizontalAlignment: Text.AlignHCenter
                             fontSizeMode: Text.HorizontalFit
@@ -128,7 +163,7 @@ SportsDialog {
                     readonly property bool watching: !!detail.catalog.watches[detail.gameId]
                     objectName: "detailWatch"
                     anchors.centerIn: parent
-                    visible: !detail.protectedScore && detail.catalog.canWatch(detail.gameId)
+                    visible: !detail.cached && !detail.protectedScore && detail.catalog.canWatch(detail.gameId)
                     text: watching ? qsTr("Watching") : qsTr("Watch game")
                     hint: watching ? qsTr("Stop watching this game") : text
                     ink: watching ? app.mint : "white"
@@ -143,7 +178,7 @@ SportsDialog {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                text: [detail.game.venue, detail.game.tv, detail.catalog.status(detail.game.league.toLowerCase(), false)].filter(Boolean).join("    ·    ")
+                text: [detail.game.venue, detail.game.tv, detail.cached ? "" : detail.catalog.status(detail.game.league.toLowerCase(), false)].filter(Boolean).join("    ·    ")
                 px: 20
                 color: detail.game.stale ? "#ffcf9a" : "#cad9ea"
             }
@@ -155,7 +190,7 @@ SportsDialog {
             }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
-                visible: !!detail.game.id
+                visible: !!detail.game.id && !detail.cached
                 spacing: 14
                 ActionKey {
                     objectName: "detailProtection"
@@ -175,7 +210,7 @@ SportsDialog {
             }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
-                visible: !!detail.game.id
+                visible: !!detail.game.id && !detail.cached
                 spacing: 14
                 ActionKey {
                     objectName: "detailListen"
@@ -218,7 +253,7 @@ SportsDialog {
             Column {
                 objectName: "radioEvidence"
                 readonly property string text: detail.report.summary
-                visible: text.length > 0
+                visible: !!detail.game.id && text.length > 0
                 width: parent.width
                 spacing: 12
                 Flow {
