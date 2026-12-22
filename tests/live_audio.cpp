@@ -1161,6 +1161,120 @@ class LiveAudioTests : public QObject {
     }
 
   private slots:
+    void stationHealth() {
+        warnings.clear();
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Profile profile(tmp.path());
+        const QVariantMap saved{{"nhl:123", "wbz-fm"}};
+        QVERIFY(profile.save({{"motion", false}, {"gameStations", saved}, {"rewindMinutes", 0}}));
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        const auto base = "http://127.0.0.1:" + QByteArray::number(server.serverPort());
+        const auto weei = qgetenv("A_SPORTS_APP_WEEI_URL"), wbz = qgetenv("A_SPORTS_APP_WBZ_URL");
+        const auto restore = qScopeGuard([&] {
+            for (auto [key, value] : {std::pair{"A_SPORTS_APP_WEEI_URL", weei}, std::pair{"A_SPORTS_APP_WBZ_URL", wbz}}) {
+                if (value.isNull())
+                    qunsetenv(key);
+                else
+                    qputenv(key, value);
+            }
+        });
+        QVERIFY(qputenv("A_SPORTS_APP_WEEI_URL", base + "/away"));
+        QVERIFY(qputenv("A_SPORTS_APP_WBZ_URL", base + "/home"));
+        QFile file(QFINDTESTDATA("../audio/ballpark.mp3"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto track = file.readAll();
+        bool down = true;
+        int requests = 0;
+        connect(&server, &QTcpServer::newConnection, &server, [&] {
+            auto *socket = server.nextPendingConnection();
+            connect(socket, &QTcpSocket::readyRead, socket, [&, socket, served = false]() mutable {
+                if (served || !socket->canReadLine())
+                    return;
+                served = true;
+                const auto request = socket->readLine();
+                const bool home = request.startsWith("GET /home ");
+                QVERIFY(home || request.startsWith("GET /away "));
+                ++requests;
+                if (home && down) {
+                    socket->write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n");
+                    socket->disconnectFromHost();
+                } else {
+                    socket->write("HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nConnection: close\r\n\r\n");
+                    socket->write(track);
+                }
+            });
+        });
+        TestDesktop desktop;
+        Audio audio(qEnvironmentVariable("SPORTS_TEST_HELPER"),
+                    {"--live", "--null-output", "--library", tmp.filePath("DVR")});
+        QQmlApplicationEngine engine;
+        openGameWindow(engine, desktop, profile, audio);
+        QVERIFY(!QTest::currentTestFailed());
+        const auto seed = engine.evaluate(R"JS(
+            var now = Date.now();
+            feed.applyFixture("nhl", [{id:"nhl:123", providerGameId:"123", league:"nhl",
+                isValid:true, status:"live", startTime:new Date(now-60000).toISOString(),
+                awayTeam:{id:"nhl:10"}, homeTeam:{id:"nhl:6"}, awayScore:1, homeScore:1,
+                radio:{home:["WBZ-FM"],away:["WEEI"]}}], now);
+            win.navigate(3);
+        )JS");
+        QVERIFY2(!seed.isError(), qPrintable(seed.toString()));
+        QCOMPARE(requests, 0);
+        click("stationHealth");
+        QTRY_VERIFY2(item("automaticStationChecks"), qPrintable(warnings.join('\n')));
+        click("automaticStationChecks");
+        QVERIFY(profile.settings()["checkFavoriteStations"].toBool());
+        click("automaticStationChecks");
+        QVERIFY(!profile.settings().contains("checkFavoriteStations"));
+        click("healthCheck-weei-fm");
+        QTRY_COMPARE(label("healthStatus-weei-fm"), "Audio detected");
+        click("healthCheck-wbz-fm");
+        QTRY_COMPARE(label("healthStatus-wbz-fm"), "Access denied");
+        QCOMPARE(audio.state(), "idle");
+        QCOMPARE(requests, 2);
+        capture("station-health");
+        window->resize(760, 560);
+        click("healthFilter-issues");
+        QTRY_COMPARE(item("healthList")->property("count").toInt(), 1);
+        capture("station-issues");
+        click("healthFeeds-wbz-fm");
+        QTRY_VERIFY(item("broadcast-weei-fm"));
+        QVERIFY(item("check-broadcast-wbz-fm"));
+        capture("station-alternatives");
+        QCOMPARE(requests, 2);
+        click("check-broadcast-wbz-fm");
+        QTRY_COMPARE(requests, 3);
+        QTRY_VERIFY(engine.evaluate("!win.stationHealth.busy").toBool());
+        QCOMPARE(audio.state(), "idle");
+        QTRY_VERIFY(item("broadcast-wbz-fm"));
+        click("broadcast-wbz-fm");
+        QTRY_VERIFY_WITH_TIMEOUT(audio.stationUnavailable(), 15000);
+        QTRY_VERIFY(item("playerAlternatives"));
+        QCOMPARE(requests, 7);
+        capture("station-failure");
+        engine.evaluate("win.switchSize()");
+        QTRY_COMPARE(window->size(), QSize(480, 320));
+        capture("station-failure-compact");
+        click("playerAlternatives");
+        QTRY_VERIFY(item("broadcast-weei-fm"));
+        click("broadcast-weei-fm");
+        QTRY_VERIFY_WITH_TIMEOUT(audio.playing() && audio.stationId() == "weei-fm", 6000);
+        QCOMPARE(profile.settings()["gameStations"].toMap(), saved);
+        down = false;
+        click("stationHealth");
+        QTRY_VERIFY(item("healthCheck-wbz-fm"));
+        click("healthCheck-wbz-fm");
+        QTRY_COMPARE(label("healthStatus-wbz-fm"), "Audio detected");
+        QVERIFY(audio.playing());
+        QCOMPARE(audio.stationId(), "weei-fm");
+        QCOMPARE(requests, 9);
+        QVERIFY(audio.library()["schedules"].toList().isEmpty());
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        window->close();
+    }
+
     void smartReminder() {
         warnings.clear();
         QTemporaryDir tmp;

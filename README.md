@@ -410,6 +410,32 @@ their three-hour window and padding.
 Where available, stream titles appear near the live edge. Pairing, delayed
 playback and score protection can hide them to avoid spoilers.
 
+### Station health
+
+Open **Radio → Station health** or **Settings → Audio → Station health**.
+Choose **Check** beside a station, or check all bundled stations one at a
+time. Stop the scan with **Stop** or by closing the panel. Select **Issues**
+to review recent failures. Custom stations are excluded from the scan.
+
+- A check connects to the broadcaster and decodes a short sample silently.
+  It uses up to seven seconds and 12 MiB per station. **Audio detected** means
+  the stream delivered playable audio from your connection. It cannot
+  confirm game coverage or predict a blackout.
+- **Automatic checks** are off by default. When enabled, the running app
+  checks at most one due bundled favorite per minute while idle. Results
+  stay in memory for six hours, or 30 minutes after a failure. Closing the
+  app clears them. Normal playback can also update a station's status.
+- A failed stream remains available for retry. If the same matchup has a
+  matching alternative, **Other feeds** opens its Listen choices. Selecting
+  a different feed for this session leaves your saved choices and recording
+  schedules intact.
+
+For a separate public catalog check, run
+`python3 tools/check-stations.py build/a-sports-audio` with the path to the
+built helper. Append one or more bundled IDs to limit the check.
+
+### Diagnostics
+
 **Settings → Diagnostics** previews playback, recorder, scheduler and storage
 status. Refresh the preview or save the displayed report to a new local
 `.txt` file. The report excludes station names, URLs, file paths, scores,
