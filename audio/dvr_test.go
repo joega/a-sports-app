@@ -114,6 +114,10 @@ func TestDVRLiveCutAndClipLibrary(t *testing.T) {
 		clip.SourceTitle != freeze.StationName || clip.SourceRecordingID != "" {
 		t.Fatal(clip)
 	}
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
 	dvrCommand(t, d, export, true) // never overwrite
 	export.Path = "relative.opus"
 	dvrCommand(t, d, export, true)
@@ -138,8 +142,15 @@ func TestDVRLiveCutAndClipLibrary(t *testing.T) {
 	s = dvrCommand(t, d, retrim, false)
 	if len(s.Library.Clips) != 2 || s.Library.Clips[0].SourceRecordingID != "" ||
 		s.Library.Clips[0].SourceStart != .15 || s.Library.Clips[0].SourceTitle != freeze.StationName ||
-		s.Library.Clips[1].AudioSHA256 != clip.AudioSHA256 {
+		s.Library.Clips[1].ID != clip.ID {
 		t.Fatal("lost live provenance or changed parent", s.Library.Clips)
+	}
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Fatal("re-export changed the parent clip on disk")
 	}
 	if err := d.apply(request{Op: "stop"}); err != nil {
 		t.Fatal(err)

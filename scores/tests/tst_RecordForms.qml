@@ -36,6 +36,7 @@ TestCase {
         property real speed: 1
         function title(row) { return masked ? row.stationName || "" : row.title || row.label || row.stationName || ""; }
         function edit(a, kind, row) { action = a; fields = {kind, id: row.id}; }
+        function canPlayOriginal(row) { return false; }
         function openClip(kind, id) { action = "clip"; fields = {kind, id}; }
         property var schedules: []
         property bool available: true
@@ -356,7 +357,11 @@ TestCase {
         tryVerify(() => !!marks.itemAtIndex(0));
         findChild(marks.itemAtIndex(0), "jumpBookmark-mark").clicked();
         compare(dvr.fields.positionMs, 31500);
-        findChild(marks.itemAtIndex(0), "removeBookmark-mark").clicked();
+        const remove = findChild(marks.itemAtIndex(0), "removeBookmark-mark");
+        remove.clicked();
+        compare(remove.text, "Confirm");
+        compare(dvr.action, "playSaved");
+        remove.clicked();
         compare(dvr.action, "removeBookmark");
         compare(dvr.fields.bookmarkId, "mark");
         dvr.recordings = [saved];
@@ -390,7 +395,17 @@ TestCase {
         search.text = "saturday";
         compare(list.count, 1);
         verify(!findChild(page, "playBookmark").enabled);
-        findChild(page, "deleteBookmark").clicked();
+        const remove = findChild(page, "deleteBookmark");
+        remove.clicked();
+        compare(remove.text, "Confirm removal");
+        compare(dvr.action, "");
+        search.text = "winner";
+        compare(remove.text, "Remove bookmark");
+        search.text = "saturday";
+        remove.clicked();
+        compare(dvr.action, "");
+        remove.clicked();
+        compare(remove.text, "Remove bookmark");
         compare(dvr.action, "removeBookmark");
         compare(dvr.fields, {kind: "recording", id: "c", bookmarkId: "m"});
         search.text = "winner";
@@ -415,13 +430,21 @@ TestCase {
         compare(search.text, "");
     }
     function test_trimCopy() {
-        dvr.clips = [{id: "highlight", title: "Call", playable: true, sourceTitle: "Final"}];
+        dvr.clips = [{id: "highlight", title: "Call", playable: true, sourceTitle: "Final",
+            sourceRecordingId: "b", sourceStart: 3400.153, stationName: "FM"}];
         dvr.tab = "Clips";
         const page = createTemporaryObject(items, app);
         verify(page);
         const search = findChild(page, "searchLibrary");
         search.text = "final";
         compare(page.selectedId, "highlight");
+        const source = findChild(page, "clipSource");
+        verify(source.visible && source.text.includes("Final") && source.text.includes("56:40.153"));
+        dvr.masked = true;
+        compare(page.selectedId, "");
+        search.text = "FM";
+        verify(source.visible && source.text.includes("FM") && !source.text.includes("Final"));
+        dvr.masked = false;
         findChild(page, "makeClip").clicked();
         compare(dvr.fields, {kind: "clip", id: "highlight"});
         const old = dvr.cut;

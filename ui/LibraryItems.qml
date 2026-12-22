@@ -67,6 +67,19 @@ Item {
     property var ids: []
     property string appliedTerm: ""
     property string selectedId: ""
+    property string pendingRemoval: ""
+    onSelectedIdChanged: pendingRemoval = ""
+    function removeBookmark(fileId, markId) {
+        if (dvr.busy)
+            return;
+        const key = fileId + "/" + markId;
+        if (pendingRemoval !== key) {
+            pendingRemoval = key;
+            return;
+        }
+        pendingRemoval = "";
+        dvr.send("removeBookmark", {kind: "recording", id: fileId, bookmarkId: markId});
+    }
     readonly property var selected: index.byId.get(selectedId) ?? null
     readonly property var parts: index.groups.get(groupKey(selected)) ?? []
     readonly property int partIndex: parts.findIndex(r => r.id === selectedId)
@@ -156,7 +169,7 @@ Item {
     Connections {
         target: page.dvr
         ignoreUnknownSignals: true
-        function onTabChanged() { search.clear(); }
+        function onTabChanged() { page.pendingRemoval = ""; search.clear(); }
         function onOriginalOpened(id) {
             page.dvr.tab = "Recordings";
             search.clear();
@@ -460,12 +473,11 @@ Item {
             }
             ActionKey {
                 objectName: "deleteBookmark"
-                text: "Remove bookmark"
+                text: page.pendingRemoval === bookmarkDetail.entry?.id ? "Confirm removal" : "Remove bookmark"
                 px: 18
                 ink: "#ff9898"
                 enabled: !page.dvr.busy
-                onClicked: page.dvr.send("removeBookmark", {kind: "recording", id: bookmarkDetail.file.id,
-                    bookmarkId: bookmarkDetail.entry.mark.id})
+                onClicked: page.removeBookmark(bookmarkDetail.file.id, bookmarkDetail.entry.mark.id)
             }
         }
     }

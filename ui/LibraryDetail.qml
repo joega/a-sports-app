@@ -259,6 +259,18 @@ Flickable {
                 onClicked: detail.edit("bookmark")
             }
         }
+        Field {
+            visible: detail.library.clips && !!detail.row.sourceRecordingId
+            caption: "Original"
+            valueName: "clipSource"
+            value: {
+                if (!visible)
+                    return "";
+                const ms = Math.round(detail.row.sourceStart * 1000);
+                const title = detail.dvr.title({label: detail.row.sourceTitle, stationName: detail.row.stationName});
+                return title + "   ·   " + detail.library.lengthText(ms / 1000) + "." + String(ms % 1000).padStart(3, "0");
+            }
+        }
         Row {
             visible: detail.current
             spacing: 6
@@ -301,7 +313,7 @@ Flickable {
                 width: bookmarks.width - 18
                 Button {
                     objectName: "jumpBookmark-" + mark.modelData.id
-                    width: parent.width - 50
+                    width: parent.width - removeMark.width
                     hint: "Play from " + mark.label
                     onClicked: detail.send("playSaved", {positionMs: Math.round(mark.modelData.position * 1000),
                         speed: detail.current ? detail.dvr.speed : 1})
@@ -314,11 +326,15 @@ Flickable {
                     }
                 }
                 Button {
+                    id: removeMark
+                    readonly property bool confirming: detail.library.pendingRemoval === detail.row.id + "/" + mark.modelData.id
                     objectName: "removeBookmark-" + mark.modelData.id
-                    glyph: "close"
+                    glyph: confirming ? "" : "close"
+                    text: confirming ? "Confirm" : ""
+                    ink: confirming ? "#ff9898" : "white"
                     iconSize: 17
-                    hint: "Remove bookmark " + mark.label
-                    onClicked: detail.send("removeBookmark", {bookmarkId: mark.modelData.id})
+                    hint: (confirming ? "Confirm removal of " : "Remove bookmark ") + mark.label
+                    onClicked: detail.library.removeBookmark(detail.row.id, mark.modelData.id)
                 }
             }
         }

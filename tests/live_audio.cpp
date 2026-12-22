@@ -287,6 +287,7 @@ class LiveAudioTests : public QObject {
         enter("searchLibrary", "inning");
         QTRY_COMPARE(label("bookmarkTitle"), "Second inning");
         QCOMPARE(item("libraryList")->property("count").toInt(), 1);
+        capture("bookmarks");
         click("showBookmarkRecording");
         QTRY_VERIFY(item("addBookmark"));
         click("tab3");
@@ -360,6 +361,7 @@ class LiveAudioTests : public QObject {
         QVERIFY(QFile::exists(path));
         QCOMPARE(first("clips")["sourceStart"].toDouble(), 0.1);
         QCOMPARE(first("clips")["durationSeconds"].toDouble(), 1.);
+        QTRY_VERIFY(label("clipSource").contains("0:00.100"));
         click("playOriginal");
         QTRY_COMPARE(audio.savedId(), id);
         QTRY_VERIFY(item("makeClip") && item("stop"));
