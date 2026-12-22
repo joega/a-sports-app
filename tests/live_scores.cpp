@@ -347,7 +347,7 @@ class LiveScoreTests : public QObject {
         };
         market("boston", "boston", {"weei-fm", "wbz-fm", "wbz-am", "wbur"})
             << QString("mlb") << QString("Fenway Park") << 10 << 2 << QString("fenway");
-        market("new-york", "manhattan", {"wfan", "espn-new-york", "wins", "wnyc-fm"})
+        market("new-york", "manhattan", {"wfan", "espn-new-york", "wepn-am", "wins", "wnyc-fm"})
             << QString("mlb") << QString("Yankee Stadium") << 2 << 10 << QString("yankee");
         market("chicago-hockey", "chicago", {"wscr", "wbbm-am"})
             << QString("nhl") << QString("United Center") << 6 << 16 << QString("united-ice");
@@ -379,7 +379,7 @@ class LiveScoreTests : public QObject {
             << QString("nba") << QString("Ball Arena") << 13 << 7 << QString("denver");
         market("pittsburgh", "pittsburgh", {"kdka-fm"})
             << QString("nfl") << QString("Acrisure Stadium") << 33 << 23 << QString("pittsburgh");
-        market("columbus", "columbus", {"wbns-fm"})
+        market("columbus", "columbus", {"wbns-fm", "wodc-fm"})
             << QString("nhl") << QString("Nationwide Arena") << 17 << 29 << QString("columbus");
         market("cleveland", "cleveland", {"wkrk-fm"})
             << QString("mlb") << QString("Progressive Field") << 17 << 5 << QString("cleveland");

@@ -108,6 +108,17 @@ TestCase {
         compare(alternate.missing, [{side:"home", label:"93.3 The Bus"}])
     }
 
+    function test_alternateStations() {
+        const ids = ["wbns-fm", "wodc-fm", "espn-new-york", "wepn-am", "tsn-1050"]
+        const jackets = {id:"nhl:2026020594", league:"NHL", a:"nhl:8", b:"nhl:29", start:Date.UTC(2026,11,23)}
+        const rangers = {id:"nhl:2026020547", league:"NHL", a:"nhl:3", b:"nhl:4", start:Date.UTC(2026,11,17,0,30)}
+        compare(Broadcasts.choices(jackets, [jackets], [], ids, [], {}, "").map(f => f.station), ["wodc-fm"])
+        compare(Broadcasts.choices(rangers, [rangers], [], ids, [], {}, "").map(f => f.station), ["wepn-am"])
+        compare(Broadcasts.listedStations(["TSN 1050", "WEPN-AM", "ESPN 880 AM"], ids),
+                ["tsn-1050", "wepn-am", "espn-new-york"])
+        compare(Broadcasts.listedStations(["1050 AM", "93.3", "ESPN 1050 AM"], ids), [])
+    }
+
     function test_shared_flagship() {
         const bruins = {id:"nhl:1", a:"nhl:6", b:"nhl:10", live:true, start:game.start}
         const celtics = {id:"nba:1", a:"nba:2", b:"nba:13", live:true, start:game.start}

@@ -1,6 +1,6 @@
 # A Sports App
 
-A Qt Quick and C++20 dashboard for eight leagues and 37 radio stations,
+A Qt Quick and C++20 dashboard for eight leagues and 39 radio stations,
 including WEEI 93.7 and 98.5 The Sports Hub. One [score service](scores/README.md)
 adapted from Sportray supplies the main window, compact view, ticker and alerts.
 One [audio helper](audio/README.md) keeps Yakker’s rewind history across all
@@ -620,7 +620,7 @@ Available views are `following`, `hockey`, `radio`, `compact`, `scores`,
 Each scene uses a single still image with a horizon-aware crop, a softened
 copy sampled under each glass panel and a separate layer of native controls.
 Radio and Library show local skylines
-for all 37 bundled stations across 19 markets.
+for all 39 bundled stations across 19 markets.
 For a custom station, include the region when a city name is ambiguous.
 Examples include `London, UK`, `Columbus, OH`, `Cleveland, OH` and `Dublin, Ireland`.
 Other markets keep the gradient. You can listen to a station from another

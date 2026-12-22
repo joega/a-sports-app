@@ -76,6 +76,19 @@
     "category": "sports"
   },
   {
+    "id": "wodc-fm",
+    "name": "93.3 The Bus",
+    "subtitle": "WODC-FM · Columbus",
+    "city": "Columbus",
+    "country": "US",
+    "streamUrl": "https://stream.revma.ihrhls.com/zc1761",
+    "websiteUrl": "https://933odc.iheart.com/",
+    "icon": "󰐹",
+    "artwork": "assets/wodc-fm.png",
+    "artworkBackground": "#ffffff",
+    "category": "sports"
+  },
+  {
     "id": "krld-fm",
     "name": "105.3 The Fan",
     "city": "Dallas–Fort Worth",
@@ -150,6 +163,19 @@
     "artwork": "assets/espn-new-york.png",
     "artworkBackground": "#ffffff",
     "country": "US",
+    "category": "sports"
+  },
+  {
+    "id": "wepn-am",
+    "name": "ESPN New York 1050",
+    "subtitle": "WEPN-AM · New York",
+    "city": "New York",
+    "country": "US",
+    "streamUrl": "https://live.amperwave.net/manifest/goodkarma-wepnamaac-hlsc.m3u8",
+    "websiteUrl": "https://goodkarmasports.com/espn-new-york/",
+    "icon": "󰐹",
+    "artwork": "assets/espn-new-york.png",
+    "artworkBackground": "#ffffff",
     "category": "sports"
   },
   {

@@ -22,6 +22,8 @@ const teams = {
 // Match whole call signs and known provider spellings. Never use a city,
 // a bare frequency, a TV label or a generic brand like "The Fan".
 const aliases = {
+    WODC: "wodc-fm", WODCFM: "wodc-fm", "933THEBUS": "wodc-fm",
+    WEPN: "wepn-am", WEPNAM: "wepn-am", ESPNNEWYORK1050: "wepn-am",
     WHSQ880: "espn-new-york", WHSQ880AM: "espn-new-york", AUDACYMETSRADIOWHSQ880AM: "espn-new-york",
     "710KIROAM": "kiro-am", KFANFM1003: "kfan", KFAN1003FM: "kfan", "1003KFAN": "kfan",
     "929THEGAME": "wzgc-fm", "923THEFANWKRK": "wkrk-fm", "923THEFAN": "wkrk-fm",
@@ -137,7 +139,11 @@ function resolve(game, slate, schedule, available, favorites, prefs, override) {
             feeds.push({station, side, reason});
     }
     for (const [key, listing] of Object.entries(listings)) {
-        listing.stations = listedStations(listing.labels, available);
+        // "ESPN 1050 AM" is specific to the Rangers in the reviewed schedule.
+        // Never infer a New York station from a frequency alone.
+        const labels = (key === "home" ? game.b : key === "away" ? game.a : "") === "nhl:3"
+            ? listing.labels.map(label => label === "ESPN 1050 AM" ? "WEPN-AM" : label) : listing.labels;
+        listing.stations = listedStations(labels, available);
         if (!listing.stations.length)
             missing.push({side: key, label: listing.labels[0]});
     }

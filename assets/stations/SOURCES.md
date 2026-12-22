@@ -89,3 +89,12 @@ across light and dark themes.
 | `know.png` | [MPR News](https://www.mprnews.org/about) | [Original image](https://www.mprnews.org/img/mpr-news-logo-thumbnail.svg) |
 | `kuow.png` | [KUOW 94.9](https://www.kuow.org/about/) | [Original image](https://npr-brightspot.s3.amazonaws.com/82/74/9cf984d54220b4545b1164bb4964/kuow-logo.svg) |
 | `kpbs.png` | [KPBS 89.5](https://www.kpbs.org/radio) | [Original image](https://kpbs-brightspot.s3.us-west-2.amazonaws.com/63/77/f1dd4b4c432990a1b22eb0317a81/kpbs-header-logo.png) |
+
+## Alternate game stations
+
+Checked December 22, 2026. The same identification-only terms apply.
+
+| File | Official station page | Artwork source |
+| --- | --- | --- |
+| `wodc-fm.png` | [93.3 The Bus](https://933odc.iheart.com/) | [Station's year-round logo](https://i.iheart.com/v3/re/assets.brands/5fec904faf1d4bfcdad8b8c7?ops=fit(192,192)) |
+| `espn-new-york.png` | [ESPN New York 1050](https://goodkarmasports.com/espn-new-york/) | Same ESPN New York wordmark as 880 above. The logo has no frequency. |
