@@ -32,17 +32,21 @@ Item {
         }
         return {byId, groups};
     }
+    function matchesPart(row, term) {
+        return !term || [dvr.title(row), row.stationName, stateText(row)].join(" ").toLowerCase().includes(term);
+    }
     readonly property var matches: {
         const term = search.text.trim().toLowerCase();
         const result = [];
         for (const [key, group] of index.groups) {
-            if (!term || group.some(r => [dvr.title(r), r.stationName, stateText(r)].join(" ").toLowerCase().includes(term)))
+            if (!term || group.some(r => matchesPart(r, term)))
                 result.push(key);
         }
-        return result;
+        return {term, keys: result};
     }
     // The ListView tracks stable groups. The detail pane tracks one exact file.
     property var ids: []
+    property string appliedTerm: ""
     property string selectedId: ""
     readonly property var selected: index.byId.get(selectedId) ?? null
     readonly property var parts: index.groups.get(groupKey(selected)) ?? []
@@ -64,7 +68,8 @@ Item {
         if (!group)
             return "";
         const current = group.find(r => r.id === dvr.savedId || r.status === "recording");
-        return current?.id || group[0].showResumeId || group[group.length - 1].id;
+        const preferred = current || index.byId.get(group[0].showResumeId) || group[group.length - 1];
+        return matchesPart(preferred, matches.term) ? preferred.id : group.find(r => matchesPart(r, matches.term))?.id || preferred.id;
     }
     function selectPart(id) {
         const i = ids.indexOf(groupKey(index.byId.get(id)));
@@ -75,14 +80,20 @@ Item {
         list.positionViewAtIndex(i, ListView.Contain);
     }
     onMatchesChanged: {
-        if (ids.length !== matches.length || ids.some((key, i) => key !== matches[i]))
-            ids = matches;
+        const keys = matches.keys;
+        if (ids.length !== keys.length || ids.some((key, i) => key !== keys[i]))
+            ids = keys;
         let key = groupKey(index.byId.get(selectedId));
         if (!ids.includes(key)) {
             const playing = groupKey(index.byId.get(dvr.savedId));
             key = ids.includes(playing) ? playing : ids[0];
             selectedId = initialPart(key);
+        } else if (appliedTerm !== matches.term && !matchesPart(index.byId.get(selectedId), matches.term)) {
+            // Open the matching file on search, but allow manual navigation
+            // to its neighbors during subsequent playback progress updates.
+            selectedId = initialPart(key);
         }
+        appliedTerm = matches.term;
         list.currentIndex = ids.indexOf(key);
     }
     function playShow() {
@@ -281,6 +292,7 @@ Item {
             readonly property var row: group[0] || ({})
             readonly property bool active: page.groupKey(page.selected) === modelData
             readonly property bool recording: group.some(r => r.status === "recording")
+            readonly property bool playable: group.some(r => r.playable)
             readonly property int missing: group.filter(r => r.status === "missing").length
             readonly property bool inPlayer: group.some(r => r.id === page.dvr.savedId)
             readonly property bool multi: group.length > 1
@@ -311,10 +323,11 @@ Item {
                 anchors.rightMargin: 16
                 y: 12
                 px: 18
-                color: entry.recording ? "#ff9898" : entry.missing || !entry.group.some(r => r.playable) ? "#ffccaa" : "#d2e2f0"
+                color: entry.recording ? "#ff9898" : entry.missing || !entry.playable ? "#ffccaa" : "#d2e2f0"
                 text: entry.recording ? "Recording" : entry.inPlayer ? "In player"
                     : !entry.multi ? page.stateText(entry.row) : entry.missing ? entry.missing + " missing"
-                    : entry.row.showResumeState === "replay" ? "Played" : entry.row.showResumeState === "resume" ? "Resume" : "Saved"
+                    : !entry.playable ? "Unavailable" : entry.row.showResumeState === "replay" ? "Played"
+                    : entry.row.showResumeState === "resume" ? "Resume" : "Saved"
             }
             LabelText {
                 x: 16

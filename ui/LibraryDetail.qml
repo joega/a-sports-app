@@ -31,9 +31,12 @@ Flickable {
             return first + " – in progress";
         if (first === "—")
             return first;
-        const sameDay = from.toDateString() === to.toDateString();
-        return first + " – " + (isFinite(to.getTime())
-            ? Qt.formatDateTime(to, sameDay ? "HH:mm:ss t" : format) : "—");
+        if (!isFinite(to.getTime()))
+            return first + " · end unknown";
+        // Show both zone labels across a clock change, even on the same day.
+        if (from.toDateString() === to.toDateString() && from.getTimezoneOffset() === to.getTimezoneOffset())
+            return Qt.formatDateTime(from, "MMM d, yyyy HH:mm:ss") + " – " + Qt.formatDateTime(to, "HH:mm:ss t");
+        return first + " – " + Qt.formatDateTime(to, format);
     }
 
     function interruption() {
@@ -58,20 +61,22 @@ Flickable {
         dvr.edit(action, library.kind, row);
     }
 
+    function revealControl(control) {
+        if (contentHeight <= height)
+            return;
+        const top = control.mapToItem(content, 0, 0).y;
+        if (top < contentY)
+            contentY = top;
+        else if (top + control.height > contentY + height)
+            contentY = top + control.height - height;
+    }
+
     component Button: ActionKey {
         height: 42
         px: detail.width < 540 ? 17 : 19
         enabled: !detail.dvr.busy
         opacity: enabled ? 1 : 0.5
-        onVisualFocusChanged: {
-            if (!visualFocus || detail.contentHeight <= detail.height)
-                return;
-            const top = mapToItem(content, 0, 0).y;
-            if (top < detail.contentY)
-                detail.contentY = top;
-            else if (top + height > detail.contentY + detail.height)
-                detail.contentY = top + height - detail.height;
-        }
+        onVisualFocusChanged: if (visualFocus) detail.revealControl(this)
     }
     component Field: Flow {
         required property string caption
@@ -166,11 +171,22 @@ Flickable {
             color: "#ffccaa"
             wrapMode: Text.Wrap
         }
-        ShowPlayback { library: detail.library; width: parent.width }
+        ShowPlayback {
+            library: detail.library
+            width: parent.width
+            onFocused: detail.revealControl(this)
+        }
         Flow {
             width: parent.width
             spacing: 8
-            visible: detail.active || detail.playable || (detail.library.clips && !!detail.row.sourceRecordingId)
+            visible: detail.active || detail.playable || detail.canLocate || (detail.library.clips && !!detail.row.sourceRecordingId)
+            Button {
+                objectName: "locateSaved"
+                visible: !detail.current && detail.canLocate
+                framed: true
+                text: "Locate file"
+                onClicked: detail.edit("locate")
+            }
             Button {
                 objectName: "stopRecord"
                 visible: detail.active
@@ -181,7 +197,10 @@ Flickable {
             }
             Button {
                 objectName: "playSaved"
+                // Avoid two resume buttons for the same file and playhead.
                 visible: detail.playable && !detail.current
+                    && (!detail.library.hasShowAction || detail.library.showTarget.id !== detail.row.id
+                        || detail.library.showPosition !== (detail.row.resumePosition || 0))
                 framed: true
                 ink: detail.library.hasShowAction ? "white" : "#11243a"
                 fill: detail.library.hasShowAction ? "transparent" : app.mint
@@ -192,7 +211,7 @@ Flickable {
             }
             Button {
                 visible: detail.playable && (detail.current || !!detail.row.resumePosition)
-                text: "Restart"
+                text: detail.part ? "Restart part" : "Restart"
                 objectName: "restartSaved"
                 onClicked: detail.send("playSaved", {positionMs: 0, speed: detail.current ? detail.dvr.speed : 1})
             }
@@ -312,7 +331,7 @@ Flickable {
                 value: {
                     const count = detail.row.bookmarks?.length || 0;
                     return [detail.library.lengthText(detail.row.durationSeconds),
-                            ((detail.row.bytes || 0) / (1024 * 1024)).toFixed(2) + " MiB",
+                            Qt.locale().formattedDataSize(detail.row.bytes || 0, 1),
                             count + (count === 1 ? " bookmark" : " bookmarks")].join("   ·   ");
                 }
             }
@@ -339,12 +358,6 @@ Flickable {
                 visible: detail.playable
                 text: "Reveal"
                 onClicked: detail.send("reveal")
-            }
-            Button {
-                objectName: "locateSaved"
-                visible: !detail.current && detail.canLocate
-                text: "Locate file"
-                onClicked: detail.edit("locate")
             }
             Button {
                 objectName: "removeSaved"

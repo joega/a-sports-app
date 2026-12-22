@@ -445,8 +445,14 @@ TestCase {
         verify(interruption.text.includes("under 1s"));
         verify(findChild(page, "locateSaved").visible);
         verify(!findChild(page, "playSaved").visible);
+        previous.clicked();
+        const search = findChild(page, "searchLibrary");
+        search.text = "Missing";
+        compare(page.selectedId, "2");
         next.clicked();
+        dvr.recordings = [Object.assign({}, last), middle, first];
         compare(page.selectedId, "3");
+        search.clear();
         verify(interruption.text.includes("gap length unknown"));
         previous.clicked();
         compare(page.selectedId, "2");

@@ -60,7 +60,8 @@ def recording_ready(reply):
                 for r in library["recordings"]))
 
 
-def exercise(executable, folder, url, connections, ui):
+@contextmanager
+def restarted_capture(executable, folder, url):
     with helper(executable, folder) as first:
         assert first.library["available"]
         # The default reserve can exceed the available space on a CI tmpfs.
@@ -92,11 +93,45 @@ def exercise(executable, folder, url, connections, ui):
         active, = [r for r in rows if r["status"] == "recording"]
         assert active["parentId"] == original["id"]
         assert active["showId"] == recovered["showId"]
+        yield resumed, recovered, active, partial, retained
+
+
+def exercise(executable, folder, url, connections):
+    """Build two playable parts for migration, including with older helpers."""
+    with restarted_capture(executable, folder, url) as (resumed, recovered, active, partial, retained):
+        resumed.dvr("stopRecord", id=active["id"])
+        resumed.wait(lambda reply: reply.get("library", {}).get("activeCount") == 0)
+
+    with helper(executable, folder) as reopened:
+        # Play both parts through the real saved decoder. Give the restarted
+        # scheduler a full poll interval to notice an unconsumed occurrence.
+        poll_after = time.monotonic() + 1.25
+        for row in (recovered, active):
+            reopened.dvr("playSaved", kind="recording", id=row["id"], positionMs=0)
+            reopened.wait(lambda r: r.get("savedId") == row["id"] and r["positionMs"] > 100)
+            reopened.send("stop")
+        time.sleep(max(0, poll_after - time.monotonic()))
+        reopened.dvr("refresh")
+        state = reopened.library
+        assert state["activeCount"] == 0 and len(state["recordings"]) == 2
+        assert all(r["playable"] and r["status"] == "partial" for r in state["recordings"])
+
+    index = json.loads((folder / "recordings.json").read_text(encoding="utf-8"))
+    assert len(index["seen"]) == 1 and len(index["recordings"]) == 2
+    assert connections == ["/radio.mp3", "/radio.mp3"]
+    assert partial.read_bytes() == retained, "Recovery modified the interrupted file"
+
+
+def exercise_show(executable, folder, url, connections, ui):
+    with restarted_capture(executable, folder, url) as (resumed, original, active, partial, retained):
         resumed.kill()
 
     # A second crash leaves a middle file we can make unavailable later.
     with helper(executable, folder) as third:
+        # Give the Qt pause/resume checks a full second on either side of
+        # the playhead, even when the first library update arrives quickly.
         third.wait(recording_ready)
+        time.sleep(2)
         rows = sorted(third.library["recordings"], key=lambda r: r["showPart"])
         first, middle, last = rows
         assert first["id"] == original["id"] and middle["id"] == active["id"]
@@ -132,7 +167,7 @@ def exercise(executable, folder, url, connections, ui):
         row, = [r for r in missing.library["recordings"] if r["id"] == middle["id"]]
         assert row["status"] == "missing" and row["bookmarks"][0]["name"] == "Halftime"
         missing.dvr("playSaved", kind="recording", id=last["id"], positionMs=0)
-        missing.wait(lambda r: r.get("savedId") == last["id"] and r["positionMs"] >= 200)
+        missing.wait(lambda r: r.get("savedId") == last["id"] and r["positionMs"] >= 1000)
         missing.send("pause")
 
     if ui:
@@ -145,7 +180,7 @@ def exercise(executable, folder, url, connections, ui):
     with helper(executable, folder) as player:
         if not ui:
             position = target(player, last, "resume")
-            assert position >= .2
+            assert position >= 1
             player.dvr("playSaved", kind="recording", id=last["id"], positionMs=round(position*1000))
             player.wait(lambda r: r.get("savedId") == last["id"] and r["state"] == "paused"
                         and r["positionMs"] == r["durationMs"])
@@ -169,5 +204,5 @@ if __name__ == "__main__":
     parser.add_argument("--ui", type=Path, help="optional live_audio_tests executable")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp, stream(args.mp3.read_bytes()) as fixture:
-        exercise(args.helper.resolve(), Path(tmp).resolve() / "DVR library", *fixture, args.ui)
+        exercise_show(args.helper.resolve(), Path(tmp).resolve() / "DVR library", *fixture, args.ui)
     print("Recovered two crashes, skipped a missing middle part, resumed and replayed one show.")

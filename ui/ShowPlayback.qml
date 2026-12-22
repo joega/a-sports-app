@@ -3,6 +3,7 @@ import QtQuick
 Row {
     id: show
     required property var library
+    signal focused()
     visible: library.hasShowAction
     spacing: 14
     ActionKey {
@@ -18,6 +19,7 @@ Row {
         ink: "#11243a"
         enabled: !show.library.dvr.busy
         opacity: enabled ? 1 : 0.5
+        onVisualFocusChanged: if (visualFocus) show.focused()
         onClicked: show.library.playShow()
     }
     LabelText {
