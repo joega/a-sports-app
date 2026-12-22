@@ -371,6 +371,16 @@ is a clear winner. Protected games hide those cues and disable Live only.
   provider links, period or inning summaries and available statistics.
   Pregame NHL and NBA records and the last five verified results use data
   already available to the app. Odds start off.
+- For a live or completed game, choose **Box score** to switch between the
+  two teams’ players, **Team stats** to compare totals, or **Scoring** and
+  **Play-by-play** to read recent events. Coverage varies by game. These
+  tabs stay hidden while the score is protected. **Overview** keeps the
+  listening, recording and score controls together.
+- Opening a report requests that game from its score provider. The open
+  live report refreshes about once a minute. If an update fails, its last
+  successful time stays visible. Closing Details clears the report. The
+  event lists show up to 50 scoring events and 80 plays, newest first.
+  MLB Stats provides at-bat summaries. NHL times are elapsed in the period.
 - **Standings** covers the six non-college
   leagues. Choose a team here, in **Teams** or in Details to browse its
   schedule. Protected leagues are excluded from standings and agendas.
