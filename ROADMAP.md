@@ -37,7 +37,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 11B · Game radio (Linux and live WBNS check verified) | Check the Listen choices against game broadcasts and online restrictions | 11A |
 | 11C · Performance and endurance (Linux automated checks passed) | Resume interrupted shows and verify extended listening, simultaneous recording and recovery | 11A + 9C |
 | 11D · Real-world qualification (weekly trial underway) | Complete the weekly trial with speakers, alerts and unattended recordings | 11B + 11C |
-| 11E · Cross-platform release (Linux candidate verified, native CI pending) | Verify native packages, upgrades and rollback on the target systems | 11D before release |
+| 11E · Cross-platform release (private candidate reviewed, native checks pending) | Verify native packages, upgrades and rollback on the target systems | 11D before release |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -452,17 +452,17 @@ The Library now explains whether a delayed connection used up early padding or m
 
 ## 11E · Cross-platform release
 
-[Candidate guide and measurements](docs/phase11e/README.md) · The 0.1.0 Linux AppImage is 107.6 MiB. Median Radio startup was 172 ms extracted and 362 ms with extraction on every launch. All 19 Linux Release groups passed with Qt 6.12.1. Tests used temporary profiles, recordings and service fixtures. The 11D installation stays in use.
+[Candidate guide and measurements](docs/phase11e/README.md) · The 0.1.0 Linux AppImage is 107.6 MiB. Median Radio startup was 172 ms extracted and 362 ms with extraction on every launch. All 20 Linux Release groups passed with Qt 6.12.1 including the new package checks. Tests used temporary profiles, recordings and service fixtures. The 11D installation stays in use.
 
 - [x] **11E.1 · Linux candidate.** Built the versioned x86-64 AppImage with the app, audio helper, Qt, artwork and launcher. Checked the extracted payload and the single-file extraction fallback. A mounted FUSE launch remains a field check. [AirPlay setup](audio/README.md#airplay) stays optional.
 - [x] **11E.2 · Native package preparation.** The desktop workflow now creates versioned Windows x64 and separate Intel and Apple Silicon ZIPs, checks the extracted payloads from a Unicode path and retains verified packages with SHA-256 checksums in private repositories. Workflow lint, local archive fixtures, Windows resource compilation and recorder test cross-compiles passed. Native runner results are still required.
 - [x] **11E.3 · Linux upgrade and rollback.** Verified the 9E archive against the extracted AppImage. A weekday rule, recordings, progress, bookmarks, clips, alerts and remembered output delays survived the relevant handoffs. Tested busy-owner protection, idle helper replacement and reconnect with a private service manager. A newly staged profile keeps alerts off. The 9E app needs the original compatible profile for rollback because it predates saved speaker settings.
-- [ ] **11E.4 · Distribution review.** Keep the candidate private while reviewing notices and media.
+- [x] **11E.4 · Distribution review.** [Decision and open release requirements](docs/phase11e/distribution.md#release-decision) recorded. Keep 0.1.0 private.
   - [x] Documented [signing, notarization and one manual update path](docs/phase11e/distribution.md). CI retains test packages only in private repositories. Public signing and publication are separate owner decisions.
   - [x] [Media and data review](docs/phase11e/media.md) counted 956 team marks, 37 station marks and 28 scenes. The Linux release job now checks and hashes the resource inputs. Public clearance for the 993 marks is undocumented. Keep all artwork in the private build.
   - [x] [Audio review](docs/phase11e/audio.md) verified ten Go dependencies on four targets plus both codec trees. Added miniaudio and codec credits and exercised a modified Shine encoder in an isolated Linux helper. The Linux release job repeats both checks.
   - [x] Built the [private audio source kit](docs/phase11e/audio-source.md) twice with identical hashes. From empty caches the extracted ZIP rebuilt both native codecs, relinked the helper, passed playback and encoder checks and rejected a modified module archive.
-  - [ ] Verify the staged notices and runtime inventory against the final package.
+  - [x] [Runtime review](docs/phase11e/runtime.md) matched all 142 deployed Qt, QML and ICU files to the SDK. The updated AppImage adds 14 notice files. A fresh extraction matched all 220 inventory entries and the Linux tarball passed separately. Each desktop packager now records file hashes, link targets, versions and the archive digest.
 - [ ] **11E.5 · Native qualification.** Collect runner results and exercise native playback, desktop controls, notifications and device changes on the target systems.
 
 ## Platform checks throughout
@@ -487,7 +487,7 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-Run the native desktop workflow when a remote runner is available. Check the Windows and both Mac ZIPs against earlier builds on their respective hosts. Proceed with 11E.4 before public distribution. Leave the weekly trial running on its existing installation.
+Run the native desktop workflow when a remote runner is available. Check the Windows and both Mac ZIPs against earlier builds on their respective hosts. Keep the [11E.4 release requirements](docs/phase11e/distribution.md#release-decision) open until cleared. No public release is planned for this candidate. Leave the weekly trial running on its existing installation.
 
 Continue 11D with the [weekly trial](docs/phase11a/README.md#what-still-matters-in-order) on the imported profile. Choose one alert owner and one recurring broadcast. Disable only overlapping legacy jobs and alerts before turning on the replacements. Keep the app open for local schedules or opt into the Linux login recorder. Confirm an alert opens the right matchup, compare scheduled and actual recording times, resume after reopening and verify the next airing. Test sleep recovery away from an active recording.
 

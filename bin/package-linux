@@ -2,13 +2,14 @@
 """Archive a built Linux Release tree, test the extracted files and write a checksum."""
 
 import argparse
-import hashlib
 import os
 from pathlib import Path
 import platform
 import subprocess
 import sys
 import tempfile
+
+from package_review import save_candidate
 
 
 def main():
@@ -42,15 +43,7 @@ def main():
         if args.previous:
             check.extend(["--previous", args.previous.resolve()])
         subprocess.run(check, check=True)
-        digest = hashlib.sha256()
-        with archive.open("rb") as stream:
-            for block in iter(lambda: stream.read(1024 * 1024), b""):
-                digest.update(block)
-        checksum = archive.name + ".sha256"
-        output.mkdir()
-        archive.rename(output / archive.name)
-        (output / checksum).write_text(f"{digest.hexdigest()}  {archive.name}\n", encoding="ascii")
-        print(f"Verified {output / archive.name}")
+        save_candidate(archive, unpack / name, output)
 
 
 if __name__ == "__main__":

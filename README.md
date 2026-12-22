@@ -632,6 +632,11 @@ cmake --install build/package --config Release --prefix "$PWD/build/stage"
 python3 bin/check-package "$PWD/build/stage"
 ```
 
+The check compares installed notices with the checkout and verifies the
+application version. Each packaging script also inspects the extracted
+helper with Go and saves a [file inventory](docs/phase11e/distribution.md#package-evidence)
+beside the archive and checksum. Use the matching checkout for package tests.
+
 The check clears SDK search paths, starts the installed app from a temporary
 directory, decodes every background and its glass sample, captures three
 views and tests local playback on silent output. It also runs a loopback

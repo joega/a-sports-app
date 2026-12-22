@@ -33,7 +33,7 @@ The [desktop workflow](../../.github/workflows/desktop.yml) builds two Windows x
 
 - Windows ZIPs contain a versioned folder. Extract it intact and launch `bin/a-sports-app.exe --mode live`. The checker examines both x64 binaries and the app's version resource.
 - Mac ZIPs contain `a-sports-app.app`. The packager signs the helper and bundle ad hoc, preserves framework links with ditto and checks both signatures, CPU architecture, icon, bundle identity and speaker permission declarations after extraction. These are test signatures. Developer ID signing and notarization remain open.
-- All native ZIPs undergo the installed-app checks from an extracted path containing spaces and accented characters. In private repositories the workflow retains each passing candidate and its checksum as a build artifact. The Linux compatibility job also tests the older Qt kit. No job publishes a public release.
+- All native ZIPs undergo the installed-app checks from an extracted path containing spaces and accented characters. In private repositories the workflow retains each passing candidate, checksum and file inventory as a build artifact. The Linux compatibility job also tests the older Qt kit. No job publishes a public release.
 
 ## Upgrade and rollback
 
@@ -46,7 +46,7 @@ For an isolated rehearsal add `--previous DIRECTORY` to either packaging tool or
 
 ## Linux evidence · December 21, 2026
 
-The Qt 6.12.1 Release build passed all 19 test groups. The AppImage was tested through extraction on this Linux desktop. No FUSE device was present. The previous installation was the checksum-verified Phase 9E archive. The app files and runtime libraries were staged independently of the trial installation.
+The original Qt 6.12.1 Release build passed 19 test groups. The [distribution review](distribution.md#package-evidence) added package inventory tests and all 20 groups passed on the updated candidate. The AppImage was tested through extraction on this Linux desktop. No FUSE device was present. The previous installation was the checksum-verified Phase 9E archive. The app files and runtime libraries were staged independently of the trial installation.
 
 | Measurement | Result |
 | --- | --- |

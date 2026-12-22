@@ -2,7 +2,6 @@
 """Build and verify a Windows or macOS test ZIP from a native Release build."""
 
 import argparse
-import hashlib
 import os
 from pathlib import Path
 import platform
@@ -12,6 +11,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+from package_review import save_candidate
 
 
 def run(*args):
@@ -120,15 +121,7 @@ def main():
             check.extend(["--previous", args.previous.resolve()])
         run(*check)
 
-        digest = hashlib.sha256()
-        with archive.open("rb") as stream:
-            for block in iter(lambda: stream.read(1024 * 1024), b""):
-                digest.update(block)
-        output.mkdir(parents=True)
-        shutil.copyfile(archive, output / archive.name)
-        (output / (archive.name + ".sha256")).write_bytes(
-            f"{digest.hexdigest()}  {archive.name}\n".encode("ascii"))
-        print(f"Verified {output / archive.name}")
+        save_candidate(archive, prefix, output)
 
 
 if __name__ == "__main__":

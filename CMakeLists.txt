@@ -42,9 +42,19 @@ if(APPLE)
 else()
     set(notice_dir "${CMAKE_INSTALL_DATADIR}/licenses/a-sports-app")
 endif()
-install(FILES LICENSE assets/README.md DESTINATION "${notice_dir}")
+configure_file(share/Qt.txt.in Qt.txt @ONLY NEWLINE_STYLE UNIX)
+install(FILES LICENSE assets/README.md "${PROJECT_BINARY_DIR}/Qt.txt"
+    share/licenses/LGPL-3.0-only.txt share/licenses/GPL-3.0-only.txt
+    DESTINATION "${notice_dir}")
+if(SPORTS_DEPLOY_QT AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # The Linux SDK deploys ICU alongside Qt. The notice names its exact version.
+    install(FILES share/licenses/icu-73.2.txt DESTINATION "${notice_dir}")
+endif()
 if(SPORTS_BUILD_AUDIO)
-    install(DIRECTORY audio/licenses/ DESTINATION "${notice_dir}")
+    install(DIRECTORY audio/licenses/ DESTINATION "${notice_dir}" FILES_MATCHING PATTERN "*.txt")
+else()
+    # The station catalog is also embedded in the Qt-only demo.
+    install(FILES audio/licenses/yakker.txt DESTINATION "${notice_dir}")
 endif()
 if(SPORTS_DEPLOY_QT)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")

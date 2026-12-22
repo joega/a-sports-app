@@ -2,6 +2,26 @@
 
 **Keep these candidates private.** The app works as a personal installation. Public redistribution remains on hold. A passing build demonstrates that a package works in the test environment. It cannot establish rights to the content, identify a publisher or qualify hardware.
 
+## Release decision
+
+| Area | Evidence on hand | Before sharing with others |
+| --- | --- | --- |
+| Media and services | Hashed resource list and source records | Resolve use of the 993 marks, generated scenes, sample, station streams, schedules and scores, or remove unresolved material from all outputs. Review source-only fixtures and screenshots too. |
+| [Qt and launcher](runtime.md) | Linux SDK comparison, Qt notice, GNU texts, ICU credits, 65 third-party records and five runtime notice files | Complete component-specific license texts, identify the musl input, verify matching source and relinking for Qt and the launcher, then inspect each native kit. |
+| [Helper](audio.md) | Embedded dependency versions, upstream terms and [offline rebuild](audio-source.md) | Review AAC and other codec use for the target markets. Check source-kit contents and test the exact final kit on all intended hosts. |
+| Packaging | Linux AppImage and test archive passed on this host | Complete 11E.5 on representative hardware, including a mounted Linux launch. Collect native package evidence and run installer, upgrade and rollback checks on each OS. |
+| Publisher | Manual updates and release order documented | Choose the publisher, protected signing identities and trusted download location. Verify final signatures, notarization on Mac, hashes and source availability. |
+
+Retain the evidence with each exact build and revisit it after dependency, artwork, provider, packaging or signing changes. These are engineering findings. Rights questions need a decision for the actual audience and distribution method.
+
+## Package evidence
+
+All three packaging scripts inspect the extracted copy before producing an archive, a SHA-256 file and an adjacent `.inventory.json` in the output directory. The inventory binds the archive name and digest to the app and Qt versions, actual Go toolchain and linked module versions, and relative file hashes or symlink targets. Its root is the AppImage filesystem, the top-level app folder in the Windows or Linux archive, or the directory containing the Mac bundle. It excludes archive metadata such as file modes. Keep the archive digest too. The inventory is unsigned and is not a complete software bill of materials.
+
+The checker compares packaged notices with the checkout, rejects changed notices and unreviewed Go module versions or local replacements, and rejects links outside the extracted tree. Notices live under `share/licenses/a-sports-app` in an install prefix or `Contents/Resources/licenses` on Mac. The AppImage prefix is `squashfs-root/usr` after extraction. A Qt-only install keeps Yakker's notice because it still embeds the station catalog.
+
+The December 21 Linux AppImage has SHA-256 `0307d2d51102ebca893e992d444324944367048548168d69a81c7dc9d8658811`. A fresh extraction matched all 220 inventory entries. The 14 additions to the earlier candidate were notice files. All existing files matched byte for byte. The test tarball had 210 entries. Windows and Mac archive layouts were exercised with local fixtures only.
+
 ## Content and services
 
 The [media inventory](media.md) covers the app resources, sample, station directory, provider data, sports listings and source-only material. Retain the private artwork for this trial. Before sharing a build, document the basis for each use or omit the affected inputs and test the fallbacks. The Linux release job saves the hashed build inputs with its private candidate. No artwork is fetched or removed by this check.

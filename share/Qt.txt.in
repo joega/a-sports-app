@@ -1,0 +1,12 @@
+A Sports App @PROJECT_VERSION@ uses Qt @Qt6_VERSION@
+Copyright (C) The Qt Company Ltd. and other contributors.
+
+The shared Qt libraries are used under the GNU Lesser General Public License
+version 3. See LGPL-3.0-only.txt and the accompanying GPL-3.0-only.txt.
+You may replace these libraries with compatible modified builds and reverse
+engineer the application to debug those modifications. For an AppImage,
+extract with --appimage-extract and run squashfs-root/AppRun after replacing
+libraries in squashfs-root/usr/lib and the matching plugins and QML files.
+
+This is a private test build. Third-party components retain their own terms.
+The application MIT license does not cover third-party logos or broadcasts.

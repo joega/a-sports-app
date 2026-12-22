@@ -8,6 +8,8 @@ import subprocess
 import sys
 import tempfile
 
+from package_review import check_notices
+
 
 def check_linux_qt(app, root, env):
     for name in ("QtTest", "Quickshell"):
@@ -31,6 +33,10 @@ def check_linux_qt(app, root, env):
 
 def check(root, previous=None, version=None):
     mac = sys.platform == "darwin"
+    declared, _ = check_notices(root, mac)
+    if version and declared != version:
+        raise SystemExit(f"Package version {version} differs from the notice version {declared}")
+    version = declared
     suffix = ".exe" if os.name == "nt" else ""
     folder = "a-sports-app.app/Contents/MacOS" if mac else "bin"
     binaries = root / folder

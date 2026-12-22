@@ -2,7 +2,6 @@
 """Build and verify a Type 2 AppImage from a Linux Release build with deployed Qt."""
 
 import argparse
-import hashlib
 import os
 from pathlib import Path
 import platform
@@ -11,6 +10,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+from package_review import RUNTIME, LICENSES, checksum, save_candidate
 
 ROOT = Path(__file__).resolve().parents[1]
 # Same toolchain as Yakker's tools/desktop/appimage.sh. Continuous URLs
@@ -21,14 +22,6 @@ TOOLS = {
     "runtime": ("type2-runtime/releases/download/continuous/runtime-x86_64",
                 "617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46"),
 }
-
-
-def checksum(path):
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 def prepare_tools(work, cache, fetch):
@@ -79,6 +72,25 @@ def check_image(image, work, version, previous, desktop):
         subprocess.run(["dbus-run-session", f"--config-file={ROOT / 'tests/desktop-bus.conf'}",
                         "--", sys.executable, ROOT / "tests/switch_profile.py", image, "gdbus"],
                        env=env, cwd=unpack, timeout=100, check=True)
+    return prefix
+
+
+def stage_notices(build, prefix):
+    notices = prefix / LICENSES
+    for source in RUNTIME.glob("*.txt"):
+        shutil.copyfile(source, notices / source.name)
+    # This SDK ships SPDX files with per-binary checksums. Other kits
+    # require their own review rather than reusing this component list.
+    if (notices / "Qt.txt").read_text(encoding="utf-8").splitlines()[0].endswith(" uses Qt 6.12.1"):
+        cache = (build / "CMakeCache.txt").read_text(encoding="utf-8")
+        entry = re.search(r"^Qt6_DIR:[^=]+=(.+)$", cache, re.M)
+        if not entry:
+            raise SystemExit("Cannot locate the Qt SDK for notice verification")
+        sdk = Path(entry[1]).parents[2]
+        report = subprocess.check_output([sys.executable, "-X", "utf8", RUNTIME / "qt.py", prefix, sdk])
+        (notices / "Qt-attributions.txt").write_bytes(report)
+        return report
+    return None
 
 
 def main():
@@ -104,6 +116,7 @@ def main():
         prefix = app / "usr"
         subprocess.run(["cmake", "--install", args.build.resolve(), "--config", "Release",
                         "--prefix", prefix], check=True)
+        report = stage_notices(args.build, prefix)
         desktop = prefix / "share/applications/a-sports-app.desktop"
         metadata = desktop.read_text(encoding="utf-8")
         match = re.search(r"^X-AppVersion=([0-9]+\.[0-9]+\.[0-9]+)$", metadata, re.M)
@@ -119,12 +132,10 @@ def main():
                         "--comp", "zstd", "--mksquashfs-opt=-processors", "--mksquashfs-opt=4",
                         "--mksquashfs-opt=-b", "--mksquashfs-opt=1M", app, image],
                        check=True, cwd=work, env=dict(os.environ, ARCH="x86_64"))
-        check_image(image, work, version, args.previous, args.check_desktop)
-        digest = checksum(image)
-        output.mkdir()
-        image.rename(output / image.name)
-        (output / (image.name + ".sha256")).write_text(f"{digest}  {image.name}\n", encoding="ascii")
-        print(f"Verified {output / image.name}")
+        extracted = check_image(image, work, version, args.previous, args.check_desktop)
+        if report and (extracted / LICENSES / "Qt-attributions.txt").read_bytes() != report:
+            raise SystemExit("Missing or changed Qt attribution report")
+        save_candidate(image, extracted, output)
 
 
 if __name__ == "__main__":
