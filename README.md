@@ -6,7 +6,9 @@ adapted from Sportray supplies the main window, compact view, ticker and alerts.
 One [audio helper](audio/README.md) keeps Yakker’s rewind history across all
 views. Neither original app needs to be installed.
 
-**Private test builds.** Check third-party licenses, artwork and provider permissions before sharing the source or distributing packages.
+**Development builds.** Public CI tests packages without publishing them.
+The code license excludes [team and station artwork](assets/README.md).
+Check third-party licenses, artwork rights and provider permissions before redistributing.
 
 ## Try it
 

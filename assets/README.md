@@ -13,9 +13,9 @@ team logos only when it saves space and preserves every premultiplied pixel.
 The two SVG marks and station artwork pass through unchanged.
 
 Team and station trademarks and artwork belong to their respective owners.
-These identification assets are excluded from the code license. This private
-visual study is unaffiliated with the teams, leagues or broadcasters. Review
-rights and replace assets if needed before public distribution.
+These identification assets are excluded from the code license. A Sports App
+is unaffiliated with the teams, leagues or broadcasters. Review rights and
+replace assets if needed before redistribution.
 
 - Boston hanging socks from [Wikimedia](https://upload.wikimedia.org/wikipedia/en/6/6d/RedSoxPrimary_HangingSocks.svg)
 - Yankees from [MLB](https://www.mlbstatic.com/team-logos/147.svg)
