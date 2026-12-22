@@ -2,6 +2,7 @@ import QtQuick
 
 Item {
     id: following
+    property bool agenda: false
     // Size the matchup against the window so starting or stopping audio
     // only changes how many scores fit below it.
     readonly property real standardHero: Math.max(316, stage.height * 0.34)
@@ -31,7 +32,7 @@ Item {
     }
     Column {
         width: parent.width
-        visible: following.empty
+        visible: following.empty && !following.agenda
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.max(8, (following.hero - height) / 2)
         spacing: 16
@@ -81,6 +82,14 @@ Item {
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 18
+            scale: Math.min(1, (following.width - 8) / Math.max(1, implicitWidth))
+            GameAction {
+                id: emptyAgendaButton
+                objectName: "emptyDailyAgenda"
+                text: qsTr("Daily agenda")
+                ink: app.mint
+                onClicked: following.agenda = true
+            }
             ActionKey {
                 visible: app.liveMode && app.session.catalog.unavailable
                 glyph: "refresh"
@@ -112,7 +121,7 @@ Item {
     }
     Item {
         id: matchup
-        visible: !following.empty
+        visible: !following.empty && !following.agenda
         width: parent.width
         height: following.hero
         // A fallback font can be wider than the design face. Move the badges
@@ -128,6 +137,16 @@ Item {
         }
         readonly property real markSize: Math.min(width < 1000 ? 128 : 178, height * 0.405)
         readonly property real markBottom: height * 0.575
+        GameAction {
+            id: agendaButton
+            objectName: "openDailyAgenda"
+            visible: app.liveMode
+            height: 38
+            y: 4
+            px: 17
+            text: qsTr("Daily agenda")
+            onClicked: following.agenda = true
+        }
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             y: parent.height * 0.058
@@ -157,7 +176,8 @@ Item {
             LabelText {
                 objectName: "heroDetail"
                 text: "·   " + (app.liveMode && app.session.game.stale ? app.session.catalog.status(app.session.game.league.toLowerCase(), false) : app.session.game.detail || app.session.game.time)
-                width: Math.min(implicitWidth, 650)
+                width: Math.min(implicitWidth, app.liveMode ? Math.max(60,
+                    matchup.width - 2 * (agendaButton.width + 14) - x) : 650)
                 px: 24
                 shadow: true
             }
@@ -314,8 +334,23 @@ Item {
     Loader {
         sourceComponent: app.liveMode ? liveScores : sampleScores
         objectName: "followingScores"
+        visible: !following.agenda
         width: parent.width
         y: following.hero
         height: parent.height - y
+    }
+    Loader {
+        anchors.fill: parent
+        active: following.agenda
+        sourceComponent: GlassCard {
+            DailyAgenda {
+                anchors.fill: parent
+                anchors.margins: 20
+                onClosed: {
+                    following.agenda = false;
+                    (following.empty ? emptyAgendaButton : agendaButton).forceActiveFocus(Qt.TabFocusReason);
+                }
+            }
+        }
     }
 }
