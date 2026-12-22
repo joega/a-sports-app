@@ -24,6 +24,12 @@ Following and game details request extra listings for visible matchups, includin
 - The [NFL parser](providers/GameRadioProvider.js) checks upcoming games for the Bears, Browns, Cowboys, Eagles, Giants, Patriots, Seahawks and Vikings. Cards need a dated kickoff and a matching event record. A club may remove these fields after kickoff.
 - The [public club check](checks/tst_ClubRadio.qml) is opt-in. Run `QT_QPA_PLATFORM=offscreen ./build/scores/score_tests -input scores/checks/tst_ClubRadio.qml` during the season to check production requests and parsed counts. An empty schedule can indicate that no future game has a confirmed start. This check never starts a stream.
 
+### Team recording
+
+[TeamGameFeed](TeamGameFeed.qml) adds today and the next two local dates to the shared score queue for leagues with recording rules. The visible day and live alert baseline stay independent. Scheduled slates are rechecked at least every 15 minutes when the provider is available. A missing date, an incomplete result or an expired snapshot cannot by itself cancel a booking. The app honors provider flags for tentative times.
+
+[TeamPlans](../ui/TeamPlans.js) matches official MLB game IDs across provider changes and resolves both sides to one UTC reservation. It uses the same station matcher as Listen. A UK time slot alone cannot identify a recording. The desktop [coordinator](../ui/TeamRecorder.qml) submits one change at a time against the current recorder revision. It rechecks failed submissions after a minute. The login recorder handles saved appointments without requesting sports data.
+
 ### Transport and testing
 
 The production transport accepts only reviewed routes and rejects redirects. It limits responses to 2 MiB with a second conservative character limit in QML. Only the larger ESPN season and soccer fixture/result responses use the full character allowance. Offline tests can set `standingsFixtures` to a map of league IDs to raw JSON strings and `scheduleFixtures` to a map of team IDs to normalized games.

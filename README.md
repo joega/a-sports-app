@@ -202,6 +202,31 @@ player to open that job in Library. **Stop playback** ends listening. Use
   **Use new game time** moves the window and keeps the edited duration.
   **Keep my times** leaves it in place. Review the padded window before saving.
   Saved schedules use the times you confirmed. Check for later postponements.
+- **Record by team** in **Library → Schedules** opens your favorites and saved
+  rules. You can also start from a matchup in **Details**. Select a team,
+  review the timing and press **Record this team**. Each rule starts with
+  three hours of game time, five minutes early and 30 extra minutes.
+  The duration is fixed, so allow extra time for overtime or delays.
+  You can have up to 16 team rules. Favoriting a team alone never records it.
+  - The app checks today and the next two days while running. It uses saved
+    game or team choices and published game listings, including alternate
+    stations. If only the usual station is known, it waits unless you turn on
+    **Allow usual station** for that team. A station can substitute other
+    programming online or outside its broadcast area.
+  - Review the upcoming list for each decision. **Skip game** makes an
+    exception and **Restore** removes it. The app checks for time and station
+    changes up to the start of the capture window. Incomplete schedule data
+    cannot confirm a cancellation. If both teams have rules, one recording
+    uses the longer duration and the larger padding on each side.
+  - Existing bookings take priority when the recorder is full. Check
+    **Schedules** for problems such as insufficient space. Removing a rule
+    withdraws its upcoming bookings unless another rule covers the game.
+    Disabling its league pauses the rule. Captures already underway continue,
+    and saved recordings stay in the Library.
+  - Keep the app running to discover games and update bookings. The Linux
+    login recorder can carry out saved bookings after you quit the app.
+    Stay signed in and keep the computer awake. Other setups need the app
+    open for the recording itself.
 - **New schedule** in Library supports one-time and weekly shows. Review the
   capture window, estimated space and conflicts before saving. The **Schedules**
   tab lists upcoming times and missed runs. A missed run links to storage,
@@ -402,7 +427,7 @@ and alerts start off for a new profile.
   needs a compatible compositor and LayerShellQt. Otherwise use the drag handle.
 - **Desktop** cycles between **Exit on close**, **Always use tray** and
   **Keep if busy**. The last choice keeps the app running for playing or
-  paused audio, local recordings and enabled local schedules. Reopen from
+  paused audio, local recordings, team rules and enabled local schedules. Reopen from
   the tray or launcher. Without a tray, closing quits. **Ctrl+Q** requests
   quit even in tray mode. The login recorder runs independently.
 - **Alerts** covers favorite teams and watched games. Following an entire
