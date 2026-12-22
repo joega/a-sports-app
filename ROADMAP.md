@@ -36,7 +36,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 11A · Functional parity audit (review complete) | Compare everyday tasks against Yakker and Sportray and identify what still matters before switching | 7 + 9B + 10E |
 | 11B · Game radio (Linux and live WBNS check verified) | Check the Listen choices against game broadcasts and online restrictions | 11A |
 | 11C · Performance and endurance (Linux automated checks passed) | Resume interrupted shows and verify extended listening, simultaneous recording and recovery | 11A + 9C |
-| 11D · Real-world qualification | Complete the weekly trial with speakers, alerts and unattended recordings | 11B + 11C |
+| 11D · Real-world qualification (in progress) | Complete the weekly trial with speakers, alerts and unattended recordings | 11B + 11C |
 | 11E · Cross-platform release | Verify native packages, upgrades and rollback on the target systems | 11D |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
@@ -424,6 +424,18 @@ Follow [the Yakker comparison](docs/phase11a/recordings.md) through the full Lib
 | Regression checks | All 19 Linux Release test groups passed with scratch space on the build drive. Targeted Go race checks passed twice. The recording forms passed in three time zones. |
 
 These checks used isolated libraries and silent output. The [earlier eight-hour run](#5--bring-back-the-dvr) covered uninterrupted recording. Real desktop sleep, login, speakers and native packages remain in 11D–E.
+
+## 11D · Daily use and real-world qualification
+
+Keep Yakker and Sportray installed through the trial. A rehearsal can expose problems early. Count the week from the first day of normal use with the chosen alert and recording settings.
+
+- [x] Check the selected import, rollback selection, both legacy schedulers and both legacy alert profiles before enabling anything. On December 21 the Linux desktop reported a running user service manager, notification service, portal and tray watcher.
+- [x] Run [three simulated Sunday broadcasts](audio/internal/recording/weekly_test.go) across the New York fall clock change. Each started once and stopped on time. Reopening during the repeated hour preserved history and the next local start. Ten runs under the Go race detector passed.
+- [ ] Verify an unattended live capture in a disposable Linux user service, then reopen and resume it.
+- [ ] Rehearse the complete game-to-radio workflow and alert suppression across restarts.
+- [ ] Follow a full game on the usual desktop. Check the 9A layout, compact recording indicator, background controls, live audio, saved replay and the return to live.
+- [ ] Confirm a real alert and a weekly show across seven days on the chosen profile. Check login, sleep recovery outside an active capture and duplicate legacy activity.
+- [ ] Check physical audio outputs, TV delay and AirPlay pairing in sight of the device. Review optional legacy controls before deciding whether to retire either app.
 
 ## Platform checks throughout
 
