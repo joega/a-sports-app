@@ -187,6 +187,30 @@ bool HttpTransport::allowedScoreboard(const QVariantMap &route)
         return league == "mlb" && host == "statsapi.mlb.com"
             && url == "https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=" + key
                 + "&hydrate=team,linescore,broadcasts";
+    static const QHash<QString, QString> sports{
+        {"nfl", "football"}, {"college-football", "football"},
+        {"nba", "basketball"}, {"mens-college-basketball", "basketball"},
+        {"mlb", "baseball"}, {"eng.1", "soccer"}, {"usa.1", "soccer"}
+    };
+    const auto sport = sports.value(league);
+    if (!schedule && (kind == "game-box" || kind == "game-plays")) {
+        const auto game = route.value("providerGameId").toString();
+        static const QRegularExpression eventId(R"(\A[1-9][0-9]{0,14}\z)");
+        if (!eventId.match(game).hasMatch())
+            return false;
+        if (league == "nhl")
+            return host == "api-web.nhle.com" && url == "https://api-web.nhle.com/v1/gamecenter/" + game
+                + (kind == "game-box" ? "/boxscore" : "/play-by-play");
+        if (league == "mlb" && host == "statsapi.mlb.com")
+            return url == "https://statsapi.mlb.com/api/v1.1/game/" + game
+                + "/feed/live?fields=gamePk,liveData,boxscore,teams,team,id,teamStats,players,person,fullName,stats,"
+                  "batting,pitching,fielding,batters,pitchers,runs,hits,errors,atBats,homeRuns,rbi,baseOnBalls,"
+                  "strikeOuts,inningsPitched,earnedRuns,numberOfPitches,plays,allPlays,result,description,"
+                  "awayScore,homeScore,about,isScoringPlay,inning,halfInning,away,home";
+        return host == "site.api.espn.com" && !sport.isEmpty()
+            && url == "https://site.api.espn.com/apis/site/v2/sports/" + sport + "/" + league
+                + "/summary?event=" + game;
+    }
     if (!schedule && !kind.isEmpty())
         return false;
     if (schedule) {
@@ -217,12 +241,6 @@ bool HttpTransport::allowedScoreboard(const QVariantMap &route)
         return league == "mlb" && url == "https://statsapi.mlb.com/api/v1/schedule?sportId=1&date="
             + key + "&hydrate=team,linescore";
 
-    static const QHash<QString, QString> sports{
-        {"nfl", "football"}, {"college-football", "football"},
-        {"nba", "basketball"}, {"mens-college-basketball", "basketball"},
-        {"mlb", "baseball"}, {"eng.1", "soccer"}, {"usa.1", "soccer"}
-    };
-    const auto sport = sports.value(league);
     if (schedule) {
         if (host != "site.api.espn.com" || sport.isEmpty() || league == "mlb")
             return false;
