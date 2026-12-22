@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import "../scores" as Scores
 import "../scores/model/GameDetailModel.js" as Details
 import "../scores/model/RecentForm.js" as Form
 
@@ -51,9 +52,54 @@ SportsDialog {
     }
     title: entry && !game.id ? qsTr("Schedule hidden to protect scores") : game.id ? catalog.leagueName(game.league) + "   ·   " + game.detail : "Game no longer on this slate"
     panelWidth: 1000
-    panelHeight: Math.min(900, content.height + 136)
-    Flickable {
+    panelHeight: reports.eligible ? Math.min(900, Math.max(620, stage.height - 40)) : Math.min(900, content.height + 136)
+    property string section: "overview"
+    readonly property Scores.GameReport reports: Scores.GameReport {
+        scores: detail.catalog.source
+        game: detail.snapshot
+        day: detail.game.gameDay ?? ""
+        section: app.visible ? detail.section : "overview"
+        onEligibleChanged: if (!eligible) detail.section = "overview"
+    }
+    Row {
+        id: tabs
+        visible: detail.reports.eligible
+        width: parent.width
+        height: visible ? 66 : 0
+        spacing: 6
+        Repeater {
+            model: [{key:"overview", label:qsTr("Overview")}, {key:"players", label:qsTr("Box score")},
+                    {key:"stats", label:qsTr("Team stats")}, {key:"scoring", label:qsTr("Scoring")},
+                    {key:"plays", label:qsTr("Play-by-play")}]
+            ActionKey {
+                required property var modelData
+                objectName: "reportTab-" + modelData.key
+                width: (tabs.width - tabs.spacing * 4) / 5
+                readonly property bool selected: detail.section === modelData.key
+                text: modelData.label
+                px: 21
+                height: 50
+                ink: selected ? app.mint : "#ccdeee"
+                fill: selected ? app.accentFill(0x30, "#303ab49e") : "transparent"
+                Accessible.checked: selected
+                onClicked: detail.section = modelData.key
+            }
+        }
+    }
+    Loader {
         anchors.fill: parent
+        anchors.topMargin: tabs.height
+        active: detail.reports.eligible && detail.section !== "overview"
+        sourceComponent: GameReportView {
+            report: detail.reports
+            game: detail.game
+            teams: detail.teams
+        }
+    }
+    Flickable {
+        visible: detail.section === "overview"
+        anchors.fill: parent
+        anchors.topMargin: tabs.height
         contentHeight: content.height
         boundsBehavior: Flickable.StopAtBounds
         clip: true

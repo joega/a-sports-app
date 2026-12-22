@@ -1527,6 +1527,95 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void gameReports() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        QVERIFY(!QTest::currentTestFailed());
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        evaluate(engine, R"JS(
+            hockey.venueProvider = "nhl";
+            hockey.awayTeam.providerTeamId = "10";
+            hockey.homeTeam.providerTeamId = "6";
+            hockeyUpdate();
+            var requests = [];
+            feed.ready = false;
+            feed.transport = {request:(route, done) => {
+                if (route.kind?.startsWith("game-"))
+                    requests.push({route, done});
+            }};
+            feed.enabled = true;
+            feed.timer.stop();
+            function respond() {
+                feed.nowMs += 4000;
+                feed.browse.advance();
+                const job = requests[requests.length - 1];
+                const data = {id:123,awayTeam:{id:10,sog:17},homeTeam:{id:6,sog:22}};
+                const skater = (name, goals, assists, shots, hits, blockedShots) =>
+                    ({name:{default:name},goals,assists,points:goals+assists,plusMinus:goals,sog:shots,
+                      toi:"14:42",hits,blockedShots,giveaways:1,takeaways:shots,powerPlayGoals:0});
+                if (job.route.kind === "game-box") {
+                    data.playerByGameStats = {
+                        awayTeam:{forwards:[skater("A. Martin",1,0,4,1,1),skater("J. Bennett",0,1,2,4,0),
+                            skater("M. Taylor",0,0,3,0,2),skater("T. Brooks",0,0,1,3,1)],
+                            defense:[skater("S. Cole",0,0,2,1,3),skater("C. King",0,0,1,2,1)]},
+                        homeTeam:{forwards:[skater("T. Peters",1,1,5,3,1),skater("N. Brown",1,0,3,0,1)],
+                            defense:[skater("J. Lewis",0,1,1,0,4)]}
+                    };
+                } else {
+                    data.rosterSpots = ["Martin","Peters","Brown","Bennett","Lewis"].map((name,i) =>
+                        ({playerId:i+1,lastName:{default:name}}));
+                    const goal = (period, time, player, team, other, a, b) => ({
+                        periodDescriptor:{number:period},timeInPeriod:time,typeDescKey:"goal",
+                        details:{scoringPlayerId:player,eventOwnerTeamId:team,assist1PlayerId:other,
+                            awayScore:a,homeScore:b,shotType:"wrist"}});
+                    data.plays = [goal(1,"07:22",1,10,4,1,0),goal(1,"12:07",2,6,5,1,1),
+                        goal(2,"08:31",3,6,2,1,2),{periodDescriptor:{number:2},timeInPeriod:"09:22",
+                            typeDescKey:"shot-on-goal",details:{eventOwnerTeamId:10,shootingPlayerId:4,shotType:"slap"}},
+                        {periodDescriptor:{number:2},timeInPeriod:"12:50",typeDescKey:"penalty",
+                            details:{eventOwnerTeamId:6,committedByPlayerId:5,descKey:"tripping",duration:2}}];
+                }
+                job.done({body:JSON.stringify(data),exitCode:0,completedAt:feed.nowMs});
+            }
+        )JS");
+        click("heroDetails");
+        QTRY_VERIFY2(item("reportTab-players"), qPrintable(warnings.join('\n')));
+        QCOMPARE(engine.evaluate("feed.browse.pending.length").toInt(), 0);
+        capture("report-overview");
+        click("reportTab-players");
+        QTRY_COMPARE(engine.evaluate("feed.browse.pending.length").toInt(), 1);
+        evaluate(engine, "respond()");
+        const auto count = [&] { return item("reportRows") ? item("reportRows")->property("count").toInt() : -1; };
+        QTRY_COMPARE(count(), 8);
+        capture("report-box");
+        click("reportTeam-home");
+        QTRY_COMPARE(count(), 5);
+        click("reportTab-stats");
+        QTRY_COMPARE(count(), 6);
+        capture("report-stats");
+        window->resize(760, 560);
+        click("reportTab-scoring");
+        QTRY_COMPARE(engine.evaluate("feed.browse.pending.length").toInt(), 1);
+        evaluate(engine, "respond()");
+        QTRY_COMPARE(count(), 3);
+        capture("report-scoring");
+        click("reportTab-plays");
+        QTRY_COMPARE(count(), 5);
+        capture("report-plays");
+        click("reportTab-players");
+        QTRY_COMPARE(count(), 5);
+        QCOMPARE(engine.evaluate("requests.length").toInt(), 2);
+        QCOMPARE(engine.evaluate("feed.browse.pending.length").toInt(), 0);
+        click("reportTab-overview");
+        click("detailProtection");
+        QTRY_COMPARE(label("detailScore"), "• – •");
+        QVERIFY(!item("reportTab-players") && !item("reportRows"));
+        click("closeSports");
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void dailyTools() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());
