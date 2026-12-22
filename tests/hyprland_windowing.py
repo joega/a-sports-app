@@ -76,6 +76,8 @@ def exercise(app, root, stack):
     profile.parent.mkdir(parents=True)
     profile.write_text(json.dumps(dict(version=1, settings=dict(enabledLeagues=[], alerts=False))))
     size = profile.with_name("compact-size.json")
+    preferences = profile.with_name("window.json")
+    preferences.write_text(json.dumps(dict(launchMode="compact", lastCompact=False, compactOnTop=False)))
 
     def window():
         require(player.poll() is None, "App exited early")
@@ -109,7 +111,7 @@ def exercise(app, root, stack):
         require(player.wait(timeout=8) == 0, "Window close failed")
 
     player = spawn(app, "--mode", "live", "--view", "library", "--null-output")
-    check("initial tile", False)
+    check("explicit full view overrides compact preference", False)
     toggle()
     check("compact", True, [480, 480])
     dispatch("resize({x=480,y=320,relative=false})")
@@ -126,7 +128,7 @@ def exercise(app, root, stack):
     check("preserved user float", True, [930, 680])
     close()
 
-    player = spawn(app, "--mode", "live", "--view", "compact", "--null-output")
+    player = spawn(app, "--mode", "live", "--null-output")
     check("direct launch", True, [480, 320])
     toggle()
     check("tiled after direct launch", False)
@@ -138,6 +140,15 @@ def exercise(app, root, stack):
     require(json.loads(size.read_text()) == [480, 320], "Tile overwrote compact size")
     close()
     require(json.loads(size.read_text()) == [480, 320], "Close saved a tile")
+
+    preferences.write_text(json.dumps(dict(launchMode="last", lastCompact=True, compactOnTop=True)))
+    player = spawn(app, "--mode", "live", "--null-output")
+    check("remembered compact mode", True, [480, 320])
+    require(not window()["pinned"], "Stay on top must not pin across Hyprland workspaces")
+    toggle()
+    check("switch back to full", False)
+    close()
+    require(not json.loads(preferences.read_text())["lastCompact"], "Failed to remember full mode")
 
 
 if __name__ == "__main__":
