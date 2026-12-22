@@ -153,6 +153,67 @@ QtObject {
         }
     }
 
+    function options(id) {
+        const radio = owner.session.radio;
+        const feeds = radio.reminderFeeds(id);
+        const dvr = owner.dvr;
+        const game = radio.liveGames[id];
+        const booked = dvr.teams.owned.some(s => s.enabled && (s.teamGame === id
+            || s.teamGame === game?.providerId || (game?.league === "MLB"
+                && catalog.recordingData.games.some(g => g.key === s.teamGame && g.a === game.a
+                    && g.b === game.b && g.start === game.start))));
+        return {listen: !!feeds.length && radio.linkedId !== id && owner.session.player.ready,
+                record: !!feeds.length && dvr.available && !booked, booked};
+    }
+
+    function activate(id, day, action) {
+        if (owner.noticeGame === id && owner.noticeDay === day && owner.noticeType === "pregame-reminder")
+            owner.dismissNotice();
+        if (!owner.visible || !owner.active)
+            owner.restoreMain();
+        if (!canDeliver(id, "pregame-reminder", day)) {
+            owner.notify(qsTr("This reminder is no longer current."));
+            return;
+        }
+        // A notification can arrive while a form contains unsaved edits.
+        if (!["", "Details", "Broadcasts"].includes(owner.overlay) || owner.dvr.pending === "freeze") {
+            owner.notify(qsTr("Finish the open dialog before switching games."));
+            return;
+        }
+        if (action === "open" || action === "details") {
+            owner.openLiveGame(id, day, true);
+            return;
+        }
+        const choices = options(id);
+        if (!(action === "listen" && choices.listen) && !(action === "record" && choices.record)) {
+            owner.openLiveGame(id, day, true);
+            owner.notify(action === "record" && choices.booked ? qsTr("Already scheduled by team.")
+                : qsTr("That broadcast action is no longer available."));
+            return;
+        }
+        // These actions require the current live row. Never act on the game
+        // featured behind the alert or fall back to the last tuned station.
+        if (owner.compact)
+            owner.switchSize();
+        owner.navigate(1);
+        catalog.dateKey = "";
+        const radio = owner.session.radio;
+        const feeds = radio.report(id).feeds;
+        if (catalog.games[id]?.gameDay !== day || !feeds.length) {
+            owner.notify(qsTr("This broadcast is no longer available."));
+            return;
+        }
+        if (action === "record") {
+            owner.dvr.openRecord("once", feeds[0].station, id);
+        } else if (feeds.length === 1 && !feeds[0].note && !owner.session.player.hasSession
+                   && !["Team radio", "UK radio slot"].includes(feeds[0].reason)) {
+            radio.playBroadcast(id, feeds[0].station);
+        } else {
+            radio.pairingId = id;
+            owner.overlay = "Broadcasts";
+        }
+    }
+
     // Recheck the live projection and preferences when a queued notice leaves.
     function canDeliver(id, type, day) {
         const game = source?.liveGames.find(item => item.id === id);

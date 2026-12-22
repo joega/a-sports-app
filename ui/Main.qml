@@ -150,12 +150,18 @@ ApplicationWindow {
     property string noticeGame: ""
     readonly property int alertGeneration: session.radio.alertGeneration
     property string noticeDay: ""
+    property string noticeType: ""
+    function dismissNotice() {
+        dismiss.stop();
+        noticeGame = "";
+        noticeDay = "";
+        noticeType = "";
+        notice = "";
+    }
     function clearGameAlerts() {
         desktopService?.clearAlerts();
-        if (noticeGame) {
-            notice = "";
-            noticeGame = "";
-        }
+        if (noticeGame)
+            dismissNotice();
     }
     onAlertGenerationChanged: {
         // Retire the old banner immediately, before row bindings reevaluate.
@@ -266,7 +272,8 @@ ApplicationWindow {
     // Changing the decoration mode on Wayland makes Qt renegotiate the
     // frame with the compositor, adding its margins on every restore.
     flags: compact && !Qt.platform.pluginName.startsWith("wayland") ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
-    function notify(message, gameId = "", day = "") {
+    function notify(message, gameId = "", day = "", type = "") {
+        noticeType = type;
         noticeGame = gameId;
         noticeDay = day;
         notice = message;
@@ -337,11 +344,13 @@ ApplicationWindow {
                 if (policy !== app.daily.generation || !app.gameAlerts.canDeliver(id, type, day))
                     return;
                 if (app.desktopService) {
-                    app.desktopService.sendAlert("A Sports App", text, id, day, type, !app.daily.desktopAlerts);
+                    const options = type === "pregame-reminder" ? app.gameAlerts.options(id) : {};
+                    app.desktopService.sendAlert("A Sports App", text, id, day, type, !app.daily.desktopAlerts,
+                                                 !!options.listen, !!options.record);
                     return;
                 }
             }
-            app.notify(text, id, day);
+            app.notify(text, id, day, type);
         });
     }
     signal focusStationSearch()
@@ -409,10 +418,7 @@ ApplicationWindow {
     Timer {
         id: dismiss
         interval: app.noticeGame ? 6500 : 2400
-        onTriggered: {
-            app.noticeGame = "";
-            app.notice = "";
-        }
+        onTriggered: app.dismissNotice()
     }
     PlaybackShortcuts {}
     Shortcut {
@@ -568,8 +574,12 @@ ApplicationWindow {
             px: 20
             onClicked: app.session.catalog.undoLast()
         }
+        ReminderBanner {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: app.compact ? parent.height - height - 10 : 84
+        }
         Rectangle {
-            visible: app.notice !== "" || app.session.radio.protectionUnsaved
+            visible: (app.notice !== "" && app.noticeType !== "pregame-reminder") || app.session.radio.protectionUnsaved
             anchors.horizontalCenter: parent.horizontalCenter
             y: app.overlay ? parent.height - height - 24 : app.compact ? parent.height * 0.4
                 : app.liveMode && app.page === 3 ? (pageLoader.item?.noticeY ?? parent.height * 0.416) - height / 2
@@ -585,8 +595,7 @@ ApplicationWindow {
                 enabled: !!app.noticeGame && !app.session.radio.protectionUnsaved
                 onClicked: {
                     const id = app.noticeGame, day = app.noticeDay;
-                    app.noticeGame = "";
-                    app.notice = "";
+                    app.dismissNotice();
                     app.openLiveGame(id, day);
                 }
             }

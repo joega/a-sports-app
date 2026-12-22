@@ -29,10 +29,13 @@ class Notifications(dbus.service.Object):
     def __init__(self, bus):
         super().__init__(bus, "/org/freedesktop/Notifications")
         self.receipts = []
+        self.early_action = None
 
     @dbus.service.method(NOTIFY, in_signature="susssasa{sv}i", out_signature="u")
     def Notify(self, app, replaces, icon, title, body, actions, hints, timeout):
         self.receipts.append((app, title, body, actions))
+        if self.early_action:
+            self.ActionInvoked(42, actions[actions.index(self.early_action) - 1])
         return 42
 
     @dbus.service.signal(NOTIFY, signature="us")
@@ -158,14 +161,20 @@ def transport(app, home, env, bus):
     print("Verified MPRIS transport, station changes, metadata, volume and clean quit.")
 
 
-def notifications(app, home, env, bus):
+def expect(wait, output, message):
+    wait(lambda: select.select([output], [], [], 0)[0], message)
+    actual = output.readline().strip().decode()
+    assert actual == message, (actual, message)
+
+
+def notifications(app, home, env, bus, profile):
     build_fixture(home)
+    local = dict(env, QT_PLUGIN_PATH=str(home / "plugins"))
     service = Notifications(bus)
     owner = bus.request_name(NOTIFY)
     assert owner == dbus.bus.REQUEST_NAME_REPLY_PRIMARY_OWNER
     assert not bus.name_has_owner("org.kde.StatusNotifierWatcher")
-    with launch(app, home, dict(env, QT_PLUGIN_PATH=str(home / "plugins")), bus,
-                "-plugin", "sportsfixture") as (wait, _, output):
+    with launch(app, home, local, bus, "-plugin", "sportsfixture") as (wait, _, output):
         wait(lambda: service.receipts, "score notification")
         (sender, title, body, actions), = service.receipts
         assert sender == title == "A Sports App" and "TOR 1 – 3 BOS" in body, service.receipts
@@ -173,16 +182,50 @@ def notifications(app, home, env, bus):
         assert actions[2] and actions[3] == "Open game"
         service.ActionInvoked(42, actions[2])
 
-        def expect(message):
-            wait(lambda: select.select([output], [], [], 0)[0], message)
-            assert output.readline().strip() == message
-
-        expect(b"routed")
+        expect(wait, output, "routed")
         bus.release_name(NOTIFY)
         (home / "daemon-gone").touch()
-        expect(b"fallback")
+        expect(wait, output, "fallback")
         assert len(service.receipts) == 1
     print("Verified notification action routing and in-app fallback without daemon or tray.")
+
+    # Cross the lead time on today's slate even if the host is near midnight.
+    # Two feeds open a picker. Keep both URLs on loopback even on a regression.
+    local.update(TZ="UTC0" if time.gmtime().tm_hour < 23 else "EST5",
+                 A_SPORTS_APP_WEEI_URL="http://127.0.0.1:1/weei",
+                 A_SPORTS_APP_WBZ_URL="http://127.0.0.1:1/wbz")
+
+    def reminder(action, no_feed=False):
+        # Each click consumes its receipt. Start with no dedupe history.
+        local["FIXTURE_REMINDER"] = "no-feed" if no_feed else "two-feeds"
+        profile.write_text(json.dumps(dict(version=1, settings=dict(
+            enabledLeagues=[], alerts=True, reminders=True, favoriteTeams=["nhl:10"],
+            teamStations={} if no_feed else {"nhl:10": "weei-fm"}))))
+        service.receipts.clear()
+        # Some daemons signal a click before replying to Notify.
+        service.early_action = action if action == "Record" else None
+        with launch(app, home, local, bus, "-plugin", "sportsfixture") as (wait, _, output):
+            if action == "fallback":
+                expect(wait, output, action)
+                assert not service.receipts
+                return
+            wait(lambda: service.receipts, f"pregame notification for {action}")
+            (sender, title, body, actions), = service.receipts
+            matchup = "TOR at ANA" if no_feed else "TOR at BOS"
+            assert sender == title == "A Sports App" and matchup in body, service.receipts
+            labels = ["Open", "Game details"] if no_feed else ["Open", "Listen", "Record", "Game details"]
+            assert actions[1::2] == labels, actions
+            assert actions[0] == "default" and all(actions[::2]) and len(set(actions[::2])) == len(labels)
+            if not service.early_action:
+                service.ActionInvoked(42, actions[actions.index(action) - 1])
+            expect(wait, output, "Game details" if action == "Open" else action)
+
+    reminder("fallback")
+    assert bus.request_name(NOTIFY) == dbus.bus.REQUEST_NAME_REPLY_PRIMARY_OWNER
+    for action in ("Listen", "Record", "Game details", "Open"):
+        reminder(action)
+    reminder("Game details", no_feed=True)
+    print("Verified pregame Listen, Record, Game details, default click, no-feed and daemon fallback.")
 
 
 def exercise(app, home):
@@ -204,7 +247,7 @@ def exercise(app, home):
         env["DBUS_SESSION_BUS_ADDRESS"] = address
         bus = dbus.bus.BusConnection(address)
         transport(app, home, env, bus)
-        notifications(app, home, env, bus)
+        notifications(app, home, env, bus, profile)
     finally:
         daemon.terminate()
         daemon.wait(timeout=5)

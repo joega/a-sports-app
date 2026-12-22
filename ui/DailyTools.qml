@@ -107,9 +107,15 @@ QtObject {
     readonly property Connections controls: Connections {
         target: daily.desktop
         function onOpenGame(id, day) { daily.owner.openLiveGame(id, day); }
-        function onFallback(id, day, message) {
+        function onReminderAction(id, day, action) { daily.owner.gameAlerts.activate(id, day, action); }
+        function onFallback(id, day, message, type) {
             if (!id) {
                 daily.owner.notify(message);
+                return;
+            }
+            if (type === "pregame-reminder") {
+                if (daily.owner.gameAlerts.canDeliver(id, type, day))
+                    daily.owner.notify(message, id, day, type);
                 return;
             }
             const source = daily.owner.session.catalog.source;
