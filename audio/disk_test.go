@@ -11,6 +11,8 @@ import (
 
 func diskPlayer(t *testing.T, seconds int) *Player {
 	t.Helper()
+	// Cleanup runs in reverse order. Close the player (and its exclusive
+	// Windows rewind handle) before TempDir removes the directory.
 	dir := t.TempDir()
 	p := newTestPlayer(t, seconds)
 	if err := p.UseDiskHistory(dir); err != nil {

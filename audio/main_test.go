@@ -184,6 +184,19 @@ func TestNativeNullDevice(t *testing.T) {
 	}
 	command("play")
 	send.Close()
+	// A pending tick can win the select before serve sees EOF. Keep reading
+	// its progress frames so the synchronous output pipe cannot block shutdown.
+	for {
+		var r reply
+		if err := dec.Decode(&r); err == io.EOF {
+			break
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		if !r.OK || r.Version != version || len(r.Peaks) != peakCount || r.ID != 0 || !r.Playing {
+			t.Fatal("invalid progress event during shutdown")
+		}
+	}
 	if err := <-done; err != nil && !errors.Is(err, io.EOF) {
 		t.Fatal(err)
 	}

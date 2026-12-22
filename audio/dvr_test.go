@@ -240,7 +240,11 @@ func TestDVRRecordingPlaybackBookmarkAndCut(t *testing.T) {
 	if err := d.apply(request{Op: "seek", Position: &end}); err != nil {
 		t.Fatal(err)
 	}
-	waitDVR(t, d, func(s reply) bool { return s.Position == s.Duration && s.State == "paused" })
+	// Render can reach EOF between tick's Drain and snapshot's Head. Allow
+	// the next tick to persist completion before inspecting the saved row.
+	waitDVR(t, d, func(s reply) bool {
+		return s.Position == s.Duration && s.State == "paused" && d.store.Snapshot().Recordings[0].PlaybackCompleted
+	})
 	row = d.store.Snapshot().Recordings[0]
 	if !row.PlaybackCompleted || row.ResumePosition != 0 || len(row.Bookmarks) != 0 {
 		t.Fatal(row)

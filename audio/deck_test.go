@@ -78,10 +78,7 @@ func TestDeckRapidReplacement(t *testing.T) {
 }
 
 func TestPreviewExactRangeAndExport(t *testing.T) {
-	p := newTestPlayer(t, 8)
-	if err := p.UseDiskHistory(t.TempDir()); err != nil {
-		t.Fatal(err)
-	}
+	p := diskPlayer(t, 8)
 	feed(t, p, 8)
 	// Span a spilled page, a resident page and the PCM tail.
 	a, err := p.Freeze(Rate, 8*Rate)
