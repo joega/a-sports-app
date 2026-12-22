@@ -29,6 +29,8 @@ QtObject {
     property var hiddenGames: []
     readonly property bool hiddenScore: liveMode ? !!game.masked : hiddenGames.includes(gameId)
     property var favorites: liveMode ? catalog.featuredStations.slice() : catalog.stationIds.slice()
+    readonly property var presets: favorites.filter(id => catalog.stationIds.includes(id))
+    property bool presetsExpanded: false
     property int rewindMinutes: 30
     property double sleepUntil: 0
     property int sleepDuration: 0
@@ -198,10 +200,26 @@ QtObject {
     }
     function toggleFavorite(id) {
         const next = favorites.includes(id) ? favorites.filter(v => v !== id) : favorites.concat([id]);
+        return saveFavorites(next);
+    }
+    function movePreset(id, step) {
+        const index = presets.indexOf(id);
+        const neighbor = presets[index + step];
+        if (index < 0 || !neighbor || Math.abs(step) !== 1)
+            return false;
+        // Leave favorites absent from this catalog in their original slots.
+        return saveFavorites(favorites.map(key => key === id ? neighbor : key === neighbor ? id : key));
+    }
+    function saveFavorites(next) {
         if (!save({favoriteStations: next}))
             return false;
         favorites = next;
         return true;
+    }
+    function choosePreset(index) {
+        const id = presets[index];
+        if (liveMode && id && id !== stationId && !player.service.savedId && !player.service.previewing)
+            tune(id);
     }
     function toggleMute() {
         setVolume(preferredVolume > 0 ? 0 : lastVolume);
