@@ -360,7 +360,7 @@ teams outside the picker. All 269 picker entries have bundled logos. The
 college set also covers opponents outside the picker. A team without a local
 mark gets an abbreviation badge. The app makes no network requests for art.
 
-Following uses the game’s location. Nineteen markets have local skylines.
+Following uses the game’s location. Local skylines cover 21 markets.
 For example, a Cowboys game in Arlington shows Dallas even if you’re listening
 to WEEI. Switch to the compact player and you’ll see Boston instead.
 Fenway Park, Yankee Stadium and the United Center
@@ -804,7 +804,7 @@ at zero volume with the local MP3, run
 
 For a longer Linux check, run `python3 tests/scene_endurance.py build`.
 The test listens to one local stream and records a second while cycling
-through 19 city scenes 32 times. It reports resident memory for Qt and the
+through all 21 city scenes 32 times. It reports resident memory for Qt and the
 audio helper, then exercises saved playback, bookmarks and clip export.
 Use `--cycles` to change the number of passes.
 

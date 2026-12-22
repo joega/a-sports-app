@@ -24,7 +24,7 @@ def main():
     parser.add_argument("--cycles", type=int, default=32)
     args = parser.parse_args()
     if not 3 <= args.cycles <= 240:
-        parser.error("Choose 3–240 cycles of 19 cities")
+        parser.error("Choose 3–240 cycles of the city scenes")
     build = args.build.resolve()
     helper = (build / "a-sports-audio").resolve(strict=True)
     samples = []
