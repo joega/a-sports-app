@@ -166,7 +166,7 @@ def exercise(app, root, stack):
 
         def compact(node):
             return (node["type"] == "floating_con" and node["window_rect"]["width"] == 480
-                    and node["window_rect"]["height"] == 320)
+                    and node["window_rect"]["height"] == 480)
 
         action(tiled, "floating enable")
         time.sleep(.5)

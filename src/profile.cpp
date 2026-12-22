@@ -310,6 +310,40 @@ bool Profile::save(const QVariantMap &changes) {
     return true;
 }
 
+// Keep local window geometry out of the portable, strictly validated profile.
+// Older installations and the standalone recorder can still open the profile.
+static bool usableCompactSize(QSize size) {
+    return size.width() >= 360 && size.height() >= 240
+        && size.width() <= 16384 && size.height() <= 16384;
+}
+
+QSize Profile::compactSize() const {
+    const QSize fallback(480, 480);
+    if (!opened)
+        return fallback;
+    QFile file(QDir(directory()).filePath("compact-size.json"));
+    const QFileInfo info(file);
+    if (info.isSymLink() || !info.isFile() || info.size() > 128 || !file.open(QIODevice::ReadOnly))
+        return fallback;
+    const auto values = QJsonDocument::fromJson(file.read(129)).array();
+    const QSize size(values.at(0).toInt(), values.at(1).toInt());
+    return values.size() == 2 && usableCompactSize(size) ? size : fallback;
+}
+
+bool Profile::saveCompactSize(QSize size) {
+    if (!opened || !usableCompactSize(size))
+        return false;
+    const auto path = QDir(directory()).filePath("compact-size.json");
+    const QFileInfo info(path);
+    if (info.isSymLink() || (info.exists() && !info.isFile()))
+        return false;
+    if (size == compactSize())
+        return true;
+    QSaveFile file(path);
+    const auto bytes = QJsonDocument(QJsonArray{size.width(), size.height()}).toJson(QJsonDocument::Compact);
+    return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit();
+}
+
 // Disposable provider data is separate from preferences and migration backups.
 // Only the current owner can replace this file. Failures leave the old cache
 // intact and must never prevent a profile from opening.

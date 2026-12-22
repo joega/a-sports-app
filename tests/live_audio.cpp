@@ -71,7 +71,7 @@ class LiveAudioTests : public QObject {
         window->show();
         QVERIFY(QTest::qWaitForWindowExposed(window));
         click("compactButton");
-        QTRY_COMPARE(window->size(), QSize(480, 320));
+        QTRY_COMPARE(window->size(), QSize(480, 480));
         measure("compact");
         click("play");
         QTRY_COMPARE(audio.state(), "paused");
@@ -923,7 +923,7 @@ class LiveAudioTests : public QObject {
         QCOMPARE(label("heroScore"), "• – •");
         QCOMPARE(audio.state(), "paused");
         click("compactButton");
-        QTRY_COMPARE(window->size(), QSize(480, 320));
+        QTRY_COMPARE(window->size(), QSize(480, 480));
         QCOMPARE(label("compactScore"), "• – •");
         QVERIFY(label("compactStatus").contains("protected"));
         capture(league + "-compact");
@@ -958,7 +958,7 @@ class LiveAudioTests : public QObject {
         QCOMPARE(desktop.positionMs, pausedAt);
         emit desktop.command("show");
         QVERIFY(QTest::qWaitForWindowExposed(window));
-        QCOMPARE(window->size(), QSize(480, 320));
+        QCOMPARE(window->size(), QSize(480, 480));
         QCOMPARE(label("compactScore"), "• – •");
         QCOMPARE(audio.positionMs(), pausedAt);
         QCOMPARE(requests, 2);
@@ -1256,7 +1256,7 @@ class LiveAudioTests : public QObject {
         QCOMPARE(requests, 7);
         capture("station-failure");
         engine.evaluate("win.switchSize()");
-        QTRY_COMPARE(window->size(), QSize(480, 320));
+        QTRY_COMPARE(window->size(), QSize(480, 480));
         capture("station-failure-compact");
         click("playerAlternatives");
         QTRY_VERIFY(item("broadcast-weei-fm"));
@@ -1407,7 +1407,7 @@ class LiveAudioTests : public QObject {
         };
         capture("reminder");
         engine.evaluate("win.switchSize()");
-        QTRY_COMPARE(window->size(), QSize(480, 320));
+        QTRY_COMPARE(window->size(), QSize(480, 480));
         capture("reminder-compact");
         window->resize(360, 240);
         QTRY_COMPARE(window->size(), QSize(360, 240));
@@ -1866,7 +1866,7 @@ class LiveAudioTests : public QObject {
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(audio.pairingId().isEmpty() && !item("outputPicker"));
         click("compactButton");
-        QTRY_COMPARE(window->size(), QSize(480, 320));
+        QTRY_COMPARE(window->size(), QSize(480, 480));
         click("outputButton");
         QTRY_VERIFY(item(row) && !audio.outputBusy());
         capture("airplay-compact");
@@ -1990,7 +1990,7 @@ class LiveAudioTests : public QObject {
         capture(prefix + "-picker");
         click("closeOutputs");
         click("compactButton");
-        QTRY_COMPARE(window->size(), QSize(480, 320));
+        QTRY_COMPARE(window->size(), QSize(480, 480));
         click("outputButton");
         QTRY_VERIFY(item("outputDevice-" + ids.first()) && !audio.outputBusy());
         capture(prefix + "-compact");
@@ -2041,7 +2041,7 @@ class LiveAudioTests : public QObject {
         }
         click("tab0");
         click("compactButton");
-        QTRY_COMPARE(window->size(), QSize(480, 320));
+        QTRY_COMPARE(window->size(), QSize(480, 480));
         QTRY_VERIFY_WITH_TIMEOUT(audio.durationMs() > end, 20000);
         QCOMPARE(audio.positionMs(), cursor);
         click("play");
@@ -2201,7 +2201,7 @@ class LiveAudioTests : public QObject {
         }
         click("tab3");
         click("compactButton");
-        QTRY_COMPARE(window->size(), QSize(480, 320));
+        QTRY_COMPARE(window->size(), QSize(480, 480));
         QTest::keyClick(window, Qt::Key_F1);
         QTRY_VERIFY(item("shortcutHelp"));
         capture("compact-keys");
@@ -2218,12 +2218,12 @@ class LiveAudioTests : public QObject {
         QTRY_COMPARE(profile.settings()["stationId"].toString(), "wbz-fm");
         QTRY_VERIFY(!item("closeStations"));
         QCOMPARE(audio.state(), "idle");
-        QCOMPARE(window->size(), QSize(480, 320));
+        QCOMPARE(window->size(), QSize(480, 480));
         QTest::keyClick(window, Qt::Key_3, Qt::ControlModifier);
         QTRY_VERIFY(item("closeStations"));
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!item("closeStations"));
-        QCOMPARE(window->size(), QSize(480, 320));
+        QCOMPARE(window->size(), QSize(480, 480));
         QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
         QTRY_VERIFY(item("searchStations") && item("searchStations")->hasActiveFocus());
         QVERIFY(item("searchStations")->setProperty("text", "weei"));
@@ -2293,7 +2293,7 @@ class LiveAudioTests : public QObject {
             QVERIFY(!item("record"));
         }
         click("compactButton");
-        QTRY_COMPARE(window->size(), QSize(480, 320));
+        QTRY_COMPARE(window->size(), QSize(480, 480));
         QCOMPARE(window->findChild<QObject *>("session"), session);
         QTRY_VERIFY(audio.durationMs() > buffered);
         QCOMPARE(audio.positionMs(), pausedAt);

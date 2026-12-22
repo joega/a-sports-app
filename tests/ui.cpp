@@ -209,7 +209,7 @@ class DemoWindowTests : public QObject {
         click("play");
         QVERIFY(!session->property("playing").toBool());
         click("compactButton");
-        QTRY_COMPARE(window->size(), QSize(480, 320));
+        QTRY_COMPARE(window->size(), QSize(480, 480));
         QVERIFY(state("compact").toBool());
         QVERIFY(bounds("compactMatchup").isValid());
         QVERIFY(bounds("compactMatchup").bottom() < bounds("compactPlayer").top());

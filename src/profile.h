@@ -3,6 +3,7 @@
 #include <QLockFile>
 #include <QFileInfo>
 #include <QObject>
+#include <QSize>
 #include <QVariantMap>
 
 // Owned for the lifetime of one non-demo session. The lock covers the audio
@@ -19,6 +20,8 @@ class Profile final : public QObject {
     bool isOpen() const { return opened; }
     QString error() const { return errorText; }
     QVariantMap settings() const { return preferences; }
+    Q_INVOKABLE QSize compactSize() const;
+    Q_INVOKABLE bool saveCompactSize(QSize size);
     Q_INVOKABLE QString readScheduleCache() const;
     Q_INVOKABLE bool writeScheduleCache(const QString &json) const;
     Q_INVOKABLE bool save(const QVariantMap &changes);

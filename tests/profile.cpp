@@ -5,6 +5,29 @@
 class ProfileTests : public QObject {
     Q_OBJECT
   private slots:
+    void compactWindowSize() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        {
+            Profile owner(dir.path());
+            QCOMPARE(owner.compactSize(), QSize(480, 480));
+            QVERIFY(owner.saveCompactSize({480, 320}));
+            QVERIFY(!owner.saveCompactSize({359, 320}));
+            QVERIFY(!owner.saveCompactSize({480, 239}));
+            QVERIFY(!owner.saveCompactSize({480, 20000}));
+            QVERIFY(owner.settings().isEmpty());
+        }
+        Profile next(dir.path());
+        QCOMPARE(next.compactSize(), QSize(480, 320));
+        QFile file(dir.filePath("compact-size.json"));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("[500, -1]");
+        file.close();
+        QCOMPARE(next.compactSize(), QSize(480, 480));
+        QVERIFY(next.saveCompactSize({360, 240}));
+        QCOMPARE(next.compactSize(), QSize(360, 240));
+    }
+
     void displayPreferences() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());

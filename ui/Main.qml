@@ -4,7 +4,7 @@ import "Scenes.js" as Scenes
 
 ApplicationWindow {
     id: app
-    // The design grid is 1400 x 1120 for full view and 480 x 320 for compact.
+    // The design grid is 1400 x 1120 for full view and 480 x 480 or 480 x 320 for radio.
     required property string initialView
     property var audioService: null
     readonly property string outputError: audioService?.outputError ?? ""
@@ -236,15 +236,35 @@ ApplicationWindow {
     readonly property string displayedScene: backdrop.displayed
     readonly property rect photo: backdrop.frame
     property size fullSize: Qt.size(Math.min(1120, Screen.width * 0.92, Screen.height * 1.125), Math.min(896, Screen.height * 0.90, Screen.width * 0.736))
-    property size smallSize: Qt.size(480, 320)
-    width: compact ? 480 : fullSize.width
-    height: compact ? 320 : fullSize.height
+    readonly property bool tallRadio: compact && height >= 414
+    property size smallSize: liveMode && profile ? profile.compactSize() : Qt.size(480, 480)
+    function fitCompact(size) {
+        return Qt.size(Math.max(360, Math.min(size.width, Screen.desktopAvailableWidth || Screen.width)),
+                       Math.max(240, Math.min(size.height, Screen.desktopAvailableHeight || Screen.height)));
+    }
+    width: compact ? fitCompact(smallSize).width : fullSize.width
+    height: compact ? fitCompact(smallSize).height : fullSize.height
+    function rememberSize() {
+        sizeSave.stop();
+        if (!compact || visibility !== Window.Windowed || width < 360 || height < 240)
+            return;
+        const next = Qt.size(width, height);
+        if (next === smallSize)
+            return;
+        smallSize = next;
+        if (liveMode && profile && !profile.saveCompactSize(next))
+            notify(qsTr("Could not save the compact window size."));
+    }
+    Timer { id: sizeSave; interval: 450; onTriggered: app.rememberSize() }
+    onWidthChanged: if (compact && visible) sizeSave.restart()
+    onHeightChanged: if (compact && visible) sizeSave.restart()
     minimumWidth: compact ? 360 : 760
     minimumHeight: compact ? 240 : 560
     color: "#132639"
     title: liveMode ? "A Sports App" : sampleMode ? "A Sports App  ·  Local audio and demo scores" : "A Sports App  ·  Visual preview"
     property bool quitting: false
     onClosing: event => {
+        rememberSize();
         session.flushVolume();
         if (!quitting && daily.keepOnClose) {
             event.accepted = false;
@@ -285,6 +305,7 @@ ApplicationWindow {
             overlay = "Quit";
             return;
         }
+        rememberSize();
         quitting = true;
         session.flushVolume();
         Qt.quit();
@@ -421,14 +442,14 @@ ApplicationWindow {
     }
     function switchSize() {
         if (compact)
-            smallSize = Qt.size(width, height);
+            rememberSize();
         else if (visibility !== Window.Maximized && visibility !== Window.FullScreen)
             fullSize = Qt.size(width, height);
         if (visibility === Window.Maximized || visibility === Window.FullScreen)
             showNormal();
         overlay = "";
         compact = !compact;
-        const s = compact ? smallSize : fullSize;
+        const s = compact ? fitCompact(smallSize) : fullSize;
         width = s.width;
         height = s.height;
         show();
@@ -519,7 +540,7 @@ ApplicationWindow {
         // retains its original fixed grid.
         readonly property real desktopScale: Math.min(app.width / 1310, app.height / 990,
             Math.sqrt(app.width * app.height / 1568000))
-        readonly property real unit: app.compact ? Math.min(app.width / 480, app.height / 320)
+        readonly property real unit: app.compact ? Math.min(app.width / 480, app.height / (app.tallRadio ? 414 : 320), Math.max(1, app.height / 480))
             : app.liveMode ? Math.max(0.8, desktopScale) : desktopScale
         transformOrigin: Item.TopLeft
         scale: unit

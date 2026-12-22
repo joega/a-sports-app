@@ -472,7 +472,7 @@ class LiveScoreTests : public QObject {
         window->resize(1400, 1120);
         capture(photo + "-full");
         evaluate(engine, "win.switchSize()");
-        QTRY_COMPARE(window->size(), QSize(480, 320));
+        QTRY_COMPARE(window->size(), QSize(480, 480));
         QCOMPARE(window->property("displayedScene").toString(), scene);
         capture(photo + "-compact");
         window->resize(360, 240);
@@ -568,7 +568,7 @@ class LiveScoreTests : public QObject {
             capture(league);
             if (league == "nfl") {
                 click("compactButton");
-                QTRY_COMPARE(window->size(), QSize(480, 320));
+                QTRY_COMPARE(window->size(), QSize(480, 480));
                 QCOMPARE(window->property("scene").toString(), "football");
                 capture("nfl-compact");
                 click("restore");
@@ -1935,7 +1935,7 @@ class LiveScoreTests : public QObject {
             click("automatic");
             QTRY_COMPARE(label("heroScore"), "1 – 3");
             click("compactButton");
-            QTRY_COMPARE(window->size(), QSize(480, 320));
+            QTRY_COMPARE(window->size(), QSize(480, 480));
             QCOMPARE(label("compactScore"), "1 – 3");
             evaluate(engine, "hockey.homeScore=2; hockeyUpdate()");
             QCOMPARE(label("compactScore"), "1 – 2");
@@ -2202,7 +2202,7 @@ class LiveScoreTests : public QObject {
             QCOMPARE(label("listenGame"), "Listen");
             QTest::keyClick(window, Qt::Key_Escape);
             click("compactButton");
-            QTRY_COMPARE(window->size(), QSize(480, 320));
+            QTRY_COMPARE(window->size(), QSize(480, 480));
             QCOMPARE(label("compactScore"), "• – •");
             QCOMPARE(label("compactStatus"), "Today   ·   Score protected");
             click("compactProtection");
