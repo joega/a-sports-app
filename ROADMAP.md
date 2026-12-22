@@ -35,7 +35,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 10E · Saved speakers and live delay (Linux isolated checks passed, listening check pending) | Reconnect a saved speaker and match the radio broadcast to the TV picture | 10A–10D |
 | 11A · Functional parity audit (review complete) | Compare everyday tasks against Yakker and Sportray and identify what still matters before switching | 7 + 9B + 10E |
 | 11B · Game radio (Linux and live WBNS check verified) | Check the Listen choices against game broadcasts and online restrictions | 11A |
-| 11C · Performance and endurance | Exercise extended listening, simultaneous recording and recovery from interruptions | 11A + 9C |
+| 11C · Performance and endurance (Linux automated checks passed) | Resume interrupted shows and verify extended listening, simultaneous recording and recovery | 11A + 9C |
 | 11D · Real-world qualification | Complete the weekly trial with speakers, alerts and unattended recordings | 11B + 11C |
 | 11E · Cross-platform release | Verify native packages, upgrades and rollback on the target systems | 11D |
 
@@ -385,7 +385,7 @@ The [comparison and remaining gaps](docs/phase11a/README.md) cover listening, sp
 ### Follow-ups from the comparison
 
 - [x] **11B · Game radio.** Show the source for each suggested station and keep manual pairing available. A silent live check found strong evidence of play-by-play for Columbus at Philadelphia on WBNS-FM.
-- [ ] **11C · Recovery.** Prioritize show-level resume and planned versus actual capture times. Reopen a multi-part show with a missing middle file, then exercise long playback, network loss and recovery.
+- [x] **11C · Recovery.** Verified show-level resume, capture windows, a missing middle file, two recorder crashes and independent stream outages on Linux.
 - [ ] **11D · Daily use.** Include the 9A personal review and 9C and 10A–E field checks in the weekly trial. Decide whether to restore Following filters, direct agenda details, clip re-editing, combined bookmarks and extra station fields.
 - [ ] **11E · Release.** Check native media controls, devices, background behavior, packaged upgrades and rollback on each target. Keep the optional Omarchy companion separate.
 
@@ -411,8 +411,19 @@ Follow [the Yakker comparison](docs/phase11a/recordings.md) through the full Lib
 - [x] Group parts in Library, keep search and keyboard controls working, and provide Previous and Next navigation to each file.
 - [x] Show the scheduled program, padded capture window and observed capture timestamps. Keep unknown ends explicit and respect spoiler protection.
 - [x] Interrupt a scheduled capture twice, reopen the Library with a missing middle file and verify progress, recovery and replay with the real decoder.
-- [x] Exercise network loss during simultaneous recording and listening. The short loopback test reconnected each stream once and advanced playback across both saved files. Check reconnection, bounded history, capture integrity and saved playback under silent output.
-- [ ] Run the Linux release suite and verify small-window and scaled layouts. Leave real desktop sleep, receiver checks and native platform qualification for 11D–E.
+- [x] Exercise network loss during simultaneous recording and listening. Check reconnection, bounded history, capture integrity and saved playback under silent output.
+- [x] Run the Linux Release suite and check the [recovered show](docs/phase11c/recovered-show.png) and [missing file at 760 × 560](docs/phase11c/missing-part.png) at 100% and 150% scaling.
+
+**Linux results · December 21, 2026**
+
+| Check | Observed result |
+| --- | --- |
+| [Recorder and Library](tests/recorder_recovery.py) | Three files under one airing. The first file stayed byte-for-byte intact. After Part 2 went missing, its bookmark remained and the Qt client resumed Part 3, paused, continued and offered replay from Part 1. |
+| [Ten-minute loopback test](audio/README.md#offline-tests) | The live stream dropped at 3 seconds and the recording source at 9 seconds. Each reconnected once. The two linked files passed page and playback checks through the end. They held 596.756 seconds, a shortfall of 3.244 seconds including reconnect time and encoder boundaries. Peak helper RSS was 21.2 MiB. |
+| Rewind and saved playback | The accelerated test fed 21,693.84 seconds of synthetic stereo through 12 wraps. Disk use stayed at 28,917,760 bytes. The separate 12-hour seek fixture passed. |
+| Regression checks | All 19 Linux Release test groups passed with scratch space on the build drive. Targeted Go race checks passed twice. The recording forms passed in three time zones. |
+
+These checks used isolated libraries and silent output. The [earlier eight-hour run](#5--bring-back-the-dvr) covered uninterrupted recording. Real desktop sleep, login, speakers and native packages remain in 11D–E.
 
 ## Platform checks throughout
 
@@ -436,7 +447,7 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-Start 11C with show-level resume across multiple recording parts. Check a missing middle file, a completed show and a restart during recording. Compare planned, padded and captured times, then test extended listening, simultaneous recording and network recovery.
+Start 11D with the [weekly trial](docs/phase11a/README.md#what-still-matters-in-order) on the imported profile. Confirm one recurring broadcast and one real alert without duplicating legacy jobs. Compare the scheduled and actual recording times, resume after reopening the app, and test sleep recovery away from an active recording.
 
 During the 10E field check, choose a speaker at low volume, open **Audio output → Output & delay** and try **Remember**. Restart with playback stopped. Confirm System default is selected, reconnect the saved output, then try the delay against a TV picture. Verify that **Go live** keeps the adjustment and **Reset** clears it. With an AirPlay receiver in sight, check the first code, a second connection after restart and **Forget**.
 

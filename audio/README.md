@@ -390,6 +390,15 @@ frame. The [command handler](dvr.go) and [playback and cut logic](library.go)
 define the supported fields. The helper strips stream addresses from snapshots.
 Stored schedules include stream addresses in the private on-disk index.
 
+For multi-part recordings the desktop helper derives `showPart` (one-based
+playback order) and a shared `showResumeId`, `showResumePosition` (seconds,
+default zero) and `showResumeState` (`play`, `resume` or `replay`) on each
+row with the same `showId`. No playable part means no target. Pass the
+target ID to `playSaved` with `kind: "recording"` and an explicit
+`positionMs`, including zero to override an old file position. The
+[selection logic](internal/recording/shows.go) uses existing per-file
+progress and leaves the recorder index and login service protocol unchanged.
+
 The [login controller](internal/recording/login_linux.go) handles `enableLogin`,
 `retryLogin` and `disableLogin`. A confirmed opt-in installs a private copy of
 the helper and a systemd user unit for this library. The unit invokes
@@ -442,6 +451,11 @@ alone don't invalidate a review. Use the app's command line for migration
 so profile validation, selection, backup checks and rollback stay together.
 
 ## Offline tests
+
+Run `ctest --test-dir build -R '^recorder_recovery$' --output-on-failure`
+to interrupt a scheduled recording twice, remove the middle file from its
+temporary library and check resume, pause and replay through the Qt client.
+The migration test uses the same first restart with both files intact.
 
 From the repository root, run `bin/soak-dvr --hours 8` after building. It
 uses two locally paced MP3 streams, a temporary library, silent output and

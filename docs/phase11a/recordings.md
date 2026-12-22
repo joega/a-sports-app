@@ -10,6 +10,10 @@ Compared A Sports App `08f145f` with Yakker `d1449db`. Paths starting with `yakk
 
 ## Remaining gaps in order of impact
 
+This list records the 11A findings. [Phase 11C](../../ROADMAP.md#11c--recording-recovery-and-endurance)
+resolved items 1 and 3. Clip re-editing and a combined bookmark list remain
+decisions for the weekly trial.
+
 1. **Resuming an interrupted show requires picking the right part.** Yakker’s `tools/desktop/workspace.go` groups parts. Its `tools/go-player/listen.go` and `TestResumeSelection` use the last played part and skip missing or completed audio. [LibraryItems.qml](../../ui/LibraryItems.qml) lists separate rows. [library.go](../../audio/library.go) resumes the chosen row and queues later playable parts. Add a show-level Resume action using the existing show ID and test a restart with a missing middle part.
 2. **A saved highlight cannot be trimmed again.** Yakker’s `tools/desktop/cuts.go` freezes a playing clip and retains its original recording. [PlaybackShortcuts.qml](../../ui/PlaybackShortcuts.qml) excludes saved clips and the helper accepts only live or recording sources for edits. Allow a second export to a new file and test that Play original adds both trim offsets, including on a recovered part.
 3. **Capture details are incomplete.** Yakker’s `tools/desktop/recording_details.go` compares scheduled, padded and actual windows, shows file size and filename, and offers Previous and Next. [LibraryDetail.qml](../../ui/LibraryDetail.qml) reports part number, estimated gap or partial interval. Add the three windows and adjacent-part navigation so a listener can investigate a missing ending without guessing from duration.

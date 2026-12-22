@@ -213,7 +213,15 @@ player to open that job in Library. **Stop playback** ends listening. Use
   in a linked part during a recoverable window. Library shows the capture
   interval for partial recordings and estimates the gap between linked parts
   when both timestamps are known. A gap in live audio is lost.
-- **[Recordings](docs/phase5/library.png)** lets you resume, bookmark or restart a show.
+- **[Recordings](docs/phase11c/recovered-show.png)** groups files from one interrupted
+  broadcast in a single row. **Resume show** continues where you left off,
+  skipping missing files. **Replay show** starts at the first available part.
+  Press Enter in the list to use the show action. **Previous** and **Next**
+  let you inspect each file without interrupting playback. Search for
+  “missing” to find a [file to reconnect](docs/phase11c/missing-part.png).
+  Compare **Planned show**, **With padding** and **Actual capture** to check
+  what ran. An unknown end means the recorder didn't observe the stop.
+  Bookmarks, clips, renames and deletion apply to the selected part.
   Choose 0.75× through 2× in 0.25× steps. Leave the bookmark name blank
   to use the playback time. Selecting saved audio replaces live playback
   and clears that rewind buffer. The player names the live station that

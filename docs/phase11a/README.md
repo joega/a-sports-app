@@ -16,7 +16,7 @@ The December 21, 2026 review compared the combined desktop app at `08f145f` with
 ## What still matters, in order
 
 1. **Prove Listen during a live game in 11B.** Compare actual online programming with [the station assignments](../radio-coverage.md). Keep game-specific listings, saved choices and inferred team stations distinguishable. Record market restrictions and substitute feeds. A failed match should leave manual pairing available.
-2. **Resume interrupted shows reliably in 11C.** Playback can continue across parts, but choosing the right part after a restart still takes work. Test resume from the last played part, an unavailable middle file, a completed show and a restart during recording. Compare planned, padded and captured times when diagnosing a gap.
+2. **Resume interrupted shows reliably in 11C.** [Verified on Linux](../../ROADMAP.md#11c--recording-recovery-and-endurance) after two recorder crashes and a missing middle file. Library groups each airing, resumes the last available position and compares planned, padded and actual capture times.
 3. **Check daily use in 11D.** During a full game, record while listening, hide the window, use compact mode, try the hardware media keys and return to local sound. Check sleep recovery separately from a live capture. Confirm one recurring show and one real alert across a full week with duplicate legacy jobs and alerts disabled. Leave the old apps installed for rollback.
 4. **Close native gaps in 11E.** Test clean packages, device switching, background controls, notification activation, import and rollback on each OS. A simulated receiver or cross-build provides no listening evidence.
 
