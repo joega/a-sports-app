@@ -24,7 +24,7 @@ SportsDialog {
         required property string caption
         property string value: ""
         property bool link: true
-        height: 51
+        height: 48
         width: parent.width
         hint: caption + (value ? " · " + value : "")
         LabelText {
@@ -107,6 +107,13 @@ SportsDialog {
                     caption: "Alerts, ticker & desktop"
                     value: app.daily.snoozed ? "Snoozed" : app.daily.alerts ? "Alerts on" : "Alerts off"
                     onClicked: app.openSetting("Daily")
+                }
+                Entry {
+                    visible: app.liveMode
+                    objectName: "openNotifications"
+                    caption: qsTr("Notification center")
+                    value: String(app.gameAlerts.notices.rows.length)
+                    onClicked: app.openSetting("Notifications")
                 }
             }
         }

@@ -10,6 +10,7 @@ import "../scores/model/NotificationModel.js" as Notifications
 QtObject {
     id: alerts
     required property var owner
+    readonly property NoticeHistory notices: NoticeHistory { owner: alerts.owner }
     readonly property var catalog: owner.liveMode ? owner.session.catalog : null
     readonly property var source: catalog?.source ?? null
     readonly property var favorites: catalog?.favoriteTeams ?? []
