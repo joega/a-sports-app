@@ -295,6 +295,19 @@
     "category": "sports"
   },
   {
+    "id": "wjfk-fm",
+    "name": "106.7 The Fan",
+    "subtitle": "WJFK-FM · Washington, DC",
+    "city": "Washington, DC",
+    "country": "US",
+    "streamUrl": "https://live.amperwave.net/direct/audacy-wjfkfmaac-imc",
+    "websiteUrl": "https://www.audacy.com/thefandc",
+    "icon": "󰐹",
+    "artwork": "assets/wjfk-fm.webp",
+    "artworkBackground": "#171b23",
+    "category": "sports"
+  },
+  {
     "id": "tsn-690",
     "name": "TSN 690",
     "city": "Montreal",
@@ -508,6 +521,19 @@
     "websiteUrl": "https://www.cpr.org/streaming-help/",
     "icon": "󰐹",
     "artwork": "assets/kcfr.png",
+    "artworkBackground": "#ffffff"
+  },
+  {
+    "id": "koa-am",
+    "name": "KOA 850 AM & 94.1 FM",
+    "subtitle": "KOA-AM · Denver",
+    "city": "Denver",
+    "country": "US",
+    "category": "news",
+    "streamUrl": "https://stream.revma.ihrhls.com/zc389",
+    "websiteUrl": "https://koacolorado.iheart.com/",
+    "icon": "󰐹",
+    "artwork": "assets/koa-am.png",
     "artworkBackground": "#ffffff"
   },
   {

@@ -8,13 +8,13 @@ import (
 )
 
 func TestStationCatalog(t *testing.T) {
-	if len(stations) != 43 {
+	if len(stations) != 45 {
 		t.Fatal(len(stations))
 	}
 	if stations["wepn-am"] == stations["espn-new-york"] || stations["wodc-fm"] == stations["wbns-fm"] {
 		t.Fatal("alternate broadcasts must use separate streams")
 	}
-	for _, id := range []string{"wbur", "talksport", "tsn-690", "wepn-am", "wodc-fm", "wmvp-am", "wpen-fm", "kgb-am", "kjr-fm"} {
+	for _, id := range []string{"wbur", "talksport", "tsn-690", "wepn-am", "wodc-fm", "wmvp-am", "wpen-fm", "kgb-am", "kjr-fm", "wjfk-fm", "koa-am"} {
 		if addr, err := stationURL(id, ""); err != nil || addr == "" {
 			t.Fatal(id, err)
 		}

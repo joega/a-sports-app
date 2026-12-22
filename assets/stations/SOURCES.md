@@ -107,3 +107,5 @@ Checked December 22, 2026. The same identification-only terms apply.
 | `wpen-fm.jpg` | [97.5 The Fanatic](https://975thefanatic.com/) | [Station logo](https://975thefanatic.com/uploads/2025/04/WPEN_1x1.jpg?width=256) |
 | `kjr-fm.png` | [Sports Radio 93.3 KJR](https://933kjr.iheart.com/) | [iHeart logo](https://i.iheart.com/v3/re/new_assets/62539262684552467f0a35ca?ops=fit(192,192)) |
 | `kgb-am.png` | [San Diego Sports 760](https://sportssd.iheart.com/) | [iHeart logo](https://i.iheart.com/v3/re/new_assets/630fcebd5d6ce763eeb4ef5b?ops=fit(192,192)) |
+| `wjfk-fm.webp` | [106.7 The Fan](https://www.audacy.com/thefandc) | [Audacy station logo](https://assets.rbl.ms/65204939/origin.webp) |
+| `koa-am.png` | [KOA 850 AM & 94.1 FM](https://koacolorado.iheart.com/) | [iHeart logo](https://i.iheart.com/v3/re/new_assets/6144bdb4bbcb4f68252a24f6?ops=fit(192,192)) |

@@ -5,7 +5,8 @@ import "../../ui/BroadcastStations.js" as Radio
 TestCase {
     name: "RadioCoverage"
     readonly property var catalog: ["espn-new-york", "kiro-am", "kfan", "tsn-690", "wbns-fm",
-                                    "wxyt-fm", "wwj-am", "wkrk-fm", "wzgc-fm", "wbz-fm", "talksport-2"]
+                                    "wxyt-fm", "wwj-am", "wkrk-fm", "wzgc-fm", "wbz-fm", "talksport-2",
+                                    "wjfk-fm", "koa-am"]
 
     function feeds(game, others = []) {
         return Radio.choices(game, [game].concat(others), [], catalog, [], {}, "")
@@ -13,6 +14,12 @@ TestCase {
 
     function test_usualStation_data() {
         return [
+            {tag:"Nationals", team:"mlb:20", station:"wjfk-fm"},
+            {tag:"Capitals", team:"nhl:15", station:"wjfk-fm"},
+            {tag:"Virginia Tech football", team:"college-football:259", station:"wjfk-fm"},
+            {tag:"Virginia Tech basketball", team:"mens-college-basketball:259", station:"wjfk-fm"},
+            {tag:"Rockies", team:"mlb:27", station:"koa-am"},
+            {tag:"Broncos", team:"nfl:7", station:"koa-am"},
             {tag:"Mets", team:"mlb:21", station:"espn-new-york"},
             {tag:"Montréal", team:"usa.1:9720", station:"tsn-690"},
             {tag:"Minnesota football", team:"college-football:135", station:"kfan"},
@@ -61,6 +68,31 @@ TestCase {
         const sixers = {id:"sixers", a:"nba:20", b:"other", live:true}
         const flyers = {id:"flyers", a:"nhl:4", b:"other", live:true}
         compare(Radio.choices(sixers, [sixers, flyers], [], ids, [], {}, ""), [])
+    }
+
+    function test_washingtonAndDenver() {
+        for (const label of ["WJFK-FM", "WJFK 106.7 FM", "WJFK 106.7 The Fan", "106.7 The Fan"])
+            compare(Radio.listed([label], catalog), "wjfk-fm")
+        for (const label of ["KOA", "KOA-AM", "KOA 850 AM", "KOA 850 AM/94.1 FM "])
+            compare(Radio.listed([label], catalog), "koa-am")
+        compare(Radio.listedStations(["106.7 FM", "WJFK", "WJFK-AM", "The Fan", "850 AM", "94.1 FM",
+                                      "KOA-FM", "KHOW 630 AM", "WFED 1500 AM"], catalog), [])
+
+        const caps = {id:"nhl:2026020585", league:"NHL", a:"nhl:15", b:"nhl:10",
+                      start:Date.UTC(2026, 11, 21, 19)}
+        const hokies = {id:"vt", a:"mens-college-basketball:259", b:"other", start:caps.start}
+        compare(feeds(caps, [hokies]), [{station:"wjfk-fm", side:"away", reason:"Team listing"}])
+        compare(feeds(hokies, [caps]), [])
+        caps.radio = {away:["WFED 1500 AM"]}
+        compare(feeds(caps), [])
+
+        const rockies = {id:"col", a:"mlb:27", b:"other", live:true}
+        const broncos = {id:"den", a:"nfl:7", b:"other", live:true, radio:{away:["KOA"]}}
+        compare(feeds(rockies, [broncos]), [])
+        rockies.radio = {away:["KHOW 630 AM"]}
+        compare(feeds(rockies), [])
+        verify(Radio.restriction(broncos, "koa-am").includes("100 miles"))
+        compare(Radio.restriction(rockies, "koa-am"), "")
     }
 
     function test_stationIdentity() {
