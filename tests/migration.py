@@ -255,9 +255,11 @@ def run(app, executable, mp3, root, previous_app=None):
         assert isinstance(reply, dict)
         return reply
 
-    station = profiles(root)
     widget = root / "legacy/yakker-widget"
+    # Let the recorder create the shared widget folder with its private ACL
+    # before writing the legacy station files alongside the recording index.
     original = recordings(widget, previous, mp3)
+    station = profiles(root)
     originals = snapshot(root)
     report = cli("preview")
     token = report["token"]

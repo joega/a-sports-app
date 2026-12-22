@@ -36,10 +36,14 @@ class Helper:
         self.crashed = False
         self.messages = queue.Queue(maxsize=128)
         self.stalled = threading.Event()
+        # Go's UserCacheDir uses LocalAppData on Windows for the rewind file.
+        env = dict(os.environ, XDG_CACHE_HOME=str(library), NO_PROXY="127.0.0.1")
+        if os.name == "nt":
+            env["LOCALAPPDATA"] = str(library)
         self.child = subprocess.Popen(
             [executable, "--live", "--null-output", "--library", library],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, start_new_session=True,
-            env=dict(os.environ, XDG_CACHE_HOME=str(library), NO_PROXY="127.0.0.1"))
+            env=env)
         self.reader = threading.Thread(target=self.read, daemon=True)
         self.reader.start()
 

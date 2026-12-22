@@ -249,7 +249,9 @@ def main():
         server.opens = {"/a": 0, "/b": 0}
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            with helper(args.helper.resolve(), folder, strict=True) as session:
+            # The recorder creates its library with a private Windows ACL.
+            library = Path(folder).resolve() / "DVR library"
+            with helper(args.helper.resolve(), library, strict=True) as session:
                 exercise(session, server, seconds)
         finally:
             server.stop.set()

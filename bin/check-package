@@ -58,7 +58,8 @@ def check(root, previous=None, version=None):
                  "DYLD_FRAMEWORK_PATH", "QT_QPA_PLATFORMTHEME", "QT_QPA_PLATFORM"):
         env.pop(name, None)
     if os.name == "nt":
-        env["PATH"] = os.path.join(env["SystemRoot"], "System32")
+        # os.environ is case-insensitive on Windows. Its plain dict copy isn't.
+        env["PATH"] = os.path.join(os.environ["SystemRoot"], "System32")
     else:
         env["PATH"] = "/usr/bin:/bin"
     if sys.platform.startswith("linux"):
