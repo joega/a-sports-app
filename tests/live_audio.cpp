@@ -542,6 +542,7 @@ class LiveAudioTests : public QObject {
         click("addStation");
         enter("customName", "Community Radio");
         enter("customCity", "Portland");
+        enter("customCountry", "US");
         enter("customUrl", "file:///not-a-stream");
         click("saveStation");
         QVERIFY(item("customUrl"));
@@ -550,6 +551,12 @@ class LiveAudioTests : public QObject {
         capture("station-error");
         QCOMPARE(count(), 0);
         enter("customUrl", base + "/weei");
+        enter("customWebsite", "file:///wrong");
+        click("saveStation");
+        QVERIFY(item("customWebsite"));
+        QVERIFY(store->error().contains("website"));
+        QCOMPARE(count(), 0);
+        enter("customWebsite", "https://local.example.org/guide");
         click("saveStation");
         QTRY_COMPARE(count(), 1);
         const auto id = store->entries().last().toMap()["id"].toString();
@@ -559,6 +566,14 @@ class LiveAudioTests : public QObject {
         QCOMPARE(Stations(profile.directory()).url(id), base + "/weei");
         QCOMPARE(original + edited, 0);
 
+        enter("searchStations", "United States");
+        QCOMPARE(count(), 1);
+        enter("searchStations", "GUIDE  community Portland");
+        QCOMPARE(count(), 1);
+        enter("searchStations", "local.example.org");
+        QCOMPARE(count(), 1);
+        enter("searchStations", "/weei");
+        QCOMPARE(count(), 0);
         click("filter");
         enter("searchStations", "portland");
         QCOMPARE(count(), 1);
@@ -609,10 +624,18 @@ class LiveAudioTests : public QObject {
         click("edit-" + id);
         QCOMPARE(label("customName"), "Community Radio");
         QCOMPARE(label("customUrl"), base + "/weei");
+        QCOMPARE(label("customCountry"), "US");
+        QCOMPARE(label("customWebsite"), "https://local.example.org/guide");
         enter("customName", "Portland Radio");
+        enter("customCountry", "Canada");
+        enter("customWebsite", "https://community.example.ca");
         enter("customUrl", base + "/wbz");
         click("saveStation");
         QCOMPARE(Stations(profile.directory()).url(id), base + "/wbz");
+        enter("searchStations", "local.example.org");
+        QCOMPARE(count(), 0);
+        enter("searchStations", "CANADA community.example.ca");
+        QCOMPARE(count(), 1);
         QCOMPARE(edited, 0); // Saving an edit leaves the existing stream alone.
         click("station-" + id);
         QTRY_VERIFY(audio.playing() && edited == 1);

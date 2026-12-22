@@ -21,8 +21,10 @@ QtObject {
             const custom = entry.id.startsWith("custom-");
             const call = entry.subtitle?.split(" · ")[0] || "Custom stream";
             result[entry.id] = Object.assign({
-                name: entry.name, call, city: entry.city || "Custom", category: entry.category || "custom",
-                country: entry.country || "", shortName: entry.name, art: entry.artwork?.split("/").pop() || "",
+                name: entry.name, call, city: entry.city || entry.country || "Custom", category: entry.category || "custom",
+                country: entry.country || "", website: entry.website || "",
+                location: [entry.city, entry.country].filter(Boolean).join("   ·   "),
+                shortName: entry.name, art: entry.artwork?.split("/").pop() || "",
                 backdrop: entry.artworkBackground || "#19283e", custom
             }, result[entry.id] || {});
         }

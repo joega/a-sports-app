@@ -9,6 +9,7 @@ class RadioImportTests : public QObject {
     void desktop();
     void widget();
     void invalid();
+    void customDirectory();
 };
 
 void RadioImportTests::desktop() {
@@ -55,6 +56,8 @@ void RadioImportTests::desktop() {
     QCOMPARE(rows.size(), 2);
     QVERIFY(Stations::validEntry(rows.last().toMap()));
     QCOMPARE(rows.last().toMap()["city"], "Boston");
+    QCOMPARE(rows.last().toMap()["country"], "US");
+    QCOMPARE(rows.last().toMap()["website"], "https://example.org");
     QCOMPARE(rows.last().toMap()["url"], "https://example.org/a?secret=123");
 }
 
@@ -82,10 +85,10 @@ void RadioImportTests::widget() {
     QCOMPARE(settings["unmuteVolume"], 0.81);
     QCOMPARE(settings["rewindMinutes"], 15);
     const auto stations = RadioImport::convert(R"([{"id":"user-0123456789abcdef0123456789abcdef",
-        "name":"A","city":"Boston","streamUrl":"https://example.org/a"}])", true, warnings, error);
+        "name":"A","city":"Boston","country":"US","website":"https://example.org","streamUrl":"https://example.org/a"}])", true, warnings, error);
     const auto migrated = RadioImport::convert(R"({"Custom":[{"ID":"user-0123456789abcdef0123456789abcdef",
         "Name":"A","StreamURL":"https://example.org/a"}],
-        "Details":{"user-0123456789abcdef0123456789abcdef":{"City":"Boston"}}})", false, warnings, error);
+        "Details":{"user-0123456789abcdef0123456789abcdef":{"City":"Boston","Country":"US","Website":"https://example.org"}}})", false, warnings, error);
     QVERIFY(error.isEmpty());
     QVERIFY(warnings.isEmpty());
     QCOMPARE(stations, migrated);
@@ -110,6 +113,55 @@ void RadioImportTests::invalid() {
     QVERIFY(result["stations"].toList().isEmpty());
     QCOMPARE(result["settings"].toMap().size(), 1);
     QCOMPARE(result["settings"].toMap()["favoriteStations"].toStringList(), QStringList{"wbz-fm"});
+}
+
+void RadioImportTests::customDirectory() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto address = QStringLiteral("https://stream.invalid/live?private=1");
+    Stations store(dir.path());
+    const auto legacy = store.store({}, "Original", {}, address);
+    QVERIFY(!legacy.isEmpty());
+    const auto id = store.store({}, "Local radio", "Kingston", address, " Canada ", " https://radio.invalid/guide ");
+    QVERIFY(!id.isEmpty());
+    Stations reopened(dir.path());
+    QCOMPARE(reopened.url(legacy), address);
+    QCOMPARE(reopened.url(id), address);
+    const auto row = reopened.entries().last().toMap();
+    QCOMPARE(row["country"], "Canada");
+    QCOMPARE(row["website"], "https://radio.invalid/guide");
+    QVERIFY(!QJsonDocument::fromVariant(reopened.entries()).toJson().contains("private"));
+    for (const auto &bad : QStringList{"ftp://example.org", "https://", "https://name:private@example.org",
+                                       address, address + "#player", "https://example.org/" + QString(4096, 'x')}) {
+        QVERIFY(reopened.store(id, "Edited", {}, address, "Canada", bad).isEmpty());
+        QVERIFY(!reopened.error().contains("private"));
+    }
+    QVERIFY(reopened.store(id, "Edited", {}, address, QString(129, 'x')).isEmpty());
+    QCOMPARE(Stations(dir.path()).entries().last().toMap(), row);
+    QCOMPARE(reopened.store(id, "Edited", {}, address, "GB", {}), id);
+    const auto edited = Stations(dir.path()).entries().last().toMap();
+    QCOMPARE(edited["country"], "GB");
+    QVERIFY(!edited.contains("website"));
+    auto invalid = edited;
+    invalid.insert("url", address);
+    QVERIFY(Stations::validEntry(invalid));
+    invalid.insert("website", 42);
+    QVERIFY(!Stations::validEntry(invalid));
+    invalid.remove("website");
+    invalid.insert("streamUrl", address);
+    QVERIFY(!Stations::validEntry(invalid));
+
+    QString error;
+    QStringList warnings;
+    const auto imported = RadioImport::convert(R"([{"id":"custom-local","name":"Local","country":"CA",
+        "website":"https://name:private@example.org","streamUrl":"https://stream.invalid/live"}])",
+        true, warnings, error);
+    QVERIFY(error.isEmpty());
+    QVERIFY(!warnings.isEmpty());
+    QVERIFY(!warnings.join(' ').contains("private"));
+    const auto kept = imported["stations"].toList().value(0).toMap();
+    QCOMPARE(kept["country"], "CA");
+    QVERIFY(!kept.contains("website"));
 }
 
 QTEST_GUILESS_MAIN(RadioImportTests)

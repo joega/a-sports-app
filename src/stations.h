@@ -9,13 +9,14 @@ class Stations final : public QObject {
     Q_PROPERTY(QVariantList entries READ entries NOTIFY changed)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
   public:
-    static constexpr int maxFileBytes = 256 * 1024;
+    static constexpr int maxFileBytes = 512 * 1024;
     static constexpr int maxCustomStations = 64;
     explicit Stations(const QString &directory, QObject *parent = nullptr);
     static bool validEntry(const QVariantMap &item);
     QVariantList entries() const { return catalog; }
     QString error() const { return problem; }
-    Q_INVOKABLE QString store(const QString &id, QString name, QString city, QString url);
+    Q_INVOKABLE QString store(const QString &id, QString name, QString city, QString url,
+                              QString country = {}, QString website = {});
     Q_INVOKABLE bool remove(const QString &id);
     Q_INVOKABLE QString url(const QString &id) const;
   signals:

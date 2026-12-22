@@ -8,21 +8,19 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
+#include <QUrl>
 #include <QUuid>
 
-bool Stations::validEntry(const QVariantMap &item) {
-    static const QRegularExpression id("^custom-[a-z0-9-]{1,64}$");
-    static const QRegularExpression unsafe("[\\x00-\\x1f\\x7f]");
-    const auto name = item.value("name").toString();
-    const auto city = item.value("city").toString();
-    const auto address = item.value("url").toString();
-    return item.size() == 4 && id.match(item.value("id").toString()).hasMatch()
-        && !name.trimmed().isEmpty() && name.size() <= 70 && city.size() <= 60
-        && !unsafe.match(name + city + address).hasMatch()
-        && Audio::validStreamUrl(address);
+namespace {
+bool validWebsite(const QString &website, const QString &stream) {
+    if (website.isEmpty())
+        return true;
+    const QUrl url(website, QUrl::StrictMode);
+    return website.toUtf8().size() <= 4096 && url.isValid() && !url.host().isEmpty()
+        && (url.scheme() == "http" || url.scheme() == "https") && url.port(1) > 0
+        && !url.authority().contains('@') && url.adjusted(QUrl::RemoveFragment) != QUrl(stream);
 }
 
-namespace {
 QVariantList visibleEntries(const QVariantList &items) {
     QVariantList result;
     for (const auto &entry : items) {
@@ -33,6 +31,23 @@ QVariantList visibleEntries(const QVariantList &items) {
     return result;
 }
 } // namespace
+
+bool Stations::validEntry(const QVariantMap &item) {
+    static const QRegularExpression id(R"(\Acustom-[a-z0-9-]{1,64}\z)");
+    static const QRegularExpression unsafe(R"([\x00-\x1f\x7f])");
+    static const QSet<QString> fields{"id", "name", "city", "url", "country", "website"};
+    for (auto it = item.cbegin(); it != item.cend(); ++it)
+        if (!fields.contains(it.key()) || it.value().typeId() != QMetaType::QString
+            || unsafe.match(it.value().toString()).hasMatch())
+            return false;
+    const auto name = item.value("name").toString();
+    const auto address = item.value("url").toString();
+    return id.match(item.value("id").toString()).hasMatch()
+        && !name.trimmed().isEmpty() && name.size() <= 70
+        && item.contains("city") && item.value("city").toString().size() <= 60
+        && item.value("country").toString().toUtf8().size() <= 128
+        && Audio::validStreamUrl(address) && validWebsite(item.value("website").toString(), address);
+}
 
 Stations::Stations(const QString &directory, QObject *parent) : QObject(parent) {
     QFile bundled(":/audio/stations.json");
@@ -82,6 +97,8 @@ bool Stations::write(const QVariantList &next) {
         return fail(tr("Remove a custom station before adding another."));
     QSaveFile file(path);
     const auto bytes = QJsonDocument(QJsonArray::fromVariantList(next)).toJson();
+    if (bytes.size() > maxFileBytes)
+        return fail(tr("Custom station file is too large."));
     if (!file.open(QIODevice::WriteOnly)
 #ifndef Q_OS_WIN
         || !file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)
@@ -97,10 +114,25 @@ bool Stations::write(const QVariantList &next) {
     return true;
 }
 
-QString Stations::store(const QString &id, QString name, QString city, QString address) {
+QString Stations::store(const QString &id, QString name, QString city, QString address,
+                        QString country, QString website) {
     const auto key = id.isEmpty() ? "custom-" + QUuid::createUuid().toString(QUuid::WithoutBraces) : id;
-    const QVariantMap station{{"id", key}, {"name", name.trimmed()}, {"city", city.trimmed()},
-                              {"url", address.trimmed()}};
+    address = address.trimmed();
+    country = country.trimmed();
+    website = website.trimmed();
+    if (country.toUtf8().size() > 128) {
+        fail(tr("Use up to 128 bytes for the country."));
+        return {};
+    }
+    if (!validWebsite(website, address)) {
+        fail(tr("Enter a separate HTTP or HTTPS website without credentials, up to 4,096 bytes."));
+        return {};
+    }
+    QVariantMap station{{"id", key}, {"name", name.trimmed()}, {"city", city.trimmed()}, {"url", address}};
+    if (!country.isEmpty())
+        station.insert("country", country);
+    if (!website.isEmpty())
+        station.insert("website", website);
     if (!validEntry(station)) {
         fail(tr("Enter a name and a direct HTTP or HTTPS stream without credentials or fragments."));
         return {};

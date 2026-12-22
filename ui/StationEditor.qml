@@ -5,19 +5,19 @@ SportsDialog {
     id: editor
     title: editing ? "Edit custom station" : "Add a station"
     panelWidth: 760
-    panelHeight: 610
+    panelHeight: 650
     readonly property string key: app.editingStation
     readonly property bool editing: !!key
-    readonly property var current: app.session.catalog.stations[key]
+    readonly property var current: editing ? app.stationStore.entries.find(entry => entry.id === key) : null
     property bool confirmRemove: false
-    property bool missingName: false
     property string problem: ""
 
     component Entry: TextField {
         width: parent.width
-        height: 60
+        height: 52
         color: "white"
         selectByMouse: true
+        onTextEdited: editor.problem = ""
         leftPadding: 15
         font.family: app.typeface
         font.pixelSize: 23
@@ -30,7 +30,7 @@ SportsDialog {
     }
     Column {
         width: parent.width
-        spacing: 10
+        spacing: 8
         LabelText { text: "Station name"; px: 20 }
         Entry {
             id: stationName
@@ -38,20 +38,38 @@ SportsDialog {
             text: editor.current?.name || ""
             placeholderText: "Local radio"
             maximumLength: 70
-            onTextEdited: editor.missingName = false
         }
-        LabelText {
-            visible: editor.missingName
-            color: "#ffccaa"
-            px: 19
-            text: "Enter a station name."
+        Row {
+            width: parent.width
+            spacing: 16
+            Column {
+                width: (parent.width - parent.spacing) / 2
+                spacing: 8
+                LabelText { text: "City (optional)"; px: 20 }
+                Entry {
+                    id: city
+                    objectName: "customCity"
+                    text: editor.current?.city || ""
+                    maximumLength: 60
+                }
+            }
+            Column {
+                width: (parent.width - parent.spacing) / 2
+                spacing: 8
+                LabelText { text: qsTr("Country (optional)"); px: 20 }
+                Entry {
+                    id: country
+                    objectName: "customCountry"
+                    text: editor.current?.country || ""
+                }
+            }
         }
-        LabelText { text: "City (optional)"; px: 20 }
+        LabelText { text: qsTr("Website (optional)"); px: 20 }
         Entry {
-            id: city
-            objectName: "customCity"
-            text: editor.current?.city === "Custom" ? "" : editor.current?.city || ""
-            maximumLength: 60
+            id: website
+            objectName: "customWebsite"
+            text: editor.current?.website || ""
+            placeholderText: "https://…"
         }
         LabelText { text: "Direct stream URL"; px: 20 }
         Entry {
@@ -59,8 +77,6 @@ SportsDialog {
             objectName: "customUrl"
             text: editor.editing ? app.stationStore.url(editor.key) : ""
             placeholderText: "https://…"
-            maximumLength: 2048
-            onTextEdited: editor.problem = ""
         }
         LabelText {
             width: parent.width
@@ -80,12 +96,13 @@ SportsDialog {
                 fill: app.mint
                 ink: "#11243a"
                 onClicked: {
-                    editor.missingName = !stationName.text.trim();
-                    if (editor.missingName) {
+                    if (!stationName.text.trim()) {
+                        editor.problem = "Enter a station name.";
                         stationName.forceActiveFocus();
                         return;
                     }
-                    const id = app.stationStore.store(editor.key, stationName.text, city.text, address.text);
+                    const id = app.stationStore.store(editor.key, stationName.text, city.text, address.text,
+                                                      country.text, website.text);
                     if (!id) {
                         const url = address.text.trim();
                         if (!url || !/^https?:\/\/[^/?#@\s]+(?:[/?][^#\s]*)?$/i.test(url)) {

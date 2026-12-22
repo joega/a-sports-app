@@ -89,7 +89,8 @@ Item {
                     return [fullPlayer.savedKind, app.dvr.playingRow?.stationName].filter(Boolean).join("   ·   ");
                 if (app.sampleMode)
                     return app.session.player.silent ? "Local sample   ·   Silent output" : "Local audio sample   ·   MP3 loop";
-                return program || app.session.station.call + "   ·   " + app.session.station.city;
+                const station = app.session.station;
+                return program || station.call + "   ·   " + (station.custom && station.location || station.city);
             }
             px: 24
             anchors.horizontalCenter: parent.horizontalCenter

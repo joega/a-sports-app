@@ -54,12 +54,25 @@ QVariantList stations(const QJsonArray &rows, const QJsonObject &details, bool w
     for (const auto &value : rows) {
         const auto row = value.toObject();
         const auto id = row[widget ? "id" : "ID"].toString();
-        const auto city = widget ? row["city"] : details[id].toObject().value("City");
-        const QVariantMap entry{{"id", mappedId(id)}, {"city", city.toString()},
-                                {"name", row[widget ? "name" : "Name"].toString()},
-                                {"url", row[widget ? "streamUrl" : "StreamURL"].toString()}};
-        if (Stations::validEntry(entry))
-            result.append(entry);
+        const auto info = widget ? row : details[id].toObject();
+        const auto city = info[widget ? "city" : "City"];
+        QVariantMap entry{{"id", mappedId(id)}, {"city", city.toString()},
+                          {"name", row[widget ? "name" : "Name"].toString()},
+                          {"url", row[widget ? "streamUrl" : "StreamURL"].toString()}};
+        if (!Stations::validEntry(entry))
+            continue;
+        for (const auto &field : {QStringLiteral("Country"), QStringLiteral("Website")}) {
+            const auto key = field.toLower();
+            const auto detail = info[widget ? key : field].toString().trimmed();
+            if (detail.isEmpty())
+                continue;
+            entry.insert(key, detail);
+            if (!Stations::validEntry(entry)) {
+                entry.remove(key);
+                warnings << QString("Ignored an invalid custom station %1.").arg(key);
+            }
+        }
+        result.append(entry);
     }
     if (rows.size() != result.size())
         warnings << QString("Skipped %1 invalid or unsupported custom station(s).").arg(rows.size() - result.size());

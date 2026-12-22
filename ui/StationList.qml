@@ -219,7 +219,7 @@ Item {
                     y: directory.compact ? 27 : 0
                     height: directory.compact ? 21 : parent.height
                     width: parent.width - x - 10
-                    text: [directory.compact ? row.info?.call : "", row.info?.city, row.info?.country].filter(Boolean).join("   ·   ")
+                    text: [directory.compact ? row.info?.call : "", row.info?.location || row.info?.city].filter(Boolean).join("   ·   ")
                     px: directory.compact ? 14 : 20
                 }
             }
