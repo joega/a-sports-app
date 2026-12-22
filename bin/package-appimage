@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Build and verify a Type 2 AppImage from a Linux Release build with deployed Qt."""
+
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+# Same toolchain as Yakker's tools/desktop/appimage.sh. Continuous URLs
+# change, so check the content on every use, including offline cache hits.
+TOOLS = {
+    "appimagetool": ("appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage",
+                     "e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03"),
+    "runtime": ("type2-runtime/releases/download/continuous/runtime-x86_64",
+                "617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46"),
+}
+
+
+def checksum(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def prepare_tools(work, cache, fetch):
+    for name, (url, expected) in TOOLS.items():
+        source = cache / name
+        copy = work / name
+        if source.is_file():
+            shutil.copyfile(source, copy)
+        elif fetch:
+            subprocess.run(["curl", "-fsSL", "--retry", "2", "--max-time", "120",
+                            "https://github.com/AppImage/" + url, "-o", copy], check=True)
+        else:
+            raise SystemExit(f"Missing {source}. Provide --tools or use --fetch-tools.")
+        if checksum(copy) != expected:
+            raise SystemExit(f"Unexpected {name} checksum. Review upstream before changing the pin.")
+        if not source.exists():
+            cache.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(copy, source)
+    tool = work / "appimagetool"
+    tool.chmod(0o755)
+    subprocess.run([tool, "--appimage-extract"], cwd=work, check=True, stdout=subprocess.DEVNULL)
+
+
+def check_image(image, work, version, previous):
+    unpack = work / "Release – Montréal"
+    unpack.mkdir()
+    subprocess.run([image, "--appimage-extract"], cwd=unpack, check=True, stdout=subprocess.DEVNULL)
+    root = unpack / "squashfs-root"
+    prefix = root / "usr"
+    if not (root / "AppRun").is_file() or not (root / "a-sports-app.png").is_file():
+        raise SystemExit("Missing launcher or icon")
+    for pattern in ("libqxcb.so", "libqwayland*.so", "libqoffscreen.so"):
+        if not any((prefix / "plugins/platforms").glob(pattern)):
+            raise SystemExit(f"Missing Qt platform plugin {pattern}")
+    check = [sys.executable, ROOT / "bin/check-package", prefix, "--expected-version", version]
+    if previous:
+        check.extend(["--previous", previous.resolve()])
+    subprocess.run(check, check=True)
+    # Test the actual executable too. Do not assume /dev/fuse is available.
+    env = dict(os.environ, HOME=str(unpack), XDG_CONFIG_HOME=str(unpack / "config"),
+               XDG_DATA_HOME=str(unpack / "data"), XDG_CACHE_HOME=str(unpack / "cache"),
+               QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
+    for key in ("LD_LIBRARY_PATH", "QT_QPA_PLATFORMTHEME", "APPIMAGE_EXTRACT_AND_RUN"):
+        env.pop(key, None)
+    subprocess.run([image, "--appimage-extract-and-run", "--mode", "sample", "--null-output",
+                    "--audio-smoke-test"], env=env, cwd=unpack, timeout=60, check=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("build", type=Path)
+    parser.add_argument("output", type=Path, help="new directory for the AppImage and checksum")
+    parser.add_argument("--previous", type=Path, help="earlier extracted installation prefix")
+    parser.add_argument("--tools", type=Path, default=ROOT / "build/appimage-tools")
+    parser.add_argument("--fetch-tools", action="store_true", help="download missing pinned tools")
+    args = parser.parse_args()
+    if sys.platform != "linux" or platform.machine() != "x86_64":
+        parser.error("Use a native x86-64 Linux build")
+    output = args.output.resolve()
+    if output.exists():
+        parser.error("Choose an unused output directory")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        work = Path(tmp)
+        prepare_tools(work, args.tools.resolve(), args.fetch_tools)
+        app = work / "A-Sports-App.AppDir"
+        prefix = app / "usr"
+        subprocess.run(["cmake", "--install", args.build.resolve(), "--config", "Release",
+                        "--prefix", prefix], check=True)
+        desktop = prefix / "share/applications/a-sports-app.desktop"
+        metadata = desktop.read_text(encoding="utf-8")
+        match = re.search(r"^X-AppVersion=([0-9]+\.[0-9]+\.[0-9]+)$", metadata, re.M)
+        if not match or "Exec=a-sports-app --mode live\n" not in metadata:
+            raise SystemExit("Missing version or live desktop entry")
+        version = match[1]
+        shutil.copyfile(desktop, app / desktop.name)
+        shutil.copyfile(ROOT / "share/a-sports-app.png", app / "a-sports-app.png")
+        shutil.copyfile(ROOT / "share/AppRun", app / "AppRun")
+        (app / "AppRun").chmod(0o755)
+        image = work / f"a-sports-app-{version}-linux-x86_64.AppImage"
+        subprocess.run([work / "squashfs-root/AppRun", "-n", "--runtime-file", work / "runtime",
+                        "--comp", "zstd", "--mksquashfs-opt=-processors", "--mksquashfs-opt=4",
+                        "--mksquashfs-opt=-b", "--mksquashfs-opt=1M", app, image],
+                       check=True, cwd=work, env=dict(os.environ, ARCH="x86_64"))
+        check_image(image, work, version, args.previous)
+        digest = checksum(image)
+        output.mkdir()
+        image.rename(output / image.name)
+        (output / (image.name + ".sha256")).write_text(f"{digest}  {image.name}\n", encoding="ascii")
+        print(f"Verified {output / image.name}")
+
+
+if __name__ == "__main__":
+    main()

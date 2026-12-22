@@ -255,6 +255,12 @@ int main(int argc, char **argv) {
                                       {}, {}, migration.pendingToken());
     if (reply.contains("error"))
         QMessageBox::warning(nullptr, "Profile unchanged", reply["error"].toString());
+#if defined(Q_OS_LINUX)
+    // AppRun must keep its mount (or temporary extraction) alive across a
+    // profile switch. A detached process could lose its plugins and helper.
+    if (qEnvironmentVariableIsSet("SPORTS_APPRUN_RESTART"))
+        return 75;
+#endif
     if (!QProcess::startDetached(QCoreApplication::applicationFilePath(), {"--mode", "live"}))
         return report("Please reopen A Sports App to load your selected profile.");
     return 0;

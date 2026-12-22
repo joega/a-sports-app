@@ -1,0 +1,14 @@
+#!/bin/sh
+# Keep the AppImage alive across the profile handoff, including when using
+# --appimage-extract-and-run on hosts without FUSE.
+set -u
+root=$(CDPATH= cd -P "$(dirname "$0")" && pwd) || exit 1
+unset QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH QML_IMPORT_PATH QML2_IMPORT_PATH
+export SPORTS_APPRUN_RESTART=1
+if [ "$#" -eq 0 ]; then set -- --mode live; fi
+while :; do
+    "$root/usr/bin/a-sports-app" "$@"
+    status=$?
+    if [ "$status" -ne 75 ]; then exit "$status"; fi
+    set -- --mode live
+done

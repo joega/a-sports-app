@@ -13,11 +13,11 @@ import tempfile
 import time
 
 
-def first_frame(app, work, env):
+def first_frame(command, work, env):
     # Timestamp the first real frame, excluding the capture timer and PNG write.
     logging = dict(env, QT_LOGGING_RULES="qt.scenegraph.time.renderloop=true",
                    QT_MESSAGE_PATTERN="%{time yyyy-MM-ddTHH:mm:ss.zzz}|%{category}|%{message}")
-    args = [app, "--mode", "demo", "--view", "radio", "--size", "1120x896",
+    args = [*command, "--mode", "demo", "--view", "radio", "--size", "1120x896",
             "--capture", work / "radio.png"]
     start = time.time()
     result = subprocess.run(args, cwd=work, env=logging, stdout=subprocess.PIPE,
@@ -33,6 +33,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("prefix", type=Path, help="SPORTS_DEPLOY_QT install directory")
     parser.add_argument("--runs", type=int, default=7, help="measured launches after one warm-up")
+    parser.add_argument("--appimage", type=Path, help="also measure extract-and-run startup without FUSE")
     parser.add_argument("--tests", type=Path, help="matching live_score_tests binary for scene cycling")
     parser.add_argument("--cycles", type=int, default=7)
     parser.add_argument("--motion", action="store_true", help="wait for each crossfade")
@@ -52,11 +53,16 @@ def main():
     print(f"Installed files {size:,} bytes, executable {app.stat().st_size:,} bytes", flush=True)
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
+        env["QML_DISK_CACHE_PATH"] = str(work / "qml-cache")
         subprocess.run([app, "--artwork-smoke-test"], cwd=work, env=env, check=True, timeout=30)
         if args.runs:
-            first_frame(app, work, env)
-            launches = [first_frame(app, work, env) for _ in range(args.runs)]
-            print(f"Radio first frame (ms) {launches}, median {statistics.median(launches)}", flush=True)
+            commands = [("Radio", [app])]
+            if args.appimage:
+                commands.append(("Extract-and-run", [args.appimage.resolve(), "--appimage-extract-and-run"]))
+            for label, command in commands:
+                first_frame(command, work, env)
+                launches = [first_frame(command, work, env) for _ in range(args.runs)]
+                print(f"{label} first frame (ms) {launches}, median {statistics.median(launches)}", flush=True)
         if args.tests:
             # Run the test driver against the installed libraries and plugins.
             # The staged app and its measured size remain unchanged.
