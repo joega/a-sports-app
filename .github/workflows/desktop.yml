@@ -81,6 +81,8 @@ jobs:
       - name: Build and test the Linux AppImage without FUSE
         if: runner.os == 'Linux' && matrix.qt == '6.12.1'
         run: |
+          python3 audio/check_notices.py build
+          python3 audio/rehearse_shine.py build "$RUNNER_TEMP/shine-relink"
           python3 tools/media-review/inventory.py build > build/media-inputs.tsv
           python3 bin/package-appimage build build/verified-package --fetch-tools --check-desktop
           cp build/media-inputs.tsv build/verified-package/

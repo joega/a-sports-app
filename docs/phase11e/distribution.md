@@ -6,6 +6,10 @@
 
 The [media inventory](media.md) covers the app resources, sample, station directory, provider data, sports listings and source-only material. Retain the private artwork for this trial. Before sharing a build, document the basis for each use or omit the affected inputs and test the fallbacks. The Linux release job saves the hashed build inputs with its private candidate. No artwork is fetched or removed by this check.
 
+## Audio helper
+
+The [audio review](audio.md) maps the ten Go modules and native codec sources to the shipped notices. Keep the tested Shine relinking instructions and obtain a decision on codec usage for each distribution market. The private Linux exercise makes no claim about Windows or macOS binaries.
+
 ## One update path
 
 For the trial, keep the existing installation. Use a complete, manually selected package for every update. No background update checks, silent downloads, startup dependency installs or separate helper releases. Keep the optional AirPlay sender environment and Omarchy companion separate. Automatic updates would require a separate design and review.

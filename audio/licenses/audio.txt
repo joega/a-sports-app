@@ -1,0 +1,50 @@
+A Sports App audio helper
+=========================
+
+License files in this directory accompany the following components.
+The Go runtime, standard library, bundled Go subrepositories and Windows
+zone mapping use the Go Authors' BSD terms in sys.txt. Windows also embeds
+the IANA time zone database through Go time/tzdata.
+
+Go modules
+----------
+
+github.com/asticode/go-astikit v0.30.0    go-astikit.txt
+github.com/asticode/go-astits v1.13.0     go-astits.txt
+github.com/braheezy/shine-mp3 v0.2.0      shine-mp3.txt
+github.com/gen2brain/aac v0.2.1           aac.txt
+github.com/gen2brain/malgo v0.11.24       malgo.txt
+github.com/grafov/m3u8 v0.12.1            m3u8.txt
+github.com/hajimehoshi/go-mp3 v0.3.4      go-mp3.txt
+golang.org/x/net v0.48.0                  net.txt
+golang.org/x/sys v0.39.0                  sys.txt
+google.golang.org/protobuf v1.36.12       protobuf.txt
+
+Shine MP3 powers the Sonos encoder. This helper links the library under
+the GNU Library General Public License version 2. See shine-mp3.txt.
+You may modify the helper for your own use and reverse engineer it to
+debug those modifications. To rebuild with a modified copy of Shine,
+use the matching A Sports App sources and the build prerequisites in
+audio/README.md. From the audio directory run
+
+    go mod edit -replace=github.com/braheezy/shine-mp3=/absolute/path/to/shine-mp3
+
+Then rebuild the sports_audio CMake target from the repository root.
+Remove the local override from the audio directory with
+
+    go mod edit -dropreplace=github.com/braheezy/shine-mp3
+
+Other components
+----------------
+
+go-mp3, Copyright 2017 Hajime Hoshi, decodes the embedded demo.
+The AAC decoder uses tables derived from miniaac (0BSD) and oxideav-aac
+(MIT, Karpelès Lab Inc., see aac.txt). malgo includes miniaudio 0.11.23
+and its dr_mp3 decoder under the public domain option in miniaudio.txt.
+
+Opus 1.5.2 and libopusenc 0.2.1 are statically linked. See opus.txt and
+opusenc.txt, plus the source credits and terms in opus-credits.txt and
+opusenc-credits.txt. These cover multiple build configurations.
+
+The station catalog and portions of the helper are adapted from Yakker
+revision d1449dbd6445569eb59a8f4766334d665d8db96d. See yakker.txt.
