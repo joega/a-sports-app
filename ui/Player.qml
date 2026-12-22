@@ -313,39 +313,14 @@ GlassCard {
             hint: app.session.volume > 0 ? "Mute" : "Unmute"
             onClicked: app.session.toggleMute()
         }
-        Slider {
-            id: volume
+        VolumeSlider {
+            small: player.small
             visible: !(player.radio && player.strip && player.width < 1030)
             objectName: "volume"
-            Accessible.name: "Volume"
             anchors.verticalCenter: parent.verticalCenter
             width: player.small ? (app.audioService ? Math.min(80, transport.x - volumeRow.x - 84) : 80)
                                 : player.strip ? (player.narrow ? 66 : Math.min(160, player.width * 0.09)) : player.narrow ? 108 : 220
             height: player.small ? 32 : 44
-            padding: 0
-            value: app.session.volume
-            onMoved: app.session.setVolume(value)
-            background: Rectangle {
-                y: (parent.height - height) / 2
-                height: player.small ? 3 : 5
-                radius: 3
-                width: parent.width
-                color: "#55ffffff"
-                Rectangle {
-                    height: parent.height
-                    radius: 3
-                    width: volume.visualPosition * parent.width
-                    color: "white"
-                }
-            }
-            handle: Rectangle {
-                x: volume.visualPosition * (volume.width - width)
-                y: (parent.height - height) / 2
-                width: player.small ? 12 : 19
-                height: width
-                radius: width / 2
-                color: volume.activeFocus ? app.mint : "white"
-            }
         }
         ActionKey {
             visible: !!app.audioService

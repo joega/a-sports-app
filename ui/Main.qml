@@ -105,6 +105,12 @@ ApplicationWindow {
         orderFavoritesOnOpen = true;
         overlay = "Following";
     }
+    function openGameDay(id) {
+        if (liveMode && session.radio.rows[id]) {
+            previewId = id;
+            overlay = "GameDay";
+        }
+    }
     function openTeam(team) {
         if (!liveMode || !team || !session.catalog.enabledLeagues.includes(team.split(":")[0]))
             return;
@@ -570,7 +576,7 @@ ApplicationWindow {
             source: ({"Settings": app.liveMode ? "SettingsIndex.qml" : "Overlay.qml", "Broadcasts": "GameBroadcasts.qml", "Background": "BackgroundPicker.qml", "Personalization": "Personalization.qml", "Providers": "ProviderStatus.qml", "Outputs": "OutputPicker.qml",
                       "Recorder": "RecorderDialog.qml", "Metadata": "MetadataDialog.qml", "TeamRecord": "TeamRecordDialog.qml", "Health": "StationHealthDialog.qml",
                       "Import": "ImportDialog.qml", "Record": "RecordDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",
-                      "LibraryEdit": "LibraryEdit.qml", "Clip": "ClipDialog.qml", "Following": "Preferences.qml", "Details": "GameDetails.qml",
+                      "LibraryEdit": "LibraryEdit.qml", "Clip": "ClipDialog.qml", "Following": "Preferences.qml", "Details": "GameDetails.qml", "GameDay": "GameDay.qml",
                       "Schedule": "TeamSchedule.qml", "Calendar": "SportsCalendar.qml", "AgendaDetails": "GameDetails.qml",
                       "Shortcuts": "ShortcutHelp.qml", "Stations": "CompactStations.qml", "Diagnostics": "Diagnostics.qml",
                       "Daily": "DailySettings.qml", "Station": "StationEditor.qml", "Playback": "PlaybackOptions.qml"})[app.overlay] || "Overlay.qml"

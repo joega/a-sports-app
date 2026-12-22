@@ -1612,7 +1612,64 @@ class LiveScoreTests : public QObject {
         click("detailProtection");
         QTRY_COMPARE(label("detailScore"), "• – •");
         QVERIFY(!item("reportTab-players") && !item("reportRows"));
+        click("detailGameDay");
+        QTRY_COMPARE(label("dayScore"), "• – •");
+        QVERIFY(!item("reportRows"));
+        QCOMPARE(engine.evaluate("feed.browse.pending.length").toInt(), 0);
+        click("dayProtection");
+        QTRY_COMPARE(engine.evaluate("feed.browse.pending.length").toInt(), 1);
+        evaluate(engine, "respond()");
+        QTRY_COMPARE(count(), 5);
+        capture("day-plays-small");
+        window->resize(1120, 896);
+        capture("day-plays");
+        click("dayTab-scoring");
+        QTRY_COMPARE(count(), 3);
+        click("dayTab-stats");
+        QTRY_COMPARE(engine.evaluate("feed.browse.pending.length").toInt(), 1);
+        evaluate(engine, "respond()");
+        QTRY_COMPARE(count(), 6);
+        click("dayTab-players");
+        QTRY_COMPARE(count(), 8);
+        click("reportTeam-home");
+        QTRY_COMPARE(count(), 5);
+        click("dayProtection");
+        QTRY_COMPARE(label("dayScore"), "• – •");
+        QVERIFY(!item("reportRows"));
+        QCOMPARE(engine.evaluate("requests.length").toInt(), 4);
+        evaluate(engine, "feed.enabled = false; feed.applyFixture('nhl', [other], fixtureTime)");
+        QTRY_VERIFY(!item("dayProtection") && !item("reportRows") && !item("dayListen"));
         click("closeSports");
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+    void scheduledGameDay() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        QVERIFY(!QTest::currentTestFailed());
+        fixtures(engine, QDate::currentDate().startOfDay().addSecs(12 * 3600).toMSecsSinceEpoch());
+        evaluate(engine, "baseball.radio = {home:['WEEI 93.7'],away:['WFAN']}; baseballUpdate()");
+        click("game-mlb:789");
+        window->resize(760, 560);
+        capture("day-following");
+        click("heroGameDay");
+        QTRY_COMPARE(label("dayScore"), "vs");
+        QVERIFY(!item("reportRows") && item("dayListen"));
+        const auto first = label("dayStation");
+        QVERIFY(!first.isEmpty());
+        click("dayNextFeed");
+        QVERIFY(label("dayStation") != first);
+        click("dayNextFeed");
+        QCOMPARE(label("dayStation"), first);
+        QCOMPARE(audio.state(), "idle");
+        capture("day-scheduled");
+        evaluate(engine, "baseball.status = 'final'; baseball.awayScore = 4; baseball.homeScore = 2; baseballUpdate()");
+        QTRY_VERIFY(!item("dayListen") && !item("dayNextFeed"));
+        click("dayDetails");
+        QTRY_COMPARE(label("detailScore"), "4 – 2");
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
@@ -1708,6 +1765,10 @@ class LiveScoreTests : public QObject {
         click("closeSports");
         window->resize(1120, 896);
         QTRY_VERIFY(item("game-nhl:123") && item("game-nhl:123")->height() < standard);
+        click("tab1");
+        QTRY_VERIFY(item("game-mlb:789") && item("game-nhl:123"));
+        QVERIFY(item("game-mlb:789")->mapToScene(QPointF()).y() < item("game-nhl:123")->mapToScene(QPointF()).y());
+        click("tab0");
         click("settings");
         click("settingsPersonalization");
         click("scoreDensity-comfortable");

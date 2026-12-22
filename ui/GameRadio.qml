@@ -123,7 +123,7 @@ QtObject {
     readonly property var listingGame: {
         if (!owner.liveMode || !app.visible)
             return null;
-        const id = app.overlay === "Details" ? app.previewId
+        const id = ["Details", "GameDay"].includes(app.overlay) ? app.previewId
                  : app.overlay === "AgendaDetails" && app.agendaDetail ? catalog.agendaGameId(app.agendaDetail)
                  : ["Broadcasts", "Pairing"].includes(app.overlay) ? pairingId
                  : !app.overlay && !app.compact && app.page === 0 ? owner.gameId : "";

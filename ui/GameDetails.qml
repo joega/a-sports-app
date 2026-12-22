@@ -233,6 +233,14 @@ SportsDialog {
                 visible: !!detail.game.id && !detail.cached
                 spacing: 14
                 ActionKey {
+                    objectName: "detailGameDay"
+                    text: qsTr("Game day")
+                    framed: true
+                    ink: app.mint
+                    px: 21
+                    onClicked: app.openGameDay(detail.gameId)
+                }
+                ActionKey {
                     objectName: "detailProtection"
                     glyph: detail.protectedScore ? "eye" : "hide"
                     px: 21

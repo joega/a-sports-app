@@ -230,6 +230,7 @@ Item {
         }
         Row {
             objectName: "matchupActions"
+            scale: Math.min(1, (parent.width - 8) / Math.max(1, implicitWidth))
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: following.width < 1100 ? 8 : 18
             y: parent.height - height - (parent.height < 310 ? 10 : 26)
@@ -258,6 +259,12 @@ Item {
                 objectName: "hideScore"
                 text: app.session.hiddenScore ? (app.liveMode ? "Reveal score" : "Show score") : "Hide score"
                 onClicked: app.session.toggleScore()
+            }
+            GameAction {
+                visible: app.liveMode
+                text: qsTr("Game day")
+                objectName: "heroGameDay"
+                onClicked: app.openGameDay(app.session.gameId)
             }
             GameAction {
                 visible: app.liveMode
