@@ -16,6 +16,7 @@ import (
 // have their own capture jobs. Listening and preview share the output device.
 type libraryRequest struct {
 	Token                                                  string
+	GameID, GameState, ObservedAt                          string
 	Options                                                *recording.RecorderOptions
 	Action, ID, Kind, Title, Path, BookmarkID, StationName string
 	Revision                                               int64
@@ -311,6 +312,10 @@ func (d *dvrSession) command(c libraryRequest) error {
 		return m.TeamCancel(rev, c.ID)
 	case "deleteSchedule":
 		return m.DeleteSchedule(rev, c.ID)
+	case "extendRecord":
+		return m.ExtendRecording(rev, c.ID, c.DurationMinutes)
+	case "gameStatus":
+		return m.GameStatus(rev, c.ID, recording.GameUpdate{GameID: c.GameID, GameState: c.GameState, ObservedAt: c.ObservedAt})
 	case "stopRecord":
 		return m.StopRecording(rev, c.ID)
 	case "playSaved":

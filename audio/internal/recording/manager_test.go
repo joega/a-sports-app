@@ -21,6 +21,7 @@ type fakeCapture struct {
 }
 
 func (c *fakeCapture) Done() <-chan CaptureResult { return c.done }
+func (c *fakeCapture) SetEnd(time.Time) bool      { return true }
 func (c *fakeCapture) Stop() {
 	c.once.Do(func() { c.done <- CaptureResult{Bytes: 40, DurationSeconds: 5}; close(c.done) })
 }

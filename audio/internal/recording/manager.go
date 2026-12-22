@@ -20,6 +20,7 @@ import (
 // and returns after the result is available on Done.
 type CaptureJob interface {
 	Done() <-chan CaptureResult
+	SetEnd(time.Time) bool
 	Stop()
 }
 type captureJob = CaptureJob
@@ -378,6 +379,9 @@ func (m *Manager) StartNow(revision int64, station Schedule, duration time.Durat
 	}
 	if !identifier.MatchString(station.StationID) || !textOK(station.StationName, 256) || strings.TrimSpace(station.StationName) == "" || !textOK(station.Label, 256) || !validStreamURL(station.StreamURL) {
 		return errors.New("invalid recording station")
+	}
+	if station.AutoExtend || station.GameID != "" || station.TeamGame != "" {
+		return errors.New("Game tracking requires a one-time schedule.")
 	}
 	station.ID = newID()
 	now := m.config.Now()
@@ -833,6 +837,7 @@ func (m *Manager) startLocked(rule Schedule, o occurrence, now time.Time, parent
 		return boundsError("occurrence ledger", maxOccurrences)
 	}
 	r := entry{Recording: Recording{ID: newID(), ScheduleID: rule.ID, Label: rule.Label, StationID: rule.StationID, StationName: rule.StationName, PlannedStart: timestamp(o.Start), PlannedEnd: timestamp(o.End), CaptureStart: timestamp(o.captureStart()), CaptureEnd: timestamp(o.captureEnd()), Status: "recording", Folder: m.state.Settings.Folder, ParentID: parent}, StreamURL: rule.StreamURL, Occurrence: o.Key}
+	r.GameID, r.AutoExtend = rule.gameID(), rule.AutoExtend
 	reason := o.Reason
 	if reason == "" && !now.Before(o.captureEnd()) {
 		reason = "scheduled interval elapsed while app was unavailable"
@@ -870,6 +875,7 @@ func (m *Manager) startLocked(rule Schedule, o occurrence, now time.Time, parent
 	if parent != "" {
 		for i := range s.Recordings {
 			if s.Recordings[i].ID == parent {
+				r.Extension = s.Recordings[i].Extension
 				r.Failures = s.Recordings[i].Failures
 				s.Recordings[i].Resume = false
 				s.Recordings[i].ResumeAfter = ""
@@ -1034,6 +1040,7 @@ func resultChannel(r CaptureResult) chan CaptureResult {
 	return c
 }
 func (c *finishedCapture) Done() <-chan CaptureResult { return c.done }
+func (c *finishedCapture) SetEnd(time.Time) bool      { return false }
 func (c *finishedCapture) Stop()                      {}
 
 func (m *Manager) recoverLocked() {

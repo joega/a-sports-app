@@ -23,6 +23,8 @@ type Store interface {
 	StartNow(int64, Schedule, time.Duration) error
 	DeleteSchedule(int64, string) error
 	StopRecording(int64, string) error
+	ExtendRecording(int64, string, int) error
+	GameStatus(int64, string, GameUpdate) error
 	SetPlaybackProgress(string, float64, bool) error
 	AddClip(Clip) error
 	LocateClip(int64, string, string) error
@@ -45,13 +47,21 @@ func (c remoteStore) SetSettings(revision int64, settings Settings) error {
 	return c.command(serviceRequest{Action: "setSettings", Revision: revision, Settings: &settings})
 }
 func (c remoteStore) UpsertSchedule(revision int64, schedule Schedule) error {
-	return c.command(serviceRequest{Action: "upsertSchedule", Revision: revision, Schedule: &schedule})
+	action := "upsertSchedule"
+	if schedule.AutoExtend || schedule.GameID != "" {
+		action += "Game"
+	}
+	return c.command(serviceRequest{Action: action, Revision: revision, Schedule: &schedule})
 }
 
 // Distinct actions ensure an older login recorder rejects the operation
 // instead of dropping ownership fields or deleting an unrelated schedule.
 func (c remoteStore) TeamSchedule(revision int64, schedule Schedule) error {
-	return c.command(serviceRequest{Action: "teamSchedule", Revision: revision, Schedule: &schedule})
+	action := "teamSchedule"
+	if schedule.AutoExtend || schedule.GameID != "" {
+		action += "Game"
+	}
+	return c.command(serviceRequest{Action: action, Revision: revision, Schedule: &schedule})
 }
 func (c remoteStore) TeamCancel(revision int64, id string) error {
 	return c.command(serviceRequest{Action: "teamCancel", Revision: revision, ID: id})
@@ -61,6 +71,12 @@ func (c remoteStore) StartNow(revision int64, schedule Schedule, duration time.D
 }
 func (c remoteStore) DeleteSchedule(revision int64, id string) error {
 	return c.command(serviceRequest{Action: "deleteSchedule", Revision: revision, ID: id})
+}
+func (c remoteStore) ExtendRecording(revision int64, id string, minutes int) error {
+	return c.command(serviceRequest{Action: "extendRecording", Revision: revision, ID: id, Minutes: minutes})
+}
+func (c remoteStore) GameStatus(revision int64, id string, update GameUpdate) error {
+	return c.command(serviceRequest{Action: "gameStatus", Revision: revision, ID: id, Game: update})
 }
 func (c remoteStore) StopRecording(revision int64, id string) error {
 	return c.command(serviceRequest{Action: "stopRecording", Revision: revision, ID: id})

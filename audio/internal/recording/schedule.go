@@ -54,6 +54,9 @@ func clockMinutes(s string) (int, error) {
 }
 
 func validateSchedule(s Schedule) error {
+	if (s.GameID != "" || s.AutoExtend) && (s.Kind != "once" || !teamKey.MatchString(s.gameID()) || s.TeamGame != "" && s.gameID() != s.TeamGame) {
+		return errors.New("Game tracking requires a one-time recording with a matching game ID.")
+	}
 	if s.TeamGame != "" || len(s.TeamIDs) != 0 {
 		if err := validateTeamSchedule(s); err != nil {
 			return err

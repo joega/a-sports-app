@@ -10,6 +10,8 @@ type Settings struct {
 }
 
 type Schedule struct {
+	GameID           string   `json:"gameId,omitempty"`
+	AutoExtend       bool     `json:"autoExtend,omitempty"`
 	TeamGame         string   `json:"teamGame,omitempty"`
 	TeamIDs          []string `json:"teamIds,omitempty"`
 	ID               string   `json:"id"`
@@ -33,6 +35,7 @@ type Schedule struct {
 }
 
 type Recording struct {
+	Extension
 	ID              string  `json:"id"`
 	ScheduleID      string  `json:"scheduleId"`
 	Label           string  `json:"label"`

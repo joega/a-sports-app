@@ -25,6 +25,8 @@ var (
 )
 
 type serviceRequest struct {
+	Minutes   int
+	Game      GameUpdate
 	Version   int
 	Action    string
 	Revision  int64
@@ -117,13 +119,13 @@ func dispatch(m *Manager, q serviceRequest, r *serviceReply) error {
 			break
 		}
 		return m.SetSettings(q.Revision, *q.Settings)
-	case "teamSchedule":
+	case "teamSchedule", "teamScheduleGame":
 		if q.Schedule != nil {
 			return m.TeamSchedule(q.Revision, *q.Schedule)
 		}
 	case "teamCancel":
 		return m.TeamCancel(q.Revision, q.ID)
-	case "upsertSchedule":
+	case "upsertSchedule", "upsertScheduleGame":
 		if q.Schedule == nil {
 			break
 		}
@@ -135,6 +137,10 @@ func dispatch(m *Manager, q serviceRequest, r *serviceReply) error {
 		return m.StartNow(q.Revision, *q.Schedule, q.Duration)
 	case "deleteSchedule":
 		return m.DeleteSchedule(q.Revision, q.ID)
+	case "extendRecording":
+		return m.ExtendRecording(q.Revision, q.ID, q.Minutes)
+	case "gameStatus":
+		return m.GameStatus(q.Revision, q.ID, q.Game)
 	case "stopRecording":
 		return m.StopRecording(q.Revision, q.ID)
 	case "setPlaybackProgress":

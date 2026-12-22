@@ -152,9 +152,23 @@ func (m *Manager) schedulePreflightLocked(draft Schedule, now time.Time) (*Sched
 		}
 	}
 
+	windows := m.captureWindowsLocked(from, through, draft.ID, "")
+	for _, o := range drafts {
+		start := o.captureStart()
+		if start.Before(now) {
+			start = now
+		}
+		if result.Conflict = firstCaptureConflict(start, o.captureEnd(), windows, settings.Concurrency, loc); result.Conflict != nil {
+			break
+		}
+	}
+	return result, nil
+}
+
+func (m *Manager) captureWindowsLocked(from, through time.Time, skipSchedule, skipRecording string) []captureWindow {
 	var windows []captureWindow
 	for _, rule := range m.state.Schedules {
-		if rule.ID == draft.ID {
+		if rule.ID == skipSchedule {
 			continue
 		}
 		label := rule.Label
@@ -170,6 +184,9 @@ func (m *Manager) schedulePreflightLocked(draft Schedule, now time.Time) (*Sched
 	// Active jobs retain their original window even when a rule is edited,
 	// paused, or deleted. A queued recovery may also need the same slot.
 	for _, rec := range m.state.Recordings {
+		if rec.ID == skipRecording {
+			continue
+		}
 		job := m.jobs[rec.ID]
 		if (job == nil && !rec.Resume) || (job != nil && job.stopping && !job.resume) {
 			continue
@@ -180,14 +197,5 @@ func (m *Manager) schedulePreflightLocked(draft Schedule, now time.Time) (*Sched
 		}
 		windows = append(windows, captureWindow{rec.captureStart(), rec.captureEnd(), label})
 	}
-	for _, o := range drafts {
-		start := o.captureStart()
-		if start.Before(now) {
-			start = now
-		}
-		if result.Conflict = firstCaptureConflict(start, o.captureEnd(), windows, settings.Concurrency, loc); result.Conflict != nil {
-			break
-		}
-	}
-	return result, nil
+	return windows
 }

@@ -35,6 +35,10 @@ type Recorder struct {
 }
 
 type capture struct {
+	ctx      context.Context
+	timer    *time.Timer
+	end      time.Time
+	window   *captureWindow
 	cancel   context.CancelFunc
 	done     chan recording.CaptureResult
 	finished chan struct{}
@@ -42,6 +46,20 @@ type capture struct {
 
 func (j *capture) Stop()                                { j.cancel(); <-j.finished }
 func (j *capture) Done() <-chan recording.CaptureResult { return j.done }
+
+// Stop the old timer before moving the sample budget. Once its callback has
+// started we cannot revive this stream; the recorder will reap it normally.
+func (j *capture) SetEnd(end time.Time) bool {
+	j.window.mu.Lock()
+	defer j.window.mu.Unlock()
+	if j.ctx.Err() != nil || !j.timer.Stop() {
+		return false
+	}
+	j.window.limit += int64(end.Sub(j.end).Seconds() * Rate)
+	j.end = end
+	j.timer.Reset(time.Until(end))
+	return true
+}
 
 // NetworkChanged closes stale readers. The scheduler keeps each playable
 // part and retries inside the original capture window.
@@ -65,8 +83,8 @@ func (r *Recorder) Start(parent context.Context, o recording.CaptureOptions) (re
 		return nil, err
 	}
 	window := captureWindow{limit: int64(time.Until(o.End).Seconds() * Rate), write: w.write}
-	ctx, cancel := context.WithDeadline(parent, o.End)
-	j := &capture{cancel, make(chan recording.CaptureResult, 1), make(chan struct{})}
+	ctx, cancel := context.WithCancel(parent)
+	j := &capture{ctx: ctx, cancel: cancel, done: make(chan recording.CaptureResult, 1), finished: make(chan struct{}), window: &window, end: o.End, timer: time.AfterFunc(time.Until(o.End), cancel)}
 	r.mu.Lock()
 	if r.active == nil {
 		r.active = make(map[*capture]struct{})
@@ -76,6 +94,7 @@ func (r *Recorder) Start(parent context.Context, o recording.CaptureOptions) (re
 	go func() {
 		defer close(j.finished)
 		defer close(j.done)
+		defer j.timer.Stop()
 		defer cancel()
 		var h playlistCursor
 		var conv converter
@@ -219,6 +238,7 @@ func (w *opusWriter) finish() recording.CaptureResult {
 // the newest second during the first second of decoding, then stream to
 // disk normally. The absolute sample budget also bounds later HLS bursts.
 type captureWindow struct {
+	mu        sync.Mutex
 	write     func([]int16) error
 	limit     int64
 	first     time.Time
@@ -264,10 +284,14 @@ func (w *captureWindow) flush() error {
 	return w.emit(pending[:w.offset])
 }
 func (w *captureWindow) emit(samples []int16) error {
+	w.mu.Lock()
 	frames := min(int64(len(samples)/2), w.limit)
+	if frames > 0 {
+		w.limit -= frames
+	}
+	w.mu.Unlock()
 	if frames <= 0 {
 		return nil
 	}
-	w.limit -= frames
 	return w.write(samples[:frames*2])
 }
