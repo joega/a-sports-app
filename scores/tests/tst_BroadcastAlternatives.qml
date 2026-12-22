@@ -1,0 +1,125 @@
+import QtQuick
+import QtTest
+import "../../ui" as UI
+
+TestCase {
+    name: "BroadcastAlternatives"
+
+    Component {
+        id: harness
+        QtObject {
+            id: app
+            property bool liveMode: true
+            property bool visible: false
+            property string overlay: ""
+            property string gameId: "mlb:1"
+            property string stationId: "wbz-fm"
+            property var outputs: ({delayMs: 0})
+            property var saved: null
+            function save(data) { saved = data; return true }
+            property var player: QtObject {
+                property bool ready: true
+                property string state: "error"
+                property string stationId: "wbz-fm"
+                property var service: ({})
+                property string tuned: ""
+                function tune(id) { tuned = id }
+            }
+            property var stationHealth: QtObject {
+                property var failures: ["wbz-fm"]
+                function failed(id) { return failures.includes(id) }
+                function label(id) { return failed(id) ? "Stream unavailable" : "" }
+            }
+            property var catalog: QtObject {
+                property string dateKey: ""
+                property string pinned: ""
+                property var liveGames: ({
+                    "mlb:1": {id:"mlb:1", league:"MLB", gameDay:"20261213", live:true,
+                              a:"mlb:2", b:"mlb:10", start: Date.UTC(2026, 11, 13, 23),
+                              radio:{home:["WFAN"], away:["WEEI"]}}
+                })
+                readonly property var games: dateKey ? {} : liveGames
+                property var favoriteTeams: []
+                property var stationIds: ["wbz-fm", "weei-fm", "wfan", "klac"]
+                property var stations: ({})
+                property var teams: ({})
+                property var source: ({radioCache:{}, clubs:{pages:{}, matches(slate) { return [] }}})
+            }
+            property var radio: UI.GameRadio { owner: app }
+        }
+    }
+
+    function make() {
+        failOnWarning(/.*/)
+        const host = createTemporaryObject(harness, this)
+        verify(!!host)
+        return host
+    }
+
+    function test_failedOverride() {
+        const host = make()
+        const radio = host.radio
+        radio.overrides = {"mlb:1":"wbz-fm"}
+        const report = radio.report(host.gameId)
+        compare(report.feeds.map(f => f.station), ["wbz-fm", "wfan", "weei-fm"])
+        verify(report.feeds[0].failed)
+        verify(report.summary.includes("Stream unavailable"))
+        verify(report.summary.includes("differs from the listing"))
+        radio.openBroadcasts(host.gameId)
+        compare(host.overlay, "Broadcasts")
+        compare(host.saved, null)
+        compare(host.player.tuned, "")
+        radio.playBroadcast(host.gameId, "klac")
+        compare(host.player.tuned, "")
+        radio.playBroadcast(host.gameId, "weei-fm")
+        compare(host.player.tuned, "weei-fm")
+        compare(host.saved.gameStations, {"mlb:1":"wbz-fm"})
+        host.stationHealth.failures = []
+        compare(radio.report(host.gameId).feeds.map(f => f.station), ["wbz-fm"])
+        compare(radio.alternativeGame("wbz-fm"), "")
+    }
+
+    function test_retrySingleFailure() {
+        const host = make()
+        host.catalog.stationIds = ["wfan"]
+        host.stationHealth.failures = ["wfan"]
+        compare(host.radio.alternativeGame("wfan"), "")
+        host.radio.openBroadcasts(host.gameId)
+        compare(host.overlay, "Broadcasts")
+        compare(host.player.tuned, "")
+        host.radio.playBroadcast(host.gameId, "wfan")
+        compare(host.player.tuned, "wfan")
+        compare(host.overlay, "")
+    }
+
+    function test_offDateAndFailedPairing() {
+        const host = make()
+        host.catalog.dateKey = "20261212"
+        host.radio.linkedKey = "mlb:1"
+        host.radio.overrides = {"mlb:1":"wbz-fm"}
+        compare(host.radio.linkedId, "")
+        compare(host.radio.alternativeGame("wbz-fm"), "mlb:1")
+        compare(host.catalog.dateKey, "20261212")
+        verify(host.radio.openAlternatives("wbz-fm"))
+        compare(host.catalog.dateKey, "")
+        compare(host.radio.pairingId, "mlb:1")
+        compare(host.overlay, "Broadcasts")
+        compare(host.saved, null)
+        compare(host.player.tuned, "")
+    }
+
+    function test_noConflictingOrFailedAlternates() {
+        const host = make()
+        host.stationHealth.failures = ["weei-fm", "wfan"]
+        verify(!host.radio.openAlternatives("wfan"))
+        host.stationHealth.failures = ["wfan"]
+        compare(host.radio.alternativeGame("wfan"), "mlb:1")
+        host.catalog.liveGames = Object.assign({}, host.catalog.liveGames, {
+            "nba:2": {id:"nba:2", league:"NBA", a:"nba:11", b:"nba:13", live:true,
+                      radio:{national:["WEEI"]}}
+        })
+        verify(!host.radio.openAlternatives("wfan"))
+        compare(host.overlay, "")
+        compare(host.player.tuned, "")
+    }
+}

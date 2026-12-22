@@ -14,11 +14,11 @@ QtObject {
     readonly property var pairedGames: owner.liveMode && catalog.dateKey ? Object.assign({}, games, liveGames) : games
     property string pairingId: ""
     property string linkedKey: ""
-    readonly property string linkedId: {
-        if (!linkedKey || !owner.player.ready || ["idle","error"].includes(owner.player.state))
-            return "";
-        return Object.keys(pairedGames).find(id => Identity.matchingKeys(id, pairedGames, [linkedKey]).length) || "";
-    }
+    // Keep the matchup identity through playback errors without showing it as playing.
+    readonly property string pairedId: linkedKey
+        ? Object.keys(pairedGames).find(id => Identity.matchingKeys(id, pairedGames, [linkedKey]).length) || "" : ""
+    readonly property string linkedId: pairedId && owner.player.ready && !["idle","error"].includes(owner.player.state)
+        ? pairedId : ""
     property var teamStations: ({})
     property var overrides: ({})
     property var protectedGames: []
@@ -145,25 +145,74 @@ QtObject {
         return demand;
     }
     readonly property var clubListings: owner.liveMode ? catalog.source.clubs.matches(slate) : []
+    function failed(station) {
+        return !!app.stationHealth?.failed(station);
+    }
     function resolveOn(game, dayGames, listings, override) {
         // The picker can open from a reminder before its own demand binding
         // settles. Reuse the exact day's cached rows in either view.
         const baseball = catalog.source.radioCache[game?.gameDay]?.rows;
         return Broadcasts.resolve(game, dayGames, baseball ? listings.concat(baseball) : listings,
-            catalog.stationIds, catalog.favoriteTeams, teamStations, override, Object.keys(catalog.source.clubs.pages));
+            catalog.stationIds, catalog.favoriteTeams, teamStations, override, Object.keys(catalog.source.clubs.pages), failed);
     }
     function resolve(id) {
         return resolveOn(games[id], slate, clubListings, gameStations[id]);
     }
-    function reminderFeeds(id) {
-        const game = liveGames[id];
-        if (!game || game.status !== "scheduled")
-            return [];
+    function resolveToday(id) {
         if (!catalog.dateKey)
-            return resolve(id).feeds;
+            return resolve(id);
         const today = Object.values(liveGames);
         const key = Identity.matchingKeys(id, liveGames, Object.keys(overrides))[0];
-        return resolveOn(game, today, catalog.source.clubs.matches(today), overrides[key]).feeds;
+        return resolveOn(liveGames[id], today, catalog.source.clubs.matches(today), overrides[key]);
+    }
+    function reminderFeeds(id) {
+        return liveGames[id]?.status === "scheduled" ? resolveToday(id).feeds : [];
+    }
+    function hasAlternative(result, station) {
+        return result.feeds.some(row => row.station === station)
+            && result.feeds.some(row => row.station !== station && !failed(row.station)
+                && !result.conflicts.includes(row.station) && !result.shared.includes(row.station));
+    }
+    function alternativeGame(station) {
+        if (!owner.liveMode || !station || !failed(station))
+            return "";
+        // Never redirect a failed pairing to another game on the same station.
+        if (pairedId && owner.stationId === station) {
+            const today = !!liveGames[pairedId];
+            const row = today ? liveRows[pairedId] : rows[pairedId];
+            return (row.masked || row.live || row.status === "scheduled")
+                && hasAlternative(today ? resolveToday(pairedId) : resolve(pairedId), station) ? pairedId : "";
+        }
+        const viewed = owner.gameId;
+        const row = rows[viewed];
+        if (row && (row.masked || row.live || row.status === "scheduled") && hasAlternative(resolve(viewed), station))
+            return viewed;
+        // Only infer a game from an unambiguous, publicly live assignment.
+        let match = "";
+        for (const game of Object.values(liveRows)) {
+            if (!game.live || game.masked)
+                continue;
+            const result = resolveToday(game.id);
+            if (!result.feeds.some(feed => feed.station === station))
+                continue;
+            if (match || result.shared.includes(station) || result.conflicts.includes(station)
+                    || !hasAlternative(result, station))
+                return "";
+            match = game.id;
+        }
+        return match;
+    }
+    function openAlternatives(station) {
+        const id = alternativeGame(station);
+        if (!id)
+            return false;
+        if (!games[id])
+            catalog.dateKey = "";
+        if (!games[id] || !hasAlternative(resolve(id), station))
+            return false;
+        pairingId = id;
+        app.overlay = "Broadcasts";
+        return true;
     }
     function recommendedStation(id) {
         if (id && id === linkedId)
@@ -185,7 +234,9 @@ QtObject {
                          : row.reason === "UK radio slot" ? "UK time slot · unconfirmed" : row.reason;
             row.name = catalog.stations[row.station]?.name ?? "";
             row.description = [sideNames[row.side], catalog.teams[team]?.name, reason].filter(Boolean).join("  ·  ");
-            row.note = [result.conflicts.includes(row.station) ? "Saved choice differs from the listing." : "",
+            row.failed = failed(row.station);
+            row.note = [row.failed ? app.stationHealth.label(row.station) || qsTr("Unavailable") : "",
+                        result.conflicts.includes(row.station) ? "Saved choice differs from the listing." : "",
                         result.shared.includes(row.station) ? "Also listed for an overlapping game." : "",
                         Broadcasts.restriction(game, row.station)].filter(Boolean).join(" ");
             row.caption = [sideNames[row.side], row.name, reason].filter(Boolean).join("  ·  ");
@@ -206,7 +257,7 @@ QtObject {
     }
     function openBroadcasts(id) {
         const feeds = report(id).feeds;
-        if (feeds.length === 1)
+        if (feeds.length === 1 && !feeds[0].failed)
             playBroadcast(id, feeds[0].station);
         else if (feeds.length) {
             pairingId = id;

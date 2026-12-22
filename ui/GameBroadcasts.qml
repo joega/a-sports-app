@@ -6,7 +6,9 @@ SportsDialog {
     readonly property string gameId: radio.pairingId
     readonly property var game: radio.games[gameId]
     readonly property var report: radio.report(gameId)
-    title: "Listen"
+    readonly property string matchup: game ? [radio.catalog.teams[game.a]?.code,
+        radio.catalog.teams[game.b]?.code].filter(Boolean).join(" vs ") : ""
+    title: matchup ? qsTr("Listen · %1").arg(matchup) : qsTr("Listen")
     panelWidth: 720
     panelHeight: body.height + 122
     Column {
@@ -19,11 +21,12 @@ SportsDialog {
                 id: option
                 required property var modelData
                 readonly property string station: modelData.station
+                readonly property string actionLabel: modelData.failed ? qsTr("Retry %1").arg(modelData.name) : modelData.name
                 objectName: "broadcast-" + station
                 width: body.width
                 height: Math.max(104, info.height + 30)
                 framed: true
-                hint: [modelData.name, modelData.description, modelData.note].filter(Boolean).join("\n")
+                hint: [actionLabel, modelData.description, modelData.note].filter(Boolean).join("\n")
                 onClicked: dialog.radio.playBroadcast(dialog.gameId, station)
                 Artwork {
                     stationId: option.station
@@ -40,7 +43,7 @@ SportsDialog {
                     spacing: 5
                     LabelText {
                         width: parent.width
-                        text: option.modelData.name
+                        text: option.actionLabel
                         px: 25
                         bold: true
                     }
@@ -58,6 +61,15 @@ SportsDialog {
                         wrapMode: Text.Wrap
                         px: 18
                         color: "#f8dcb1"
+                    }
+                    ActionKey {
+                        objectName: "check-broadcast-" + option.station
+                        visible: option.modelData.failed
+                        text: qsTr("Check again")
+                        framed: true
+                        px: 18
+                        ink: app.mint
+                        onClicked: app.stationHealth.check(option.station)
                     }
                 }
                 Glyph {

@@ -24,6 +24,18 @@ TestCase {
         compare(Broadcasts.choices(game, [], [], [], [], saved, "weei-fm"), [])
     }
 
+    function test_failedTeamPreference() {
+        const prefs = {[game.b]:"wbz-fm"}
+        function resolve(slate) {
+            return Broadcasts.resolve(game, slate, [], stations, [], prefs, "", [],
+                                      station => station === "wbz-fm").feeds.map(row => row.station)
+        }
+        compare(resolve([game]), ["wbz-fm", "wfan", "weei-fm"])
+        const rival = {id:"nba:1", league:"NBA", a:"nba:17", b:"nba:1", start:game.start}
+        compare(resolve([game, rival]), ["wbz-fm", "weei-fm"])
+        compare(prefs[game.b], "wbz-fm")
+    }
+
     function test_doubleheader() {
         const g = Object.assign({}, game, {radio:{home:["WFAN-AM"], away:["unavailable"]}})
         const first = Object.assign({}, game, {start:game.start - 14400000, radio:{away:["WBZ-FM"]}})

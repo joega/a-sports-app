@@ -139,7 +139,7 @@ function stationLabels(game, key, listing) {
                             : listing.labels;
 }
 
-function resolve(game, slate, schedule, available, favorites, prefs, override, currentClubs = []) {
+function resolve(game, slate, schedule, available, favorites, prefs, override, currentClubs = [], failed = () => false) {
     const feeds = [], missing = [], conflicts = [], shared = [];
     const result = {feeds, missing, conflicts, shared};
     if (!game)
@@ -178,12 +178,15 @@ function resolve(game, slate, schedule, available, favorites, prefs, override, c
             || sides.some(side => listings[side.key] && teams[side.team] === override);
         if (covered && !Object.values(listings).some(row => row.stations.includes(override)))
             conflicts.push(override);
-        return result;
+        // A failed preference stays available for an explicit retry, but it
+        // must no longer hide other broadcasts for this matchup.
+        if (!failed(override))
+            return result;
     }
     for (const side of sides) {
         const saved = prefs[side.team];
         add(saved, side.key, "Saved for team");
-        if (saved && available.includes(saved) && listings[side.key] && !listings[side.key].stations.includes(saved))
+        if (saved && saved !== override && available.includes(saved) && listings[side.key] && !listings[side.key].stations.includes(saved))
             conflicts.push(saved);
     }
     for (const key of [sides[0].key, sides[1].key, "national"]) {
@@ -194,7 +197,7 @@ function resolve(game, slate, schedule, available, favorites, prefs, override, c
         }
     }
     for (const side of sides) {
-        if (listings[side.key] || feeds.some(row => row.side === side.key))
+        if (listings[side.key] || feeds.some(row => row.side === side.key && !failed(row.station)))
             continue;
         const station = teams[side.team];
         if (!station)
@@ -215,7 +218,7 @@ function resolve(game, slate, schedule, available, favorites, prefs, override, c
         if (!clash)
             add(station, side.key, "Team radio");
     }
-    if (!feeds.length && game.league === "ENG.1" && !Object.keys(listings).length)
+    if (game.league === "ENG.1" && !Object.keys(listings).length && feeds.every(row => failed(row.station)))
         add(ukStation(game, slate), "", "UK radio slot");
     return result;
 }
