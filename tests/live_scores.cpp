@@ -822,6 +822,47 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void startAndFinalAcrossRestart() {
+        QTemporaryDir tmp;
+        TestDesktop desktop;
+        const auto now = QDateTime::currentMSecsSinceEpoch();
+        for (int launch = 0; launch < 2; ++launch) {
+            Profile profile(tmp.path());
+            if (!launch)
+                QVERIFY(profile.save({{"alerts", true}, {"startAlerts", true}, {"scoreAlerts", false}}));
+            Audio audio(tmp.filePath("missing"), {"--live"});
+            QQmlApplicationEngine engine;
+            openUi(engine, audio, profile, &desktop);
+            QVERIFY(!QTest::currentTestFailed());
+            engine.globalObject().setProperty("win", engine.newQObject(window));
+            fixtures(engine, now);
+            evaluate(engine, R"JS(
+                function update(status, awayScore, homeScore) {
+                    hockey = Object.assign({}, hockey, {isValid:true, status, awayScore, homeScore});
+                    hockeyUpdate();
+                }
+                update("scheduled", null, null);
+            )JS");
+            emit desktop.command("hide");
+            QVERIFY(!window->isVisible());
+            evaluate(engine, "update('live', 0, 0)");
+            QTRY_COMPARE(desktop.types.size(), launch ? 2 : 1);
+            evaluate(engine, "update('final', 2, 3)");
+            // Flush both the snapshot check and the deferred delivery.
+            QCoreApplication::processEvents();
+            QCOMPARE(desktop.types, QStringList({"game-start", "game-final"}));
+            QCOMPARE(desktop.gameIds, QStringList({"nhl:123", "nhl:123"}));
+            QVERIFY(!window->isVisible());
+            if (!launch) {
+                emit desktop.openGame(desktop.gameIds.last(), desktop.days.last());
+                QTRY_VERIFY(window->isVisible());
+                QTRY_COMPARE(engine.evaluate("win.session.gameId").toString(), "nhl:123");
+                QCOMPARE(label("heroScore"), "2 – 3");
+            }
+            QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        }
+    }
+
     void openOlderNotification() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());

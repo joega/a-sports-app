@@ -1,5 +1,5 @@
 .pragma library
-// From Sportray (see scores/Sportray-LICENSE.txt).
+// Adapted from Sportray (see scores/Sportray-LICENSE.txt).
 var SCHEMA_VERSION = 1;
 var MAX_FINGERPRINTS = 128;
 var MAX_FINGERPRINT_LENGTH = 192;
@@ -63,7 +63,6 @@ function compareEntries(left, right) {
 
 function normalizedEntries(value, currentTime, configuredLimits) {
   var byFingerprint = Object.create(null);
-  var entries = [];
   var source = isRecord(value) && Array.isArray(value.fingerprints) ? value.fingerprints : [];
 
   for (var i = 0; i < source.length; i++) {
@@ -73,16 +72,26 @@ function normalizedEntries(value, currentTime, configuredLimits) {
     if (currentTime - candidate.seenAt > configuredLimits.maxAgeMs) continue;
 
     var existing = byFingerprint[fingerprint];
-    if (!existing || candidate.seenAt > existing.seenAt) {
-      var entry = { fingerprint: fingerprint, seenAt: candidate.seenAt };
-      if (!existing) entries.push(entry);
-      byFingerprint[fingerprint] = entry;
-    }
+    if (!existing || candidate.seenAt > existing.seenAt)
+      byFingerprint[fingerprint] = { fingerprint: fingerprint, seenAt: candidate.seenAt };
   }
 
-  entries.sort(compareEntries);
-  if (entries.length > configuredLimits.maxFingerprints)
-    entries = entries.slice(entries.length - configuredLimits.maxFingerprints);
+  var entries = Object.values(byFingerprint).sort(compareEntries);
+  var excess = entries.length - configuredLimits.maxFingerprints;
+  if (excess > 0) {
+    // Even muted score updates can fill the history in a single basketball
+    // game. Reserve up to a quarter of it for the newest starts and finals.
+    var reserve = Math.floor(configuredLimits.maxFingerprints / 4);
+    var keep = new Set();
+    for (var j = entries.length - 1; j >= 0 && keep.size < reserve; --j) {
+      if (/:(start|final)$/.test(entries[j].fingerprint)) keep.add(entries[j]);
+    }
+    entries = entries.filter(function(entry) {
+      if (!excess || keep.has(entry)) return true;
+      --excess;
+      return false;
+    });
+  }
   return entries;
 }
 

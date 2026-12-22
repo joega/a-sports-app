@@ -104,6 +104,47 @@ TestCase {
         compare(restart.writes, 0);
     }
 
+    function test_historyKeepsLatestOccurrenceAndExpiresOldAlerts() {
+        const entries = [
+            {fingerprint: "1:start", seenAt: 1},
+            {fingerprint: "2:final", seenAt: 2},
+            {fingerprint: "1:start", seenAt: 3}
+        ];
+        for (let i = 4; i <= 8; ++i)
+            entries.push({fingerprint: "3:score:" + i + ":0", seenAt: i});
+        const limits = {maxFingerprints: 4, maxAgeMs: 7};
+        const saved = Dedupe.normalizeState({schemaVersion: 1, fingerprints: entries}, 8, limits).state;
+        compare(saved.fingerprints.map(e => e.seenAt), [3, 6, 7, 8]);
+        compare(Dedupe.normalizeState(saved, 11, limits).state.fingerprints.map(e => e.seenAt), [6, 7, 8]);
+    }
+
+    function test_busySlateAndRestart() {
+        const host = make();
+        host.daily.prefs = {startAlerts: true};
+        host.daily.scoreAlerts = false;
+        publish(host, null, "scheduled");
+        publish(host, 0);
+        publish(host, 3, "final");
+        compare(host.messages.map(m => m.type), ["game-start", "game-final"]);
+
+        // Even muted scores count toward the shared history limit.
+        for (let i = 0; i <= 130; ++i) {
+            const other = Object.assign(game(i), {id: "nhl:913", providerGameId: "913"});
+            host.feed.applyFixture("nhl", [other], host.feed.nowMs + 1);
+            wait(0);
+        }
+        compare(host.saved.alertHistory.fingerprints.length, 128);
+        compare(host.messages.length, 2);
+        const restart = make(host.saved);
+        compare(restart.service.history.fingerprints.length, 128);
+        restart.daily.prefs = host.daily.prefs;
+        restart.daily.scoreAlerts = false;
+        publish(restart, null, "scheduled");
+        publish(restart, 0);
+        publish(restart, 3, "final");
+        compare(restart.messages.length, 0);
+    }
+
     function test_providerSwitch() {
         const host = make();
         host.favorites = ["mlb:2"];
