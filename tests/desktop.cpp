@@ -13,11 +13,19 @@ class Notifications final : public QObject {
     Q_CLASSINFO("D-Bus Interface", "org.freedesktop.Notifications")
   public:
     QStringList bodies, keys;
+    QList<QStringList> buttons;
+    QString clickDuringNotify;
     bool cancel = false;
   public slots:
     uint Notify(QString, uint, QString, QString, QString body, QStringList actions, QVariantMap, int) {
         bodies.append(body);
         keys.append(actions.value(2));
+        buttons.append(actions);
+        if (!clickDuringNotify.isEmpty()) {
+            const auto index = actions.indexOf(clickDuringNotify);
+            if (index > 0)
+                emit ActionInvoked(bodies.size(), actions.at(index - 1));
+        }
         if (cancel) {
             emit cancelDelivery();
             return 0;
@@ -209,18 +217,25 @@ class DesktopTests : public QObject {
         desktop.sendAlert("Sports", "early", "a", "20261219", "score-change", true);
         desktop.sendAlert("Sports", "final", "b", "20261219", "game-final", true);
         QTRY_COMPARE(fallback.size(), 1);
-        QCOMPARE(fallback.first(), QVariantList({"b", "20261219", "final"}));
+        QCOMPARE(fallback.first(), QVariantList({"b", "20261219", "final", "game-final"}));
         desktop.clearAlerts();
         desktop.sendAlert("Sports", "new", "c", "20261220", "game-start", true);
         QTRY_COMPARE(fallback.size(), 2);
-        QCOMPARE(fallback.last(), QVariantList({"c", "20261220", "new"}));
+        QCOMPARE(fallback.last(), QVariantList({"c", "20261220", "new", "game-start"}));
+    }
+    void reminderBanner() {
+        Desktop desktop;
+        QSignalSpy fallback(&desktop, &Desktop::fallback);
+        desktop.sendAlert("Sports", "soon", "a", "20261219", "pregame-reminder", true, true, true);
+        QTRY_COMPARE(fallback.size(), 1);
+        QCOMPARE(fallback.first(), QVariantList({"a", "20261219", "soon", "pregame-reminder"}));
     }
     void deliveryFallback() {
         Desktop desktop;
         QSignalSpy fallback(&desktop, &Desktop::fallback);
         desktop.sendAlert("Sports", "test", "a", "20261219", "preview");
         QTRY_COMPARE(fallback.size(), 1);
-        QCOMPARE(fallback.first(), QVariantList({"a", "20261219", "test"}));
+        QCOMPARE(fallback.first(), QVariantList({"a", "20261219", "test", "preview"}));
     }
 #ifdef SPORTS_TEST_MPRIS
     void notifications() {
@@ -263,6 +278,70 @@ class DesktopTests : public QObject {
         QTRY_COMPARE(daemon.bodies.size(), 5);
         QCOMPARE(daemon.bodies.last(), "fresh");
         QVERIFY(fallback.isEmpty());
+    }
+    void reminderButtons() {
+        auto bus = QDBusConnection::sessionBus();
+        Notifications daemon;
+        constexpr auto name = "org.freedesktop.Notifications";
+        constexpr auto object = "/org/freedesktop/Notifications";
+        QVERIFY(bus.registerService(name));
+        QVERIFY(bus.registerObject(object, &daemon, QDBusConnection::ExportAllSlots | QDBusConnection::ExportAllSignals));
+        const auto cleanup = qScopeGuard([&] {
+            bus.unregisterObject(object);
+            bus.unregisterService(name);
+        });
+
+        Desktop desktop;
+        QSignalSpy reminders(&desktop, &Desktop::reminderAction);
+        QSignalSpy opened(&desktop, &Desktop::openGame);
+        const auto remind = [&](const QString &game, bool listen, bool record) {
+            desktop.sendAlert("Sports", "soon", game, "20261219", "pregame-reminder", false, listen, record);
+        };
+        daemon.clickDuringNotify = "Record";
+        remind("first", true, true);
+        QTRY_COMPARE(reminders.size(), 1);
+        QCOMPARE(reminders.first(), QVariantList({"first", "20261219", "record"}));
+        daemon.clickDuringNotify.clear();
+        remind("second", true, false);
+        remind("third", false, true);
+        remind("fourth", false, false);
+        remind("fifth", true, true);
+        desktop.sendAlert("Sports", "score", "sixth", "20261219", "score-change", false, true, true);
+        QTRY_COMPARE(daemon.buttons.size(), 6);
+        const auto labels = [&](int index) {
+            QStringList result;
+            const auto &actions = daemon.buttons.at(index);
+            for (int i = 1; i < actions.size(); i += 2)
+                result << actions.at(i);
+            return result;
+        };
+        QCOMPARE(labels(0), QStringList({"Open", "Listen", "Record", "Game details"}));
+        QCOMPARE(labels(1), QStringList({"Open", "Listen", "Game details"}));
+        QCOMPARE(labels(2), QStringList({"Open", "Record", "Game details"}));
+        QCOMPARE(labels(3), QStringList({"Open", "Game details"}));
+        QCOMPARE(labels(5), QStringList({"Open", "Open game"}));
+        emit daemon.ActionInvoked(1, "default");
+        emit daemon.ActionInvoked(2, "record");
+        emit daemon.ActionInvoked(2, daemon.buttons.at(0).at(2));
+        emit daemon.ActionInvoked(2, daemon.buttons.at(1).at(2));
+        emit daemon.ActionInvoked(2, "default");
+        emit daemon.ActionInvoked(3, daemon.buttons.at(2).at(4));
+        emit daemon.ActionInvoked(4, "default");
+        emit daemon.ActionInvoked(6, "default");
+        QTRY_COMPARE(opened.size(), 1);
+        QCOMPARE(opened.first(), QVariantList({"sixth", "20261219"}));
+        QCOMPARE(reminders.size(), 4);
+        QCOMPARE(reminders.at(1), QVariantList({"second", "20261219", "listen"}));
+        QCOMPARE(reminders.at(2), QVariantList({"third", "20261219", "details"}));
+        QCOMPARE(reminders.at(3), QVariantList({"fourth", "20261219", "open"}));
+
+        desktop.clearAlerts();
+        remind("fresh", false, false);
+        QTRY_COMPARE(daemon.buttons.size(), 7);
+        emit daemon.ActionInvoked(5, daemon.buttons.at(4).at(4));
+        emit daemon.ActionInvoked(7, "default");
+        QTRY_COMPARE(reminders.size(), 5);
+        QCOMPARE(reminders.last(), QVariantList({"fresh", "20261219", "open"}));
     }
     void filePortal() {
         auto bus = QDBusConnection::sessionBus();

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QDeadlineTimer>
+#include <QHash>
 #include <QList>
 #include <QObject>
 #include <QSet>
@@ -11,7 +12,8 @@ class QSystemTrayIcon;
 struct GameAlert {
     QString title, body, gameId, day, type;
     qint64 queuedAt = 0;
-    bool banner = false;
+    bool banner = false, listen = false, record = false;
+    bool isReminder() const { return type == "pregame-reminder" && !gameId.isEmpty(); }
 };
 
 class AlertQueue {
@@ -29,7 +31,8 @@ class AlertDelivery final : public QObject {
     void clear();
   signals:
     void openGame(const QString &gameId, const QString &day);
-    void fallback(const QString &gameId, const QString &day, const QString &message);
+    void reminderAction(const QString &gameId, const QString &day, const QString &action);
+    void fallback(const QString &gameId, const QString &day, const QString &message, const QString &type);
   private slots:
     void invoked(uint id, const QString &key);
     void closed(uint id, uint reason);
@@ -41,13 +44,17 @@ class AlertDelivery final : public QObject {
     AlertQueue queue;
     struct Target {
         uint id;
-        QString key, gameId, day;
+        QHash<QString, QString> actions;
+        QString gameId, day;
+        bool reminder;
         QDeadlineTimer expires;
     };
+    void activate(const Target &target, const QString &action);
     QList<Target> targets;
     bool native = false;
-    QString sending, owner;
-    uint earlyClick = 0;
+    QString owner;
+    QHash<QString, QString> sending;
+    QHash<uint, QString> earlyClicks;
     QSet<uint> closedEarly;
     quint64 generation = 0;
 };

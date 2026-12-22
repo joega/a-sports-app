@@ -37,24 +37,29 @@ class TestDesktop : public QObject {
         durationMs = duration;
     }
     Q_INVOKABLE void sendAlert(const QString &title, const QString &body, const QString &gameId,
-                               const QString &day, const QString &type, bool banner = false) {
+                               const QString &day, const QString &type, bool banner = false,
+                               bool listen = false, bool record = false) {
         Q_UNUSED(title)
         if (banner) {
-            emit fallback(gameId, day, body);
+            emit fallback(gameId, day, body, type);
             return;
         }
         alerts << body;
         gameIds << gameId;
         days << day;
         types << type;
+        listenOffered = listen;
+        recordOffered = record;
     }
+    bool listenOffered = false, recordOffered = false;
     QStringList gameIds, days, types;
     Q_INVOKABLE void clearAlerts() {}
   signals:
     void pathChosen(const QString &purpose, const QString &path);
     void pathError(const QString &reason);
     void openGame(const QString &gameId, const QString &day);
-    void fallback(const QString &gameId, const QString &day, const QString &message);
+    void reminderAction(const QString &gameId, const QString &day, const QString &action);
+    void fallback(const QString &gameId, const QString &day, const QString &message, const QString &type = {});
     void availableChanged();
     void command(const QString &action);
     void volumeRequested(double volume);

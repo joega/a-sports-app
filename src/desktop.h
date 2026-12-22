@@ -18,7 +18,8 @@ class Desktop final : public QObject {
                                  const QString &sourceKey = {}, double rate = 1.);
     Q_INVOKABLE void setTimeline(int positionMs, int durationMs);
     Q_INVOKABLE void sendAlert(const QString &title, const QString &body, const QString &gameId,
-                               const QString &day, const QString &type, bool banner = false);
+                               const QString &day, const QString &type, bool banner = false,
+                               bool listen = false, bool record = false);
     Q_INVOKABLE void clearAlerts();
     Q_INVOKABLE void choosePath(const QString &purpose, const QString &initialPath);
     Q_INVOKABLE QString previewDiagnostics(bool ready, const QString &playback, bool saved,
@@ -27,7 +28,8 @@ class Desktop final : public QObject {
     Q_INVOKABLE bool reveal(const QString &absoluteFilePath);
   signals:
     void openGame(const QString &gameId, const QString &day);
-    void fallback(const QString &gameId, const QString &day, const QString &message);
+    void reminderAction(const QString &gameId, const QString &day, const QString &action);
+    void fallback(const QString &gameId, const QString &day, const QString &message, const QString &type);
     void pathChosen(const QString &purpose, const QString &path);
     void pathError(const QString &reason);
     void availableChanged();

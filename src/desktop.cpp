@@ -37,6 +37,7 @@ Desktop::Desktop(QObject *parent) : QObject(parent) {
     });
     delivery = new AlertDelivery(&tray, this);
     connect(delivery, &AlertDelivery::openGame, this, &Desktop::openGame);
+    connect(delivery, &AlertDelivery::reminderAction, this, &Desktop::reminderAction);
     connect(delivery, &AlertDelivery::fallback, this, &Desktop::fallback);
 
     // Like Sportray, recheck availability after a Linux host restart and
@@ -85,8 +86,8 @@ void Desktop::setTimeline(int positionMs, int durationMs) {
 }
 
 void Desktop::sendAlert(const QString &title, const QString &body, const QString &gameId,
-                        const QString &day, const QString &type, bool banner) {
-    delivery->send({title, body, gameId, day, type, 0, banner});
+                        const QString &day, const QString &type, bool banner, bool listen, bool record) {
+    delivery->send({title, body, gameId, day, type, 0, banner, listen, record});
 }
 
 void Desktop::clearAlerts() {

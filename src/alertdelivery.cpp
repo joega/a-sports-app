@@ -93,11 +93,11 @@ void AlertDelivery::clear() {
 
 void AlertDelivery::showTrayMessage(const GameAlert &alert) {
     if (!tray->isVisible() || !QSystemTrayIcon::supportsMessages()) {
-        emit fallback(alert.gameId, alert.day, alert.body);
+        emit fallback(alert.gameId, alert.day, alert.body, alert.type);
         return;
     }
     // Qt only reports messageClicked(), with no platform receipt.
-    targets = {{1, "tray", alert.gameId, alert.day, QDeadlineTimer(clickLifetime)}};
+    targets = {{1, {{"tray", "open"}}, alert.gameId, alert.day, alert.isReminder(), QDeadlineTimer(clickLifetime)}};
     tray->showMessage(alert.title, alert.body, QSystemTrayIcon::Information, 5000);
 }
 
@@ -108,7 +108,7 @@ void AlertDelivery::drain() {
     const auto alert = queue.pending.takeFirst();
     if (alert.banner) {
         timer.start(6500);
-        emit fallback(alert.gameId, alert.day, alert.body);
+        emit fallback(alert.gameId, alert.day, alert.body, alert.type);
         return;
     }
     if (!native) {
@@ -117,12 +117,24 @@ void AlertDelivery::drain() {
         return;
     }
 #ifdef SPORTS_NOTIFICATIONS
-    sending = QUuid::createUuid().toString(QUuid::Id128);
-    earlyClick = 0;
+    sending.insert("default", "open");
+    earlyClicks.clear();
     closedEarly.clear();
     QStringList actions{"default", tr("Open")};
-    if (!alert.gameId.isEmpty())
-        actions << sending << tr("Open game");
+    const auto addAction = [&](const QString &action, const QString &label) {
+        const auto key = QUuid::createUuid().toString(QUuid::Id128);
+        sending.insert(key, action);
+        actions << key << label;
+    };
+    if (alert.isReminder()) {
+        if (alert.listen)
+            addAction("listen", tr("Listen"));
+        if (alert.record)
+            addAction("record", tr("Record"));
+        addAction("details", tr("Game details"));
+    } else if (!alert.gameId.isEmpty()) {
+        addAction("open", tr("Open game"));
+    }
     auto message = QDBusMessage::createMethodCall(service, path, service, "Notify");
     message << QStringLiteral("A Sports App") << uint(0) << QStringLiteral("a-sports-app")
             << alert.title.left(160).toHtmlEscaped() << alert.body.left(320).toHtmlEscaped()
@@ -135,21 +147,22 @@ void AlertDelivery::drain() {
         done->deleteLater();
         const uint id = reply.isError() ? 0 : reply.value();
         const auto sender = reply.reply().service();
-        const auto key = std::exchange(sending, {});
+        const auto sent = std::exchange(sending, {});
         // A preference change can retire a notification while Notify is in flight.
         // Never replay it as a banner or attach a click to a new daemon's ID.
         if (epoch == generation) {
             if (!id || (!sender.isEmpty() && !owner.isNull() && sender != owner)) {
                 timer.start(6500);
-                emit fallback(alert.gameId, alert.day, alert.body);
+                emit fallback(alert.gameId, alert.day, alert.body, alert.type);
             } else {
                 targets.removeIf([id](const Target &t) { return t.id == id || t.expires.hasExpired(); });
-                if (earlyClick == id) {
-                    emit openGame(alert.gameId, alert.day);
+                const Target target{id, sent, alert.gameId, alert.day, alert.isReminder(), QDeadlineTimer(clickLifetime)};
+                if (earlyClicks.contains(id)) {
+                    activate(target, earlyClicks.value(id));
                 } else if (!closedEarly.contains(id)) {
                     if (targets.size() >= maxTargets)
                         targets.removeFirst();
-                    targets.append({id, key, alert.gameId, alert.day, QDeadlineTimer(clickLifetime)});
+                    targets.append(target);
                 }
             }
         }
@@ -159,21 +172,30 @@ void AlertDelivery::drain() {
 #endif
 }
 
+void AlertDelivery::activate(const Target &target, const QString &action) {
+    if (target.expires.hasExpired())
+        return;
+    if (target.reminder)
+        emit reminderAction(target.gameId, target.day, action);
+    else
+        emit openGame(target.gameId, target.day);
+}
+
 void AlertDelivery::invoked(uint id, const QString &key) {
     if (!id || key.isEmpty())
         return;
     for (qsizetype i = 0; i < targets.size(); ++i) {
         const auto &target = targets.at(i);
-        if (target.id != id || (key != target.key && key != "default"))
+        if (target.id != id || !target.actions.contains(key))
             continue;
         const auto match = targets.takeAt(i);
-        if (!match.expires.hasExpired())
-            emit openGame(match.gameId, match.day);
+        activate(match, match.actions.value(key));
         return;
     }
     // ActionInvoked can precede Notify's reply.
-    if (!sending.isEmpty() && (key == sending || key == "default") && !closedEarly.contains(id))
-        earlyClick = id;
+    if (sending.contains(key) && !closedEarly.contains(id) && !earlyClicks.contains(id)
+        && earlyClicks.size() < maxTargets)
+        earlyClicks.insert(id, sending.value(key));
 }
 
 void AlertDelivery::closed(uint id, uint) {
