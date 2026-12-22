@@ -106,7 +106,7 @@ class LiveScoreTests : public QObject {
             {"atlanta", "wzgc-fm"}, {"philadelphia", "wip-fm"}, {"montreal", "tsn-690"},
             {"detroit", "wxyt-fm"}, {"seattle", "kiro-am"}, {"minneapolis", "kfan"},
             {"san-diego", "kpbs"}, {"denver", "kkfn-fm"}, {"pittsburgh", "kdka-fm"},
-            {"columbus", "wbns-fm"}, {"cleveland", "wkrk-fm"}, {"dublin", "off-the-ball"},
+            {"columbus", "wbns-fm"}, {"cleveland", "wkrk-fm"}, {"dublin", "off-the-ball"}, {"washington", "wjfk-fm"},
             {"boston", "weei-fm"}};
         // Exercise the other photographs directly, without synthesizing games.
         if (qEnvironmentVariableIntValue("SPORTS_SCENE_ALL"))
@@ -375,7 +375,7 @@ class LiveScoreTests : public QObject {
             << QString("nba") << QString("Target Center") << 7 << 16 << QString("minneapolis");
         market("san-diego", "san-diego", {"kwfn-fm", "kpbs", "kgb-am"})
             << QString("mlb") << QString("Petco Park") << 19 << 25 << QString("san-diego");
-        market("denver", "denver", {"kkfn-fm", "kcfr"})
+        market("denver", "denver", {"kkfn-fm", "kcfr", "koa-am"})
             << QString("nba") << QString("Ball Arena") << 13 << 7 << QString("denver");
         market("pittsburgh", "pittsburgh", {"kdka-fm"})
             << QString("nfl") << QString("Acrisure Stadium") << 33 << 23 << QString("pittsburgh");
@@ -386,6 +386,9 @@ class LiveScoreTests : public QObject {
         // Synthetic college matchup for venue artwork only. No scheduled event is implied.
         market("dublin", "dublin", {"off-the-ball"})
             << QString("college-football") << QString("Aviva Stadium") << 103 << 87 << QString("dublin");
+
+        market("washington", "washington", {"wjfk-fm"})
+            << QString("nhl") << QString("Capital One Arena") << 6 << 15 << QString("washington");
 
         // Every bundled station must run through both Radio and Library.
         const Stations bundled(QString{});

@@ -15,7 +15,7 @@ for (const city of ["boston", "manhattan", "chicago", "los-angeles", "london",
                     "dallas", "toronto", "atlanta", "philadelphia",
                     "montreal", "detroit", "seattle", "minneapolis",
                     "san-diego", "denver", "pittsburgh",
-                    "columbus", "cleveland", "dublin"])
+                    "columbus", "cleveland", "dublin", "washington"])
     photo(city, "city", 0, "sport")
 photo("fenway", "fenway", 0, "baseball")
 photo("arena", "arena")

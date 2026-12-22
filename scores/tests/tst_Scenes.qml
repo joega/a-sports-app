@@ -176,8 +176,30 @@ TestCase {
         }
     }
 
+    function test_washington() {
+        for (const page of [3, 4]) {
+            for (const city of ["Washington, DC", "Washington, D.C.", "Washington, District of Columbia"])
+                compare(Scenes.resolve(null, {city, country: "US"}, page, false), "washington")
+            for (const city of ["Washington", "Washington, PA", "Washington State"])
+                compare(Scenes.resolve(null, {city, country: "US"}, page, false), "neutral")
+        }
+        const game = {id:"mlb:1", league:"MLB", venueProvider:"mlb-stats", venueId:"3309"}
+        compare(Scenes.resolve(game, {}, 0, true), "washington")
+        game.venue = "Fenway Park"
+        compare(Scenes.resolve(game, {}, 0, true), "baseball")
+        game.venue = "Nationals Park"
+        game.neutralSite = true
+        compare(Scenes.resolve(game, {}, 0, false), "baseball")
+    }
+
     function test_gameMarkets_data() {
         return [
+            ["NBA", "Capital One Arena · Washington, D.C.", "washington"],
+            ["NHL", "Capital One Arena", "washington"],
+            ["USA.1", "Audi Field", "washington"],
+            ["NFL", "Northwest Stadium, Landover, MD", "washington"],
+            ["NFL", "Northwest Stadium, Washington, DC", "football"],
+            ["MLB", "Nationals Park, Washington, PA", "baseball"],
             ["NFL", "SoFi Stadium · Inglewood, CA", "los-angeles"],
             ["NFL", "So-Fi Stadium", "los-angeles"],
             ["NFL", "Gillette Stadium, Foxboro, Massachusetts", "boston"],

@@ -224,6 +224,8 @@ Item {
                     objectName: "stationContext-" + row.modelData
                     text: row.problem || [directory.compact ? row.info?.call : "", row.info?.location || row.info?.city].filter(Boolean).join("   ·   ")
                     color: row.problem ? "#ffccaa" : "#fcfdff"
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: directory.compact ? 14 : 17
                     px: directory.compact ? 14 : 20
                 }
             }

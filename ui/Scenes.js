@@ -39,10 +39,12 @@ const denver = {scene: "denver", countries: us, states: ["co", "colorado"], citi
 const pittsburgh = {scene: "pittsburgh", countries: us, states: ["pa", "pennsylvania"], cities: ["pittsburgh"]}
 const columbus = {scene: "columbus", countries: us, states: ["oh", "ohio"], cities: ["columbus"]}
 const cleveland = {scene: "cleveland", countries: us, states: ["oh", "ohio"], cities: ["cleveland"]}
+const washington = {scene: "washington", countries: us, states: ["dc", "district of columbia"],
+    cities: ["washington", "washington dc", "district of columbia"]}
 const dublin = {scene: "dublin", countries: ["ie", "irl", "ireland", "republic of ireland"],
     states: ["dublin", "county dublin", "co dublin", "leinster"], cities: ["dublin", "baile atha cliath"]}
 const markets = [boston, chicago, ny, la, london, dallas, fortWorth, toronto, atlanta, philadelphia,
-    montreal, detroit, seattle, minneapolis, sanDiego, denver, pittsburgh, columbus, cleveland, dublin]
+    montreal, detroit, seattle, minneapolis, sanDiego, denver, pittsburgh, columbus, cleveland, dublin, washington]
 
 // Keep the actual city and state for each site, including New York teams
 // playing in New Jersey. Most suburbs only identify a market for games.
@@ -72,13 +74,14 @@ const saintPaul = suburb(minneapolis, ["st paul", "saint paul"])
 const laJolla = district(sanDiego, ["la jolla"])
 const commerceCity = suburb(denver, ["commerce city"])
 const boulder = suburb(denver, ["boulder"])
+const landover = suburb(washington, ["landover", "greater landover", "summerfield"], ["md", "maryland"])
 const sites = markets.concat([bronx, queens, meadowlands, foxborough, inglewood, pasadena, carson,
     anaheim, brentford, tottenham, wembley, arlington, frisco, chester, villanova, saintPaul,
-    laJolla, commerceCity, boulder])
+    laJolla, commerceCity, boulder, landover])
 
 // Exact names are also usable when the provider omits its address. A named
 // venue constrains all supplied location fields and any known provider ID.
-// MLB StatsAPI /api/v1/venues?venueIds=17,3289,22,3,3313,4,5325,14,4705,2681,24,5209,2394,680,3312,2680,19,31,5&hydrate=location
+// MLB StatsAPI /api/v1/venues?venueIds=17,3289,22,3,3313,4,5325,14,4705,2681,24,5209,2394,680,3312,2680,19,31,5,3309&hydrate=location
 const venues = [
     {site: boston, names: ["fenway park"], mlbId: "3", scenes: {MLB: "fenway"}},
     {site: bronx, names: ["yankee stadium"], mlbId: "3313", scenes: {MLB: "yankee"}},
@@ -154,6 +157,9 @@ const venues = [
     {site: cleveland, names: ["progressive field", "jacobs field"], mlbId: "5"},
     {site: cleveland, names: ["huntington bank field", "cleveland browns stadium",
         "rocket arena", "rocket mortgage fieldhouse", "quicken loans arena", "gund arena", "wolstein center"]},
+    {site: washington, names: ["nationals park"], mlbId: "3309"},
+    {site: washington, names: ["capital one arena", "audi field", "rfk stadium", "robert f kennedy memorial stadium"]},
+    {site: landover, names: ["northwest stadium", "fedexfield", "fedex field", "commanders field"]},
     {site: dublin, names: ["aviva stadium", "croke park"]}
 ]
 
@@ -167,13 +173,13 @@ function key(value) {
 
 // Country alone cannot locate a game in Columbus or Cleveland within the US.
 function countryLocatesSite(site) {
-    return (markets.includes(site) && site !== columbus && site !== cleveland) || site.parent
+    return (markets.includes(site) && site !== columbus && site !== cleveland && site !== washington) || site.parent
 }
 
 function matchesCity(site, city, qualified) {
     return site.cities.some(alias => {
         if (city === alias)
-            return qualified
+            return qualified || (site === washington && city !== "washington")
         if (!city.startsWith(alias + " "))
             return false
         const suffix = city.slice(alias.length + 1)
@@ -189,7 +195,7 @@ function stationScene(station) {
     // Several US states have a St. Paul. Require Minnesota in a custom station label.
     if ((!country || us.includes(country)) && matchesCity(saintPaul, city, false))
         return saintPaul.scene
-    const qualified = !!country || !["london", "la", "columbus", "cleveland", "dublin"].includes(city)
+    const qualified = city !== "washington" && (!!country || !["london", "la", "columbus", "cleveland", "dublin"].includes(city))
     return markets.find(m => (!country || m.countries.includes(country))
         && matchesCity(m, city, qualified))?.scene || "neutral"
 }
