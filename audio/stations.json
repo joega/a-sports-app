@@ -64,6 +64,19 @@
     "category": "sports"
   },
   {
+    "id": "wcky-am",
+    "name": "ESPN 1530",
+    "subtitle": "WCKY-AM · Cincinnati",
+    "city": "Cincinnati",
+    "country": "US",
+    "streamUrl": "https://stream.revma.ihrhls.com/zc1697",
+    "websiteUrl": "https://espn1530.iheart.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#843529",
+    "category": "sports"
+  },
+  {
     "id": "wkrk-fm",
     "name": "92.3 The Fan",
     "subtitle": "WKRK-FM · Cleveland",
@@ -137,6 +150,19 @@
     "artwork": "assets/wxyt-fm.webp",
     "artworkBackground": "#171b23",
     "country": "US",
+    "category": "sports"
+  },
+  {
+    "id": "wcsx-fm",
+    "name": "94.7 WCSX",
+    "subtitle": "WCSX-FM · Detroit",
+    "city": "Detroit",
+    "country": "US",
+    "streamUrl": "https://playerservices.streamtheworld.com/api/livestream-redirect/WCSXFMAAC.aac",
+    "websiteUrl": "https://wcsx.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#344a72",
     "category": "sports"
   },
   {
@@ -295,6 +321,19 @@
     "category": "sports"
   },
   {
+    "id": "kjr-am",
+    "name": "SportsRadio 950 KJR",
+    "subtitle": "KJR-AM · Seattle",
+    "city": "Seattle",
+    "country": "US",
+    "streamUrl": "https://stream.revma.ihrhls.com/zc2565",
+    "websiteUrl": "https://950kjr.iheart.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#12645e",
+    "category": "sports"
+  },
+  {
     "id": "wjfk-fm",
     "name": "106.7 The Fan",
     "subtitle": "WJFK-FM · Washington, DC",
@@ -446,6 +485,19 @@
     "artworkBackground": "#ffffff"
   },
   {
+    "id": "kabc-am",
+    "name": "TalkRadio 790 KABC",
+    "subtitle": "KABC-AM · Los Angeles",
+    "city": "Los Angeles",
+    "country": "US",
+    "streamUrl": "https://playerservices.streamtheworld.com/api/livestream-redirect/KABCAMAAC.aac",
+    "websiteUrl": "https://www.kabc.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#335784",
+    "category": "news"
+  },
+  {
     "id": "knx-am",
     "name": "KNX News 1070",
     "subtitle": "KNX-AM · Los Angeles",
@@ -496,6 +548,32 @@
     "icon": "󰐹",
     "artwork": "assets/kyw-am.png",
     "artworkBackground": "#ffffff"
+  },
+  {
+    "id": "wlw-am",
+    "name": "NewsRadio 700 WLW",
+    "subtitle": "WLW-AM · Cincinnati",
+    "city": "Cincinnati",
+    "country": "US",
+    "streamUrl": "https://stream.revma.ihrhls.com/zc1713",
+    "websiteUrl": "https://700wlw.iheart.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#752e42",
+    "category": "news"
+  },
+  {
+    "id": "wtam-am",
+    "name": "NewsRadio WTAM 1100",
+    "subtitle": "WTAM-AM · Cleveland",
+    "city": "Cleveland",
+    "country": "US",
+    "streamUrl": "https://stream.revma.ihrhls.com/zc1749",
+    "websiteUrl": "https://wtam.iheart.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#885228",
+    "category": "news"
   },
   {
     "id": "wwj-am",

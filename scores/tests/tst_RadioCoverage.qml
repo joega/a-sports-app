@@ -6,7 +6,8 @@ TestCase {
     name: "RadioCoverage"
     readonly property var catalog: ["espn-new-york", "kiro-am", "kfan", "tsn-690", "wbns-fm",
                                     "wxyt-fm", "wwj-am", "wkrk-fm", "wzgc-fm", "wbz-fm", "talksport-2",
-                                    "wjfk-fm", "koa-am"]
+                                    "wjfk-fm", "koa-am", "wtam-am", "wlw-am", "wcky-am", "kjr-am",
+                                    "kjr-fm", "kabc-am", "wcsx-fm"]
 
     function feeds(game, others = []) {
         return Radio.choices(game, [game].concat(others), [], catalog, [], {}, "")
@@ -14,6 +15,18 @@ TestCase {
 
     function test_usualStation_data() {
         return [
+            {tag:"Michigan football", team:"college-football:130", station:"wcsx-fm"},
+            {tag:"Michigan basketball", team:"mens-college-basketball:130", station:"wcsx-fm"},
+            {tag:"UCLA football", team:"college-football:26", station:"kabc-am"},
+            {tag:"UCLA basketball", team:"mens-college-basketball:26", station:"kabc-am"},
+            {tag:"Washington basketball", team:"mens-college-basketball:264", station:"kjr-am"},
+            {tag:"Reds", team:"mlb:17", station:"wlw-am"},
+            {tag:"Bearcats football", team:"college-football:2132", station:"wlw-am"},
+            {tag:"Bearcats basketball", team:"mens-college-basketball:2132", station:"wlw-am"},
+            {tag:"Bengals", team:"nfl:4", station:"wcky-am"},
+            {tag:"FC Cincinnati", team:"usa.1:18267", station:"wcky-am"},
+            {tag:"Guardians", team:"mlb:5", station:"wtam-am"},
+            {tag:"Cavaliers", team:"nba:5", station:"wtam-am"},
             {tag:"Nationals", team:"mlb:20", station:"wjfk-fm"},
             {tag:"Capitals", team:"nhl:15", station:"wjfk-fm"},
             {tag:"Virginia Tech football", team:"college-football:259", station:"wjfk-fm"},
@@ -93,6 +106,34 @@ TestCase {
         compare(feeds(rockies), [])
         verify(Radio.restriction(broncos, "koa-am").includes("100 miles"))
         compare(Radio.restriction(rockies, "koa-am"), "")
+    }
+
+    function test_seattleAndCollegeListings() {
+        const game = {id:"sea", a:"usa.1:9726", b:"other"}
+        compare(feeds(game), [])
+        game.radio = {away:["950 KJR AM"]}
+        compare(feeds(game), [{station:"kjr-am", side:"away", reason:"Game listing"}])
+        game.radio = {away:["Sports Radio 93.3 KJR FM"]}
+        compare(feeds(game), [{station:"kjr-fm", side:"away", reason:"Game listing"}])
+        compare(Radio.listedStations(["KJR", "950 AM", "93.3", "KABC", "KABC-TV", "790 AM",
+                "WCSX-AM", "94.7", "1530", "700 AM", "1100 AM", "ESPN Radio"], catalog), [])
+        compare(Radio.listedStations(["KJR-AM", "950 KJR-AM", "790 KABC", "KABC-AM 790",
+                "94.7 WCSX-FM", "WCSX"], catalog), ["kjr-am", "kabc-am", "wcsx-fm"])
+    }
+
+    function test_ohioCoverageAndConflicts() {
+        compare(Radio.listedStations(["WLW 700", "700 WLW", "WTAM 1100", "WTAM", "ESPN 1530",
+                "iHeart Media ESPN 1530"], catalog), ["wlw-am", "wtam-am", "wcky-am"])
+        const reds = {id:"reds", a:"mlb:17", b:"other", live:true, radio:{away:["WLW 700"]}}
+        const bearcats = {id:"uc", a:"college-football:2132", b:"other", live:true}
+        compare(feeds(bearcats, [reds]), [])
+        const bengals = {id:"cin", a:"nfl:4", b:"other", live:true}
+        compare(feeds(bengals, [reds]), [{station:"wcky-am", side:"away", reason:"Team radio"}])
+        bengals.radio = {away:["700 WLW"]}
+        compare(feeds(bengals), [{station:"wlw-am", side:"away", reason:"Game listing"}])
+        const cavs = {id:"cavs", a:"nba:5", b:"other", live:true}
+        const guardians = {id:"cle", a:"mlb:5", b:"other", live:true, radio:{away:["WTAM"]}}
+        compare(feeds(cavs, [guardians]), [])
     }
 
     function test_stationIdentity() {

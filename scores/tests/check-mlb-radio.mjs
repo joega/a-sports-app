@@ -35,9 +35,13 @@ const reviewed = new Map({
         ['mlb:813024', {away: 'klac', home: 'sportsnet-590'}]
     ],
     '2026-06-12': [
+        ['mlb:824425', {home: 'wtam-am'}],
+        ['mlb:824507', {home: 'wlw-am'}],
         ['mlb:824752', {away: 'krld-fm', home: 'weei-fm'}]
     ],
     '2026-06-19': [
+        ['mlb:823534', {away: 'wlw-am'}],
+        ['mlb:824179', {away: 'wtam-am'}],
         ['mlb:822966', {away: 'wjfk-fm'}],
         ['mlb:824345', {home: 'koa-am'}],
         ['mlb:824663', {away: 'sportsnet-590', home: 'wscr'}],

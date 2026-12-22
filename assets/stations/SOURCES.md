@@ -109,3 +109,13 @@ Checked December 22, 2026. The same identification-only terms apply.
 | `kgb-am.png` | [San Diego Sports 760](https://sportssd.iheart.com/) | [iHeart logo](https://i.iheart.com/v3/re/new_assets/630fcebd5d6ce763eeb4ef5b?ops=fit(192,192)) |
 | `wjfk-fm.webp` | [106.7 The Fan](https://www.audacy.com/thefandc) | [Audacy station logo](https://assets.rbl.ms/65204939/origin.webp) |
 | `koa-am.png` | [KOA 850 AM & 94.1 FM](https://koacolorado.iheart.com/) | [iHeart logo](https://i.iheart.com/v3/re/new_assets/6144bdb4bbcb4f68252a24f6?ops=fit(192,192)) |
+
+## Shared radio icon
+
+`radio.svg` is an original, unbranded receiver drawing for this app. The following stations use it with distinct background colors.
+
+- [ESPN 1530 WCKY](https://www.iheart.com/live/espn-1530-1697/) and [NewsRadio 700 WLW](https://www.iheart.com/live/newsradio-700-wlw-1713/) in Cincinnati
+- [NewsRadio WTAM 1100](https://www.iheart.com/live/newsradio-wtam-1100-1749/) in Cleveland
+- [SportsRadio 950 KJR](https://www.iheart.com/live/sportsradio-950-kjr-2565/) in Seattle
+- [94.7 WCSX](https://wcsx.com/) in Detroit
+- [TalkRadio 790 KABC](https://www.kabc.com/station-information/) in Los Angeles

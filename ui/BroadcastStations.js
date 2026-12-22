@@ -3,26 +3,36 @@
 
 // Team IDs are canonical score IDs. Flagship matches cannot guarantee carriage.
 const teams = {
-    "mlb:2": "weei-fm", "mlb:4": "wmvp-am", "mlb:6": "wxyt-fm", "mlb:10": "wfan", "mlb:12": "kiro-am",
-    "mlb:13": "krld-fm", "mlb:14": "sportsnet-590", "mlb:16": "wscr", "mlb:19": "klac", "mlb:20": "wjfk-fm",
+    "mlb:2": "weei-fm", "mlb:4": "wmvp-am", "mlb:5": "wtam-am", "mlb:6": "wxyt-fm", "mlb:10": "wfan", "mlb:12": "kiro-am",
+    "mlb:13": "krld-fm", "mlb:14": "sportsnet-590", "mlb:16": "wscr", "mlb:17": "wlw-am", "mlb:19": "klac", "mlb:20": "wjfk-fm",
     "mlb:21": "espn-new-york", "mlb:22": "wip-fm", "mlb:23": "kdka-fm", "mlb:25": "kwfn-fm", "mlb:27": "koa-am",
-    "nfl:1": "wzgc-fm", "nfl:3": "wmvp-am", "nfl:5": "wkrk-fm", "nfl:6": "krld-fm", "nfl:7": "koa-am", "nfl:8": "wxyt-fm",
+    "nfl:1": "wzgc-fm", "nfl:3": "wmvp-am", "nfl:4": "wcky-am", "nfl:5": "wkrk-fm", "nfl:6": "krld-fm", "nfl:7": "koa-am", "nfl:8": "wxyt-fm",
     "nfl:16": "kfan", "nfl:17": "wbz-fm", "nfl:19": "wfan", "nfl:21": "wip-fm", "nfl:26": "kiro-am",
-    "nba:1": "wzgc-fm", "nba:2": "wbz-fm", "nba:4": "wscr", "nba:6": "krld-fm",
+    "nba:1": "wzgc-fm", "nba:2": "wbz-fm", "nba:4": "wscr", "nba:5": "wtam-am", "nba:6": "krld-fm",
     "nba:8": "wxyt-fm", "nba:12": "klac", "nba:17": "wfan", "nba:18": "espn-new-york", "nba:20": "wpen-fm",
     "nhl:3": "espn-new-york", "nhl:4": "wpen-fm", "nhl:6": "wbz-fm", "nhl:8": "tsn-690",
     "nhl:15": "wjfk-fm", "nhl:17": "wxyt-fm", "nhl:29": "wbns-fm", "nhl:30": "kfan", "nhl:55": "kjr-fm",
     "usa.1:189": "wbz-fm", "usa.1:9720": "tsn-690", "usa.1:10739": "wpen-fm", "usa.1:18418": "wzgc-fm",
-    "usa.1:22529": "kgb-am",
-    "college-football:21": "kgb-am", "college-football:135": "kfan", "college-football:194": "wbns-fm",
+    "usa.1:18267": "wcky-am", "usa.1:22529": "kgb-am",
+    "college-football:21": "kgb-am", "college-football:26": "kabc-am", "college-football:130": "wcsx-fm",
+    "college-football:135": "kfan", "college-football:2132": "wlw-am", "college-football:194": "wbns-fm",
     "college-football:221": "kdka-fm", "college-football:259": "wjfk-fm", "college-football:264": "kjr-fm", "college-football:265": "kiro-am",
-    "mens-college-basketball:21": "kgb-am", "mens-college-basketball:194": "wbns-fm", "mens-college-basketball:221": "kdka-fm",
-    "mens-college-basketball:259": "wjfk-fm", "mens-college-basketball:265": "kiro-am"
+    "mens-college-basketball:21": "kgb-am", "mens-college-basketball:26": "kabc-am",
+    "mens-college-basketball:130": "wcsx-fm", "mens-college-basketball:194": "wbns-fm", "mens-college-basketball:221": "kdka-fm",
+    "mens-college-basketball:259": "wjfk-fm", "mens-college-basketball:264": "kjr-am",
+    "mens-college-basketball:265": "kiro-am", "mens-college-basketball:2132": "wlw-am"
 };
 
 // Match whole call signs and known provider spellings. Never use a city,
 // a bare frequency, a TV label or a generic brand like "The Fan".
 const aliases = {
+    WTAM: "wtam-am", WTAMAM: "wtam-am", WTAM1100: "wtam-am", WTAM1100AM: "wtam-am",
+    WLW: "wlw-am", WLWAM: "wlw-am", WLW700: "wlw-am", WLW700AM: "wlw-am", "700WLW": "wlw-am",
+    WCKY: "wcky-am", WCKYAM: "wcky-am", "1530WCKY": "wcky-am", ESPN1530: "wcky-am", IHEARTMEDIAESPN1530: "wcky-am",
+    WCSX: "wcsx-fm", WCSXFM: "wcsx-fm", "947WCSX": "wcsx-fm", "947WCSXFM": "wcsx-fm",
+    KABCAM: "kabc-am", KABCAM790: "kabc-am", "790KABC": "kabc-am", TALKRADIO790KABC: "kabc-am",
+    KJRAM: "kjr-am", "950KJRAM": "kjr-am", "950KJR": "kjr-am", SPORTSRADIO950KJR: "kjr-am",
+    SPORTSRADIO933KJRFM: "kjr-fm",
     WMVP: "wmvp-am", WMVPAM: "wmvp-am", WMVP1000: "wmvp-am", ESPNWMVPAM1000: "wmvp-am",
     ESPN1000: "wmvp-am", ESPNCHICAGOENGLISH: "wmvp-am", ESPNCHICAGO1000: "wmvp-am",
     WJFKFM: "wjfk-fm", WJFK1067FM: "wjfk-fm", WJFK1067THEFAN: "wjfk-fm", "1067THEFAN": "wjfk-fm",
