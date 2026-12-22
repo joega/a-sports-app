@@ -123,7 +123,7 @@ Item {
                     width: parent.width
                     text: {
                         if (compact.saved) {
-                            const kind = app.dvr.service.savedType === "clip" ? qsTr("Saved clip") : qsTr("Saved recording");
+                            const kind = app.dvr.chasing ? qsTr("Behind live") : app.dvr.service.savedType === "clip" ? qsTr("Saved clip") : qsTr("Saved recording");
                             const name = app.dvr.playingRow?.stationName;
                             return [kind, name === title.text ? compact.station?.call : name].filter(Boolean).join("   ·   ");
                         }

@@ -101,11 +101,16 @@ func (d *dvrSession) snapshot(id uint64, err error) reply {
 			for i := range state.Schedules {
 				state.Schedules[i].StreamURL = ""
 			}
+			d.refreshGrowing(state)
 			recording.AnnotateShowResume(state.Recordings)
 			s.Library.Snapshot = state
 			d.nextScan = time.Time{}
 			if d.managed || state.ActiveCount > 0 {
-				d.nextScan = time.Now().Add(3 * time.Second)
+				interval := 3 * time.Second
+				if d.saved.Head().Growing {
+					interval = time.Second
+				}
+				d.nextScan = time.Now().Add(interval)
 			}
 		}
 	}
@@ -127,6 +132,40 @@ func (d *dvrSession) snapshot(id uint64, err error) reply {
 		}
 	}
 	return s
+}
+
+// The snapshot is serialized with recorder updates. No filesystem access,
+// service RPCs or allocation enter the real-time output callback.
+func (d *dvrSession) refreshGrowing(state recording.Snapshot) {
+	h := d.saved.Head()
+	if !h.Growing || !state.Available {
+		return
+	}
+	for _, row := range state.Recordings {
+		if row.ID != h.ID {
+			continue
+		}
+		final := row.Status != "recording"
+		length := row.GrowingFrames
+		if final {
+			length = frames(row.DurationSeconds)
+			if !row.Playable {
+				break
+			}
+		} else if length == 0 {
+			return
+		}
+		if d.saved.UpdateGrowing(h.ID, length, final) == nil {
+			return
+		}
+		break
+	}
+	d.saved.Close()
+	d.kind = ""
+	d.finish("playGrowing", errors.New("Recording audio is no longer available. Check Library."))
+	if d.history == nil && d.manager != nil {
+		d.radio.close()
+	}
 }
 
 func (d *dvrSession) tick() (bool, error) {
@@ -232,7 +271,7 @@ func (d *dvrSession) apply(c request) error {
 			if c.Op == "seek" && c.Position != nil {
 				ms = *c.Position
 			}
-			if err := d.load(h.ID, d.kind, &ms, h.Speed, c.Op == "seek" && h.Paused); err != nil {
+			if err := d.loadSource(h.ID, d.kind, &ms, h.Speed, c.Op == "seek" && h.Paused, h.Growing); err != nil {
 				d.finish("playSaved", err)
 			}
 			return nil
@@ -318,6 +357,8 @@ func (d *dvrSession) command(c libraryRequest) error {
 		return m.GameStatus(rev, c.ID, recording.GameUpdate{GameID: c.GameID, GameState: c.GameState, ObservedAt: c.ObservedAt})
 	case "stopRecord":
 		return m.StopRecording(rev, c.ID)
+	case "playGrowing":
+		return d.loadSource(c.ID, "recording", c.PositionMs, 1, false, true)
 	case "playSaved":
 		if c.Speed == 0 {
 			c.Speed = 1
@@ -329,7 +370,7 @@ func (d *dvrSession) command(c libraryRequest) error {
 			return errors.New("Select a recording first.")
 		}
 		ms := int(h.Frame * 1000 / Rate)
-		return d.load(h.ID, d.kind, &ms, c.Speed, h.Paused)
+		return d.loadSource(h.ID, d.kind, &ms, c.Speed, h.Paused, h.Growing)
 	case "bookmark":
 		h := d.saved.Head()
 		if d.kind != "recording" || h.ID != c.ID {

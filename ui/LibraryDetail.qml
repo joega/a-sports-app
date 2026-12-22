@@ -213,6 +213,23 @@ Flickable {
                 onClicked: detail.edit("locate")
             }
             Button {
+                objectName: "listenGrowing"
+                visible: detail.active && !detail.current
+                enabled: !!detail.row.growingFrames && !detail.dvr.busy
+                fill: app.mint
+                ink: "#11243a"
+                text: !detail.row.growingFrames ? qsTr("Waiting for audio…")
+                    : detail.row.resumePosition ? qsTr("Resume %1").arg(detail.library.lengthText(detail.row.resumePosition))
+                    : qsTr("Listen from beginning")
+                onClicked: detail.dvr.listenGrowing(detail.row)
+            }
+            Button {
+                objectName: "restartGrowing"
+                visible: detail.active && (detail.current || !!detail.row.resumePosition)
+                text: qsTr("From beginning")
+                onClicked: detail.dvr.listenGrowing(detail.row, true)
+            }
+            Button {
                 objectName: "stopRecord"
                 visible: detail.active
                 text: "Stop recording"
@@ -270,7 +287,7 @@ Flickable {
                 onClicked: detail.dvr.openClip(detail.library.kind, detail.row.id)
             }
             Button {
-                visible: detail.current && !detail.library.clips
+                visible: detail.current && !detail.active && !detail.library.clips
                 objectName: "addBookmark"
                 text: "Bookmark"
                 glyph: "plus"
@@ -382,7 +399,7 @@ Flickable {
                 visible: !!detail.row.durationSeconds || !!detail.row.bytes
                 value: {
                     const count = detail.row.bookmarks?.length || 0;
-                    return [detail.library.lengthText(detail.row.durationSeconds),
+                    return [detail.library.lengthText(detail.active ? (detail.row.growingFrames || 0) / 48000 : detail.row.durationSeconds),
                             Qt.locale().formattedDataSize(detail.row.bytes || 0, 1),
                             count + (count === 1 ? " bookmark" : " bookmarks")].join("   ·   ");
                 }

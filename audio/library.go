@@ -22,9 +22,20 @@ func (d *dvrSession) progress(id string, seconds float64, completed bool) {
 	d.checkpoint = time.Now().Add(10 * time.Second)
 }
 
+func (d *dvrSession) checkpointHead(h Playhead) {
+	if h.Growing {
+		if err := d.store.SetGrowingProgress(h.ID, float64(h.Frame)/Rate); err != nil {
+			d.finish("progress", err)
+		}
+		d.checkpoint = time.Now().Add(10 * time.Second)
+		return
+	}
+	d.progress(h.ID, float64(h.Frame)/Rate, h.Completed)
+}
+
 func (d *dvrSession) saveProgress() {
 	if h := d.saved.Head(); d.kind == "recording" && h.ID != "" {
-		d.progress(h.ID, float64(h.Frame)/Rate, h.Completed)
+		d.checkpointHead(h)
 	}
 }
 
@@ -38,6 +49,10 @@ func (d *dvrSession) part(row recording.Recording) Part {
 // A failed lookup or decode leaves the current source untouched. Resume and
 // bookmarks always use source time, independently of the listening speed.
 func (d *dvrSession) load(id, kind string, position *int, speed float64, paused bool) error {
+	return d.loadSource(id, kind, position, speed, paused, false)
+}
+
+func (d *dvrSession) loadSource(id, kind string, position *int, speed float64, paused, chase bool) error {
 	var parts []Part
 	var start int64
 	switch kind {
@@ -48,10 +63,25 @@ func (d *dvrSession) load(id, kind string, position *int, speed float64, paused 
 		}
 		parts = []Part{{ID: id, Frames: frames(clip.DurationSeconds), Path: func() (string, error) { return clip.Path, nil }}}
 	case "recording":
-		row, _, err := d.store.RecordingPath(id)
+		var row recording.Recording
+		var err error
+		if chase {
+			row, _, err = d.store.GrowingPath(id)
+		} else {
+			row, _, err = d.store.RecordingPath(id)
+		}
 		if err != nil {
 			return err
 		}
+		if chase && row.Status == "recording" {
+			parts = []Part{{ID: id, Frames: row.GrowingFrames, Path: func() (string, error) {
+				_, path, err := d.store.GrowingPath(id)
+				return path, err
+			}}}
+			start = frames(row.ResumePosition)
+			break
+		}
+		chase = false
 		parts = []Part{d.part(row)}
 		if !row.PlaybackCompleted {
 			start = frames(row.ResumePosition)
@@ -69,12 +99,18 @@ func (d *dvrSession) load(id, kind string, position *int, speed float64, paused 
 		return errors.New("Invalid playback range.")
 	}
 	previous, oldKind := d.saved.Head(), d.kind
-	if err := d.saved.Play(parts, min(start, parts[0].Frames-1), speed, paused); err != nil {
+	var err error
+	if chase {
+		err = d.saved.PlayGrowing(parts[0], min(start, parts[0].Frames), speed, paused)
+	} else {
+		err = d.saved.Play(parts, min(start, parts[0].Frames-1), speed, paused)
+	}
+	if err != nil {
 		return err
 	}
 	d.preview.Close()
 	if oldKind == "recording" && previous.ID != "" && previous.ID != id {
-		d.progress(previous.ID, float64(previous.Frame)/Rate, previous.Completed)
+		d.checkpointHead(previous)
 	}
 	d.kind = kind
 	if d.history != nil {

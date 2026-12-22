@@ -79,7 +79,7 @@ GlassCard {
             readonly property var row: show ? show.row : modelData
             readonly property bool active: !panel.schedules && row.status === "recording"
             readonly property bool current: !panel.schedules && row.id === panel.dvr.savedId
-            readonly property bool canPlay: !panel.schedules && !active && !!row.playable
+            readonly property bool canPlay: !panel.schedules && (active ? !!row.growingFrames : !!row.playable)
             objectName: "compactItem-" + row.id
             width: list.width - 12
             height: panel.tight ? 50 : 62
@@ -89,7 +89,10 @@ GlassCard {
             onClicked: {
                 if (entry.current)
                     panel.listen();
-                else if (entry.canPlay) {
+                else if (entry.active && entry.canPlay) {
+                    if (panel.dvr.listenGrowing(row))
+                        panel.listen();
+                } else if (entry.canPlay) {
                     const args = {id: row.id, kind: panel.clips ? "clip" : "recording"};
                     if (entry.show && entry.show.parts.length > 1)
                         args.positionMs = Math.round(entry.show.position * 1000);
@@ -128,7 +131,11 @@ GlassCard {
                                     + " " + Qt.formatDateTime(new Date(start), "MMM d h:mm AP");
                             return when + "  ·  " + Forms.ruleText(row);
                         }
-                        const state = entry.active ? qsTr("Recording") : entry.current
+                        const state = entry.active && !entry.current
+                            ? (!entry.canPlay ? qsTr("Recording · Preparing audio") : row.resumePosition
+                                ? qsTr("Recording · Resume %1").arg(app.clock(Math.floor(row.resumePosition)))
+                                : qsTr("Recording · From beginning"))
+                            : entry.current
                             ? (app.session.playing ? qsTr("Playing %1") : qsTr("Paused %1"))
                                 .arg(app.clock(Math.floor(app.session.player.positionMs / 1000)))
                             : !entry.canPlay ? qsTr("Unavailable") : entry.show?.state === "played" ? qsTr("Played")

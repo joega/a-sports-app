@@ -128,6 +128,13 @@ Item {
                     speed: r.file.id === dvr.savedId ? dvr.speed : 1});
             return;
         }
+        if (selected?.status === "recording") {
+            if (selected.id === dvr.savedId)
+                player.togglePlayback();
+            else if (selected.growingFrames)
+                dvr.listenGrowing(selected);
+            return;
+        }
         if (hasShowAction) {
             playShow();
             return;

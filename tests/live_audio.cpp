@@ -2091,6 +2091,7 @@ class LiveAudioTests : public QObject {
         if (qEnvironmentVariableIsSet("SPORTS_BENCHMARK_MS"))
             QTest::newRow("runtime") << QString("runtime") << false;
 #endif
+        QTest::newRow("chase") << QString("chase") << false;
         QTest::newRow("dvr") << QString("dvr") << false;
         QTest::newRow("radio") << QString() << false;
         QTest::newRow("presets") << QString("presets") << false;
@@ -2211,6 +2212,53 @@ class LiveAudioTests : public QObject {
                 measureRuntime(audio, profile);
                 QCOMPARE(weei, 1);
                 QCOMPARE(wbz, 0);
+            } else if (league == "chase") {
+                QTest::keyClick(window, Qt::Key_R, Qt::ControlModifier);
+                QTRY_VERIFY(item("pairingStation1"));
+                click("pairingStation1");
+                click("submitRecording");
+                const auto row = [&] { return audio.library()["recordings"].toList().value(0).toMap(); };
+                QTRY_VERIFY_WITH_TIMEOUT(item("listenGrowing") && item("listenGrowing")->isEnabled(), 15000);
+                const auto id = row()["id"].toString();
+                QVERIFY(!id.isEmpty());
+                QCOMPARE(row()["stationId"].toString(), "wbz-fm");
+                click("listenGrowing");
+                QTRY_VERIFY2(audio.playing() && audio.savedId() == id, qPrintable(label("libraryStatus")));
+                QTRY_VERIFY(audio.positionMs() > 250);
+                const int length = audio.durationMs();
+                click("play");
+                QTRY_COMPARE(audio.state(), "paused");
+                const int position = audio.positionMs();
+                QTRY_VERIFY_WITH_TIMEOUT(audio.durationMs() > length, 10000);
+                QCOMPARE(audio.positionMs(), position);
+                QCOMPARE(row()["status"].toString(), "recording");
+                capture("chase");
+                click("savedSpeed-1.25");
+                QTRY_COMPARE(audio.speed(), 1.25);
+                click("stop");
+                QTRY_VERIFY(audio.savedId().isEmpty() && row()["resumePosition"].toDouble() > 0);
+                QCOMPARE(wbz, 1);
+                click("compactButton");
+                click("compactLibrary");
+                QTRY_VERIFY(item("compactItem-" + id));
+                capture("chase-mini");
+                click("compactItem-" + id);
+                QTRY_VERIFY(audio.playing() && audio.positionMs() >= position - 2);
+                click("liveButton");
+                QTRY_VERIFY(audio.savedId().isEmpty() && audio.playing() && audio.stationId() == "wbz-fm");
+                QCOMPARE(weei, 0);
+                QCOMPARE(wbz, 2);
+                click("restore");
+                click("tab4");
+                QTRY_VERIFY(item("restartGrowing"));
+                click("restartGrowing");
+                QTRY_COMPARE(audio.savedId(), id);
+                click("stopRecord");
+                QTRY_VERIFY_WITH_TIMEOUT(row()["playable"].toBool(), 10000);
+                QCOMPARE(audio.savedId(), id);
+                QVERIFY(audio.durationMs() >= length);
+                click("stop");
+                QTRY_VERIFY(audio.savedId().isEmpty());
             } else if (league == "presets") {
                 click("filter");
                 QTRY_VERIFY(item("presetDown-weei-fm"));

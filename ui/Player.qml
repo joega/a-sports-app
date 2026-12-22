@@ -21,7 +21,7 @@ GlassCard {
     readonly property bool recordingOnly: strip && !source.hasSession && app.dvr.activeCount > 0
     readonly property var job: app.dvr.activeCount ? app.dvr.recordings.find(row => row.status === "recording") : null
     readonly property string recordingStation: app.session.catalog.stations[job?.stationId]?.shortName || job?.stationName || ""
-    readonly property string targetStation: app.dvr.returnStation?.shortName || app.dvr.returnStation?.name || app.session.station.name
+    readonly property string targetStation: app.dvr.returnStation?.shortName || app.dvr.returnStation?.name || app.session.station?.shortName || app.session.station?.name || ""
     readonly property bool savedClip: saved && app.dvr.service.savedType === "clip"
     readonly property string savedKind: app.dvr.chasing ? qsTr("Listening behind live") : savedClip ? "Saved clip" : "Saved recording"
     function abbreviated(name, limit) {

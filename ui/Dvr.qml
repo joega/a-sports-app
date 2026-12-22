@@ -53,6 +53,16 @@ QtObject {
     readonly property string savedId: service?.savedId ?? ""
     readonly property bool saved: !!savedId
     readonly property var playingRow: saved ? (service.savedType === "clip" ? clips : recordings).find(r => r.id === savedId) : null
+    readonly property bool chasing: saved && playingRow?.status === "recording"
+    readonly property var returnStation: chasing ? owner.session.catalog.stations[playingRow.stationId] : null
+    function listenGrowing(row, restart = false) {
+        if (!row || row.status !== "recording" || !row.growingFrames)
+            return false;
+        const args = {id: row.id, kind: "recording"};
+        if (restart)
+            args.positionMs = 0;
+        return send("playGrowing", args);
+    }
     readonly property real speed: service?.speed ?? 1
     readonly property bool previewing: !!service?.previewing
     readonly property bool busy: !!pending
@@ -216,7 +226,7 @@ QtObject {
             if (owner.compact)
                 owner.switchSize();
             owner.overlay = "Clip";
-        } else if (action === "playSaved") {
+        } else if (action === "playSaved" || action === "playGrowing") {
             owner.session.radio.linkedKey = "";
         } else if (action === "reveal" && !owner.desktopService?.reveal(result.path)) {
             problem = "Could not open the containing folder.";

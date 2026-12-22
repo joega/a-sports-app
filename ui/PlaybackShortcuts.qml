@@ -11,7 +11,7 @@ Item {
     readonly property bool typing: app.activeFocusItem instanceof TextInput || app.activeFocusItem instanceof TextEdit
     readonly property bool available: app.liveMode && !app.overlay && !typing
     readonly property bool listening: available && (app.compact || app.page === 3 || app.page === 4)
-    readonly property bool canClip: listening && dvr.available && !dvr.busy
+    readonly property bool canClip: listening && dvr.available && !dvr.busy && !dvr.chasing
         && (dvr.saved || (player.canSeek && player.positionMs >= 250))
 
     component Key: Shortcut {
@@ -82,7 +82,7 @@ Item {
     Key {
         sequence: "Ctrl+B"
         enabled: keys.listening && !app.compact && !keys.dvr.busy && !!keys.dvr.playingRow
-            && keys.dvr.service.savedType === "recording"
+            && !keys.dvr.chasing && keys.dvr.service.savedType === "recording"
         onActivated: keys.dvr.edit("bookmark", "recording", keys.dvr.playingRow)
     }
 }
