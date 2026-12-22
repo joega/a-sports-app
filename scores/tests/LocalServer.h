@@ -91,9 +91,16 @@ private:
         }
         if (mode == "redirect") {
             socket->write("HTTP/1.1 302 Found\r\nLocation: /unexpected\r\n\r\n");
-        } else if (mode == "chunked") {
+        } else if (mode == "chunked" || mode == "chunked-limit") {
             socket->write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n");
-            socket->write("200001\r\n" + QByteArray(2097153, 'x') + "\r\n0\r\n\r\n");
+            // Reach 2 MiB in ordinary HTTP chunks, then cross the decoded
+            // body limit in a separate chunk without a Content-Length.
+            const QByteArray chunk = "4000\r\n" + QByteArray(16384, 'x') + "\r\n";
+            for (int i = 0; i < 128; ++i)
+                socket->write(chunk);
+            if (mode == "chunked")
+                socket->write("1\r\nx\r\n");
+            socket->write("0\r\n\r\n");
         } else if (mode == "429" || mode == "503") {
             socket->write("HTTP/1.1 " + mode.toLatin1() + " Pause\r\nRetry-After: " + body + "\r\n\r\n");
         } else {

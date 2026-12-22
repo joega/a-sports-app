@@ -13,8 +13,10 @@ public slots:
     {
         auto *server = new LocalServer(engine);
         auto *http = new HttpTransport(server->serverPort(), engine, 600);
+        auto *bulkHttp = new HttpTransport(server->serverPort(), engine);
         engine->rootContext()->setContextProperty("localServer", server);
         engine->rootContext()->setContextProperty("localHttp", http);
+        engine->rootContext()->setContextProperty("bulkHttp", bulkHttp);
     }
 };
 

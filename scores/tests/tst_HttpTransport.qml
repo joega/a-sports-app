@@ -15,6 +15,7 @@ TestCase {
             {tag: "stall", code: "timeout"},
             {tag: "trickle", code: "timeout"},
             {tag: "oversize", code: "invalid-data"},
+            {tag: "chunked-limit", code: ""},
             {tag: "chunked", code: "invalid-data"},
             {tag: "redirect", code: "unavailable"},
             {tag: "limit", code: ""},
@@ -31,9 +32,12 @@ TestCase {
     function test_transport(data) {
         const results = []
         localServer.enqueue(data.mode || data.tag, data.header || "")
-        localHttp.request({url: "https://site.api.espn.com/scores?dates=20261124", startedAt: start},
+        // Use the production deadline for 2 MiB transfers, independent of the 600 ms timeout probes.
+        const bulk = ["limit", "chunked-limit", "chunked"].includes(data.tag)
+        const http = bulk ? bulkHttp : localHttp
+        http.request({url: "https://site.api.espn.com/scores?dates=20261124", startedAt: start},
             result => results.push(result))
-        tryVerify(() => results.length > 0, 3000)
+        tryVerify(() => results.length > 0, bulk ? 12000 : 3000)
         compare(localServer.paths, ["/scores?dates=20261124"])
         const response = results[0]
         if (data.code) {
