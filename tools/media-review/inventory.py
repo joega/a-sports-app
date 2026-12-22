@@ -37,7 +37,7 @@ def main():
     actual = {key for key in files if key.startswith("assets/")}
     check(actual == expected.keys(), f"Resource mismatch: {sorted(actual ^ expected.keys())}")
 
-    with (root / "docs/artwork/team-sources.tsv").open(encoding="utf-8") as source:
+    with (root / "tools/media-review/team-sources.tsv").open(encoding="utf-8") as source:
         rows = list(csv.DictReader(source, delimiter="\t"))
     teams = {name for key, name in expected.items() if key.startswith("assets/teams/")}
     listed = {row["asset"] for row in rows}

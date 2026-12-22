@@ -1,8 +1,7 @@
 .pragma library
 .import "NhlRadio.js" as Nhl
 
-// Team IDs are the canonical score IDs. Sources and exclusions are tracked in
-// docs/radio-coverage.md. A flagship is a fallback, never a stream guarantee.
+// Team IDs are canonical score IDs. Flagship matches cannot guarantee carriage.
 const teams = {
     "mlb:2": "weei-fm", "mlb:6": "wxyt-fm", "mlb:10": "wfan", "mlb:12": "kiro-am",
     "mlb:13": "krld-fm", "mlb:14": "sportsnet-590", "mlb:16": "wscr", "mlb:19": "klac",
@@ -173,7 +172,6 @@ function choices(game, slate, schedule, available, favorites, prefs, override) {
 }
 
 // Station-published limits, not a location check or a promise of carriage.
-// See docs/phase11b/evidence.md for the scope of each station's guidance.
 function restriction(game, station) {
     if (!game)
         return "";

@@ -1,7 +1,7 @@
 .pragma library
 .import "NhlRadioSchedule.js" as Schedule
 
-// Reviewed exceptions for teams that split radio rights. See docs/phase11b/evidence.md.
+// Reviewed exceptions for teams that split radio rights.
 // Match the NHL game ID, both teams and exact faceoff. A reschedule must not
 // silently inherit the old station. A provider's own radio listing wins.
 const assignments = {

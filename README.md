@@ -1,16 +1,12 @@
 # A Sports App
 
-![Following with the Yankees at the Red Sox and WEEI ready to play](docs/phase9a/fenway.png)
-
 A Qt Quick and C++20 dashboard for eight leagues and 37 radio stations,
 including WEEI 93.7 and 98.5 The Sports Hub. One [score service](scores/README.md)
 adapted from Sportray supplies the main window, compact view, ticker and alerts.
 One [audio helper](audio/README.md) keeps Yakker’s rewind history across all
 views. Neither original app needs to be installed.
 
-[Roadmap](ROADMAP.md) · [Before and after](docs/phase9b/README.md) · [Scores](docs/phase9b/scores-after.png) · [Game details](docs/phase9a/details.png) · [Paired hockey](docs/phase9a/nhl-protected.png) · [Boston radio](docs/phase9a/mlb-radio.png) · [Compact player](docs/phase9b/compact-after.png) · [Local audio](docs/sample.png)
-
-**Private test builds.** Read the [distribution review and update policy](docs/phase11e/distribution.md) before sharing packages or publishing the source tree.
+**Private test builds.** Check third-party licenses, artwork and provider permissions before sharing the source or distributing packages.
 
 ## Try it
 
@@ -115,7 +111,7 @@ port forwarding is needed. Guest networks can block traffic between devices.
 See the [Cast](audio/README.md#google-cast) and [Sonos](audio/README.md#sonos)
 notes for setup and test details.
 
-Open **Settings → Background** to [compare treatments](docs/artwork/background-picker.png)
+Open **Settings → Background** to compare treatments
 on the current scene. **Soft dusk** is the default. Choose **Original** for the
 full sunset colors, or try **Dimmed**, **Warm sepia**, **Blue hour** or **Black & white**.
 Click a treatment or use the left and right arrow keys to switch immediately.
@@ -131,7 +127,7 @@ demo sessions leave both profiles alone. Legacy data is imported only on request
 ## Import from Sportray and Yakker
 
 1. In live mode open **Settings → Import from Sportray & Yakker**.
-   The [preview](docs/phase6/import.png) lists each desktop and widget source
+   The preview lists each desktop and widget source
    separately, alongside the active A Sports App profile. Check the counts,
    conflicts, missing audio and free space. Use **Review all** to expand a long
    list of conflicts and warnings. Preview leaves the sources alone.
@@ -192,7 +188,7 @@ workspace.
 ## Record and replay
 
 In **Radio**, press **Record** and choose the station and duration. You can keep
-listening to WEEI while [recording 98.5](docs/phase5/recording.png). The red dot
+listening to WEEI while recording 98.5. The red dot
 on **Library** means a recorder is active. Choose the named recording in the
 player to open that job in Library. **Stop playback** ends listening. Use
 **Stop recording** in Library to end a capture early.
@@ -200,7 +196,7 @@ player to open that job in Library. **Stop playback** ends listening. Use
 - **Record a game** from its **Details** panel. Check the station and title,
   end time, time zone and overtime padding. A game starts with a three-hour
   window plus 30 minutes of padding. If the feed moves the start while you
-  are reviewing, [compare the start times](docs/phase9b/matchup-after.png).
+  are reviewing, compare the start times.
   **Use new game time** moves the window and keeps the edited duration.
   **Keep my times** leaves it in place. Review the padded window before saving.
   Saved schedules use the times you confirmed. Check for later postponements.
@@ -220,22 +216,22 @@ player to open that job in Library. **Stop playback** ends listening. Use
   in a linked part during a recoverable window. Library shows the capture
   interval for partial recordings and estimates the gap between linked parts
   when both timestamps are known. A gap in live audio is lost.
-- **[Recordings](docs/phase11c/recovered-show.png)** groups files from one interrupted
+- **Recordings** groups files from one interrupted
   broadcast in a single row. **Resume show** continues where you left off,
   skipping missing files. **Replay show** starts at the first available part.
   Press Enter in the list to use the show action. **Previous** and **Next**
   let you inspect each file without interrupting playback. Search for
-  “missing” to find a [file to reconnect](docs/phase11c/missing-part.png).
+  “missing” to find a file to reconnect.
   Compare **Planned show**, **With padding** and **Actual capture** to check
   what ran. An unknown end means the recorder didn't observe the stop.
   Bookmarks, clips, renames and deletion apply to the selected part.
   Choose 0.75× through 2× in 0.25× steps. Leave the bookmark name blank
   to use the playback time. Selecting saved audio replaces live playback
   and clears that rewind buffer. The player names the live station that
-  will replace the [saved audio](docs/phase9b/saved-radio-after.png).
+  will replace the saved audio.
   While any game is protected, the Library uses station names and generic
   bookmark labels to avoid revealing results in saved titles.
-- **[Clip](docs/phase7/clip.png)** freezes up to two minutes of buffered radio
+- **Clip** freezes up to two minutes of buffered radio
   or a recording. The initial selection covers up to 30 seconds at the playhead.
   Use the top handles for the range and the lower waveform for fine adjustments.
   Zoom in, click a moment and press **I** or **O** to set the start or end.
@@ -258,7 +254,7 @@ Open **Library → Recording settings** to check the next
 schedule, storage and recorder connection. Choose **Refresh** after fixing a
 problem. All three Linux features below start off.
 
-- **[Start recorder at login](docs/phase7/login-confirm.png)** installs a
+- **Start recorder at login** installs a
   private copy of the audio helper for this library and starts a systemd user
   service. You can quit the app and reopen it during a capture. Stay signed
   in. Turn off matching schedules in Yakker to avoid duplicate recordings.
@@ -283,7 +279,7 @@ to eight verified snapshots, including automatic backups. Keep exported files
 private because they include file paths and stream addresses. **Back up audio
 files separately.**
 
-With recording, saved playback and clip editing stopped, [preview a restore](docs/phase7/metadata-preview.png)
+With recording, saved playback and clip editing stopped, preview a restore
 from a snapshot or trusted file. Check the available and missing audio counts.
 Confirm within five minutes. Changed files or library edits require a fresh
 preview. Restoring replaces storage settings and schedules and **pauses all
@@ -300,17 +296,16 @@ teams outside the picker. All 269 picker entries have bundled logos. The
 college set also covers opponents outside the picker. A team without a local
 mark gets an abbreviation badge. The app makes no network requests for art.
 
-[Following](docs/artwork/batch5-games.jpg) and [compact mode](docs/artwork/batch5-compact.jpg)
+Following and compact mode
 use the game’s location. Nineteen markets have local skylines. For example,
 a Cowboys game in Arlington shows Dallas even if you’re listening to WEEI.
-[Fenway Park, Yankee Stadium and the United Center](docs/artwork/phase8-venues.jpg)
+Fenway Park, Yankee Stadium and the United Center
 keep their own artwork for supported games. Chicago gets ice for NHL games
 and hardwood for NBA games. Neutral sites, unknown markets and conflicting
-locations use a [sport-specific scene](docs/artwork/sport-scenes.jpg).
+locations use a sport-specific scene.
 Selecting a league in Scores or Standings changes the scenery without changing your featured game.
-The screenshots use sample scores.
 
-In [Scores](docs/phase7/filtered-scores.png), filter by league, search by team
+In Scores, filter by league, search by team
 name or abbreviation, or turn on **Live only**. A changed score briefly
 highlights its row when Motion is on. Final results show W and L when there
 is a clear winner. Protected games hide those cues and disable Live only.
@@ -319,35 +314,35 @@ is a clear winner. Protected games hide those cues and disable Live only.
   favorite teams and individually watched games. **Order favorites** changes
   team priority. Use **Undo** within eight seconds to reverse the last
   favorite edit or watch change.
-- **[Calendar](docs/phase7/calendar.png)** previews the selected day. Pick a
+- **Calendar** previews the selected day. Pick a
   matchup to feature it or choose **Open scores** for the day. **Back to
   agenda** restores the selected row and scroll position.
-- **[Favorites schedule](docs/phase7/favorites-agenda.png)** combines the
+- **Favorites schedule** combines the
   first 32 eligible favorites and lists a matchup once when you follow both
   teams. The first page covers 14 days back through 20 days ahead. Page by
   35 days in either direction or choose **Today** to reset. The coverage
   strip shows seven dates around the selection. Pick a date to center it
   and see the games on that day. Missing games
   on a partial day can still appear on a later refresh.
-- **[Details](docs/phase7/pregame.png)** offers favorite and watch actions,
+- **Details** offers favorite and watch actions,
   provider links, period or inning summaries and available statistics.
   Pregame NHL and NBA records and the last five verified results use data
   already available to the app. Odds start off.
-- **[Standings](docs/phase4/standings.png)** covers the six non-college
+- **Standings** covers the six non-college
   leagues. Choose a team here, in **Teams** or in Details to browse its
   schedule. Protected leagues are excluded from standings and agendas.
-- **[Provider status](docs/phase7/providers.png)** on Scores and Standings
+- **Provider status** on Scores and Standings
   shows the last success, next check, failures, shared pauses and MLB
   fallback. While browsing another date, switch between that day and
   **Live today** without refreshing the feed.
-- **[New scores window](docs/phase7/detached.png)** opens up to three extra
+- **New scores window** opens up to three extra
   windows. Each has its own date and filters. Selecting a matchup opens it
   in the main window. All windows share the player, provider queue, watches
   and spoiler settings.
 
 ## Radio
 
-Click the station name in [compact mode](docs/phase7/compact-stations.png)
+Click the station name in compact mode
 or press **Ctrl+K** to find stations. Combine words in any order, such as
 `Hub Boston`. Press **Down** to focus results, **F** to toggle a favorite and
 **Enter** to choose. **Escape** closes the compact picker without expanding.
@@ -368,8 +363,6 @@ duration of 1–720 minutes for new recordings and schedules. The initial value 
 their three-hour window and padding.
 Where available, stream titles appear near the live edge. Pairing, delayed
 playback and score protection can hide them to avoid spoilers.
-
-[Station directory](docs/phase4/directory.png) · [Listening options](docs/phase7/listening.png) · [Keyboard shortcuts](docs/phase7/shortcuts.png)
 
 **Settings → Diagnostics** previews playback, recorder, scheduler and storage
 status. Refresh the preview or save the displayed report to a new local
@@ -418,10 +411,6 @@ without exposing the recording title. The optional
 [Omarchy widget](integrations/omarchy/README.md) uses that same player.
 The standalone app works without Quickshell.
 
-[Alerts](docs/phase7/desktop.png) · [Team overrides](docs/phase7/teams.png) ·
-[Ticker options](docs/phase7/ticker-options.png) · [Import review](docs/phase7/review.png)
-The screenshots use test games and example settings.
-
 ## Listen alongside a game
 
 1. Feature a matchup from Following or Scores. **Listen** starts the station
@@ -430,7 +419,7 @@ The screenshots use test games and example settings.
    station, side and reason for the match. If no station matches, the button
    stays hidden. Details flags any listed side missing from the player.
 2. The app checks saved choices, game-specific radio listings and then
-   [documented team stations and UK rights](docs/radio-coverage.md).
+   documented team stations and UK rights.
    An unconfirmed suggestion comes from a usual team station or a UK time
    slot. A listing identifies the scheduled broadcaster. The online stream
    can carry different programming, and some games have regional limits.
@@ -455,8 +444,6 @@ For every game, enable **Settings → Hide all scores**. Revealing
 one game under this setting shows it for this session. Other games remain
 hidden. If you want to avoid seeing scores before selecting a game, turn on
 global protection in advance.
-
-[Station chooser](docs/phase3/nhl-choose.png) · [Paired radio](docs/phase3/mlb-radio.png) · [Protected Fenway game](docs/phase3/mlb-protected.png) · [Compact hockey](docs/phase3/nhl-compact.png)
 
 ## Offline modes
 
@@ -528,7 +515,7 @@ cmake --build build/demo --config Release --parallel 4
 | P / Ctrl+P in clip editor | Preview once / loop the selection. Press either again to stop |
 | Escape | Dismiss an overlay, expand the player or return to Following |
 
-The [desktop header](docs/phase9b/navigation-after.png) groups Following,
+The desktop header groups Following,
 Scores and Standings on the left, followed by Radio and Library. A translucent
 background marks the current screen. The toolbar on the right contains
 Teams and leagues, Refresh scores, Settings and Compact mode. Refresh
@@ -536,7 +523,7 @@ respects provider limits. In offline modes the first two buttons open the
 scene chooser and switch sample slates.
 
 In Radio, switch between Favorites and All stations, search, or click a
-heart. The sliders button opens [Settings](docs/phase9b/settings-after.png).
+heart. The sliders button opens Settings.
 Use the back arrow or Escape to return from a settings panel. In a narrow
 desktop window the player keeps mute and output selection. Open Radio for
 the volume slider.
@@ -547,7 +534,7 @@ requested window size. Use a floating window to see the intended dimensions.
 
 ## Test playback and rendering
 
-The [Linux runtime benchmark](docs/phase9c.md#repeat-locally) measures idle,
+The Linux runtime benchmark measures idle,
 visible, hidden, compact and paused playback with a local stream and silent
 output. It uses a temporary profile and recording library.
 
@@ -594,17 +581,11 @@ QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software ./build/a-sports-app --view 
 ```
 
 Available views are `following`, `hockey`, `radio`, `compact`, `scores`,
-`standings` and `library`. The screenshots above were captured from Qt.
+`standings` and `library`.
 Each scene uses a single still image with a horizon-aware crop, a softened
 copy sampled under each glass panel and a separate layer of native controls.
-Radio and Library show [local skylines](docs/artwork/station-skylines.jpg)
+Radio and Library show local skylines
 for all 37 bundled stations across 19 markets.
-See [Boston, New York and Chicago](docs/artwork/phase8-cities.jpg),
-[Los Angeles and London](docs/artwork/phase8b-radio.jpg),
-[Dallas–Fort Worth, Toronto, Atlanta and Philadelphia](docs/artwork/batch2-radio.jpg),
-[Montréal, Detroit, Seattle and Minneapolis](docs/artwork/batch3-radio.jpg),
-[San Diego, Denver and Pittsburgh](docs/artwork/batch4-radio.jpg) and
-[Columbus, Cleveland and Dublin](docs/artwork/batch5-radio.jpg).
 For a custom station, include the region when a city name is ambiguous.
 Examples include `London, UK`, `Columbus, OH`, `Cleveland, OH` and `Dublin, Ireland`.
 Other markets keep the gradient. You can listen to a station from another
@@ -612,14 +593,11 @@ city without changing the featured game’s background.
 A native build converts the PNG masters once with Qt. The resulting files
 stay in the build directory. The app embeds only the selected versions,
 loads scenes as needed and keeps all artwork available offline.
-See [artwork notes](assets/README.md) for sources and the
-[package comparison](docs/artwork/phase8d.md) for sizes and timing.
+See [artwork notes](assets/README.md) for sources and packing details.
 
 ## Check an installed build
 
-See the [desktop candidate guide](docs/phase11e/README.md) for the Linux
-AppImage, Windows and macOS ZIPs, optional AirPlay setup, startup measurements
-and the login recorder upgrade procedure.
+Use [package-appimage](bin/package-appimage) for Linux or [package-native](bin/package-native) on Windows and macOS. Run either with `--help` for staging and upgrade options.
 
 With a deployable Qt SDK, build and install into a fresh directory. The
 [desktop workflow](.github/workflows/desktop.yml) includes the native steps
@@ -634,7 +612,7 @@ python3 bin/check-package "$PWD/build/stage"
 
 The check compares installed notices with the checkout and verifies the
 application version. Each packaging script also inspects the extracted
-helper with Go and saves a [file inventory](docs/phase11e/distribution.md#package-evidence)
+helper with Go and saves a file inventory
 beside the archive and checksum. Use the matching checkout for package tests.
 
 The check clears SDK search paths, starts the installed app from a temporary
