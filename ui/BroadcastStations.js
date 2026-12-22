@@ -111,7 +111,7 @@ function relevantClubs(game, slate) {
 
 // Match each published side independently. A club listing already joined to
 // the slate must still agree on game ID, both teams and the exact start.
-function assignments(game, schedule) {
+function assignments(game, schedule, currentClubs = []) {
     const baseball = game.league === "MLB";
     const exact = game.start ? schedule.filter(g => g.a === game.a && g.b === game.b && g.start === game.start
         && (baseball || (["NHL", "NFL"].includes(game.league) && g.id === game.id))) : [];
@@ -124,31 +124,51 @@ function assignments(game, schedule) {
             result[key] = {labels, reason: baseball ? "MLB listing" : "Club schedule"};
         else if (game.radio?.[key]?.length)
             result[key] = {labels: game.radio[key], reason: "Game listing"};
-        else if (nhl[key]?.length)
+        // A fresh page can withdraw an assignment from the offline snapshot.
+        else if (nhl[key]?.length && !currentClubs.includes(key === "home" ? game.b : game.a))
             result[key] = {labels: nhl[key], reason: "Team listing"};
     }
     return result;
 }
 
-function resolve(game, slate, schedule, available, favorites, prefs, override) {
-    const feeds = [], missing = [], conflicts = [];
-    const result = {feeds, missing, conflicts};
+function stationLabels(game, key, listing) {
+    // The Rangers schedule identifies New York's 1050 AM. A frequency on
+    // its own cannot distinguish New York and Toronto.
+    const team = key === "home" ? game.b : key === "away" ? game.a : "";
+    return team === "nhl:3" ? listing.labels.map(label => label === "ESPN 1050 AM" ? "WEPN-AM" : label)
+                            : listing.labels;
+}
+
+function resolve(game, slate, schedule, available, favorites, prefs, override, currentClubs = []) {
+    const feeds = [], missing = [], conflicts = [], shared = [];
+    const result = {feeds, missing, conflicts, shared};
     if (!game)
         return result;
-    const listings = assignments(game, schedule);
+    const listings = assignments(game, schedule, currentClubs);
+    // Compute competing assignments only if there is a station to check.
+    let others;
+    function competitors() {
+        if (!others)
+            others = slate.filter(g => overlaps(game, g)).map(g =>
+                ({game:g, listings:assignments(g, schedule, currentClubs)}));
+        return others;
+    }
+    function namesStation(other, station) {
+        return Object.entries(other.listings).some(([key, listing]) =>
+            listed(stationLabels(other.game, key, listing), [station]));
+    }
     const sides = [{team: game.b, key: "home"}, {team: game.a, key: "away"}];
     if (favorites.find(id => id === game.a || id === game.b) === game.a)
         sides.reverse();
     function add(station, side, reason) {
-        if (station && available.includes(station) && !feeds.some(row => row.station === station))
-            feeds.push({station, side, reason});
+        if (!station || !available.includes(station) || feeds.some(row => row.station === station))
+            return;
+        if (reason !== "Team radio" && competitors().some(other => namesStation(other, station)))
+            shared.push(station);
+        feeds.push({station, side, reason});
     }
     for (const [key, listing] of Object.entries(listings)) {
-        // "ESPN 1050 AM" is specific to the Rangers in the reviewed schedule.
-        // Never infer a New York station from a frequency alone.
-        const labels = (key === "home" ? game.b : key === "away" ? game.a : "") === "nhl:3"
-            ? listing.labels.map(label => label === "ESPN 1050 AM" ? "WEPN-AM" : label) : listing.labels;
-        listing.stations = listedStations(labels, available);
+        listing.stations = listedStations(stationLabels(game, key, listing), available);
         if (!listing.stations.length)
             missing.push({side: key, label: listing.labels[0]});
     }
@@ -181,19 +201,16 @@ function resolve(game, slate, schedule, available, favorites, prefs, override) {
             continue;
         // A different explicit assignment frees the usual station. A named
         // station in any other game's listings can also create a conflict.
-        const clash = slate.some(g => {
-            if (!overlaps(game, g))
-                return false;
-            const other = assignments(g, schedule);
-            // An unrecognized label could still be another spelling of the
-            // shared station. Only a reviewed or identified alternate frees it.
+        const clash = competitors().some(other => {
+            // An unrecognized label may just be another spelling of the
+            // shared station. NHL club schedules accept only reviewed labels.
             function mayUse(team, listing) {
                 return teams[team] === station && (!listing ||
                     (listing.reason !== "Team listing" && !listed(listing.labels, available)
-                     && !(g.league === "NHL" && listing.reason === "Club schedule")));
+                     && !(other.game.league === "NHL" && listing.reason === "Club schedule")));
             }
-            return Object.values(other).some(row => listed(row.labels, [station]))
-                || mayUse(g.a, other.away) || mayUse(g.b, other.home);
+            return namesStation(other, station) || mayUse(other.game.a, other.listings.away)
+                || mayUse(other.game.b, other.listings.home);
         });
         if (!clash)
             add(station, side.key, "Team radio");

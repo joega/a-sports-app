@@ -126,7 +126,7 @@ QtObject {
         const id = app.overlay === "Details" ? app.previewId
                  : app.overlay === "AgendaDetails" && app.agendaDetail ? catalog.agendaGameId(app.agendaDetail)
                  : ["Broadcasts", "Pairing"].includes(app.overlay) ? pairingId
-                 : !app.compact && app.page === 0 ? owner.gameId : "";
+                 : !app.overlay && !app.compact && app.page === 0 ? owner.gameId : "";
         const game = games[id];
         return game && (protectedGame(id) || game.live || game.status === "scheduled") ? game : null;
     }
@@ -139,7 +139,7 @@ QtObject {
         const schedule = game && catalog.source.radioDay === game.gameDay
             ? clubListings.concat(catalog.source.mlbRadio) : clubListings;
         return Broadcasts.resolve(game, slate, schedule, catalog.stationIds,
-                                  catalog.favoriteTeams, teamStations, gameStations[id]);
+                                  catalog.favoriteTeams, teamStations, gameStations[id], Object.keys(catalog.source.clubs.pages));
     }
     function recommendedStation(id) {
         if (id && id === linkedId)
@@ -157,10 +157,12 @@ QtObject {
         for (const row of result.feeds) {
             const team = row.side === "home" ? game.b : row.side === "away" ? game.a : "";
             const reason = row.reason === "Team radio" ? "Usual station · unconfirmed"
+                         : row.reason === "Team listing" ? "Bundled team listing"
                          : row.reason === "UK radio slot" ? "UK time slot · unconfirmed" : row.reason;
             row.name = catalog.stations[row.station]?.name ?? "";
             row.description = [sideNames[row.side], catalog.teams[team]?.name, reason].filter(Boolean).join("  ·  ");
             row.note = [result.conflicts.includes(row.station) ? "Saved choice differs from the listing." : "",
+                        result.shared.includes(row.station) ? "Also listed for an overlapping game." : "",
                         Broadcasts.restriction(game, row.station)].filter(Boolean).join(" ");
             row.caption = [sideNames[row.side], row.name, reason].filter(Boolean).join("  ·  ");
             lines.push(row.caption);

@@ -123,6 +123,19 @@ TestCase {
         compare(s.clubs.matches([ice]), [])
     }
 
+    function test_withdrawnListingAndConflicts() {
+        const withdrawn = Radio.resolve(ice, [ice], [], available, [], {}, "", [ice.a])
+        compare(withdrawn.feeds, [{station:"espn-new-york", side:"home", reason:"Team listing"},
+                                  {station:"wbns-fm", side:"away", reason:"Team radio"}])
+        const other = {id:"nba:1", league:"NBA", a:"nba:18", b:"nba:1", start:ice.start,
+                       radio:{away:["ESPN 880 AM"]}}
+        const slate = [ice, other]
+        compare(Radio.resolve(ice, slate, [], available, [], {}, "").shared, ["espn-new-york"])
+        compare(Radio.resolve(ice, slate, [], available, [], {}, "espn-new-york").shared, ["espn-new-york"])
+        other.finished = true
+        compare(Radio.resolve(ice, slate, [], available, [], {}, "").shared, [])
+    }
+
     function test_sharedFlagshipAlternate() {
         const osu = {id:"osu", league:"COLLEGE-FOOTBALL", a:"college-football:194", b:"other", start:ice.start}
         const slate = [osu, ice, nfl]
