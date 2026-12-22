@@ -79,7 +79,17 @@ Item {
         visible: !following.empty
         width: parent.width
         height: following.hero
-        readonly property real teamOffset: Math.min(width * 0.284, 448)
+        // A fallback font can be wider than the design face. Move the badges
+        // only as far as needed, keeping the full team labels inside the page.
+        readonly property real badgeGap: width < 1000 ? 12 : 48
+        readonly property real teamOffset: Math.min(width * 0.33, 448,
+            Math.max(width * 0.284, (venueMetrics.advanceWidth + 4 + markSize + badgeGap) / 2))
+        TextMetrics {
+            id: venueMetrics
+            font.family: app.typeface
+            font.pixelSize: venueRow.minimumPixelSize
+            text: venueRow.text
+        }
         readonly property real markSize: Math.min(width < 1000 ? 128 : 178, height * 0.405)
         readonly property real markBottom: height * 0.575
         Row {
@@ -165,7 +175,7 @@ Item {
             objectName: "heroVenue"
             // Use the space between badges, above even the longest team names.
             y: parent.markBottom - height - 12
-            width: 2 * parent.teamOffset - parent.markSize - (parent.width < 1000 ? 12 : 48)
+            width: 2 * parent.teamOffset - parent.markSize - parent.badgeGap
             fontSizeMode: Text.HorizontalFit
             minimumPixelSize: 17
             horizontalAlignment: Text.AlignHCenter

@@ -310,6 +310,12 @@ class LiveScoreTests : public QObject {
             auto *venue = item("heroVenue");
             QVERIFY(venue);
             QVERIFY(!venue->property("truncated").toBool());
+            auto *away = item("heroMark-nba:11");
+            auto *home = item("heroMark-nba:13");
+            QVERIFY(away && home);
+            // Center anchors round independently. Allow one pixel of the six-pixel inset.
+            QVERIFY(away->mapToItem(venue, QPointF(away->width(), 0)).x() <= -5);
+            QVERIFY(home->mapToItem(venue, QPointF()).x() >= venue->width() + 5);
             for (const auto &team : {"nba:11", "nba:13"}) {
                 auto *name = item(QString("heroName-") + team);
                 QVERIFY(name);
