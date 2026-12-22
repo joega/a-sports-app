@@ -113,6 +113,32 @@ bool valid(const QJsonObject &data) {
         } else if (key == "snoozedUntilMs") {
             if (v.toInteger(-1) < 0 || v.toInteger(-1) > 253402300799999LL)
                 return false;
+        } else if (key == "teamRecordings" || key == "teamRecordSkips") {
+            const bool skips = key == "teamRecordSkips";
+            const auto items = v.toObject();
+            static const QRegularExpression id(
+                R"(\A(?:nhl|mlb|nfl|nba|college-football|mens-college-basketball|eng\.1|usa\.1):[1-9][0-9]{0,19}\z)");
+            if (!v.isObject() || items.size() > (skips ? 128 : 16))
+                return false;
+            for (auto entry = items.begin(); entry != items.end(); ++entry) {
+                if (!id.match(entry.key()).hasMatch())
+                    return false;
+                if (skips) {
+                    const auto until = entry.value().toInteger(-1);
+                    if (until <= 0 || until > 253402300799999LL)
+                        return false;
+                    continue;
+                }
+                const auto rule = entry.value().toObject();
+                const int minutes = rule["durationMinutes"].toInt(-1);
+                if (rule.size() != 4 || !rule["allowUsual"].isBool() || minutes < 30 || minutes > 480)
+                    return false;
+                for (const auto name : {"preRollSeconds", "postRollSeconds"}) {
+                    const int seconds = rule[name].toInt(-1);
+                    if (seconds < 0 || seconds > 7200 || seconds % 60)
+                        return false;
+                }
+            }
         } else if (key == "teamAlerts") {
             const auto teams = v.toObject();
             if (!v.isObject() || teams.size() > 512)
@@ -245,6 +271,10 @@ bool Profile::save(const QVariantMap &changes) {
     // earlier clients with a strict settings list read the profile again.
     if (patch.value("omarchyAccent") == QJsonValue(false))
         next.remove("omarchyAccent");
+    // No recording keys remain when the last opt-in and exceptions are removed.
+    for (const auto key : {"teamRecordings", "teamRecordSkips"})
+        if (patch[key].isObject() && patch[key].toObject().isEmpty())
+            next.remove(key);
     if (!valid(next))
         return setError(tr("Unsupported profile setting."));
     // The session lock covers other app instances. A restore or manual edit

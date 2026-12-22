@@ -184,6 +184,36 @@ class ProfileTests : public QObject {
         }
         QCOMPARE(QJsonObject::fromVariantMap(Profile(dir.path()).settings()), QJsonObject::fromVariantMap(prefs));
     }
+    void teamRecordings() {
+        QTemporaryDir dir;
+        const QVariantMap rule{{"durationMinutes", 180}, {"preRollSeconds", 300},
+                               {"postRollSeconds", 1800}, {"allowUsual", false}};
+        const QVariantMap prefs{{"teamRecordings", QVariantMap{{"nhl:29", rule}, {"usa.1:189", rule}}},
+                                {"teamRecordSkips", QVariantMap{{"nhl:2026020594", 1800000000000LL}}}};
+        {
+            Profile profile(dir.path());
+            QVERIFY(profile.save(prefs));
+            for (const auto id : {"nhl:", "mlb:0", "nhl:1:1", "bad:2", "engx1:2"})
+                QVERIFY(!profile.save({{"teamRecordings", QVariantMap{{id, rule}}}}));
+            auto invalid = rule;
+            for (const auto &[key, value] : QVariantMap{{"durationMinutes", 481}, {"preRollSeconds", 30},
+                    {"postRollSeconds", -60}, {"allowUsual", 1}, {"extra", true}}.asKeyValueRange()) {
+                invalid = rule;
+                invalid[key] = value;
+                QVERIFY(!profile.save({{"teamRecordings", QVariantMap{{"nhl:29", invalid}}}}));
+            }
+            QVERIFY(!profile.save({{"teamRecordSkips", QVariantMap{{"nhl:1", -1}}}}));
+            QVariantMap many;
+            for (int i = 1; i <= 17; ++i)
+                many.insert(QString("nfl:%1").arg(i), rule);
+            QVERIFY(!profile.save({{"teamRecordings", many}}));
+        }
+        Profile reopened(dir.path());
+        QCOMPARE(QJsonObject::fromVariantMap(reopened.settings()), QJsonObject::fromVariantMap(prefs));
+        QVERIFY(reopened.save({{"teamRecordings", QVariantMap{}}, {"teamRecordSkips", QVariantMap{}}}));
+        QVERIFY(reopened.settings().isEmpty());
+    }
+
     void listeningPreferences() {
         QTemporaryDir dir;
         const QVariantMap prefs{
