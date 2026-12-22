@@ -109,6 +109,7 @@ static int runWindow(QApplication &app, ImportService &migration) {
     QQuickStyle::setStyle("Basic");
     QCommandLineParser options;
     options.addHelpOption();
+    options.addVersionOption();
     options.addOption(
         {"mode", "demo (offline), sample (local MP3) or live (scores and radio)", "mode", "demo"});
     options.addOption(
@@ -233,6 +234,12 @@ static int runWindow(QApplication &app, ImportService &migration) {
 }
 
 int main(int argc, char **argv) {
+    QCoreApplication::setApplicationVersion(SPORTS_VERSION);
+    // Package verification also runs without a display or GUI platform plugin.
+    if (argc == 2 && (QByteArray(argv[1]) == "--version" || QByteArray(argv[1]) == "-v")) {
+        std::puts("a-sports-app " SPORTS_VERSION);
+        return 0;
+    }
     if (argc > 1 && QByteArray(argv[1]) == "--migration") {
         QCoreApplication command(argc, argv);
         command.setApplicationName("a-sports-app");

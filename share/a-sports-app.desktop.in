@@ -7,3 +7,4 @@ Icon=a-sports-app
 Terminal=false
 Categories=AudioVideo;Sports;
 StartupWMClass=a-sports-app
+X-AppVersion=@PROJECT_VERSION@
