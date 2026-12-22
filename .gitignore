@@ -67,6 +67,8 @@
 !/scores/tests/*.py
 !/scores/tests/*.qml
 !/scores/tests/fixtures/*/*.json
+!/scores/tests/fixtures/NhlRadio.js
+!/scores/tests/fixtures/GameRadio.js
 !/integrations/omarchy/README.md
 !/integrations/omarchy/manifest.json
 !/integrations/omarchy/i18n/*.json

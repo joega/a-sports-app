@@ -1,5 +1,6 @@
 #include "HttpTransport.h"
 #include "ProviderGate.h"
+#include "ClubRadio.h"
 #include <memory>
 
 #include <QDateTime>
@@ -166,6 +167,8 @@ bool HttpTransport::allowedScoreboard(const QVariantMap &route)
     const auto team = route.value("teamId").toString();
     const auto id = team.section(':', 1, 1);
     const bool schedule = !team.isEmpty();
+    if (kind == "club-radio")
+        return ClubRadio::allowed(league, team, host, url);
     if (kind == "standings") {
         if (schedule)
             return false;
@@ -279,9 +282,10 @@ void HttpTransport::request(const QVariantMap &route, QJSValue complete)
     }
 
     const auto startedAt = route.value("startedAt").toLongLong();
-    auto send = [this, url, complete, startedAt](std::shared_ptr<ProviderGate> gate) {
+    const bool html = route.value("kind").toString() == "club-radio";
+    auto send = [this, url, complete, startedAt, html](std::shared_ptr<ProviderGate> gate) {
         QNetworkRequest request(url);
-        request.setRawHeader("Accept", "application/json");
+        request.setRawHeader("Accept", html ? "text/html" : "application/json");
         request.setRawHeader("Accept-Encoding", "identity");
         request.setRawHeader("Connection", "close");
         request.setRawHeader("User-Agent", "A-Sports-App/0.1 (desktop)");

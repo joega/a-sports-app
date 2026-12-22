@@ -3,7 +3,9 @@
 var MAX_ENVELOPE_CHARS = 1024;
 var MAX_RETRY_AFTER_MS = 24 * 60 * 60 * 1000;
 var DEFAULT_RATE_LIMIT_MS = 60 * 1000;
-var HOSTS = ["site.api.espn.com", "api-web.nhle.com", "statsapi.mlb.com"];
+var HOSTS = ["site.api.espn.com", "api-web.nhle.com", "statsapi.mlb.com",
+             "www.nhl.com", "www.clevelandbrowns.com", "www.dallascowboys.com", "www.vikings.com",
+             "www.patriots.com", "www.giants.com", "www.philadelphiaeagles.com", "www.seahawks.com"];
 var CODES = ["timeout", "offline", "tls", "rate-limited", "server", "unavailable", "invalid-data", "rejected"];
 var MESSAGES = {
   timeout: "The update timed out",

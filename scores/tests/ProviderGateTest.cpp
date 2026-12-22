@@ -42,6 +42,17 @@ private slots:
     }
 #endif
 
+    void clubOrigins()
+    {
+        for (const auto &host : {"www.nhl.com", "www.patriots.com"}) {
+            ProviderGate gate(host);
+            QCOMPARE(gate.tryAcquire(), Result::Ready);
+            gate.finish(200, 0);
+        }
+        ProviderGate unknown("www.nhl.com.invalid");
+        QCOMPARE(unknown.tryAcquire(), Result::Error);
+    }
+
     void contentionAndCompletionGap()
     {
         ProviderGate first(nhl), second(nhl), independent(espn);

@@ -1,4 +1,5 @@
 #include "ProviderGate.h"
+#include "ClubRadio.h"
 
 #include <QtEndian>
 #include <QList>
@@ -176,7 +177,8 @@ bool ProviderGate::writeRecord(int duration, int status)
 
 ProviderGate::Result ProviderGate::tryAcquire()
 {
-    if (reserved || (host != "api-web.nhle.com" && host != "site.api.espn.com" && host != "statsapi.mlb.com"))
+    if (reserved || (host != "api-web.nhle.com" && host != "site.api.espn.com" && host != "statsapi.mlb.com"
+                     && !ClubRadio::hasHost(host)))
         return Result::Error;
     responseStatus = 0;
     delay = 0;
