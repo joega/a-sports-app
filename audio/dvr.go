@@ -274,13 +274,16 @@ func (d *dvrSession) command(c libraryRequest) error {
 	case "settings":
 		c.Settings.Folder = filepath.Clean(c.Settings.Folder)
 		return m.SetSettings(rev, c.Settings)
-	case "record", "preflight", "schedule":
+	case "record", "preflight", "schedule", "teamSchedule":
 		row := c.Schedule
 		addr, err := stationURL(row.StationID, row.StreamURL)
 		if err != nil {
 			return err
 		}
 		row.StreamURL = addr
+		if c.Action == "teamSchedule" {
+			return m.TeamSchedule(rev, row)
+		}
 		if c.Action == "record" {
 			if c.DurationMinutes < 1 || c.DurationMinutes > 720 {
 				return errors.New("Choose a duration from 1 to 720 minutes.")
@@ -304,6 +307,8 @@ func (d *dvrSession) command(c libraryRequest) error {
 		next.StreamURL = ""
 		d.result.Preview = map[string]any{"schedule": next, "preflight": check, "revision": rev}
 		return nil
+	case "teamCancel":
+		return m.TeamCancel(rev, c.ID)
 	case "deleteSchedule":
 		return m.DeleteSchedule(rev, c.ID)
 	case "stopRecord":

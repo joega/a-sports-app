@@ -348,3 +348,20 @@ func TestDVRLoopUntilEndPreview(t *testing.T) {
 		t.Fatal("stop failed to release the loop or discarded the cut")
 	}
 }
+
+func TestDVRTeamSchedule(t *testing.T) {
+	d := testDVR(t, t.TempDir())
+	s := recording.Schedule{ID: "team-nhl-123", TeamGame: "nhl:123", TeamIDs: []string{"nhl:6"}, Kind: "once", Enabled: true,
+		Date: time.Now().UTC().AddDate(0, 0, 1).Format(time.DateOnly), StartTime: "10:00", EndTime: "10:01", Timezone: "UTC",
+		StationID: "custom-private", StationName: "Test", StreamURL: "https://stream.invalid/radio?key=private-token"}
+	settings := d.store.Snapshot().Settings
+	settings.FreeSpaceReserveBytes = 0
+	dvrCommand(t, d, libraryRequest{Action: "settings", Settings: settings}, false)
+	dvrCommand(t, d, libraryRequest{Action: "schedule", Schedule: s}, true)
+	saved := dvrCommand(t, d, libraryRequest{Action: "teamSchedule", Schedule: s}, false)
+	row := saved.Library.Schedules[0]
+	if row.TeamGame != s.TeamGame || !slices.Equal(row.TeamIDs, s.TeamIDs) || row.StreamURL != "" {
+		t.Fatal("incorrect team snapshot")
+	}
+	dvrCommand(t, d, libraryRequest{Action: "teamCancel", ID: s.ID}, false)
+}

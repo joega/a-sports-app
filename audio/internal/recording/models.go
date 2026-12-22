@@ -10,24 +10,26 @@ type Settings struct {
 }
 
 type Schedule struct {
-	ID               string `json:"id"`
-	Kind             string `json:"kind,omitempty"`
-	Date             string `json:"date,omitempty"`
-	Label            string `json:"label"`
-	StationID        string `json:"stationId"`
-	StationName      string `json:"stationName"`
-	StreamURL        string `json:"streamUrl"`
-	Weekdays         []int  `json:"weekdays"`
-	StartTime        string `json:"startTime"`
-	EndTime          string `json:"endTime"`
-	Timezone         string `json:"timezone"`
-	Enabled          bool   `json:"enabled"`
-	NextStart        string `json:"nextStart"`
-	NextEnd          string `json:"nextEnd"`
-	PreRollSeconds   int    `json:"preRollSeconds,omitempty"`
-	PostRollSeconds  int    `json:"postRollSeconds,omitempty"`
-	NextCaptureStart string `json:"nextCaptureStart,omitempty"`
-	NextCaptureEnd   string `json:"nextCaptureEnd,omitempty"`
+	TeamGame         string   `json:"teamGame,omitempty"`
+	TeamIDs          []string `json:"teamIds,omitempty"`
+	ID               string   `json:"id"`
+	Kind             string   `json:"kind,omitempty"`
+	Date             string   `json:"date,omitempty"`
+	Label            string   `json:"label"`
+	StationID        string   `json:"stationId"`
+	StationName      string   `json:"stationName"`
+	StreamURL        string   `json:"streamUrl"`
+	Weekdays         []int    `json:"weekdays"`
+	StartTime        string   `json:"startTime"`
+	EndTime          string   `json:"endTime"`
+	Timezone         string   `json:"timezone"`
+	Enabled          bool     `json:"enabled"`
+	NextStart        string   `json:"nextStart"`
+	NextEnd          string   `json:"nextEnd"`
+	PreRollSeconds   int      `json:"preRollSeconds,omitempty"`
+	PostRollSeconds  int      `json:"postRollSeconds,omitempty"`
+	NextCaptureStart string   `json:"nextCaptureStart,omitempty"`
+	NextCaptureEnd   string   `json:"nextCaptureEnd,omitempty"`
 }
 
 type Recording struct {

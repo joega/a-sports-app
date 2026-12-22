@@ -216,3 +216,24 @@ func TestServiceHungRecorderTimeout(t *testing.T) {
 		t.Fatal(s)
 	}
 }
+
+func TestLoginTeamSchedule(t *testing.T) {
+	privateRuntime(t)
+	m, _, _ := engineFixture(t)
+	serveFixture(t, m)
+	c := Remote(m.config.DataDir)
+	s := teamRule()
+	if err := c.TeamSchedule(c.Snapshot().Revision, s); err != nil {
+		t.Fatal(err)
+	}
+	snap := c.Snapshot()
+	if len(snap.Schedules) != 1 || snap.Schedules[0].TeamGame != s.TeamGame || len(snap.Schedules[0].TeamIDs) != 2 {
+		t.Fatal("missing ownership")
+	}
+	if err := c.TeamCancel(snap.Revision, s.ID); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Snapshot().Schedules) != 0 {
+		t.Fatal("rule not canceled")
+	}
+}

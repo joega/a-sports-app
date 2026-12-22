@@ -18,6 +18,8 @@ type Store interface {
 	SetOptions(RecorderOptions)
 	SetSettings(int64, Settings) error
 	UpsertSchedule(int64, Schedule) error
+	TeamSchedule(int64, Schedule) error
+	TeamCancel(int64, string) error
 	StartNow(int64, Schedule, time.Duration) error
 	DeleteSchedule(int64, string) error
 	StopRecording(int64, string) error
@@ -44,6 +46,15 @@ func (c remoteStore) SetSettings(revision int64, settings Settings) error {
 }
 func (c remoteStore) UpsertSchedule(revision int64, schedule Schedule) error {
 	return c.command(serviceRequest{Action: "upsertSchedule", Revision: revision, Schedule: &schedule})
+}
+
+// Distinct actions ensure an older login recorder rejects the operation
+// instead of dropping ownership fields or deleting an unrelated schedule.
+func (c remoteStore) TeamSchedule(revision int64, schedule Schedule) error {
+	return c.command(serviceRequest{Action: "teamSchedule", Revision: revision, Schedule: &schedule})
+}
+func (c remoteStore) TeamCancel(revision int64, id string) error {
+	return c.command(serviceRequest{Action: "teamCancel", Revision: revision, ID: id})
 }
 func (c remoteStore) StartNow(revision int64, schedule Schedule, duration time.Duration) error {
 	return c.command(serviceRequest{Action: "startNow", Revision: revision, Schedule: &schedule, Duration: duration})
@@ -139,6 +150,9 @@ func (c remoteStore) call(q serviceRequest) (serviceReply, error) {
 		return r, ErrServiceUnavailable
 	}
 	if r.Version != serviceProtocol {
+		return r, ErrServiceProtocol
+	}
+	if (q.Action == "teamSchedule" || q.Action == "teamCancel") && r.Error == "Invalid recorder command." {
 		return r, ErrServiceProtocol
 	}
 	if r.Error == ErrRecorderBusy.Error() {

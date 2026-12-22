@@ -234,6 +234,7 @@ func (m *Manager) Snapshot() Snapshot {
 		s.Metadata.Preview = &preview
 	}
 	for _, r := range m.state.Schedules {
+		r.TeamIDs = append([]string(nil), r.TeamIDs...)
 		r.Weekdays = append([]int{}, r.Weekdays...)
 		s.Schedules = append(s.Schedules, preview(r, m.config.Now()))
 	}
@@ -298,10 +299,19 @@ func newID() string {
 }
 
 func (m *Manager) UpsertSchedule(revision int64, schedule Schedule) error {
+	return m.upsertSchedule(revision, schedule, false)
+}
+func (m *Manager) TeamSchedule(revision int64, schedule Schedule) error {
+	return m.upsertSchedule(revision, schedule, true)
+}
+func (m *Manager) upsertSchedule(revision int64, schedule Schedule, team bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.writable(revision); err != nil {
 		return err
+	}
+	if team != (schedule.TeamGame != "") || team && (!schedule.Enabled || schedule.Timezone != "UTC") {
+		return errors.New("Invalid team recording request.")
 	}
 	if schedule.ID == "" {
 		schedule.ID = newID()
@@ -312,6 +322,7 @@ func (m *Manager) UpsertSchedule(revision int64, schedule Schedule) error {
 	if err := validateSchedule(schedule); err != nil {
 		return err
 	}
+	schedule.TeamIDs = append([]string(nil), schedule.TeamIDs...)
 	schedule.Weekdays = append([]int{}, schedule.Weekdays...)
 	sort.Ints(schedule.Weekdays)
 	schedule.NextStart = ""
@@ -321,6 +332,17 @@ func (m *Manager) UpsertSchedule(revision int64, schedule Schedule) error {
 	found := false
 	for i, r := range s.Schedules {
 		if r.ID == schedule.ID {
+			if r.TeamGame != schedule.TeamGame {
+				return errors.New("This schedule belongs to a different recording rule.")
+			}
+			if team {
+				if !r.Enabled {
+					return errors.New("This team recording is paused.")
+				}
+				if err := m.checkTeamWindowLocked(r, false); err != nil {
+					return err
+				}
+			}
 			s.Schedules[i] = schedule
 			found = true
 			break
@@ -332,6 +354,11 @@ func (m *Manager) UpsertSchedule(revision int64, schedule Schedule) error {
 		}
 		s.Schedules = append(s.Schedules, schedule)
 		s.RuleFrom[schedule.ID] = timestamp(m.config.Now())
+	}
+	if team {
+		if err := m.checkTeamDraftLocked(schedule); err != nil {
+			return err
+		}
 	}
 	// An edit takes effect from now; re-enabling a rule must not backfill the
 	// intervals during which it was disabled. Already running jobs own snapshots.
@@ -410,6 +437,12 @@ func (m *Manager) SetPlaybackProgress(id string, seconds float64, completed bool
 }
 
 func (m *Manager) DeleteSchedule(revision int64, id string) error {
+	return m.deleteSchedule(revision, id, false)
+}
+func (m *Manager) TeamCancel(revision int64, id string) error {
+	return m.deleteSchedule(revision, id, true)
+}
+func (m *Manager) deleteSchedule(revision int64, id string, team bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.writable(revision); err != nil {
@@ -418,6 +451,14 @@ func (m *Manager) DeleteSchedule(revision int64, id string) error {
 	s := m.state.clone()
 	for i, r := range s.Schedules {
 		if r.ID == id {
+			if team != (r.TeamGame != "") {
+				return errors.New("This schedule belongs to a different recording rule.")
+			}
+			if team {
+				if err := m.checkTeamWindowLocked(r, true); err != nil {
+					return err
+				}
+			}
 			s.Schedules = append(s.Schedules[:i], s.Schedules[i+1:]...)
 			delete(s.RuleFrom, id)
 			return m.commit(s)

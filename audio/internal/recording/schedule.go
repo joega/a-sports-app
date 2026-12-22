@@ -54,6 +54,11 @@ func clockMinutes(s string) (int, error) {
 }
 
 func validateSchedule(s Schedule) error {
+	if s.TeamGame != "" || len(s.TeamIDs) != 0 {
+		if err := validateTeamSchedule(s); err != nil {
+			return err
+		}
+	}
 	if s.PreRollSeconds < 0 || s.PreRollSeconds > maxPaddingSeconds || s.PostRollSeconds < 0 || s.PostRollSeconds > maxPaddingSeconds {
 		return errors.New("schedule padding must be between 0 and 7200 seconds on each side")
 	}

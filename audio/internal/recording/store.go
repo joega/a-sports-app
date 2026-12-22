@@ -44,6 +44,7 @@ func (s diskState) clone() diskState {
 	n := s
 	n.Schedules = append([]Schedule{}, s.Schedules...)
 	for i := range n.Schedules {
+		n.Schedules[i].TeamIDs = append([]string(nil), n.Schedules[i].TeamIDs...)
 		n.Schedules[i].Weekdays = append([]int{}, n.Schedules[i].Weekdays...)
 	}
 	n.Recordings = append([]entry{}, s.Recordings...)

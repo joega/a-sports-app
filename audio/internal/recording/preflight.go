@@ -110,7 +110,10 @@ func firstCaptureConflict(start, end time.Time, windows []captureWindow, limit i
 func (m *Manager) SchedulePreflight(draft Schedule) (*SchedulePreflight, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	now := m.config.Now()
+	return m.schedulePreflightLocked(draft, m.config.Now())
+}
+
+func (m *Manager) schedulePreflightLocked(draft Schedule, now time.Time) (*SchedulePreflight, error) {
 	next, err := PreviewSchedule(draft, now)
 	if err != nil || next.NextCaptureStart == "" {
 		return nil, err

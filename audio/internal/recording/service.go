@@ -117,6 +117,12 @@ func dispatch(m *Manager, q serviceRequest, r *serviceReply) error {
 			break
 		}
 		return m.SetSettings(q.Revision, *q.Settings)
+	case "teamSchedule":
+		if q.Schedule != nil {
+			return m.TeamSchedule(q.Revision, *q.Schedule)
+		}
+	case "teamCancel":
+		return m.TeamCancel(q.Revision, q.ID)
 	case "upsertSchedule":
 		if q.Schedule == nil {
 			break
