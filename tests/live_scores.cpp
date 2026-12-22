@@ -1616,6 +1616,111 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void teamPages() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        QVERIFY(!QTest::currentTestFailed());
+        fixtures(engine, QDate::currentDate().startOfDay().addSecs(12 * 3600).toMSecsSinceEpoch());
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        evaluate(engine, R"JS(
+            feed.standingsFixtures = {nhl: JSON.stringify({standings:[
+                {teamAbbrev:{default:"BOS"},conferenceName:"Eastern",conferenceSequence:1,
+                 wins:48,losses:23,otLosses:11,gamesPlayed:82,points:107},
+                {teamAbbrev:{default:"TOR"},conferenceName:"Eastern",conferenceSequence:2,
+                 wins:45,losses:25,otLosses:12,gamesPlayed:82,points:102},
+                {teamAbbrev:{default:"ANA"},conferenceName:"Western",conferenceSequence:1,
+                 wins:41,losses:27,otLosses:14,gamesPlayed:82,points:96}]})};
+            var nextGame = game("nhl:901",6,1,"Prudential Center","scheduled",null,null);
+            nextGame.startTime = new Date(fixtureTime + 86400000).toISOString();
+            feed.scheduleFixtures = {"nhl:6":[hockey,game("nhl:900",6,24,"Arena","final",4,3), nextGame]};
+        )JS");
+        click("heroTeam-nhl:6");
+        QTRY_COMPARE(label("teamTitle"), "Boston Bruins");
+        QTRY_VERIFY(item("scheduleGame-nhl:123"));
+        capture("team-upcoming");
+        click("recentGames");
+        QTRY_COMPARE(label("result-nhl:900"), "Final   4 – 3");
+        click("agendaDetails-nhl:900");
+        click("panelBack");
+        QTRY_COMPARE(label("result-nhl:900"), "Final   4 – 3");
+        click("teamTabStandings");
+        QTRY_VERIFY(item("teamStanding-nhl:6") && item("teamStanding-nhl:10"));
+        QVERIFY(!item("teamStanding-nhl:24") && !item("result-nhl:900"));
+        capture("team-standings");
+        click("teamTabRadio");
+        QTRY_VERIFY(item("teamRadioListen-wbz-fm"));
+        click("teamRadioChoose");
+        QTRY_VERIFY(item("pairingStation0"));
+        click("pairingStation0");
+        QTRY_VERIFY(item("teamRadioClear"));
+        QVERIFY(!profile.settings()["teamStations"].toMap().value("nhl:6").toString().isEmpty());
+        QCOMPARE(audio.state(), "idle");
+        click("teamRadioClear");
+        QVERIFY(!profile.settings()["teamStations"].toMap().contains("nhl:6"));
+        window->resize(760, 560);
+        capture("team-radio");
+        click("teamFavorite");
+        QVERIFY(!profile.settings()["favoriteTeams"].toStringList().contains("nhl:6"));
+        click("teamFavorite");
+        QVERIFY(profile.settings()["favoriteTeams"].toStringList().contains("nhl:6"));
+        click("teamTabStandings");
+        evaluate(engine, "win.session.radio.toggleScore('nhl:123')");
+        QTRY_VERIFY(label("teamStandingsStatus").contains("hidden"));
+        QVERIFY(!item("teamStanding-nhl:6"));
+        click("recentGames");
+        QTRY_VERIFY(label("scheduleStatus").contains("hidden"));
+        QVERIFY(!item("result-nhl:900"));
+        click("closeSports");
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+    void personalization() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"favoriteTeams", QStringList{"nhl:6", "mlb:2"}}}));
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        QVERIFY(!QTest::currentTestFailed());
+        fixtures(engine, QDate::currentDate().startOfDay().addSecs(12 * 3600).toMSecsSinceEpoch());
+        QTRY_VERIFY(item("game-nhl:123"));
+        const auto standard = item("game-nhl:123")->height();
+        window->resize(760, 560);
+        click("settings");
+        click("settingsPersonalization");
+        click("startPage-radio");
+        click("scoreDensity-compact");
+        click("favoriteOrder");
+        QCOMPARE(profile.settings()["startPage"].toString(), "radio");
+        QCOMPARE(profile.settings()["scoreDensity"].toString(), "compact");
+        QVERIFY(profile.settings()["favoriteOrder"].toBool());
+        capture("personalization");
+        click("orderFavorites");
+        QTRY_VERIFY(item("up-mlb:2"));
+        click("up-mlb:2");
+        const QStringList order{"mlb:2", "nhl:6"};
+        QTRY_COMPARE(profile.settings()["favoriteTeams"].toStringList(), order);
+        click("schedule-mlb:2");
+        QTRY_COMPARE(label("teamTitle"), "Boston Red Sox");
+        click("closeSports");
+        window->resize(1120, 896);
+        QTRY_VERIFY(item("game-nhl:123") && item("game-nhl:123")->height() < standard);
+        click("settings");
+        click("settingsPersonalization");
+        click("scoreDensity-comfortable");
+        QTRY_VERIFY(item("game-nhl:123")->height() > standard);
+        click("resetPersonalization");
+        for (const auto *key : {"startPage", "scoreDensity", "favoriteOrder"})
+            QVERIFY(!profile.settings().contains(key));
+        QCOMPARE(profile.settings()["favoriteTeams"].toStringList(), order);
+        click("closeSports");
+        QTRY_COMPARE(item("game-nhl:123")->height(), standard);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void dailyTools() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());

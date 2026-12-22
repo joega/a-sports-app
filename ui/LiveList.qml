@@ -90,7 +90,7 @@ GlassCard {
     readonly property bool headerOnly: !allGames && (!ids.length || (ids.length === 1 && ids[0] === app.session.gameId))
     readonly property bool wrapFilters: allGames && leagues.width + filters.width + 62 > width
     readonly property int topInset: allGames ? (wrapFilters ? 178 : 124) : 70
-    readonly property int preferredHeight: topInset + (headerOnly ? 0 : 14 + gameIds.length * 88)
+    readonly property int preferredHeight: topInset + (headerOnly ? 0 : 14 + gameIds.length * (density === "compact" ? 64 : density === "comfortable" ? 96 : 88))
     readonly property bool problems: board ? board.unavailable : dataSource.unavailable
     Row {
         id: tools
