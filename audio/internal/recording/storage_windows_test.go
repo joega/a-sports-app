@@ -91,3 +91,41 @@ func TestWindowsRejectsPublicDirectory(t *testing.T) {
 		t.Fatal("modified public directory", files, err)
 	}
 }
+
+func TestWindowsStorageDefaultOwner(t *testing.T) {
+	account, err := windows.GetCurrentProcessToken().GetTokenUser()
+	if err != nil {
+		t.Fatal(err)
+	}
+	user := account.User.Sid
+	grant := "(A;;FA;;;" + user.String() + ")"
+	for _, test := range []struct {
+		name, owner, rules string
+		adminDefault, want bool
+	}{
+		{"current user", user.String(), grant, false, true},
+		{"elevated user", "BA", grant + "(A;;FA;;;SY)(A;;FA;;;BA)", true, true},
+		{"nondefault group", "BA", grant, false, false},
+		{"different owner", "BU", grant, true, false},
+		{"group alone", "BA", "(A;;FA;;;BA)", true, false},
+		{"inherit only", "BA", "(A;OICIIO;FA;;;" + user.String() + ")", true, false},
+		{"read only", "BA", "(A;;FR;;;" + user.String() + ")", true, false},
+		{"public", "BA", grant + "(A;;FR;;;WD)", true, false},
+		{"public user owned", user.String(), grant + "(A;;FR;;;WD)", false, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			sd, err := windows.SecurityDescriptorFromString("O:" + test.owner + "D:P" + test.rules)
+			if err != nil {
+				t.Fatal(err)
+			}
+			owner, _, err := sd.Owner()
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = checkStorageACL(sd, owner, user, test.adminDefault)
+			if (err == nil) != test.want {
+				t.Fatalf("expected allowed=%t, got %v", test.want, err)
+			}
+		})
+	}
+}

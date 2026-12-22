@@ -85,18 +85,45 @@ func checkWindowsHandle(h windows.Handle, directory, private bool) error {
 	if err != nil {
 		return err
 	}
-	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	token := windows.GetCurrentProcessToken()
+	user, err := token.GetTokenUser()
 	if err != nil {
 		return err
 	}
 	owner, _, err := sd.Owner()
-	if err != nil || owner == nil || !owner.Equals(user.User.Sid) {
+	if err != nil || owner == nil {
+		return errors.New("missing recorder storage owner")
+	}
+	// Elevated Windows sessions can create files with Administrators as
+	// their default owner, including inherited metadata in a user profile.
+	adminDefault := owner.IsWellKnown(windows.WinBuiltinAdministratorsSid) && token.IsElevated() && defaultAdminOwner(token)
+	return checkStorageACL(sd, owner, user.User.Sid, adminDefault)
+}
+
+func defaultAdminOwner(token windows.Token) bool {
+	// TOKEN_OWNER contains a pointer to a SID in the same output buffer.
+	var size uint32
+	if err := windows.GetTokenInformation(token, windows.TokenOwner, nil, 0, &size); !errors.Is(err, windows.ERROR_INSUFFICIENT_BUFFER) || size == 0 {
+		return false
+	}
+	buf := make([]byte, size)
+	if windows.GetTokenInformation(token, windows.TokenOwner, &buf[0], size, &size) != nil {
+		return false
+	}
+	owner := *(**windows.SID)(unsafe.Pointer(&buf[0]))
+	return owner != nil && owner.IsWellKnown(windows.WinBuiltinAdministratorsSid)
+}
+
+func checkStorageACL(sd *windows.SECURITY_DESCRIPTOR, owner, user *windows.SID, adminDefault bool) error {
+	userOwned := owner.Equals(user)
+	if !userOwned && !(adminDefault && owner.IsWellKnown(windows.WinBuiltinAdministratorsSid)) {
 		return errors.New("recorder storage must belong to the current user")
 	}
 	acl, _, err := sd.DACL()
 	if err != nil || acl == nil {
 		return errors.New("missing access controls on recorder storage")
 	}
+	var userAccess windows.ACCESS_MASK
 	for i := uint32(0); i < uint32(acl.AceCount); i++ {
 		var ace *windows.ACCESS_ALLOWED_ACE
 		if err := windows.GetAce(acl, i, &ace); err != nil {
@@ -109,9 +136,19 @@ func checkWindowsHandle(h windows.Handle, directory, private bool) error {
 			return errors.New("unsupported access rule on recorder storage")
 		}
 		sid := (*windows.SID)(unsafe.Pointer(&ace.SidStart))
-		if !sid.Equals(owner) && !sid.IsWellKnown(windows.WinLocalSystemSid) && !sid.IsWellKnown(windows.WinBuiltinAdministratorsSid) {
+		if sid.Equals(user) {
+			if ace.Header.AceFlags&windows.INHERIT_ONLY_ACE == 0 {
+				userAccess |= ace.Mask
+			}
+		} else if !sid.IsWellKnown(windows.WinLocalSystemSid) && !sid.IsWellKnown(windows.WinBuiltinAdministratorsSid) {
 			return fmt.Errorf("recorder storage grants access to another account (%s)", sid)
 		}
+	}
+	// Group ownership alone must never let another administrator adopt
+	// the library. Require a read/write grant naming this user.
+	const readWrite = windows.FILE_GENERIC_READ | windows.FILE_GENERIC_WRITE
+	if !userOwned && userAccess&readWrite != readWrite {
+		return errors.New("recorder storage lacks a private grant for the current user")
 	}
 	return nil
 }
