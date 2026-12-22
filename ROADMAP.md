@@ -403,6 +403,17 @@ The goal is to tell a listener which team a station covers and why it appears. A
 
 **Verification on December 21, 2026** · All 18 Linux Release groups passed together on Qt 6.12.1 at `3d87d3e`, including 310 score tests. The three radio UI workflows also passed at 150% scaling. [Small-window picker](docs/phase11b/listen.png) · [Sources and field checks](docs/phase11b/evidence.md)
 
+## 11C · Recording recovery and endurance
+
+Follow [the Yakker comparison](docs/phase11a/recordings.md) through the full Library workflow. A show is one scheduled occurrence, including any recovered parts. Its title alone is never a grouping key.
+
+- [ ] Derive a show resume target using the last listening position, skip unavailable parts and offer a replay after completion. Preserve per-file playback and bookmarks.
+- [ ] Group parts in Library, keep search and keyboard controls working, and provide Previous and Next navigation to each file.
+- [ ] Show the scheduled program, padded capture window and observed capture timestamps. Keep unknown ends explicit and respect spoiler protection.
+- [ ] Interrupt a scheduled capture twice, reopen the Library with a missing middle file and verify progress, recovery and replay with the real decoder.
+- [ ] Exercise network loss during simultaneous recording and listening. Check reconnection, bounded history, capture integrity and saved playback under silent output.
+- [ ] Run the Linux release suite and verify small-window and scaled layouts. Leave real desktop sleep, receiver checks and native platform qualification for 11D–E.
+
 ## Platform checks throughout
 
 | Target | Proposed package | Native checks before calling it supported |
