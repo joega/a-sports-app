@@ -18,7 +18,8 @@ function index(rows) {
         if (parts.length > 1) {
             // Older snapshots list files newest first and omit part numbers.
             parts.reverse()
-            parts.sort((a, b) => (a.showPart || 0) - (b.showPart || 0))
+            if (parts.every(r => r.showPart))
+                parts.sort((a, b) => a.showPart - b.showPart)
         }
     }
     return {byId, groups}
@@ -100,24 +101,25 @@ function recordings(rows, savedId = "", atEnd = false) {
     result.unavailable = []
     for (const [key, parts] of result.groups) {
         const entry = describe(key, parts, savedId, atEnd)
+        entry.order = result.all.length
         result.byKey.set(key, entry)
         result.all.push(entry)
         result[entry.state].push(entry)
     }
-    result.resume.sort((a, b) => b.lastPlayed - a.lastPlayed)
+    result.resume.sort((a, b) => b.lastPlayed - a.lastPlayed || a.order - b.order)
     return result
 }
 
 function schedules(rows, nowMs = Date.now()) {
     // Preview includes a running occurrence until its post-roll ends. Only
     // future capture starts belong in Upcoming, including pre-roll.
-    const ranked = rows.map(row => {
+    const ranked = rows.map((row, order) => {
         const start = Date.parse(row.nextCaptureStart || row.nextStart || "")
         const rank = !row.enabled ? 2 : start > nowMs ? 0 : 1
-        return {row, rank, start}
+        return {row, rank, start, order}
     })
     // Preserve snapshot order on ties without sorting by spoiler-sensitive titles.
-    ranked.sort((a, b) => a.rank - b.rank || (a.rank === 0 ? a.start - b.start : 0))
+    ranked.sort((a, b) => a.rank - b.rank || (a.rank === 0 ? a.start - b.start : 0) || a.order - b.order)
     const all = ranked.map(r => r.row)
     const upcoming = ranked.filter(r => r.rank === 0).map(r => r.row)
     return {all, upcoming, next: upcoming[0] || null}
