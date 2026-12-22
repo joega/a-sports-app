@@ -1,5 +1,7 @@
 {
   "offline": "Start A Sports App in live mode to use radio controls.",
   "playing": "%1\nClick to show A Sports App · Right-click to pause",
-  "idle": "%1\nClick to show A Sports App · Right-click to play"
+  "idle": "%1\nClick to show A Sports App · Right-click to play",
+  "volume": "Scroll for volume · %1%",
+  "stations": "Middle-click for next · Ctrl+scroll to change stations"
 }

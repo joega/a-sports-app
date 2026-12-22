@@ -10,8 +10,7 @@ Ui.BarWidget {
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
-  readonly property var player: Mpris.players.values.find(
-    p => p.dbusName === "org.mpris.MediaPlayer2.ASportsApp") || null
+  readonly property var player: Station.playerFor(Mpris.players.values)
   readonly property string station: Station.label(player?.trackTitle)
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
@@ -24,18 +23,23 @@ Ui.BarWidget {
     dimmed: !root.player
     active: !!root.player?.isPlaying
     activeColor: Commons.Color.accent
-    pressFeedbackButtons: root.player ? Qt.LeftButton | Qt.RightButton : Qt.NoButton
-    tooltipText: !root.player ? strings.t("offline")
-      : strings.t(root.player.isPlaying ? "playing" : "idle").arg(root.station || "A Sports App")
-    onPressed: function(mouseButton) {
-      const player = root.player
-      if (!player) return
-      if (mouseButton === Qt.LeftButton && player.canRaise)
-        player.raise()
-      else if (mouseButton === Qt.RightButton) {
-        if (player.isPlaying && player.canPause) player.pause()
-        else if (!player.isPlaying && player.canPlay) player.play()
-      }
+    pressable: !!root.player
+    tooltipText: {
+      const p = root.player
+      if (!p) return strings.t("offline")
+      const lines = [strings.t(p.isPlaying ? "playing" : "idle").arg(root.station || "A Sports App")]
+      if (p.canControl && p.volumeSupported && Number.isFinite(p.volume))
+        lines.push(strings.t("volume").arg(Commons.I18n.formatNumber(Math.round(p.volume * 100))))
+      if (p.canControl && p.canGoNext && p.canGoPrevious)
+        lines.push(strings.t("stations"))
+      return lines.join("\n")
+    }
+    onTooltipTextChanged: if (tooltipHovered && bar) bar.showTooltip(button, tooltipText)
+    onPressed: mouseButton => controls.press(mouseButton)
+    RadioControls {
+      id: controls
+      anchors.fill: parent
+      player: root.player
     }
   }
 }
