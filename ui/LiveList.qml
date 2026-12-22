@@ -136,10 +136,19 @@ GlassCard {
             popup.x: width - popup.width
         }
         ActionKey {
+            visible: !panel.allGames && !!panel.dataSource.followingTeam
+            objectName: "followingTeamPage"
+            text: qsTr("Team page")
+            ink: app.mint
+            px: 18
+            onClicked: app.openTeam(panel.dataSource.followingTeam)
+        }
+        ActionKey {
             visible: !panel.board
             objectName: "manageTeams"
             glyph: "heart"
-            text: "Teams"
+            text: !panel.allGames && panel.dataSource.followingTeam && panel.narrow ? "" : "Teams"
+            hint: qsTr("Manage teams and leagues")
             px: 19
             ink: app.mint
             onClicked: app.overlay = "Following"

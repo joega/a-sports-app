@@ -100,6 +100,13 @@ ApplicationWindow {
     property var agendaOrigin: null
     property var agendaReturn: null
     property var agendaDetail: null
+    function openTeam(team) {
+        if (!liveMode || !team || !session.catalog.enabledLeagues.includes(team.split(":")[0]))
+            return;
+        previewId = team;
+        agendaReturn = null;
+        overlay = "Schedule";
+    }
     function showAgendaDetails(game, context, freshness) {
         agendaDetail = {game, context, freshness};
         overlay = "AgendaDetails";
