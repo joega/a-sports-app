@@ -8,36 +8,103 @@ Item {
     readonly property bool clips: dvr.tab === "Clips"
     readonly property string kind: clips ? "clip" : "recording"
     readonly property var rows: schedules ? [] : clips ? dvr.clips : dvr.recordings
-    readonly property var byId: {
-        const index = {};
-        for (const row of rows)
-            index[row.id] = row;
-        return index;
+    function groupKey(row) {
+        return row?.showId || row?.id || "";
+    }
+    // Yakker groups by frozen occurrence, never by title. Keep real file IDs
+    // for edits, bookmarks, and links from clips or missed schedules.
+    readonly property var index: {
+        const byId = new Map(), groups = new Map();
+        for (const row of rows) {
+            byId.set(row.id, row);
+            const key = groupKey(row);
+            if (!groups.has(key))
+                groups.set(key, []);
+            groups.get(key).push(row);
+        }
+        for (const group of groups.values()) {
+            if (group.length > 1) {
+                // Older helpers return newest first. Current helpers also
+                // provide the exact playback order, including timestamp ties.
+                group.reverse();
+                group.sort((a, b) => (a.showPart || 0) - (b.showPart || 0));
+            }
+        }
+        return {byId, groups};
     }
     readonly property var matches: {
         const term = search.text.trim().toLowerCase();
-        return rows.filter(r => !term || [dvr.title(r), r.stationName, stateText(r)].join(" ").toLowerCase().includes(term))
-            .map(r => r.id);
+        const result = [];
+        for (const [key, group] of index.groups) {
+            if (!term || group.some(r => [dvr.title(r), r.stationName, stateText(r)].join(" ").toLowerCase().includes(term)))
+                result.push(key);
+        }
+        return result;
     }
-    // Progress and disk checks update the snapshot even when all rows stay put.
-    // Avoid rebuilding delegates or losing the current selection on every tick.
+    // The ListView tracks stable groups. The detail pane tracks one exact file.
     property var ids: []
     property string selectedId: ""
-    readonly property var selected: byId[selectedId] || null
-    onMatchesChanged: {
-        if (ids.length === matches.length && ids.every((key, i) => key === matches[i]))
-            return;
-        ids = matches;
-        if (!ids.includes(selectedId))
-            selectedId = ids.includes(dvr.savedId) ? dvr.savedId : ids[0] || "";
-        list.currentIndex = ids.indexOf(selectedId);
-    }
+    readonly property var selected: index.byId.get(selectedId) ?? null
+    readonly property var parts: index.groups.get(groupKey(selected)) ?? []
+    readonly property int partIndex: parts.findIndex(r => r.id === selectedId)
+    readonly property var player: app.session.player
+    readonly property var loadedPart: parts.length > 1 ? parts.find(r => r.id === dvr.savedId) : null
+    readonly property bool atEnd: !!loadedPart && player.durationMs > 0 && player.positionMs >= player.durationMs
+    readonly property var showTarget: loadedPart && !atEnd ? loadedPart : parts.find(r => r.id === selected?.showResumeId)
+    readonly property bool hasShowAction: parts.length > 1 && !!showTarget?.playable
+    readonly property string showAction: loadedPart && !atEnd ? (player.playing ? "Pause show" : "Resume show")
+        : selected?.showResumeState === "replay" ? "Replay show"
+        : selected?.showResumeState === "resume" ? "Resume show" : "Play show"
+    readonly property real showPosition: loadedPart && !atEnd ? player.positionMs / 1000 : selected?.showResumePosition || 0
+    readonly property string showHint: hasShowAction ? "Part " + (showTarget.showPart || parts.findIndex(r => r.id === showTarget.id) + 1)
+        + (showPosition > 0 ? " at " + lengthText(showPosition) : " from start") : ""
 
+    function initialPart(key) {
+        const group = index.groups.get(key);
+        if (!group)
+            return "";
+        const current = group.find(r => r.id === dvr.savedId || r.status === "recording");
+        return current?.id || group[0].showResumeId || group[group.length - 1].id;
+    }
+    function selectPart(id) {
+        const i = ids.indexOf(groupKey(index.byId.get(id)));
+        if (i < 0)
+            return;
+        selectedId = id;
+        list.currentIndex = i;
+        list.positionViewAtIndex(i, ListView.Contain);
+    }
+    onMatchesChanged: {
+        if (ids.length !== matches.length || ids.some((key, i) => key !== matches[i]))
+            ids = matches;
+        let key = groupKey(index.byId.get(selectedId));
+        if (!ids.includes(key)) {
+            const playing = groupKey(index.byId.get(dvr.savedId));
+            key = ids.includes(playing) ? playing : ids[0];
+            selectedId = initialPart(key);
+        }
+        list.currentIndex = ids.indexOf(key);
+    }
+    function playShow() {
+        if (!hasShowAction || dvr.busy)
+            return;
+        const target = showTarget.id;
+        if (loadedPart && !atEnd) {
+            player.togglePlayback();
+            selectPart(target);
+        } else if (dvr.send("playSaved", {kind: "recording", id: target, positionMs: Math.round(showPosition * 1000)})) {
+            selectPart(target);
+        }
+    }
     function playSelection() {
+        if (hasShowAction) {
+            playShow();
+            return;
+        }
         if (!selected?.playable || selected.status === "recording" || dvr.busy)
             return;
         if (selected.id === dvr.savedId)
-            app.session.player.togglePlayback();
+            player.togglePlayback();
         else
             dvr.send("playSaved", {id: selected.id, kind});
     }
@@ -56,17 +123,12 @@ Item {
         function onOriginalOpened(id) {
             page.dvr.tab = "Recordings";
             search.clear();
-            page.selectedId = id;
-            list.currentIndex = page.ids.indexOf(id);
-            list.positionViewAtIndex(list.currentIndex, ListView.Contain);
+            page.selectPart(id);
             list.forceActiveFocus();
         }
         function onLibraryOpened(id) {
             search.clear();
-            page.selectedId = page.ids.includes(id) ? id : page.ids[0] || "";
-            list.currentIndex = page.ids.indexOf(page.selectedId);
-            if (list.currentIndex >= 0)
-                list.positionViewAtIndex(list.currentIndex, ListView.Contain);
+            page.selectPart(page.index.byId.has(id) ? id : page.initialPart(page.ids[0]));
         }
     }
     function stateText(row) {
@@ -200,7 +262,7 @@ Item {
         Keys.onEnterPressed: page.playSelection()
         Keys.onDownPressed: {
             incrementCurrentIndex();
-            page.selectedId = page.ids[currentIndex];
+            page.selectedId = page.initialPart(page.ids[currentIndex]);
         }
         Keys.onUpPressed: {
             if (currentIndex <= 0) {
@@ -208,25 +270,29 @@ Item {
                 return;
             }
             decrementCurrentIndex();
-            page.selectedId = page.ids[currentIndex];
+            page.selectedId = page.initialPart(page.ids[currentIndex]);
         }
         ScrollBar.vertical: ScrollBar {}
         delegate: ActionKey {
             id: entry
             required property int index
             required property string modelData
-            readonly property var row: page.byId[modelData] || ({})
-            readonly property bool active: page.selectedId === modelData
-            readonly property bool recording: row.status === "recording"
-            objectName: "libraryRow-" + modelData
+            readonly property var group: page.index.groups.get(modelData) ?? []
+            readonly property var row: group[0] || ({})
+            readonly property bool active: page.groupKey(page.selected) === modelData
+            readonly property bool recording: group.some(r => r.status === "recording")
+            readonly property int missing: group.filter(r => r.status === "missing").length
+            readonly property bool inPlayer: group.some(r => r.id === page.dvr.savedId)
+            readonly property bool multi: group.length > 1
+            objectName: "libraryRow-" + (multi ? modelData : row.id)
             width: list.width - 18
             height: 94
             fill: active ? "#367ae6c7" : "transparent"
             framed: list.activeFocus && active
             activeFocusOnTab: false
-            hint: page.dvr.title(row) + " · " + page.stateText(row)
+            hint: page.dvr.title(row) + " · " + status.text + (multi ? " · " + group.length + " parts" : "")
             onClicked: {
-                page.selectedId = modelData;
+                page.selectedId = page.initialPart(modelData);
                 list.currentIndex = index;
                 list.forceActiveFocus();
             }
@@ -245,8 +311,10 @@ Item {
                 anchors.rightMargin: 16
                 y: 12
                 px: 18
-                color: entry.recording ? "#ff9898" : !entry.row.playable ? "#ffccaa" : "#d2e2f0"
-                text: entry.modelData === page.dvr.savedId ? "In player" : page.stateText(entry.row)
+                color: entry.recording ? "#ff9898" : entry.missing || !entry.group.some(r => r.playable) ? "#ffccaa" : "#d2e2f0"
+                text: entry.recording ? "Recording" : entry.inPlayer ? "In player"
+                    : !entry.multi ? page.stateText(entry.row) : entry.missing ? entry.missing + " missing"
+                    : entry.row.showResumeState === "replay" ? "Played" : entry.row.showResumeState === "resume" ? "Resume" : "Saved"
             }
             LabelText {
                 x: 16
@@ -254,12 +322,12 @@ Item {
                 width: parent.width - x - 16
                 px: 18
                 color: "#dce5f2"
-                text: [page.dateText(entry.row),
+                text: [entry.multi ? entry.group.length + " parts" : "", page.dateText(entry.row),
                     entry.row.stationName !== page.dvr.title(entry.row) ? entry.row.stationName : "",
-                    entry.row.durationSeconds ? page.lengthText(entry.row.durationSeconds) : ""].filter(Boolean).join("   ·   ")
+                    !entry.multi && entry.row.durationSeconds ? page.lengthText(entry.row.durationSeconds) : ""].filter(Boolean).join("   ·   ")
             }
             Rectangle {
-                visible: !!entry.row.resumePosition && !!entry.row.durationSeconds
+                visible: !entry.multi && !!entry.row.resumePosition && !!entry.row.durationSeconds
                 x: 16
                 y: 78
                 width: parent.width - 32

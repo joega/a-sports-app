@@ -944,6 +944,70 @@ class LiveAudioTests : public QObject {
   private slots:
     void initTestCase() { QQuickStyle::setStyle("Basic"); }
 
+    // recorder_recovery.py owns the temporary library and drives this slot
+    // after two real recorder restarts, a paused seek and a missing file.
+    void recoveredShow() {
+        const auto folder = qEnvironmentVariable("SPORTS_RECOVERY_FIXTURE");
+        if (folder.isEmpty())
+            QSKIP("Run via the recorder_recovery test");
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"motion", false}}));
+        TestDesktop desktop;
+        Audio audio(qEnvironmentVariable("SPORTS_TEST_HELPER"),
+                    {"--live", "--null-output", "--library", folder});
+        QQmlApplicationEngine engine;
+        warnings.clear();
+        connect(&engine, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
+            for (const auto &e : errors)
+                warnings << e.toString();
+        });
+        loadSportsWindow(engine, "library",
+                         {{"liveMode", true}, {"scorePolling", false},
+                          {"desktopService", QVariant::fromValue(&desktop)},
+                          {"audioService", QVariant::fromValue(&audio)},
+                          {"profile", QVariant::fromValue(&profile)}});
+        QVERIFY(!engine.rootObjects().isEmpty());
+        window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(1120, 896);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        audio.retry();
+        QTRY_COMPARE_WITH_TIMEOUT(label("playShow"), "Resume show", 10000);
+        const auto rows = audio.library()["recordings"].toList();
+        QCOMPARE(rows.size(), 3);
+        const auto last = rows.first().toMap();
+        QCOMPARE(last["showPart"].toInt(), 3);
+        QVERIFY(last["showResumePosition"].toDouble() >= 0.2);
+        QCOMPARE(item("libraryList")->property("count").toInt(), 1);
+        QVERIFY2(label("showPosition").startsWith("Part 3"), qPrintable(label("showPosition")));
+        QVERIFY(label("plannedShow") != label("paddedCapture"));
+        QVERIFY(!label("actualCapture").isEmpty());
+        capture("recovered-show");
+        click("prevPart");
+        QTRY_VERIFY(item("locateSaved") && !item("playSaved"));
+        QVERIFY(item("nextPart") && item("prevPart"));
+        QVERIFY(label("actualCapture").endsWith("—"));
+        QCOMPARE(audio.state(), "idle");
+        window->resize(760, 560);
+        capture("missing-part");
+        click("playShow");
+        QTRY_COMPARE(audio.savedId(), last["id"].toString());
+        QVERIFY(audio.positionMs() >= 199);
+        QTRY_COMPARE(label("playShow"), "Pause show");
+        click("playShow");
+        QTRY_COMPARE(audio.state(), "paused");
+        QTRY_COMPARE(label("playShow"), "Resume show");
+        click("playShow");
+        QTRY_COMPARE_WITH_TIMEOUT(label("playShow"), "Replay show", 10000);
+        QCOMPARE(audio.state(), "paused");
+        QCOMPARE(audio.positionMs(), audio.durationMs());
+        QCOMPARE(label("showPosition"), "Part 1 from start");
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        window->close();
+    }
+
     void metadataWorkflow() {
         warnings.clear();
         QTemporaryDir tmp;

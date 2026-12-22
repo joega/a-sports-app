@@ -65,6 +65,7 @@ TestCase {
         dvr.action = "";
         dvr.tab = "Recordings";
         dvr.savedId = "";
+        dvr.masked = false;
         dvr.recordings = [];
         dvr.moved = 0;
         dvr.draft = {mode: "once", stationId: "b", date: "2028-02-29", label: "The game", startTime: "23:00",
@@ -302,14 +303,17 @@ TestCase {
     }
     function test_library() {
         const saved = {id: "b", label: "Some show", stationName: "Radio B", status: "partial", playable: true,
-            durationSeconds: 5000, showId: "show", reason: "Interrupted", resumePosition: 30,
+            durationSeconds: 5000, showId: "show", showPart: 1, reason: "Interrupted", resumePosition: 30,
             bookmarks: [{id: "mark", position: 31.5, name: "Goal"}]};
         const active = {id: "a", label: "New show", stationName: "Radio A", status: "recording",
-            captureEnd: "2028-03-01T02:00:00Z", showId: "show"};
+            captureEnd: "2028-03-01T02:00:00Z", showId: "show", showPart: 2};
+        for (const row of [active, saved])
+            Object.assign(row, {showResumeId: "b", showResumePosition: 30, showResumeState: "resume"});
         dvr.recordings = [active, saved];
         dvr.clips = [{id: "c", title: "Goal", canLocate: true, playable: false}];
         const page = createTemporaryObject(items, app);
         verify(page);
+        dvr.libraryOpened("a");
         compare(page.selectedId, "a");
         const interruption = findChild(page, "interruptionDetail");
         verify(interruption.text.includes("gap length unknown"));
@@ -322,19 +326,24 @@ TestCase {
         compare(dvr.action, "stopRecord");
         compare(dvr.fields.id, "a");
         const list = findChild(page, "libraryList");
-        tryVerify(() => !!list.itemAtIndex(1));
-        list.itemAtIndex(1).clicked();
+        tryCompare(list, "count", 1);
+        tryVerify(() => !!list.itemAtIndex(0));
+        const previous = findChild(page, "prevPart");
+        const next = findChild(page, "nextPart");
+        verify(previous.visible && !next.visible);
+        previous.clicked();
         compare(page.selectedId, "b");
+        verify(!previous.visible && next.visible);
         verify(interruption.text.includes("Part 2 recording"));
-        keyClick(Qt.Key_Up);
+        next.clicked();
         compare(page.selectedId, "a");
-        keyClick(Qt.Key_Down);
+        previous.clicked();
         compare(page.selectedId, "b");
-        const original = list.itemAtIndex(1);
+        const original = list.itemAtIndex(0);
         dvr.recordings = [active, Object.assign({}, saved, {resumePosition: 32})];
         compare(page.selected.resumePosition, 32);
-        compare(list.itemAtIndex(1), original);
-        compare(findChild(page, "playSaved").text, "Resume");
+        compare(list.itemAtIndex(0), original);
+        compare(findChild(page, "playSaved").text, "Resume part");
         findChild(page, "playSaved").clicked();
         compare(dvr.fields, {kind: "recording", id: "b"});
         dvr.savedId = "b";
@@ -364,6 +373,99 @@ TestCase {
         dvr.recordings = [saved, active];
         dvr.libraryOpened("a");
         compare(page.selectedId, "a");
+    }
+    function test_libraryKeys() {
+        dvr.recordings = [{id: "a", status: "recording"}, {id: "b", status: "missing"}];
+        const page = createTemporaryObject(items, app);
+        verify(page);
+        const list = findChild(page, "libraryList");
+        tryVerify(() => !!list.itemAtIndex(1));
+        list.itemAtIndex(1).clicked();
+        compare(page.selectedId, "b");
+        keyClick(Qt.Key_Up);
+        compare(page.selectedId, "a");
+        keyClick(Qt.Key_Down);
+        compare(page.selectedId, "b");
+    }
+    function test_captureWindows() {
+        const plannedStart = "2028-02-28T23:00:00Z";
+        const plannedEnd = "2028-03-01T01:00:00Z";
+        const active = {id: "r", status: "recording", stationName: "Radio", plannedStart, plannedEnd,
+            captureStart: "2028-02-28T22:50:00Z", captureEnd: "2028-03-01T01:15:00Z",
+            startedAt: "2028-02-28T18:00:07.123456789-05:00", filename: "Private result.opus"};
+        dvr.recordings = [active];
+        const page = createTemporaryObject(items, app, {width: 750, height: 350});
+        verify(page);
+        const planned = findChild(page, "plannedShow");
+        const padded = findChild(page, "paddedCapture");
+        const actual = findChild(page, "actualCapture");
+        const file = findChild(page, "recordingFilename");
+        const stamp = raw => Qt.formatDateTime(new Date(raw), "MMM d, yyyy HH:mm:ss t");
+        compare(planned.text, stamp(plannedStart) + " – " + stamp(plannedEnd));
+        compare(padded.text, stamp(active.captureStart) + " – " + stamp(active.captureEnd));
+        compare(actual.text, stamp("2028-02-28T23:00:07Z") + " – in progress");
+        tryVerify(() => planned.lineCount > 1 && !planned.truncated && !padded.truncated && !actual.truncated);
+        compare(file.text, active.filename);
+        dvr.masked = true;
+        compare(file.text, "");
+        verify(!file.visible);
+        const endedAt = "2028-03-01T00:00:26Z";
+        dvr.recordings = [Object.assign({}, active, {status: "missing", endedAt})];
+        compare(actual.text, stamp(active.startedAt) + " – " + stamp(endedAt));
+        verify(findChild(page, "locateSaved").visible);
+        verify(!findChild(page, "playSaved").visible);
+        dvr.recordings = [{id: "r", status: "missed", plannedStart, plannedEnd, durationSeconds: 300}];
+        compare(padded.text, planned.text);
+        compare(actual.text, "—");
+        dvr.recordings = [{id: "r", status: "partial", startedAt: "invalid", endedAt}];
+        compare(actual.text, "—");
+        compare(planned.text, "—");
+        compare(padded.text, "—");
+        dvr.clips = [{id: "c", title: "Clip", playable: true}];
+        dvr.tab = "Clips";
+        verify(!planned.visible && !padded.visible && !actual.visible);
+    }
+    function test_missingPart() {
+        const first = {id: "1", showId: "s", showPart: 1, status: "partial", playable: true, endedAt: "2028-01-01T00:01:00Z"};
+        const middle = {id: "2", showId: "s", showPart: 2, status: "missing", startedAt: "2028-01-01T00:01:00.250Z",
+            endedAt: "2028-01-01T00:04:00Z"};
+        const last = {id: "3", showId: "s", showPart: 3, status: "complete", playable: true, startedAt: "2028-01-01T00:03:00Z"};
+        for (const row of [last, middle, first])
+            Object.assign(row, {showResumeId: "3", showResumePosition: 61.125, showResumeState: "resume"});
+        dvr.recordings = [last, middle, first];
+        const page = createTemporaryObject(items, app);
+        verify(page);
+        dvr.libraryOpened("1");
+        const interruption = findChild(page, "interruptionDetail");
+        const previous = findChild(page, "prevPart");
+        const next = findChild(page, "nextPart");
+        next.clicked();
+        compare(page.selectedId, "2");
+        verify(previous.visible && next.visible);
+        verify(interruption.text.includes("under 1s"));
+        verify(findChild(page, "locateSaved").visible);
+        verify(!findChild(page, "playSaved").visible);
+        next.clicked();
+        compare(page.selectedId, "3");
+        verify(interruption.text.includes("gap length unknown"));
+        previous.clicked();
+        compare(page.selectedId, "2");
+        compare(dvr.action, "");
+        const play = findChild(page, "playShow");
+        verify(play.visible);
+        compare(play.text, "Resume show");
+        compare(findChild(page, "showPosition").text, "Part 3 at 1:01");
+        play.clicked();
+        compare(page.selectedId, "3");
+        compare(dvr.action, "playSaved");
+        compare(dvr.fields, {kind: "recording", id: "3", positionMs: 61125});
+        dvr.recordings = [last, middle, first].map(row => Object.assign({}, row,
+            {showResumeId: "1", showResumePosition: 0, showResumeState: "replay", playbackCompleted: true}));
+        compare(play.text, "Replay show");
+        compare(findChild(page, "showPosition").text, "Part 1 from start");
+        page.playSelection();
+        compare(page.selectedId, "1");
+        compare(dvr.fields, {kind: "recording", id: "1", positionMs: 0});
     }
     function test_scheduleList() {
         dvr.schedules = [Object.assign({}, dvr.draft, {kind: "once", id: "r", stationName: "Radio B"})];

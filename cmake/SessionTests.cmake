@@ -12,10 +12,13 @@ if(BUILD_TESTING)
         if(Python3_Interpreter_FOUND)
             add_test(NAME recorder_recovery COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/recorder_recovery.py"
-                "${SPORTS_AUDIO_HELPER}" "${CMAKE_CURRENT_SOURCE_DIR}/audio/ballpark.mp3")
+                "${SPORTS_AUDIO_HELPER}" "${CMAKE_CURRENT_SOURCE_DIR}/audio/ballpark.mp3"
+                --ui "$<TARGET_FILE:live_audio_tests>")
             add_test(NAME dvr_smoke COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/bin/soak-dvr" --helper "${SPORTS_AUDIO_HELPER}" --seconds 8)
-            set_tests_properties(recorder_recovery dvr_smoke PROPERTIES TIMEOUT 60)
+            add_test(NAME dvr_disconnect COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/bin/soak-dvr" --helper "${SPORTS_AUDIO_HELPER}" --seconds 18 --disconnect)
+            set_tests_properties(recorder_recovery dvr_smoke dvr_disconnect PROPERTIES TIMEOUT 75)
         endif()
 
         add_executable(sample_tests tests/sample.cpp)

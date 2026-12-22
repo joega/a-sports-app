@@ -17,30 +17,35 @@ Flickable {
     readonly property bool active: row.status === "recording"
     readonly property bool playable: !!row.playable && !active
     readonly property bool canLocate: library.clips ? !playable && !!row.canLocate : row.status === "missing"
-    readonly property var parts: row.showId ? library.rows.filter(r => r.showId === row.showId).slice().reverse() : []
-    readonly property int partIndex: parts.findIndex(r => r.id === row.id)
-    readonly property string part: parts.length > 1 ? "Part " + (partIndex + 1) + " of " + parts.length : ""
+    readonly property var parts: library.parts
+    readonly property int partIndex: library.partIndex
+    readonly property string part: parts.length > 1 && partIndex >= 0 ? "Part " + (partIndex + 1) + " of " + parts.length : ""
     readonly property var player: app.session.player
 
+    function captureWindow(start, end, inProgress = false) {
+        const from = new Date(start || "");
+        const to = new Date(end || "");
+        const format = "MMM d, yyyy HH:mm:ss t";
+        const first = isFinite(from.getTime()) ? Qt.formatDateTime(from, format) : "—";
+        if (inProgress)
+            return first + " – in progress";
+        if (first === "—")
+            return first;
+        const sameDay = from.toDateString() === to.toDateString();
+        return first + " – " + (isFinite(to.getTime())
+            ? Qt.formatDateTime(to, sameDay ? "HH:mm:ss t" : format) : "—");
+    }
+
     function interruption() {
-        if (parts.length < 2 || partIndex < 0) {
-            if (row.status !== "partial" || !row.startedAt || !row.endedAt)
-                return "";
-            const start = new Date(row.startedAt);
-            const end = new Date(row.endedAt);
-            if (!(end > start))
-                return "";
-            return "Captured " + Qt.formatDateTime(start, "MMM d, HH:mm:ss")
-                + " – " + Qt.formatDateTime(end, "MMM d, HH:mm:ss t");
-        }
+        if (!part)
+            return "";
         const before = partIndex > 0;
         const previous = before ? parts[partIndex - 1] : row;
         const next = before ? row : parts[1];
         const elapsed = Date.parse(next.startedAt) - Date.parse(previous.endedAt);
         // Capture timestamps are wall-clock observations, not audio boundaries.
-        const gap = elapsed > 0 && isFinite(elapsed)
-            ? "about " + library.lengthText(Math.max(1, Math.round(elapsed / 1000))) + " between captures"
-            : "gap length unknown";
+        const gap = !(elapsed > 0) ? "gap length unknown" : elapsed < 500 ? "under 1s between captures"
+            : "about " + library.lengthText(Math.round(elapsed / 1000)) + " between captures";
         const neighbor = before ? previous : next;
         return "Interrupted · " + gap + " · Part " + (before ? partIndex : 2)
             + " " + library.stateText(neighbor).toLowerCase();
@@ -68,6 +73,25 @@ Flickable {
                 detail.contentY = top + height - detail.height;
         }
     }
+    component Field: Flow {
+        required property string caption
+        property alias value: fieldValue.text
+        property alias valueName: fieldValue.objectName
+        width: parent.width
+        spacing: 4
+        LabelText {
+            width: 130
+            px: 17
+            color: "#c4d5e2"
+            text: parent.caption
+        }
+        LabelText {
+            id: fieldValue
+            width: parent.width < 460 ? parent.width : parent.width - 134
+            px: 17
+            wrapMode: Text.Wrap
+        }
+    }
     Column {
         id: content
         width: detail.width - 16
@@ -80,12 +104,33 @@ Flickable {
             maximumLineCount: 2
             wrapMode: Text.Wrap
         }
-        LabelText {
+        Flow {
             width: parent.width
-            color: "#dce5f2"
-            px: 19
-            visible: !!text
-            text: detail.part
+            spacing: 8
+            visible: !!detail.part
+            LabelText {
+                height: 42
+                color: app.mint
+                px: 19
+                bold: true
+                text: detail.part
+            }
+            Button {
+                objectName: "prevPart"
+                text: "Previous"
+                hint: "Previous part"
+                framed: true
+                visible: detail.partIndex > 0
+                onClicked: detail.library.selectPart(detail.parts[detail.partIndex - 1].id)
+            }
+            Button {
+                objectName: "nextPart"
+                text: "Next"
+                hint: "Next part"
+                framed: true
+                visible: detail.partIndex >= 0 && detail.partIndex + 1 < detail.parts.length
+                onClicked: detail.library.selectPart(detail.parts[detail.partIndex + 1].id)
+            }
         }
         LabelText {
             width: parent.width
@@ -97,10 +142,13 @@ Flickable {
                 const r = detail.row;
                 if (!r.id)
                     return "";
-                if (detail.active)
-                    return "Recording " + r.stationName + " until " + Qt.formatDateTime(new Date(r.captureEnd || r.plannedEnd), "MMM d, HH:mm t")
+                if (detail.active) {
+                    const end = new Date(r.captureEnd || r.plannedEnd || "");
+                    const until = isFinite(end.getTime()) ? " until " + Qt.formatDateTime(end, "MMM d, HH:mm t") : "";
+                    return "Recording " + r.stationName + until
                         + (detail.dvr.managed ? ". Stay signed in and keep the computer awake."
                                               : ". Keep the app running and the computer awake.");
+                }
                 const status = detail.library.stateText(r);
                 if (!detail.playable)
                     return status + "   ·   " + (r.reason || "Audio unavailable");
@@ -117,8 +165,8 @@ Flickable {
             px: 19
             color: "#ffccaa"
             wrapMode: Text.Wrap
-            maximumLineCount: 2
         }
+        ShowPlayback { library: detail.library; width: parent.width }
         Flow {
             width: parent.width
             spacing: 8
@@ -135,11 +183,11 @@ Flickable {
                 objectName: "playSaved"
                 visible: detail.playable && !detail.current
                 framed: true
-                ink: "#11243a"
-                fill: app.mint
+                ink: detail.library.hasShowAction ? "white" : "#11243a"
+                fill: detail.library.hasShowAction ? "transparent" : app.mint
                 glyph: "play"
                 iconSize: 19
-                text: detail.row.resumePosition ? "Resume" : "Play"
+                text: (detail.row.resumePosition ? "Resume" : "Play") + (detail.library.hasShowAction ? " part" : "")
                 onClicked: detail.send("playSaved")
             }
             Button {
@@ -236,6 +284,48 @@ Flickable {
                     hint: "Remove bookmark " + mark.label
                     onClicked: detail.send("removeBookmark", {bookmarkId: mark.modelData.id})
                 }
+            }
+        }
+        Column {
+            width: parent.width
+            spacing: 6
+            visible: !!detail.row.id && !detail.library.clips
+            Field {
+                caption: "Planned show"
+                valueName: "plannedShow"
+                value: detail.captureWindow(detail.row.plannedStart, detail.row.plannedEnd)
+            }
+            Field {
+                caption: "With padding"
+                valueName: "paddedCapture"
+                value: detail.captureWindow(detail.row.captureStart || detail.row.plannedStart,
+                                            detail.row.captureEnd || detail.row.plannedEnd)
+            }
+            Field {
+                caption: "Actual capture"
+                valueName: "actualCapture"
+                value: detail.captureWindow(detail.row.startedAt, detail.row.endedAt, detail.active)
+            }
+            Field {
+                caption: "Audio"
+                visible: !!detail.row.durationSeconds || !!detail.row.bytes
+                value: {
+                    const count = detail.row.bookmarks?.length || 0;
+                    return [detail.library.lengthText(detail.row.durationSeconds),
+                            ((detail.row.bytes || 0) / (1024 * 1024)).toFixed(2) + " MiB",
+                            count + (count === 1 ? " bookmark" : " bookmarks")].join("   ·   ");
+                }
+            }
+            Field {
+                caption: "Last position"
+                visible: !!detail.row.resumePosition
+                value: detail.library.lengthText(detail.row.resumePosition)
+            }
+            Field {
+                caption: "File"
+                valueName: "recordingFilename"
+                visible: !!value
+                value: detail.dvr.masked ? "" : detail.row.filename || ""
             }
         }
         Rectangle { visible: !detail.active; width: parent.width; height: 1; color: "#4affffff" }
