@@ -76,6 +76,7 @@ ApplicationWindow {
     }
     readonly property OutputPreferences outputs: OutputPreferences { owner: app }
     readonly property Dvr dvr: Dvr { owner: app }
+    readonly property StationHealth stationHealth: StationHealth { owner: app }
     readonly property DailyTools daily: DailyTools { owner: app }
     readonly property GameAlerts gameAlerts: GameAlerts { owner: app }
     readonly property bool tickerAnchored: tickerLoader.item?.edgeAnchored ?? false
