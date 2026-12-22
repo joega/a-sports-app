@@ -67,3 +67,15 @@ for day in 2026-06-12 2026-06-19 2025-11-01; do
         node scores/tests/check-mlb-radio.mjs || exit 1
 done
 ```
+
+## In-game checks on December 21, 2026
+
+These checks used the app’s catalog, HTTP client, stream reader and Go decoder on the Linux test connection. No account, location override, speaker or recording was involved. A temporary local speech recognizer checked short samples in memory for team and play terms. This establishes evidence for a specific time and connection. It does not measure receiver sound, establish the listener’s geographic market or guarantee future carriage. No recognizer or model ships with the app.
+
+### Columbus at Philadelphia · WBNS-FM, away
+
+The [club preview](https://www.nhl.com/bluejackets/news/game-preview-122126) and its radio schedule both list 97.1 The Fan. The app matched WBNS-FM as a team listing. Stream metadata lacked a program title. At 6:45 p.m. Eastern a 30-second sample identified the teams during pregame coverage. At 7:11 p.m. the [NHL game feed](https://api-web.nhle.com/v1/gamecenter/2026020587/landing) showed live play in the first period. A 72-second sample contained team references alongside offside, the zone, the blue line and a deflection. That combination strongly supports live hockey commentary. There was no sign of a restriction or replacement program in this sample. The Philadelphia side has no verified catalog feed.
+
+### New York at Cleveland · ESPN New York 880, away
+
+The [NBA game page](https://www.nba.com/game/0022600411/box-score) lists 880 ESPN New York. The app suggested the same station as the Knicks’ usual outlet. It had no typed game listing for that side. [Cleveland’s listed stations](https://www.nba.com/cavaliers/news/preview-nykcle-261221) were outside the catalog. With the [ESPN scoreboard](https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=20261221) showing the first quarter, the decoder delivered 65 seconds at 7:12 p.m. Eastern and 75 seconds at 7:13 p.m. Local recognition found only generic sports terms. **Carriage is inconclusive.** These samples cannot distinguish a break, alternate programming, limited speech recognition or a regional restriction. Keep the unconfirmed label and manual choice.

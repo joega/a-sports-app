@@ -34,7 +34,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 10D · AirPlay (Linux discovery and simulator verified, TV check pending) | Find compatible audio receivers and enter an on-screen pairing code | 10A |
 | 10E · Saved speakers and live delay (Linux isolated checks passed, listening check pending) | Reconnect a saved speaker and match the radio broadcast to the TV picture | 10A–10D |
 | 11A · Functional parity audit (review complete) | Compare everyday tasks against Yakker and Sportray and identify what still matters before switching | 7 + 9B + 10E |
-| 11B · Game radio (Linux verified, in-game check pending) | Check the Listen choices against game broadcasts and online restrictions | 11A |
+| 11B · Game radio (Linux and live WBNS check verified) | Check the Listen choices against game broadcasts and online restrictions | 11A |
 | 11C · Performance and endurance | Exercise extended listening, simultaneous recording and recovery from interruptions | 11A + 9C |
 | 11D · Real-world qualification | Complete the weekly trial with speakers, alerts and unattended recordings | 11B + 11C |
 | 11E · Cross-platform release | Verify native packages, upgrades and rollback on the target systems | 11D |
@@ -384,7 +384,7 @@ The [comparison and remaining gaps](docs/phase11a/README.md) cover listening, sp
 
 ### Follow-ups from the comparison
 
-- [ ] **11B · Game radio.** Distinguish confirmed feeds from inferred team stations. Check online play-by-play and restrictions for a real game, with alternate feeds and manual pairing available.
+- [x] **11B · Game radio.** Show the source for each suggested station and keep manual pairing available. A silent live check found strong evidence of play-by-play for Columbus at Philadelphia on WBNS-FM.
 - [ ] **11C · Recovery.** Prioritize show-level resume and planned versus actual capture times. Reopen a multi-part show with a missing middle file, then exercise long playback, network loss and recovery.
 - [ ] **11D · Daily use.** Include the 9A personal review and 9C and 10A–E field checks in the weekly trial. Decide whether to restore Following filters, direct agenda details, clip re-editing, combined bookmarks and extra station fields.
 - [ ] **11E · Release.** Check native media controls, devices, background behavior, packaged upgrades and rollback on each target. Keep the optional Omarchy companion separate.
@@ -399,7 +399,7 @@ The goal is to tell a listener which team a station covers and why it appears. A
 - [x] Verify real labels against the bundled catalog and app code. [Three MLB dates](docs/phase11b/evidence.md) matched 23 of 60 listed sides. The [NHL schedule check](docs/phase11b/evidence.md#reviewed-nhl-schedules) covers 75 games. Twenty Columbus and Rangers assignments move off the usual station.
 - [x] Show the evidence for Listen in Following and Details, including unavailable assignments and streaming limitations. Preserve one-click listening, manual pairing and score protection.
 - [x] Refresh visible MLB listings on their own deadline, including protected games. Unknown station names keep shared flagships out of inferred results. A saved game choice stays in place with a warning if the listed team moved to an alternate.
-- [ ] Compare published listings with the actual internet broadcast during a game. Record restrictions, location and alternate programming separately from automated matches.
+- [x] Compare published listings with actual internet broadcasts during play. [Field notes](docs/phase11b/evidence.md#in-game-checks-on-december-21-2026) distinguish local speech recognition from station matching. The test used this connection without collecting location or playing through speakers. Regional limits can vary elsewhere.
 
 **Verification on December 21, 2026** · All 18 Linux Release groups passed together on Qt 6.12.1 at `3d87d3e`, including 310 score tests. The three radio UI workflows also passed at 150% scaling. [Small-window picker](docs/phase11b/listen.png) · [Sources and field checks](docs/phase11b/evidence.md)
 
@@ -425,7 +425,7 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-Use the [11B listening log](docs/phase11b/evidence.md) to compare a scheduled assignment with the online stream during play. Next, start 11C by testing show-level resume across multiple recording parts and comparing planned versus actual capture times.
+Start 11C with show-level resume across multiple recording parts. Check a missing middle file, a completed show and a restart during recording. Compare planned, padded and captured times, then test extended listening, simultaneous recording and network recovery.
 
 During the 10E field check, choose a speaker at low volume, open **Audio output → Output & delay** and try **Remember**. Restart with playback stopped. Confirm System default is selected, reconnect the saved output, then try the delay against a TV picture. Verify that **Go live** keeps the adjustment and **Reset** clears it. With an AirPlay receiver in sight, check the first code, a second connection after restart and **Forget**.
 
