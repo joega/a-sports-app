@@ -98,3 +98,12 @@ Checked December 22, 2026. The same identification-only terms apply.
 | --- | --- | --- |
 | `wodc-fm.png` | [93.3 The Bus](https://933odc.iheart.com/) | [Station's year-round logo](https://i.iheart.com/v3/re/assets.brands/5fec904faf1d4bfcdad8b8c7?ops=fit(192,192)) |
 | `espn-new-york.png` | [ESPN New York 1050](https://goodkarmasports.com/espn-new-york/) | Same ESPN New York wordmark as 880 above. The logo has no frequency. |
+
+## Additional game broadcasters
+
+| File | Official station page | Artwork source |
+| --- | --- | --- |
+| `wmvp-am.png` | [ESPN Chicago 1000](https://goodkarmasports.com/espn-chicago/) | [Publisher logo](https://goodkarmasports.com/wp-content/uploads/2026/08/ESPN-Chicago-300x143.png) |
+| `wpen-fm.jpg` | [97.5 The Fanatic](https://975thefanatic.com/) | [Station logo](https://975thefanatic.com/uploads/2025/04/WPEN_1x1.jpg?width=256) |
+| `kjr-fm.png` | [Sports Radio 93.3 KJR](https://933kjr.iheart.com/) | [iHeart logo](https://i.iheart.com/v3/re/new_assets/62539262684552467f0a35ca?ops=fit(192,192)) |
+| `kgb-am.png` | [San Diego Sports 760](https://sportssd.iheart.com/) | [iHeart logo](https://i.iheart.com/v3/re/new_assets/630fcebd5d6ce763eeb4ef5b?ops=fit(192,192)) |

@@ -3,7 +3,7 @@
 
 // Only reviewed club schedules. Never follow links embedded in a schedule.
 const clubs = {
-    "nfl:5": "clevelandbrowns", "nfl:6": "dallascowboys", "nfl:16": "vikings",
+    "nfl:3": "chicagobears", "nfl:5": "clevelandbrowns", "nfl:6": "dallascowboys", "nfl:16": "vikings",
     "nfl:17": "patriots", "nfl:19": "giants", "nfl:21": "philadelphiaeagles", "nfl:26": "seahawks"
 };
 
@@ -52,7 +52,7 @@ function parseCard(teamId, url, teams, card) {
     const network = /<span class="nfl-o-matchup-cards__media-radio--networks">([^<>]{1,200})<\/span>/.exec(body);
     if (network && body.indexOf("media-radio--networks") === body.lastIndexOf("media-radio--networks")) {
         const labels = network[1].split(/&bull;|•|\|/).map(label => label.trim());
-        if (labels.length <= 8 && labels.every(label => /^[a-z0-9 .,'()+&/-]{1,80}$/i.test(label)
+        if (labels.length <= 8 && labels.every(label => /^[a-zñ0-9 .,'()+&/-]{1,80}$/i.test(label)
                 && !/^(tbd|tba|none|n\/a)$/i.test(label)))
             radio[a === teamId ? "away" : "home"] = labels;
     }

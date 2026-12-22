@@ -349,7 +349,7 @@ class LiveScoreTests : public QObject {
             << QString("mlb") << QString("Fenway Park") << 10 << 2 << QString("fenway");
         market("new-york", "manhattan", {"wfan", "espn-new-york", "wepn-am", "wins", "wnyc-fm"})
             << QString("mlb") << QString("Yankee Stadium") << 2 << 10 << QString("yankee");
-        market("chicago-hockey", "chicago", {"wscr", "wbbm-am"})
+        market("chicago-hockey", "chicago", {"wscr", "wbbm-am", "wmvp-am"})
             << QString("nhl") << QString("United Center") << 6 << 16 << QString("united-ice");
         market("chicago-basketball", "chicago", {"wscr"})
             << QString("nba") << QString("United Center") << 2 << 4 << QString("united-court");
@@ -363,17 +363,17 @@ class LiveScoreTests : public QObject {
             << QString("usa.1") << QString("BMO Field") << 9720 << 7318 << QString("toronto");
         market("atlanta", "atlanta", {"wzgc-fm"})
             << QString("mlb") << QString("Truist Park") << 22 << 15 << QString("atlanta");
-        market("philadelphia", "philadelphia", {"wip-fm", "kyw-am"})
+        market("philadelphia", "philadelphia", {"wip-fm", "kyw-am", "wpen-fm"})
             << QString("nba") << QString("Xfinity Mobile Arena") << 2 << 20 << QString("philadelphia");
         market("montreal", "montreal", {"tsn-690"})
             << QString("nhl") << QString("Centre Bell") << 10 << 8 << QString("montreal");
         market("detroit", "detroit", {"wxyt-fm", "wwj-am"})
             << QString("mlb") << QString("Comerica Park") << 5 << 6 << QString("detroit");
-        market("seattle", "seattle", {"kiro-am", "kuow"})
+        market("seattle", "seattle", {"kiro-am", "kuow", "kjr-fm"})
             << QString("nfl") << QString("Lumen Field") << 25 << 26 << QString("seattle");
         market("minneapolis", "minneapolis", {"kfan", "know"})
             << QString("nba") << QString("Target Center") << 7 << 16 << QString("minneapolis");
-        market("san-diego", "san-diego", {"kwfn-fm", "kpbs"})
+        market("san-diego", "san-diego", {"kwfn-fm", "kpbs", "kgb-am"})
             << QString("mlb") << QString("Petco Park") << 19 << 25 << QString("san-diego");
         market("denver", "denver", {"kkfn-fm", "kcfr"})
             << QString("nba") << QString("Ball Arena") << 13 << 7 << QString("denver");
@@ -1753,6 +1753,38 @@ class LiveScoreTests : public QObject {
         click("option0");
         QVERIFY(profile.error().isEmpty());
         QCOMPARE(profile.settings()["protectedGames"].toStringList(), QStringList{"nhl:123"});
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+    void clubRadioEvidence() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        evaluate(engine, R"JS(
+            hockey = game("nhl:2026020594", 8, 29, "Nationwide Arena", "scheduled", null, null);
+            hockey.startTime = "2026-12-23T00:00:00Z";
+            hockeyUpdate();
+            win.session.catalog.feature(hockey.id);
+            if (feed.clubDemand[0]?.id !== hockey.id) throw new Error("No club demand");
+        )JS");
+        QTRY_VERIFY(item("listenGame")->property("hint").toString().contains("93.3 The Bus"));
+        click("heroDetails");
+        click("detailListen");
+        QTRY_VERIFY(item("broadcast-wodc-fm") && item("broadcast-tsn-690"));
+        evaluate(engine, R"JS(
+            feed.clubs.pages = {"nhl:29":{league:"nhl", club:"CBJ", rows:[
+                {a:"nhl:8", b:"nhl:29", start:Date.parse(hockey.startTime), station:"WBNS-FM"}
+            ]}};
+        )JS");
+        QTRY_VERIFY(item("broadcast-wbns-fm") && !item("broadcast-wodc-fm"));
+        QVERIFY(item("broadcast-wbns-fm")->property("hint").toString().contains("Club schedule"));
+        click("closeSports");
+        click("tab3");
+        evaluate(engine, "if (feed.clubDemand.length) throw new Error('Hidden club demand')");
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 

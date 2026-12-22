@@ -42,6 +42,12 @@ TestCase {
             compare(Provider.parse("nfl:19", bad), [])
     }
 
+    function test_bilingualListing() {
+        const card = Fixture.card("ESPN Chicago (English) • WVIV (Español)")
+            .replace("giants.com", "chicagobears.com").replace("New York Giants", "Chicago Bears")
+        compare(Provider.parse("nfl:3", card)[0].radio.away, ["ESPN Chicago (English)", "WVIV (Español)"])
+    }
+
     function test_separateCards() {
         const tvOnly = Fixture.card().replace("media-radio", "media-tv")
         const next = Fixture.card("WFAN").replace("01/03/", "01/10/").replace("01-04T", "01-11T")

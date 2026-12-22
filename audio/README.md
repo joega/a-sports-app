@@ -7,7 +7,7 @@ The CMake build needs no separate codec installation or music file at runtime.
 
 With `--live`, the helper starts idle and opens listening streams on Tune.
 With a library, scheduled captures can start independently of listening.
-The [station catalog](stations.json) includes Yakker’s 37 original stations, 93.3 The Bus and ESPN New York 1050. The player also accepts custom HTTP(S) streams.
+The [station catalog](stations.json) includes Yakker’s 37 original stations and six additional game broadcasters. The player also accepts custom HTTP(S) streams.
 Programming and geographical availability depend on the broadcaster.
 Only custom URLs cross the private input pipe. Replies omit URLs and PCM audio.
 

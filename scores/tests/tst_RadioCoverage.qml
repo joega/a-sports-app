@@ -46,6 +46,23 @@ TestCase {
         }
     }
 
+    function test_expandedMarkets() {
+        const ids = ["wmvp-am", "wpen-fm", "kgb-am", "kjr-fm"]
+        for (const [station, teams] of Object.entries({
+                "wmvp-am":["nfl:3","mlb:4"], "wpen-fm":["nba:20","nhl:4","usa.1:10739"],
+                "kgb-am":["usa.1:22529","college-football:21","mens-college-basketball:21"],
+                "kjr-fm":["nhl:55","college-football:264"]})) {
+            for (const team of teams)
+                compare(Radio.choices({a:team, b:"other"}, [], [], ids, [], {}, "")[0].station, station)
+        }
+        compare(Radio.listedStations(["ESPN Chicago (English)", "WMVP", "97.5 The Fanatic",
+            "San Diego Sports 760", "93.3 KJR-FM"], ids), ids)
+        compare(Radio.listedStations(["KJR", "KJR-AM", "KGB-FM", "93.3", "The Fanatic", "ESPN Radio"], ids), [])
+        const sixers = {id:"sixers", a:"nba:20", b:"other", live:true}
+        const flyers = {id:"flyers", a:"nhl:4", b:"other", live:true}
+        compare(Radio.choices(sixers, [sixers, flyers], [], ids, [], {}, ""), [])
+    }
+
     function test_stationIdentity() {
         compare(Radio.listedStations(["97.1 The Fan", "97.1 The Ticket", "92.3 The Fan WKRK",
                 "92.9 The Game", "KFAN FM 100.3", "710 KIRO-AM"], catalog),

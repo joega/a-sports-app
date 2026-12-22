@@ -2,7 +2,7 @@ import QtQuick
 import "providers/NhlRadioProvider.js" as Hockey
 import "providers/GameRadioProvider.js" as Football
 
-// Club pages cover a season. Keep only parsed rows for the nine reviewed
+// Club pages cover a season. Keep only parsed rows for the reviewed
 // clubs in memory, and share the browse queue and provider cooldowns.
 QtObject {
     required property var scores

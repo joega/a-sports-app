@@ -13,6 +13,7 @@ struct Route {
 inline constexpr Route routes[] = {
     {"nhl:29", "www.nhl.com", "/bluejackets/multimedia/broadcast-schedule"},
     {"nhl:3", "www.nhl.com", "/rangers/team/broadcast"},
+    {"nfl:3", "www.chicagobears.com"},
     {"nfl:5", "www.clevelandbrowns.com"},
     {"nfl:6", "www.dallascowboys.com"},
     {"nfl:16", "www.vikings.com"},
