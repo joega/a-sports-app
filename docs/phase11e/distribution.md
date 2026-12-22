@@ -2,6 +2,10 @@
 
 **Keep these candidates private.** The app works as a personal installation. Public redistribution remains on hold. A passing build demonstrates that a package works in the test environment. It cannot establish rights to the content, identify a publisher or qualify hardware.
 
+## Content and services
+
+The [media inventory](media.md) covers the app resources, sample, station directory, provider data, sports listings and source-only material. Retain the private artwork for this trial. Before sharing a build, document the basis for each use or omit the affected inputs and test the fallbacks. The Linux release job saves the hashed build inputs with its private candidate. No artwork is fetched or removed by this check.
+
 ## One update path
 
 For the trial, keep the existing installation. Use a complete, manually selected package for every update. No background update checks, silent downloads, startup dependency installs or separate helper releases. Keep the optional AirPlay sender environment and Omarchy companion separate. Automatic updates would require a separate design and review.

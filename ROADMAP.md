@@ -459,7 +459,8 @@ The Library now explains whether a delayed connection used up early padding or m
 - [x] **11E.3 · Linux upgrade and rollback.** Verified the 9E archive against the extracted AppImage. A weekday rule, recordings, progress, bookmarks, clips, alerts and remembered output delays survived the relevant handoffs. Tested busy-owner protection, idle helper replacement and reconnect with a private service manager. A newly staged profile keeps alerts off. The 9E app needs the original compatible profile for rollback because it predates saved speaker settings.
 - [ ] **11E.4 · Distribution review.** Keep the candidate private while reviewing notices and media.
   - [x] Documented [signing, notarization and one manual update path](docs/phase11e/distribution.md). CI retains test packages only in private repositories. Public signing and publication are separate owner decisions.
-  - [ ] Audit installed dependency notices and review artwork, data and media provenance.
+  - [x] [Media and data review](docs/phase11e/media.md) counted 956 team marks, 37 station marks and 28 scenes. The Linux release job now checks and hashes the resource inputs. Public clearance for the 993 marks is undocumented. Keep all artwork in the private build.
+  - [ ] Verify dependency notices against the packaged binaries and their sources.
 - [ ] **11E.5 · Native qualification.** Collect runner results and exercise native playback, desktop controls, notifications and device changes on the target systems.
 
 ## Platform checks throughout

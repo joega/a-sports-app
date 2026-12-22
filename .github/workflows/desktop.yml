@@ -80,7 +80,10 @@ jobs:
           python3 bin/check-package "$stage"
       - name: Build and test the Linux AppImage without FUSE
         if: runner.os == 'Linux' && matrix.qt == '6.12.1'
-        run: python3 bin/package-appimage build build/verified-package --fetch-tools --check-desktop
+        run: |
+          python3 tools/media-review/inventory.py build > build/media-inputs.tsv
+          python3 bin/package-appimage build build/verified-package --fetch-tools --check-desktop
+          cp build/media-inputs.tsv build/verified-package/
       - name: Archive and test the extracted native package
         if: runner.os == 'Windows' || runner.os == 'macOS'
         shell: bash
