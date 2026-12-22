@@ -1276,6 +1276,92 @@ class LiveAudioTests : public QObject {
         window->close();
     }
 
+    void gameDay() {
+        warnings.clear();
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"motion", false}}));
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        const auto previous = qgetenv("A_SPORTS_APP_WEEI_URL");
+        const auto restoreUrl = qScopeGuard([&] {
+            if (previous.isNull())
+                qunsetenv("A_SPORTS_APP_WEEI_URL");
+            else
+                qputenv("A_SPORTS_APP_WEEI_URL", previous);
+        });
+        const auto url = "http://127.0.0.1:" + QByteArray::number(server.serverPort()) + "/weei";
+        QVERIFY(qputenv("A_SPORTS_APP_WEEI_URL", url));
+        TestDesktop desktop;
+        Audio audio(qEnvironmentVariable("SPORTS_TEST_HELPER"),
+                    {"--live", "--null-output", "--library", tmp.filePath("DVR")});
+        QQmlApplicationEngine engine;
+        openGameWindow(engine, desktop, profile, audio);
+        QVERIFY(!QTest::currentTestFailed());
+        const auto seed = engine.evaluate(R"JS(
+            var now = Date.now();
+            var fixture = {id:"mlb:321", providerGameId:"321", league:"mlb", venueProvider:"espn",
+                isValid:true, status:"live", startTime:new Date(now-3600000).toISOString(),
+                awayTeam:{id:"mlb:1", providerTeamId:"1", abbreviation:"BAL"},
+                homeTeam:{id:"mlb:2", providerTeamId:"2", abbreviation:"BOS"},
+                awayScore:2, homeScore:3, periodLabel:"Bot 7th", clock:"1 out",
+                radio:{home:["WEEI 93.7"]}, venue:"Fenway Park"};
+            feed.applyFixture("mlb", [fixture], now);
+            win.navigate(0);
+        )JS");
+        QVERIFY2(!seed.isError(), qPrintable(seed.toString()));
+        QTRY_COMPARE(label("heroScore"), "2 – 3");
+        click("heroGameDay");
+        QTRY_COMPARE(window->property("overlay").toString(), "GameDay");
+        QCOMPARE(window->property("previewId").toString(), "mlb:321");
+        QTRY_VERIFY(item("reportRows") && item("dayListen"));
+        QVERIFY(!server.hasPendingConnections());
+        click("dayListen");
+        QTRY_VERIFY_WITH_TIMEOUT(server.hasPendingConnections(), 5000);
+        auto *socket = server.nextPendingConnection();
+        QTRY_VERIFY(socket->canReadLine());
+        QVERIFY(socket->readLine().startsWith("GET /weei "));
+        QFile track(QFINDTESTDATA("../audio/ballpark.mp3"));
+        QVERIFY(track.open(QIODevice::ReadOnly));
+        socket->write("HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nConnection: close\r\n\r\n");
+        socket->write(track.readAll());
+        QTRY_VERIFY_WITH_TIMEOUT(audio.playing(), 5000);
+        QCOMPARE(audio.stationId(), "weei-fm");
+        QCOMPARE(window->property("overlay").toString(), "GameDay");
+        QTRY_VERIFY(item("dayPause") && item("reportRows"));
+        capture("game-day");
+
+        click("dayPause");
+        QTRY_COMPARE(audio.state(), "paused");
+        QTRY_COMPARE(label("dayScore"), "• – •");
+        QVERIFY(!item("reportRows"));
+        QVERIFY(!profile.settings()["protectedGames"].toStringList().isEmpty());
+        // A new score must stay hidden while the listener is behind.
+        QVERIFY(!engine.evaluate("fixture.awayScore++; feed.applyFixture('mlb', [fixture], now + 1000)").isError());
+        QCOMPARE(label("dayScore"), "• – •");
+        QVERIFY(!item("reportRows"));
+        capture("game-day-protected");
+        click("dayPause");
+        QTRY_VERIFY(audio.playing());
+        QCOMPARE(label("dayScore"), "• – •");
+        click("dayProtection");
+        QTRY_VERIFY(item("reportRows"));
+        QTRY_COMPARE(label("heroScore"), "3 – 3");
+        click("dayStop");
+        QTRY_COMPARE(audio.state(), "idle");
+        QCOMPARE(window->property("overlay").toString(), "GameDay");
+        click("dayRecord");
+        QTRY_VERIFY(item("recordStationList"));
+        QVERIFY(engine.evaluate("win.dvr.draft.mode === 'once' && win.dvr.draft.stationId === 'weei-fm'"
+                                " && win.dvr.draft.gameId === fixture.id").toBool());
+        QVERIFY(audio.library()["schedules"].toList().isEmpty());
+        QVERIFY(audio.library()["recordings"].toList().isEmpty());
+        QVERIFY(!server.hasPendingConnections());
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        window->close();
+    }
+
     void smartReminder() {
         warnings.clear();
         QTemporaryDir tmp;
