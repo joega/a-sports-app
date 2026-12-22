@@ -22,7 +22,6 @@ class LiveScoreTests : public QObject {
         return QuickItems::visible(parent ? parent : window->contentItem(), name);
     }
     void click(const QString &name) {
-        QCoreApplication::processEvents();
         QuickItems::clickCenter(window, name);
     }
     QString label(const QString &name) {
@@ -1431,7 +1430,7 @@ class LiveScoreTests : public QObject {
         click("tab0");
         click("heroDetails");
         click("teamSchedule-nhl:6");
-        QVERIFY(label("scheduleStatus").contains("hidden"));
+        QTRY_VERIFY(label("scheduleStatus").contains("hidden"));
         QVERIFY(!item("scheduleGame-nhl:123"));
         click("closeSports");
 

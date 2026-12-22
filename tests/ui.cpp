@@ -37,7 +37,6 @@ class DemoWindowTests : public QObject {
     }
 
     void click(const QString &name) {
-        QCoreApplication::processEvents();
         QuickItems::clickCenter(window, name);
     }
     QVariant state(const char *property) const { return window->property(property); }

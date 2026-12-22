@@ -16,7 +16,6 @@ class SampleTests : public QObject {
     }
 
     void click(const QString &name) {
-        QCoreApplication::processEvents();
         QuickItems::clickCenter(window, name);
     }
   private slots:

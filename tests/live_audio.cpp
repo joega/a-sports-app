@@ -9,7 +9,6 @@
 #include <QJsonDocument>
 #include <QProcess>
 #include <QQuickStyle>
-#include <QtQuickTest/quicktest.h>
 #include <QQuickWindow>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -84,9 +83,6 @@ class LiveAudioTests : public QObject {
     }
 
     void click(const QString &name) {
-        QCoreApplication::processEvents();
-        // QML exposes newly visible actions before their Row has laid them out.
-        QVERIFY(QQuickTest::qWaitForPolish(window));
         QuickItems::clickCenter(window, name);
     }
     QString label(const QString &name) {

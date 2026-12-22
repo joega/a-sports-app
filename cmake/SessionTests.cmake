@@ -26,7 +26,7 @@ if(BUILD_TESTING)
         endif()
 
         add_executable(sample_tests tests/sample.cpp)
-        target_link_libraries(sample_tests PRIVATE sports_core Qt6::Test)
+        target_link_libraries(sample_tests PRIVATE sports_core Qt6::Test Qt6::QuickTest)
         add_dependencies(sample_tests sports_audio)
         add_test(NAME sample_ui COMMAND sample_tests)
         set_tests_properties(sample_ui PROPERTIES TIMEOUT 45
@@ -44,7 +44,7 @@ if(BUILD_TESTING)
     endif()
 
     add_executable(live_score_tests tests/live_scores.cpp tests/TestDesktop.h)
-    target_link_libraries(live_score_tests PRIVATE sports_core Qt6::Test)
+    target_link_libraries(live_score_tests PRIVATE sports_core Qt6::Test Qt6::QuickTest)
     add_test(NAME live_scores COMMAND live_score_tests)
     # This is the budget for the entire software-rendered suite. Each UI
     # interaction still has its own much shorter Qt Test deadline.

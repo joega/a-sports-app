@@ -1,6 +1,7 @@
 #pragma once
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QtQuickTest/quicktest.h>
 #include <QtTest>
 
 namespace QuickItems {
@@ -18,6 +19,9 @@ inline QQuickItem *visible(QQuickItem *parent, const QString &name) {
 }
 
 inline void clickCenter(QQuickWindow *window, const QString &name) {
+    QCoreApplication::processEvents();
+    // Newly visible controls can exist before their layout assigns their final positions.
+    QVERIFY2(QQuickTest::qWaitForPolish(window), qPrintable(name));
     auto *key = visible(window->contentItem(), name);
     QVERIFY2(key && key->isEnabled(), qPrintable(name));
     const auto center = key->mapToScene(key->boundingRect().center()).toPoint();
