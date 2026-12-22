@@ -13,7 +13,7 @@ GlassCard {
     objectName: schedules ? "compactPlans" : "compactFiles"
     tint: app.highContrast ? "#f5102030" : "#d411273b"
     radius: 16
-    onSectionChanged: list.positionViewAtBeginning()
+    onSectionChanged: if (list) list.positionViewAtBeginning()
 
     Row {
         x: 12

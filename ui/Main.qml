@@ -623,7 +623,8 @@ ApplicationWindow {
             y: app.compact ? 52 : 84
         }
         Rectangle {
-            visible: (app.notice !== "" && app.noticeType !== "pregame-reminder") || app.session.radio.protectionUnsaved
+            visible: app.session.radio.protectionUnsaved || (app.notice !== "" && app.noticeType !== "pregame-reminder"
+                && (!app.compact || !app.noticeGame))
             anchors.horizontalCenter: parent.horizontalCenter
             y: app.overlay ? parent.height - height - 24 : app.compact ? 54
                 : app.liveMode && app.page === 3 ? (pageLoader.item?.noticeY ?? parent.height * 0.416) - height / 2

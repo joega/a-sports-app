@@ -10,6 +10,15 @@ Item {
     readonly property bool favorite: app.session.favorites.includes(app.session.stationId)
     readonly property bool demo: !app.liveMode && !app.sampleMode
 
+    Shortcut {
+        sequence: "Ctrl+4"
+        enabled: app.liveMode && !app.overlay
+        onActivated: compact.tab = "Library"
+    }
+    Connections {
+        target: app
+        function onFocusStationSearch() { compact.tab = "Listen"; }
+    }
     MouseArea {
         anchors.fill: parent
         onPressed: app.startSystemMove()
@@ -106,14 +115,21 @@ Item {
                 spacing: compact.tall ? 5 : 2
                 LabelText {
                     width: parent.width
-                    text: compact.saved ? app.dvr.playingRow?.stationName ?? qsTr("Saved audio")
-                        : app.sampleMode ? qsTr("Local audio")
-                        : [compact.station?.call, compact.station?.city?.split(",")[0]].filter(Boolean).join("   ·   ")
+                    text: {
+                        if (compact.saved) {
+                            const kind = app.dvr.service.savedType === "clip" ? qsTr("Saved clip") : qsTr("Saved recording");
+                            const name = app.dvr.playingRow?.stationName;
+                            return [kind, name === title.text ? compact.station?.call : name].filter(Boolean).join("   ·   ");
+                        }
+                        return app.sampleMode ? qsTr("Local audio")
+                            : [compact.station?.call, compact.station?.city?.split(",")[0]].filter(Boolean).join("   ·   ");
+                    }
                     px: compact.tall ? 16 : 14
                     color: "#eef4ff"
                     shadow: true
                 }
                 LabelText {
+                    id: title
                     objectName: "compactTitle"
                     width: parent.width
                     text: compact.saved ? app.dvr.title(app.dvr.playingRow)

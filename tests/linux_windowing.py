@@ -194,11 +194,26 @@ def exercise(app, root, stack):
                      "--object-path", "/org/freedesktop/DBus", "--method",
                      "org.freedesktop.DBus.ListNames")
         require(b"StatusNotifierWatcher" not in owners, "Unexpected tray watcher")
+        if view == "compact":
+            # A manual resize should change only the small window. Switch twice
+            # to catch stale sizes, decoration drift, and an accidental reset.
+            action(target, "resize set width 480 px height 320 px")
+            def mini(node):
+                return node["window_rect"]["width"] == 480 and node["window_rect"]["height"] == 320
+
+            target = geometry("mini", mini)
+            switch_size()
+            geometry("full", lambda n: n["window_rect"]["height"] >= 560)
+            switch_size()
+            target = geometry("mini restored", mini)
         action(target, "kill")  # Sway sends xdg_toplevel.close or WM_DELETE_WINDOW.
         require(player.wait(timeout=10) == 0, "Window close failed")
         wait(lambda: not profile_lock.exists() and not recorder_owned(), "Lock left behind")
         require(json.loads(profile.read_text())["settings"]["background"] is True,
                 "Background preference changed")
+        if view == "compact":
+            require(json.loads(profile.with_name("compact-size.json").read_text()) == [480, 320],
+                    "Compact size was not saved")
         print(platform, "tray absent, closed and released both locks")
 
 

@@ -30,7 +30,7 @@ Item {
     }
     Key {
         sequence: "Ctrl+4"
-        enabled: app.liveMode && !app.overlay
+        enabled: app.liveMode && !app.compact && !app.overlay
         onActivated: keys.dvr.showLibrary("Recordings")
     }
     Key { sequences: ["P", "Ctrl+P"]; onActivated: keys.player.togglePlayback() }
