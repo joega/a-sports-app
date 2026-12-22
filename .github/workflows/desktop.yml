@@ -1,4 +1,4 @@
-name: Desktop foundation
+name: Desktop qualification
 
 on:
   push:
@@ -59,21 +59,27 @@ jobs:
           version: ${{ matrix.qt }}
           arch: ${{ matrix.arch }}
           modules: qtimageformats qtshadertools
-      - name: Configure, build and test
+      - name: Configure the desktop toolchain
         shell: bash
         run: |
           generator=()
           if [[ "$RUNNER_OS" = Windows ]]; then
-            # Keep GCC and its runtime on PATH for cgo and the nested Ninja
-            # builds, while pinning the Qt project to the MSVC x64 kit.
-            generator=(-G "Visual Studio 17 2022" -A x64)
+            # CMake selects the installed Visual Studio generation. The Qt
+            # kit name identifies its ABI, not the runner's IDE version.
+            generator=(-A x64)
+            cmake --version
             ninja --version
             "$CC" --version
           fi
           cmake -S . -B build "${generator[@]}" -DCMAKE_BUILD_TYPE=Release \
             -DSPORTS_DEPLOY_QT=ON -DCMAKE_REQUIRE_FIND_PACKAGE_Python3=ON
-          cmake --build build --config Release --parallel 3
-          ctest --test-dir build -C Release --output-on-failure --no-tests=error
+          if [[ "$RUNNER_OS" = Windows ]]; then
+            grep '^CMAKE_GENERATOR:INTERNAL=Visual Studio ' build/CMakeCache.txt
+          fi
+      - name: Compile the app, helper and tests
+        run: cmake --build build --config Release --parallel 3
+      - name: Run the native test suite
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error --timeout 180
       - name: Test the compatibility Linux build away from the checkout
         if: runner.os == 'Linux' && matrix.qt == '6.8.3'
         shell: bash
