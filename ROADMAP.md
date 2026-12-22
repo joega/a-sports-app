@@ -37,7 +37,7 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 11B · Game radio (Linux and live WBNS check verified) | Check the Listen choices against game broadcasts and online restrictions | 11A |
 | 11C · Performance and endurance (Linux automated checks passed) | Resume interrupted shows and verify extended listening, simultaneous recording and recovery | 11A + 9C |
 | 11D · Real-world qualification (in progress) | Complete the weekly trial with speakers, alerts and unattended recordings | 11B + 11C |
-| 11E · Cross-platform release | Verify native packages, upgrades and rollback on the target systems | 11D |
+| 11E · Cross-platform release (preparation underway) | Verify native packages, upgrades and rollback on the target systems | 11D before release |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -449,6 +449,16 @@ The first WBNS run saved 58.552 seconds of a one-minute window and reported a pa
 | WBZ-FM · Boston | 73.493 s | 8.554 s early | 5.001 s late | Complete, resumed after reopening |
 
 The Library now explains whether a delayed connection used up early padding or missed the scheduled start. It preserves the recorder's partial status and unrelated warnings. Checked the timing messages, hidden alerts and both game workflows at 150% scaling.
+
+## 11E · Cross-platform release
+
+Build candidates alongside the 11D trial. Use temporary profiles, recordings and service fixtures throughout. Keep distribution and replacement of the trial installation separate from these checks.
+
+- [ ] **11E.1 · Linux candidate.** Build a versioned x86-64 AppImage with the app, audio helper, Qt, artwork and launcher. Check the extracted payload and single-file startup, measure startup and memory, and document optional AirPlay setup.
+- [ ] **11E.2 · Windows and macOS candidates.** Produce versioned ZIPs with checksums, icons and metadata. Test the extracted files from a Unicode path on each native runner. Keep the Intel and Apple Silicon builds separate.
+- [ ] **11E.3 · Upgrade and rollback.** Rehearse replacing an older package while keeping schedules, recordings, listening progress, speaker choices and alerts. Verify the separate Linux login recorder and the rollback path.
+- [ ] **11E.4 · Distribution review.** Review dependency notices, artwork rights, signing, notarization and update policy before public distribution.
+- [ ] **11E.5 · Native qualification.** Collect runner results and exercise native playback, desktop controls, notifications and device changes on the target systems.
 
 ## Platform checks throughout
 
