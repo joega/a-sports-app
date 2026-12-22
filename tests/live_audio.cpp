@@ -2048,6 +2048,7 @@ class LiveAudioTests : public QObject {
                 property bool pending: false
                 property QtObject dvr: QtObject {
                     property bool managed: false
+                    property var teams: ({problem:""})
                     property bool masked: true
                     property bool available: true
                     property bool busy: app.pending

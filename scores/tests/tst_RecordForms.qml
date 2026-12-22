@@ -39,6 +39,7 @@ TestCase {
         function edit(a, kind, row) { action = a; fields = {kind, id: row.id}; }
         function canPlayOriginal(row) { return false; }
         function openClip(kind, id) { action = "clip"; fields = {kind, id}; }
+        property var teams: ({problem:""})
         property var schedules: []
         property bool available: true
         property string error: ""
@@ -580,6 +581,11 @@ TestCase {
             label: "Missed", stationName: "Radio B", reason: "Out of space"}];
         const page = createTemporaryObject(schedules, app);
         verify(page);
+        const notice = findChild(page, "schedulesNotice");
+        dvr.teams = {problem:"Not enough recording space for this game."};
+        verify(notice.text.includes("Not enough recording space"));
+        dvr.teams = {problem:""};
+        verify(!notice.text.includes("Not enough recording space"));
         const list = findChild(page, "scheduleList");
         compare(list.count, 2);
         tryVerify(() => !!list.itemAtIndex(0));

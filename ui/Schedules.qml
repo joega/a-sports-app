@@ -50,6 +50,7 @@ Item {
         width: parent.width
         height: Math.max(42, implicitHeight)
         id: notice
+        objectName: "schedulesNotice"
         wrapMode: Text.Wrap
         px: 20
         color: app.dvr.teams.problem ? "#ffccaa" : "#c4d5e2"
