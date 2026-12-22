@@ -2,7 +2,7 @@
 
 A Qt Quick and C++20 dashboard for eight leagues and 45 radio stations,
 including WEEI 93.7 and 98.5 The Sports Hub. One [score service](scores/README.md)
-adapted from Sportray supplies the main window, compact view, ticker and alerts.
+adapted from Sportray supplies the main window, ticker and alerts.
 One [audio helper](audio/README.md) keeps Yakker’s rewind history across all
 views. Neither original app needs to be installed.
 
@@ -39,9 +39,9 @@ artwork to return to Radio.
 Online programming depends on the broadcaster and can differ from the
 local game broadcast.
 
-Click the **headphones** beside volume in the full player, bottom bar or
-compact window to choose **Audio output**. Connect Bluetooth speakers in
-system settings first, then click **Refresh**. The picker lists outputs
+Click the **headphones** to choose **Audio output**. Look beside volume in
+the full player or bottom bar, or at the top of the compact window. Connect
+Bluetooth speakers in system settings first, then click **Refresh**. The picker lists outputs
 available to this computer. Choosing one affects only this app. Use
 **System default** to follow the desktop again. The choice lasts until the
 audio helper exits. Switching can briefly interrupt sound while the device
@@ -329,9 +329,9 @@ teams outside the picker. All 269 picker entries have bundled logos. The
 college set also covers opponents outside the picker. A team without a local
 mark gets an abbreviation badge. The app makes no network requests for art.
 
-Following and compact mode
-use the game’s location. Nineteen markets have local skylines. For example,
-a Cowboys game in Arlington shows Dallas even if you’re listening to WEEI.
+Following uses the game’s location. Nineteen markets have local skylines.
+For example, a Cowboys game in Arlington shows Dallas even if you’re listening
+to WEEI. Switch to the compact player and you’ll see Boston instead.
 Fenway Park, Yankee Stadium and the United Center
 keep their own artwork for supported games. Chicago gets ice for NHL games
 and hardwood for NBA games. Neutral sites, unknown markets and conflicting
@@ -418,6 +418,23 @@ well. **Reset to defaults** restores Following, Standard spacing and the
 usual Scores order. It keeps your teams and their saved priority.
 
 ## Radio
+
+### Compact player
+
+Press **Ctrl+E** to switch between the full window and a radio player
+with the station’s scenery. Resizing or switching views keeps your place
+in the stream. The featured game and its score stay in the full window.
+
+- **Listen** has station selection, a favorite heart, replay controls and
+  volume. **Record** offers preset durations. Click **Recording** to
+  review and end a recording. **Stop** ends playback independently.
+  **Sleep** sets or cancels the sleep timer.
+- **Library** opens recordings and clips. Choose a saved item to play it
+  in the compact player. The dot on Library indicates an active recording.
+- **Schedules** lists recording rules. Choose a rule to edit it in the
+  full window. **Manage** opens the corresponding full Library section.
+
+### Finding stations
 
 Click the station name in compact mode
 or press **Ctrl+K** to find stations. Combine words in any order, such as
@@ -636,7 +653,7 @@ cmake --build build/demo --config Release --parallel 4
 | --- | --- |
 | Ctrl+1 | Feature an MLB game, preferring followed games (Red Sox in the preview) |
 | Ctrl+2 | Feature an NHL game, preferring followed games (Bruins in the preview) |
-| Ctrl+3 / Ctrl+4 | Open Radio (station picker in compact live mode) / Recordings |
+| Ctrl+3 / Ctrl+4 | Open Radio / Recordings. In compact mode, open the station picker / Library |
 | F1 | Show keyboard shortcuts in live mode |
 | Ctrl+K | Search stations from any main view |
 | Ctrl+N / Ctrl+W | Open a scores window from the main window / close the extra window |
@@ -671,9 +688,13 @@ Use the back arrow or Escape to return from a settings panel. In a narrow
 desktop window the player keeps mute and output selection. Open Radio for
 the volume slider.
 
-The compact player requests 480 × 320. Drag the scene to move it and the
-bottom-right corner to resize it. A tiling compositor can override the
-requested window size. Use a floating window to see the intended dimensions.
+The compact player starts at 480 × 480. Drag the scene to move it and the
+bottom-right corner to resize it. Below 414 logical pixels in height it
+switches to a shorter layout that fits at 480 × 320 or as small as 360 × 240.
+Resize it taller to switch back. The app remembers the compact size
+for this profile across launches, separately from the full window.
+A tiling compositor can override the requested window size. Use a floating
+window to see the intended dimensions.
 On Wayland, compact mode keeps the same window decoration policy as full
 view so repeated switches preserve the client size.
 
@@ -722,7 +743,8 @@ This uses the production request limits and may take several minutes.
 The game-night tests replay hockey and baseball in live mode with synthetic scores
 and local MP3 streams. Set `SPORTS_GAME_CAPTURES` to an existing absolute
 directory when running `bin/test -R '^live_audio$'` to save the pairing,
-protected matchup, radio and compact views for each sport.
+protected matchup, radio and compact views for each sport. The radio test
+also captures both compact layouts, the minimum size and saved playback.
 
 Use the capture options to render a specific scene. Demo captures freeze the
 animated waveform. Live captures request scores and wait five seconds.
