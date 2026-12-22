@@ -1135,16 +1135,8 @@ class LiveAudioTests : public QObject {
         window->close();
     }
 
-    void automaticTeamGames() {
-        warnings.clear();
-        QTemporaryDir tmp;
-        QVERIFY(tmp.isValid());
-        Profile profile(tmp.path());
-        QVERIFY(profile.save({{"motion", false}}));
-        TestDesktop desktop;
-        Audio audio(qEnvironmentVariable("SPORTS_TEST_HELPER"),
-                    {"--live", "--null-output", "--library", tmp.filePath("DVR")});
-        QQmlApplicationEngine engine;
+  private:
+    void openGameWindow(QQmlApplicationEngine &engine, TestDesktop &desktop, Profile &profile, Audio &audio) {
         connect(&engine, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
             for (const auto &e : errors)
                 warnings << e.toString();
@@ -1162,12 +1154,139 @@ class LiveAudioTests : public QObject {
         QVERIFY(QTest::qWaitForWindowExposed(window));
         audio.retry();
         QTRY_VERIFY_WITH_TIMEOUT(audio.ready() && audio.library()["available"].toBool(), 10000);
-        auto jobs = [&] { return audio.library()["schedules"].toList(); };
-        auto first = [&] { return jobs().value(0).toMap(); };
         auto *source = window->findChild<QObject *>("scoreSource");
         QVERIFY(source);
         engine.globalObject().setProperty("feed", engine.newQObject(source));
         engine.globalObject().setProperty("win", engine.newQObject(window));
+    }
+
+  private slots:
+    void smartReminder() {
+        warnings.clear();
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"motion", false}, {"alerts", true}, {"desktopAlerts", false}}));
+        TestDesktop desktop;
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        const auto base = "http://127.0.0.1:" + QByteArray::number(server.serverPort());
+        const auto previous = qgetenv("A_SPORTS_APP_WBZ_URL");
+        const auto restoreUrl = qScopeGuard([&] {
+            if (previous.isNull())
+                qunsetenv("A_SPORTS_APP_WBZ_URL");
+            else
+                qputenv("A_SPORTS_APP_WBZ_URL", previous);
+        });
+        QVERIFY(qputenv("A_SPORTS_APP_WBZ_URL", base + "/listed"));
+        Audio audio(qEnvironmentVariable("SPORTS_TEST_HELPER"),
+                    {"--live", "--null-output", "--library", tmp.filePath("DVR")});
+        QQmlApplicationEngine engine;
+        openGameWindow(engine, desktop, profile, audio);
+        QVERIFY(!QTest::currentTestFailed());
+        const auto seed = engine.evaluate(R"JS(
+            var start = new Date();
+            start.setDate(start.getDate() + 1);
+            start.setHours(19,0,0,0);
+            var when = start.getTime() - 15 * 60000;
+            var fixture = {id:"nhl:123", providerGameId:"123", league:"nhl", isValid:true,
+                status:"scheduled", startTime:start.toISOString(), awayScore:null, homeScore:null,
+                awayTeam:{id:"nhl:10", abbreviation:"TOR"}, homeTeam:{id:"nhl:6", abbreviation:"BOS"},
+                radio:{home:["WBZ-FM"]}, venue:"TD Garden"};
+            win.navigate(0);
+            feed.applyFixture("nhl",[fixture],when-1000);
+        )JS");
+        QVERIFY2(!seed.isError(), qPrintable(seed.toString()));
+        QTRY_VERIFY(engine.evaluate("win.gameAlerts.upcomingIds.includes(fixture.id)").toBool());
+        engine.evaluate("feed.roll(when)");
+        QTRY_VERIFY(item("reminderListen") && item("reminderRecord") && item("reminderDetails"));
+        const auto day = window->property("noticeDay").toString();
+        const auto replay = [&] {
+            emit desktop.fallback("nhl:123", day, "TOR at BOS   ·   7:00 PM", "pregame-reminder");
+        };
+        capture("reminder");
+        engine.evaluate("win.switchSize()");
+        QTRY_COMPARE(window->size(), QSize(480, 320));
+        capture("reminder-compact");
+        window->resize(360, 240);
+        QTRY_COMPARE(window->size(), QSize(360, 240));
+        QVERIFY(QQuickTest::qWaitForPolish(window));
+        capture("reminder-min");
+        auto *banner = item("reminderBanner");
+        auto *player = item("compactPlayer");
+        auto *matchup = item("compactMatchup");
+        QVERIFY(banner && player && matchup);
+        QTRY_VERIFY(banner->mapRectToScene(banner->boundingRect()).top()
+                    >= matchup->mapRectToScene(matchup->boundingRect()).bottom());
+        QTRY_VERIFY(banner->mapRectToScene(banner->boundingRect()).bottom()
+                    <= player->mapRectToScene(player->boundingRect()).top());
+        for (const auto *button : {"reminderListen", "reminderRecord", "reminderDetails"}) {
+            auto *key = item(button);
+            QVERIFY(key);
+            QTRY_VERIFY(QRectF(QPointF(), window->size()).contains(key->mapRectToScene(key->boundingRect())));
+        }
+        click("dismissReminder");
+        QVERIFY(!item("reminderBanner"));
+        replay();
+        click("reminderRecord");
+        QTRY_VERIFY(item("recordStationList"));
+        QVERIFY(engine.evaluate("win.dvr.draft.stationId === 'wbz-fm' && win.dvr.draft.gameId === fixture.id"
+                                " && win.dvr.draft.originalStartMs === start.getTime()").toBool());
+        QCOMPARE(audio.state(), "idle");
+        QVERIFY(audio.library()["schedules"].toList().isEmpty());
+        emit desktop.reminderAction("nhl:123", day, "listen");
+        QCOMPARE(window->property("overlay").toString(), "Record");
+        QVERIFY(!server.hasPendingConnections());
+        click("closeSports");
+        replay();
+        click("reminderDetails");
+        QTRY_VERIFY(item("detailListen"));
+        QCOMPARE(window->property("previewId").toString(), "nhl:123");
+        click("closeSports");
+        replay();
+        click("reminderListen");
+        QTRY_VERIFY_WITH_TIMEOUT(server.hasPendingConnections(), 5000);
+        auto *socket = server.nextPendingConnection();
+        QTRY_VERIFY(socket->canReadLine());
+        QVERIFY(socket->readLine().startsWith("GET /listed "));
+        QFile track(QFINDTESTDATA("../audio/ballpark.mp3"));
+        QVERIFY(track.open(QIODevice::ReadOnly));
+        socket->write("HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nConnection: close\r\n\r\n");
+        socket->write(track.readAll());
+        QTRY_VERIFY_WITH_TIMEOUT(audio.playing(), 5000);
+        QCOMPARE(audio.stationId(), "wbz-fm");
+        replay();
+        QVERIFY(!item("reminderListen"));
+        QVERIFY(item("reminderRecord"));
+        engine.evaluate("win.session.radio.toggleSpoilerMode()");
+        QVERIFY(!item("reminderRecord"));
+        emit desktop.reminderAction("nhl:123", day, "record");
+        QVERIFY(window->property("overlay").toString().isEmpty());
+        engine.evaluate("win.session.radio.toggleSpoilerMode(); fixture.status = 'postponed';"
+                        "feed.applyFixture('nhl', [fixture], when + 1500)");
+        replay();
+        QVERIFY(!item("reminderDetails"));
+        emit desktop.reminderAction("nhl:123", day, "record");
+        QVERIFY(window->property("overlay").toString().isEmpty());
+        QVERIFY(audio.library()["schedules"].toList().isEmpty());
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        window->close();
+    }
+
+    void automaticTeamGames() {
+        warnings.clear();
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"motion", false}}));
+        TestDesktop desktop;
+        Audio audio(qEnvironmentVariable("SPORTS_TEST_HELPER"),
+                    {"--live", "--null-output", "--library", tmp.filePath("DVR")});
+        QQmlApplicationEngine engine;
+        openGameWindow(engine, desktop, profile, audio);
+        QVERIFY(!QTest::currentTestFailed());
+        auto jobs = [&] { return audio.library()["schedules"].toList(); };
+        auto first = [&] { return jobs().value(0).toMap(); };
         const auto seed = engine.evaluate(R"JS(
             // Exercise the real service and recorder with a synthetic slate and
             // no provider calls. All windows are several hours in the future.
@@ -1198,6 +1317,8 @@ class LiveAudioTests : public QObject {
         QCOMPARE(first()["postRollSeconds"].toInt(), 1800);
         QCOMPARE(first()["timezone"].toString(), "UTC");
         QTRY_VERIFY(label("teamPlan-nhl:2026020123").contains("Scheduled"));
+        QVERIFY(engine.evaluate("win.gameAlerts.options(fixture.id).booked"
+                                " && !win.gameAlerts.options(fixture.id).record").toBool());
         capture("team-rule");
         window->resize(760, 560);
         capture("team-rule-compact");
@@ -1212,6 +1333,7 @@ class LiveAudioTests : public QObject {
         click("skipTeamGame-nhl:2026020123");
         QTRY_VERIFY(jobs().isEmpty());
         QTRY_COMPARE(label("skipTeamGame-nhl:2026020123"), "Restore");
+        QVERIFY(engine.evaluate("win.gameAlerts.options(fixture.id).record").toBool());
         click("skipTeamGame-nhl:2026020123");
         QTRY_COMPARE(jobs().size(), 1);
         click("closeSports");

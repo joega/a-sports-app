@@ -2,6 +2,7 @@ import QtQuick
 
 Rectangle {
     id: banner
+    objectName: "reminderBanner"
     readonly property bool small: app.compact
     readonly property bool current: app.noticeType === "pregame-reminder" && !!app.noticeGame
         && !app.session.radio.protectionUnsaved
@@ -12,7 +13,7 @@ Rectangle {
     }
     visible: current
     width: Math.min(parent.width - 24, Math.max(actions.implicitWidth, title.implicitWidth + 64) + (small ? 32 : 48))
-    height: actions.y + actions.height + (small ? 12 : 18)
+    height: actions.y + actions.height + (small ? 9 : 18)
     radius: small ? 16 : 22
     color: "#fc11283d"
     border.color: "#6688b0cb"
@@ -20,20 +21,33 @@ Rectangle {
     MouseArea { anchors.fill: parent }
     LabelText {
         id: title
-        x: banner.small ? 14 : 20
-        y: banner.small ? 11 : 16
+        x: banner.small ? 38 : 48
+        y: banner.small ? 9 : 16
         width: parent.width - x * 2
         text: banner.current ? app.notice : ""
         horizontalAlignment: Text.AlignHCenter
         px: banner.small ? 17 : 23
         bold: true
         wrapMode: Text.Wrap
-        maximumLineCount: 2
+        maximumLineCount: banner.small ? 1 : 2
+    }
+    ActionKey {
+        objectName: "dismissReminder"
+        anchors.right: parent.right
+        anchors.rightMargin: 4
+        anchors.verticalCenter: title.verticalCenter
+        width: height
+        height: banner.small ? 32 : 40
+        glyph: "close"
+        iconSize: banner.small ? 15 : 19
+        hint: qsTr("Dismiss reminder")
+        ink: "#c4d5e2"
+        onClicked: app.dismissNotice()
     }
     Row {
         id: actions
         anchors.horizontalCenter: parent.horizontalCenter
-        y: title.y + title.height + (banner.small ? 8 : 14)
+        y: title.y + title.height + (banner.small ? 6 : 14)
         spacing: banner.small ? 7 : 12
         ActionKey {
             objectName: "reminderListen"

@@ -576,7 +576,7 @@ ApplicationWindow {
         }
         ReminderBanner {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: app.compact ? parent.height - height - 10 : 84
+            y: app.compact ? parent.height - height - 150 : 84
         }
         Rectangle {
             visible: (app.notice !== "" && app.noticeType !== "pregame-reminder") || app.session.radio.protectionUnsaved
