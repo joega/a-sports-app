@@ -210,6 +210,8 @@ QtObject {
         roll(time)
         if (radioDemand && nowMs >= nextRadioCheck)
             requestRadio(radioDemand)
+        if (liveRadioDay)
+            hydrateRadio(liveRadioDay)
         for (const date of teamFeed.radioDates)
             hydrateRadio(date)
         // A refresh covers every league on this date, including those that
@@ -315,25 +317,32 @@ QtObject {
     // A stable slate can outlive the listings, so poll() also checks the deadline.
     property string radioDemand: ""
     onRadioDemandChanged: if (radioDemand) requestRadio(radioDemand)
+    // Reminders can reserve only the current MLB slate, independently of
+    // whichever day the picker is showing.
+    property string reminderRadioDay: ""
+    readonly property string liveRadioDay: enabled && keepLive && selected.includes("mlb")
+        && reminderRadioDay === liveDay("mlb") ? reminderRadioDay : ""
     property string radioDay: ""
     property var radioCache: ({})
     property var radioPending: ({})
     readonly property double nextRadioCheck: radioCache[radioDay]?.expires ?? 0
     readonly property var mlbRadio: radioCache[radioDay]?.rows ?? []
+    function wantsRadio(date) {
+        return enabled && selected.includes("mlb")
+            && (date === radioDay || date === liveRadioDay || teamFeed.radioDates.includes(date))
+    }
     function invalidateRadio() {
         clubs.sync()
         if (!enabled || !selected.includes("mlb") || radioDay !== day("mlb"))
             radioDay = ""
-        const wanted = date => enabled && selected.includes("mlb")
-            && (date === radioDay || teamFeed.radioDates.includes(date))
         for (const date of Object.keys(radioPending)) {
-            if (!wanted(date)) {
+            if (!wantsRadio(date)) {
                 browse.cancel("radio:" + date)
                 delete radioPending[date]
             }
         }
         for (const [date, item] of Object.entries(radioCache)) {
-            if (!wanted(date) || nowMs >= item.expires || nowMs < item.fetched) {
+            if (!wantsRadio(date) || nowMs >= item.expires || nowMs < item.fetched) {
                 const next = Object.assign({}, radioCache)
                 delete next[date]
                 radioCache = next
@@ -350,7 +359,7 @@ QtObject {
         hydrateRadio(date)
     }
 
-    // The picker and recording rules share a single paced lookup per date.
+    // The picker, reminders and recording rules share a single paced lookup per date.
     function hydrateRadio(date) {
         if (radioPending[date] || radioCache[date]) return
         const dateKey = iso(date)
@@ -358,7 +367,7 @@ QtObject {
                        url: Stats.buildScoreUrl(dateKey) + ",broadcasts"}
         if (browse.enqueue("radio:" + date, route, response => {
             delete radioPending[date]
-            if (!enabled || !selected.includes("mlb") || (date !== radioDay && !teamFeed.radioDates.includes(date))) return
+            if (!wantsRadio(date)) return
             const result = response.exitCode === 0 ? parse("mlb-stats", response.body, "mlb", dateKey) : null
             const ok = result && !result.errors.length && !result.incomplete && result.games.length > 0
             const rows = !ok ? [] : result.games.map(g => ({id: g.id, a: g.awayTeam.id, b: g.homeTeam.id,

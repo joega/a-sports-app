@@ -15,6 +15,7 @@ QtObject {
         for (const game of games) {
             const league = game.league.toLowerCase()
             if (!scores.selected.includes(league) || (scores.day(league) !== game.gameDay
+                    && !(scores.keepLive && scores.liveDay(league) === game.gameDay)
                     && !scores.teamFeed.days[league]?.includes(game.gameDay)))
                 continue
             const dateKey = scores.iso(game.gameDay)

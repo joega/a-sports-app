@@ -20,6 +20,11 @@ QtObject {
     property bool saveFailed: false
     property double nextReminder: Infinity
     property bool ready: false
+    // Fetch listings shortly before a reminder, even when another day is
+    // visible. Keep the demand until kickoff only for an actual reminder.
+    readonly property var upcomingIds: Object.values(previous).filter(row => row.nearby
+        && Notifications.gameEventEnabled("pregame-reminder", row.game, favorites, watches, owner.daily, row.time)
+        && owner.session.radio.canAnnounce(row.game.id)).map(row => row.game.id)
 
     Component.onCompleted: {
         if (!catalog)
@@ -83,13 +88,25 @@ QtObject {
             const close = CloseGame.detect(before, snapshot, source.today);
             if (close)
                 events.push(close);
-            if (lead && game.status === "scheduled") {
-                const due = Date.parse(game.startTime) - lead * 60000;
-                if (due > now)
+            if (lead && game.status === "scheduled" && game.timeKnown !== false) {
+                const start = Date.parse(game.startTime);
+                const due = start - lead * 60000;
+                const prepare = due - 3 * 60000;
+                const row = rows[game.id];
+                if (prepare > now) {
+                    deadline = Math.min(deadline, prepare);
+                } else if (due > now) {
+                    row.nearby = true;
                     deadline = Math.min(deadline, due);
-                else if (before?.status === "scheduled" && before.startTime === game.startTime
-                         && prior.lead === lead && prior.time < due)
-                    pending.push(game);
+                } else if (start > now && before?.status === "scheduled" && before.timeKnown !== false
+                        && before.startTime === game.startTime && prior.lead === lead
+                        && before.awayTeam.id === game.awayTeam.id && before.homeTeam.id === game.homeTeam.id
+                        && (prior.time < due || prior.reminded)) {
+                    row.nearby = row.reminded = true;
+                    deadline = Math.min(deadline, start);
+                    if (prior.time < due)
+                        pending.push(game);
+                }
             }
         }
         previous = rows;
@@ -140,6 +157,14 @@ QtObject {
     function canDeliver(id, type, day) {
         const game = source?.liveGames.find(item => item.id === id);
         const status = game && source.liveStatusByLeague[game.league];
+        if (type === "pregame-reminder") {
+            const row = previous[id];
+            if (!row?.reminded || game?.status !== "scheduled" || game.timeKnown === false
+                    || row.day !== day || row.game.startTime !== game.startTime
+                    || row.game.awayTeam.id !== game.awayTeam.id || row.game.homeTeam.id !== game.homeTeam.id
+                    || Date.parse(game.startTime) <= source.nowMs)
+                return false;
+        }
         return status?.state === "fresh" && !status.errorCode && status.date === day
             && Notifications.gameEventEnabled(type, game, favorites, watches, owner.daily, source.nowMs)
             && owner.session.radio.canAnnounce(id);

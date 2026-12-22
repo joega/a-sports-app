@@ -132,14 +132,38 @@ QtObject {
     }
     readonly property string listingDay: listingGame?.league === "MLB" ? listingGame.gameDay : ""
     readonly property var slate: Object.values(games)
-    readonly property var clubDemand: Broadcasts.relevantClubs(listingGame, slate)
+    readonly property var reminderGames: (app.gameAlerts?.upcomingIds ?? [])
+        .map(id => liveGames[id]).filter(Boolean)
+    readonly property string reminderDay: reminderGames.find(g => g.league === "MLB")?.gameDay ?? ""
+    readonly property var clubDemand: {
+        const demand = Broadcasts.relevantClubs(listingGame, slate);
+        if (reminderGames.length) {
+            const today = Object.values(liveGames);
+            for (const game of reminderGames)
+                demand.push(...Broadcasts.relevantClubs(game, today));
+        }
+        return demand;
+    }
     readonly property var clubListings: owner.liveMode ? catalog.source.clubs.matches(slate) : []
+    function resolveOn(game, dayGames, listings, override) {
+        // The picker can open from a reminder before its own demand binding
+        // settles. Reuse the exact day's cached rows in either view.
+        const baseball = catalog.source.radioCache[game?.gameDay]?.rows;
+        return Broadcasts.resolve(game, dayGames, baseball ? listings.concat(baseball) : listings,
+            catalog.stationIds, catalog.favoriteTeams, teamStations, override, Object.keys(catalog.source.clubs.pages));
+    }
     function resolve(id) {
-        const game = games[id];
-        const schedule = game && catalog.source.radioDay === game.gameDay
-            ? clubListings.concat(catalog.source.mlbRadio) : clubListings;
-        return Broadcasts.resolve(game, slate, schedule, catalog.stationIds,
-                                  catalog.favoriteTeams, teamStations, gameStations[id], Object.keys(catalog.source.clubs.pages));
+        return resolveOn(games[id], slate, clubListings, gameStations[id]);
+    }
+    function reminderFeeds(id) {
+        const game = liveGames[id];
+        if (!game || game.status !== "scheduled")
+            return [];
+        if (!catalog.dateKey)
+            return resolve(id).feeds;
+        const today = Object.values(liveGames);
+        const key = Identity.matchingKeys(id, liveGames, Object.keys(overrides))[0];
+        return resolveOn(game, today, catalog.source.clubs.matches(today), overrides[key]).feeds;
     }
     function recommendedStation(id) {
         if (id && id === linkedId)

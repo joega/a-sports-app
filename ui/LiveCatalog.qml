@@ -65,6 +65,7 @@ QtObject {
         recordTeams: JSON.parse(catalog.recordSelection)
         clubDemand: (app.session?.radio?.clubDemand ?? []).concat(catalog.recordingData?.demand ?? [])
         radioDemand: app.session?.radio?.listingDay ?? ""
+        reminderRadioDay: app.session?.radio?.reminderDay ?? ""
         scheduleStorage: catalog.profile
         windowViews: app.scoreWindows.map(view => ({date: view.dateKey, league: view.leagueFilter}))
         leagues: catalog.enabledLeagues

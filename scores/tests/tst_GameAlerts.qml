@@ -353,6 +353,55 @@ TestCase {
         verify(!host.service.canDeliver(id1, "pregame-reminder", "20260612"));
     }
 
+    function test_prepareOnlyForEligibleReminders() {
+        const host = make();
+        const row = game(null, "scheduled");
+        row.startTime = new Date(start + 20 * 60000).toISOString();
+        host.feed.applyFixture("nhl", [row], start);
+        wait(0);
+        compare(host.service.upcomingIds, []);
+        host.feed.roll(start + 2 * 60000);
+        tryCompare(host.service, "upcomingIds", [id1]);
+        host.daily.reminders = false;
+        compare(host.service.upcomingIds, []);
+        host.daily.prefs = {teamAlerts: {"nhl:6": {reminders: true}}};
+        compare(host.service.upcomingIds, [id1]);
+        host.blocked = true;
+        compare(host.service.upcomingIds, []);
+        host.blocked = false;
+        host.feed.roll(start + 5 * 60000);
+        wait(0);
+        compare(host.messages.length, 1);
+        const current = () => host.service.canDeliver(id1, "pregame-reminder", "20260612");
+        verify(current());
+        host.feed.applyFixture("nhl", [Object.assign({}, row, {
+            startTime: new Date(start + 40 * 60000).toISOString()
+        })], start + 6 * 60000);
+        verify(!current());
+        wait(0);
+        verify(!current());
+        compare(host.service.upcomingIds, []);
+    }
+
+    function test_tentativeAndExpiredReminders() {
+        const host = make();
+        const row = game(null, "scheduled");
+        host.feed.applyFixture("nhl", [Object.assign({}, row, {timeKnown:false})], start);
+        wait(0);
+        compare(host.service.upcomingIds, []);
+        host.feed.roll(start + 60000);
+        wait(0);
+        compare(host.messages.length, 0);
+        const confirmed = make();
+        publish(confirmed, null, "scheduled");
+        confirmed.feed.roll(start + 60000);
+        wait(0);
+        compare(confirmed.messages.length, 1);
+        confirmed.feed.roll(Date.parse(row.startTime));
+        verify(!confirmed.service.canDeliver(id1, "pregame-reminder", "20260612"));
+        tryCompare(confirmed.service, "upcomingIds", []);
+    }
+
     function test_reminders() {
         const host = make();
         publish(host, null, "scheduled");
