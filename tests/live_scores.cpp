@@ -473,17 +473,17 @@ class LiveScoreTests : public QObject {
         capture(photo + "-full");
         evaluate(engine, "win.switchSize()");
         QTRY_COMPARE(window->size(), QSize(480, 480));
-        QCOMPARE(window->property("displayedScene").toString(), scene);
+        QTRY_COMPARE(window->property("displayedScene").toString(), city);
         capture(photo + "-compact");
         window->resize(360, 240);
         capture(photo + "-small");
         evaluate(engine, "win.session.toggleScore()");
-        QCOMPARE(label("compactScore"), "• – •");
-        QCOMPARE(window->property("scene").toString(), scene);
+        QVERIFY(!item("compactScore") && item("compactStations"));
+        QCOMPARE(window->property("scene").toString(), city);
         capture(photo + "-hidden");
         evaluate(engine, "win.session.toggleScore()");
         evaluate(engine, "win.session.tune('weei-fm'); win.session.toggleContrast()");
-        QCOMPARE(window->property("scene").toString(), scene);
+        QCOMPARE(window->property("scene").toString(), "boston");
         capture(photo + "-contrast");
         evaluate(engine, "win.switchSize(); win.navigate(3)");
         QTRY_COMPARE(window->property("displayedScene").toString(), "boston");
@@ -569,7 +569,7 @@ class LiveScoreTests : public QObject {
             if (league == "nfl") {
                 click("compactButton");
                 QTRY_COMPARE(window->size(), QSize(480, 480));
-                QCOMPARE(window->property("scene").toString(), "football");
+                QCOMPARE(window->property("scene").toString(), "boston");
                 capture("nfl-compact");
                 click("restore");
                 click("tab1");
@@ -1734,6 +1734,41 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void compactRadioSize() {
+        QTemporaryDir tmp;
+        for (int pass = 0; pass < 3; ++pass) {
+            Profile profile(tmp.path());
+            Audio audio(tmp.filePath("missing"), {"--live"});
+            QQmlApplicationEngine engine;
+            openUi(engine, audio, profile);
+            QVERIFY(!QTest::currentTestFailed());
+            click("compactButton");
+            QTRY_COMPARE(window->size(), pass == 0 ? QSize(480, 480) :
+                         pass == 1 ? QSize(480, 320) : QSize(420, 430));
+            QVERIFY(!item("compactMatchup") && item("compactStations"));
+            QCOMPARE(window->property("tallRadio").toBool(), pass != 1);
+            if (pass == 0) {
+                for (const auto size : {QSize(360, 240), QSize(480, 413), QSize(480, 414), QSize(480, 320)}) {
+                    window->resize(size);
+                    QTRY_COMPARE(window->property("tallRadio").toBool(), size.height() >= 414);
+                    QVERIFY(QQuickTest::qWaitForPolish(window));
+                    for (const auto *name : {"compactStations", "play", "volume", "restore", "outputButton"}) {
+                        auto *button = item(name);
+                        QVERIFY2(button, name);
+                        QVERIFY2(QRectF(QPointF(), size).contains(button->mapRectToScene(button->boundingRect())), name);
+                    }
+                }
+                click("restore");
+                QTRY_COMPARE(window->size(), QSize(1120, 896));
+                QCOMPARE(profile.compactSize(), QSize(480, 320));
+            } else if (pass == 1) {
+                window->resize(420, 430);
+            }
+            window->close();
+            QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        }
+    }
+
     void personalization() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());
@@ -1936,13 +1971,12 @@ class LiveScoreTests : public QObject {
             QTRY_COMPARE(label("heroScore"), "1 – 3");
             click("compactButton");
             QTRY_COMPARE(window->size(), QSize(480, 480));
-            QCOMPARE(label("compactScore"), "1 – 3");
+            QVERIFY(!item("compactScore") && item("compactStations"));
             evaluate(engine, "hockey.homeScore=2; hockeyUpdate()");
-            QCOMPARE(label("compactScore"), "1 – 2");
             evaluate(engine, "feed.applyFixture('nhl',[],Date.now(),'unavailable')");
-            QVERIFY(label("compactStatus").contains("Stale"));
-            QCOMPARE(label("compactScore"), "1 – 2");
+            QVERIFY(!item("compactScore") && !item("compactStatus"));
             click("restore");
+            QCOMPARE(label("heroScore"), "1 – 2");
             QTRY_COMPARE(window->size(), QSize(1120, 896));
             QVERIFY(label("leagueStatus").contains("Stale"));
             click("tab1");
@@ -2203,13 +2237,12 @@ class LiveScoreTests : public QObject {
             QTest::keyClick(window, Qt::Key_Escape);
             click("compactButton");
             QTRY_COMPARE(window->size(), QSize(480, 480));
-            QCOMPARE(label("compactScore"), "• – •");
-            QCOMPARE(label("compactStatus"), "Today   ·   Score protected");
-            click("compactProtection");
-            QCOMPARE(label("compactScore"), "3 – 4");
-            QVERIFY(label("compactStatus").contains("Final"));
-            QVERIFY(profile.settings()["protectedGames"].toStringList().isEmpty());
+            QVERIFY(!item("compactScore") && !item("compactProtection") && !item("compactStatus"));
             click("restore");
+            QCOMPARE(label("heroScore"), "• – •");
+            click("hideScore");
+            QCOMPARE(label("heroScore"), "3 – 4");
+            QVERIFY(profile.settings()["protectedGames"].toStringList().isEmpty());
             QTRY_COMPARE(window->size(), QSize(1120, 896));
             click("settings");
             click("spoilerMode");

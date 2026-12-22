@@ -924,8 +924,8 @@ class LiveAudioTests : public QObject {
         QCOMPARE(audio.state(), "paused");
         click("compactButton");
         QTRY_COMPARE(window->size(), QSize(480, 480));
-        QCOMPARE(label("compactScore"), "• – •");
-        QVERIFY(label("compactStatus").contains("protected"));
+        QVERIFY(!item("compactScore") && item("compactStations"));
+        QVERIFY(!item("compactStatus") && item("recordingStatus"));
         capture(league + "-compact");
 
         const int pausedAt = audio.positionMs();
@@ -937,7 +937,7 @@ class LiveAudioTests : public QObject {
         click("closeOutputs");
         QCOMPARE(audio.state(), "paused");
         QCOMPARE(audio.positionMs(), pausedAt);
-        QCOMPARE(label("compactScore"), "• – •");
+        QVERIFY(!item("compactScore") && item("compactStations"));
         QCOMPARE(requests, 2);
         checkRecording();
 
@@ -959,7 +959,7 @@ class LiveAudioTests : public QObject {
         emit desktop.command("show");
         QVERIFY(QTest::qWaitForWindowExposed(window));
         QCOMPARE(window->size(), QSize(480, 480));
-        QCOMPARE(label("compactScore"), "• – •");
+        QVERIFY(!item("compactScore") && item("compactStations"));
         QCOMPARE(audio.positionMs(), pausedAt);
         QCOMPARE(requests, 2);
         checkRecording();
@@ -974,7 +974,7 @@ class LiveAudioTests : public QObject {
         listener->abort();
         evaluate("feed.applyFixture(league,[],Date.now(),'unavailable')");
         QTRY_VERIFY_WITH_TIMEOUT(requests > beforeRetry, 5000);
-        QCOMPARE(label("compactScore"), "• – •");
+        QVERIFY(!item("compactScore") && item("compactStations"));
         QVERIFY(qAbs(audio.positionMs() - (cursor - 30000)) < 2);
         checkRecording();
         outage = false;
@@ -985,10 +985,10 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(QFileInfo(partial).size() > bytesBeforeOutage);
         // Returning to the live edge does not imply that the broadcast has caught up.
         evaluate("match.status='final'; publish()");
-        QCOMPARE(label("compactStatus"), "Today   ·   Score protected");
+        QVERIFY(!item("compactStatus") && !item("compactProtection"));
         click("liveButton");
         QTRY_VERIFY(audio.playing() && audio.durationMs() - audio.positionMs() < 1000);
-        QCOMPARE(label("compactScore"), "• – •");
+        QVERIFY(!item("compactScore") && item("compactStations"));
         click("restore");
         QTRY_COMPARE(window->size(), QSize(1120, 896));
         click("tab1");
@@ -1415,7 +1415,7 @@ class LiveAudioTests : public QObject {
         capture("reminder-min");
         auto *banner = item("reminderBanner");
         auto *player = item("compactPlayer");
-        auto *matchup = item("compactMatchup");
+        auto *matchup = item("compactHeader");
         QVERIFY(banner && player && matchup);
         QTRY_VERIFY(banner->mapRectToScene(banner->boundingRect()).top()
                     >= matchup->mapRectToScene(matchup->boundingRect()).bottom());
@@ -2150,7 +2150,7 @@ class LiveAudioTests : public QObject {
         QVERIFY(profile.save({{"volume", 0.32}, {"stationId", "weei-fm"}}));
         TestDesktop desktop;
         QStringList arguments{"--live", "--null-output"};
-        if (!league.isEmpty())
+        if (!league.isEmpty() || !controls)
             arguments << "--library" << tmp.filePath("DVR");
         Audio audio(helper, arguments);
         QQmlApplicationEngine engine;
@@ -2219,6 +2219,37 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(!item("closeStations"));
         QCOMPARE(audio.state(), "idle");
         QCOMPARE(window->size(), QSize(480, 480));
+        const bool savedFavorite = engine.newQObject(session).property("favorites").toVariant().toStringList().contains("wbz-fm");
+        click("compactFavorite");
+        QCOMPARE(profile.settings()["favoriteStations"].toStringList().contains("wbz-fm"), !savedFavorite);
+        click("compactFavorite");
+        QCOMPARE(profile.settings()["favoriteStations"].toStringList().contains("wbz-fm"), savedFavorite);
+        click("compactSleep");
+        click("sleep-30");
+        QVERIFY(session->property("sleepUntil").toDouble() > 0);
+        click("compactSleep");
+        click("sleep-0");
+        QCOMPARE(session->property("sleepUntil").toDouble(), 0.);
+        click("compactLibrary");
+        QVERIFY(item("compactFiles"));
+        click("compactSchedules");
+        QVERIFY(item("compactPlans"));
+        click("compactListen");
+        QCOMPARE(audio.state(), "idle");
+        click("play");
+        QTRY_VERIFY(audio.playing() && audio.stationId() == "wbz-fm");
+        capture("radio-tall");
+        window->resize(480, 320);
+        capture("radio-mini");
+        window->resize(360, 240);
+        capture("radio-minimum");
+        window->resize(480, 480);
+        QVERIFY(audio.playing());
+        QCOMPARE(wbz, 1);
+        click("stop");
+        QTRY_COMPARE(audio.state(), "idle");
+        QVERIFY(!item("compactScore") && item("compactStations"));
+        const int initialRequests = wbz;
         QTest::keyClick(window, Qt::Key_3, Qt::ControlModifier);
         QTRY_VERIFY(item("closeStations"));
         QTest::keyClick(window, Qt::Key_Escape);
@@ -2229,7 +2260,7 @@ class LiveAudioTests : public QObject {
         QVERIFY(item("searchStations")->setProperty("text", "weei"));
         QTest::keyClick(window, Qt::Key_Return);
         QTRY_COMPARE(profile.settings()["stationId"].toString(), "weei-fm");
-        QCOMPARE(weei + wbz, 0);
+        QCOMPARE(weei + wbz, initialRequests);
         click("restore");
         click("settings");
         click("openShortcuts");
@@ -2298,7 +2329,7 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(audio.durationMs() > buffered);
         QCOMPARE(audio.positionMs(), pausedAt);
         QCOMPARE(weei, 1);
-        QCOMPARE(wbz, 0);
+        QCOMPARE(wbz, initialRequests);
         click("play");
         QTRY_VERIFY(audio.playing() && audio.positionMs() > pausedAt);
         QVERIFY(audio.positionMs() - pausedAt < 3000);
@@ -2334,7 +2365,7 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(weei >= 2);
         click("station-wbz-fm");
         QTRY_VERIFY(audio.playing() && audio.stationId() == "wbz-fm");
-        QCOMPARE(wbz, 1);
+        QCOMPARE(wbz, initialRequests + 1);
         QCOMPARE(profile.settings()["stationId"].toString(), "wbz-fm");
         // A terminal failure leaves navigation and the helper available.
         click("station-weei-fm");

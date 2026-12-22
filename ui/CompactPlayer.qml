@@ -1,0 +1,183 @@
+import QtQuick
+
+GlassCard {
+    id: deck
+    readonly property bool tall: app.tallRadio
+    readonly property var source: app.session.player
+    readonly property bool saved: app.dvr.saved
+    readonly property bool failed: !!source.error
+    readonly property bool seekable: app.session.ready && (!app.liveMode || source.canSeek)
+    readonly property bool alternatives: app.liveMode && failed && !saved && !seekable
+        && source.service.stationUnavailable && !!app.session.radio.alternativeGame(app.session.stationId)
+    readonly property var job: app.dvr.recordings.find(r => r.status === "recording" && r.stationId === app.session.stationId)
+    readonly property bool demo: !app.liveMode && !app.sampleMode
+    readonly property bool recording: !!job || (demo && source.recordStart >= 0)
+    tint: app.highContrast ? "#f5102030" : "#c511273b"
+    radius: 17
+
+    Item {
+        id: track
+        x: 18
+        width: parent.width - 36
+        y: deck.tall ? 14 : 8
+        height: deck.tall ? 40 : 26
+        Waveform {
+            objectName: "waveform"
+            visible: deck.seekable
+            width: Math.max(1, edge.x - 12)
+            height: parent.height
+        }
+        LabelText {
+            id: status
+            objectName: "audioError"
+            visible: !deck.seekable && !deck.alternatives
+            width: edge.visible ? edge.x - 12 : parent.width
+            height: parent.height
+            horizontalAlignment: Text.AlignHCenter
+            text: deck.failed ? deck.source.error : app.liveMode ? deck.source.status : qsTr("Connecting…")
+            color: deck.failed ? "#ffd0c9" : "#d7e9f5"
+            px: 15
+            maximumLineCount: deck.tall ? 2 : 1
+            wrapMode: Text.Wrap
+        }
+        ActionKey {
+            objectName: "playerAlternatives"
+            visible: deck.alternatives
+            text: qsTr("Station unavailable · Other feeds")
+            height: parent.height
+            ink: app.mint
+            px: 15
+            onClicked: {
+                app.switchSize();
+                app.session.radio.openAlternatives(app.session.stationId);
+            }
+        }
+        ActionKey {
+            id: edge
+            readonly property bool outputError: app.liveMode && deck.source.state === "recovering" && !!app.audioService.outputError
+            visible: deck.failed || deck.seekable
+            objectName: deck.failed ? "retryAudio" : app.sampleMode ? "samplePosition" : "liveButton"
+            anchors.right: parent.right
+            height: parent.height
+            ink: app.mint
+            px: 14
+            enabled: !app.sampleMode || deck.failed
+            text: {
+                if (deck.failed)
+                    return qsTr("Retry");
+                if (outputError)
+                    return qsTr("Output");
+                if (app.sampleMode)
+                    return app.clock(Math.floor(deck.source.positionMs / 1000));
+                if (deck.saved)
+                    return app.clock(Math.floor(deck.source.positionMs / 1000)) + " / " + app.clock(deck.source.buffered) + "  ·  " + qsTr("Go live");
+                if (app.liveMode && !app.session.playing && deck.source.state !== "paused")
+                    return deck.source.status;
+                if (!app.session.playing || app.session.delay)
+                    return (!app.session.playing ? qsTr("Paused") + "  " : "") + "−" + app.clock(app.session.delay) + "  ·  " + qsTr("Go live");
+                if (app.liveMode && app.outputs.delayMs)
+                    return "−" + (app.outputs.delayMs / 1000).toFixed(1) + " s";
+                return "●  LIVE";
+            }
+            hint: deck.failed ? status.text : deck.saved ? qsTr("Go live on %1").arg(app.session.station.name) : text
+            onClicked: {
+                if (outputError) {
+                    app.outputOrigin = this;
+                    app.overlay = "Outputs";
+                } else if (deck.failed)
+                    deck.source.retry();
+                else
+                    deck.source.goLive();
+            }
+        }
+    }
+    TransportRow {
+        anchors.horizontalCenter: parent.horizontalCenter
+        playSize: deck.tall ? 74 : 58
+        skipSize: deck.tall ? 33 : 28
+        skipWidth: playSize
+        spacing: deck.tall ? 30 : 25
+        y: deck.tall ? 68 : 39
+    }
+    component Control: ActionKey {
+        px: deck.tall ? 16 : 14
+        height: deck.tall ? 39 : 27
+        iconSize: 17
+        opacity: enabled ? 1 : 0.5
+    }
+    Row {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: deck.tall ? 148 : 98
+        spacing: deck.tall ? 30 : 22
+        Control {
+            visible: !app.sampleMode && !deck.saved
+            objectName: deck.recording ? "recordingStatus" : "recordRadio"
+            enabled: deck.demo || (app.dvr.available && !app.dvr.busy)
+            dot: true
+            text: deck.recording ? qsTr("Recording") : qsTr("Record")
+            hint: deck.recording ? qsTr("Review active recording") : qsTr("Record %1").arg(app.session.station.name)
+            onClicked: {
+                if (deck.demo)
+                    deck.source.record(app.session.stationId);
+                else
+                    app.overlay = deck.recording ? "CompactStop" : "CompactRecord";
+            }
+        }
+        Control {
+            objectName: "stop"
+            text: qsTr("Stop")
+            hint: qsTr("Stop playback")
+            glyph: "stop"
+            enabled: app.liveMode ? deck.source.canStop : app.session.ready
+            onClicked: deck.source.stop()
+        }
+        Control {
+            objectName: "compactSleep"
+            text: app.session.sleepUntil ? Qt.formatTime(new Date(app.session.sleepUntil), "h:mm AP") : qsTr("Sleep")
+            hint: qsTr("Sleep timer")
+            glyph: "moon"
+            ink: app.session.sleepUntil ? app.mint : "white"
+            onClicked: app.overlay = "CompactSleep"
+        }
+    }
+    Rectangle {
+        visible: deck.tall
+        x: 18
+        width: parent.width - 36
+        height: 1
+        color: app.divider
+        y: 194
+    }
+    Row {
+        x: 12
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: deck.tall ? 9 : 4
+        spacing: 10
+        enabled: app.session.ready
+        opacity: enabled ? 1 : 0.5
+        ActionKey {
+            objectName: "mute"
+            glyph: app.session.volume > 0 ? "volume" : "mute"
+            hint: app.session.volume > 0 ? qsTr("Mute") : qsTr("Unmute")
+            width: 34
+            height: deck.tall ? 36 : 29
+            iconSize: 19
+            onClicked: app.session.toggleMute()
+        }
+        VolumeSlider {
+            objectName: "volume"
+            width: deck.width - 128
+            height: deck.tall ? 36 : 29
+            small: !deck.tall
+        }
+        LabelText {
+            objectName: "compactVolume"
+            text: Math.round(app.session.volume * 100) + "%"
+            px: 14
+            width: 44
+            horizontalAlignment: Text.AlignRight
+            color: "#ecf4ff"
+            anchors.verticalCenter: parent.verticalCenter
+        }
+    }
+}

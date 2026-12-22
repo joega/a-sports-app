@@ -211,8 +211,8 @@ class DemoWindowTests : public QObject {
         click("compactButton");
         QTRY_COMPARE(window->size(), QSize(480, 480));
         QVERIFY(state("compact").toBool());
-        QVERIFY(bounds("compactMatchup").isValid());
-        QVERIFY(bounds("compactMatchup").bottom() < bounds("compactPlayer").top());
+        QVERIFY(!find("compactMatchup"));
+        QVERIFY(bounds("compactStations").bottom() < bounds("compactPlayer").top());
         QVERIFY(session->property("delay").toInt() >= 30);
         QCOMPARE(session->property("stationId").toString(), QString("wbz-fm"));
         click("liveButton");

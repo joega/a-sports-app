@@ -148,8 +148,9 @@ ApplicationWindow {
         overlay = agendaReturn.overlay;
     }
     property string browseLeague: ""
+    readonly property var radioStation: dvr.saved ? session.catalog.stations[dvr.playingRow?.stationId] : session.station
     readonly property string scene: liveMode
-        ? Scenes.resolve(session.game, session.station, page, compact, browseLeague)
+        ? Scenes.resolve(session.game, compact ? radioStation : session.station, page, compact, browseLeague)
         : Scenes.resolveDemo(session.game, session.station, page, compact, browseLeague)
     readonly property string typeface: Qt.platform.os === "windows" ? "Segoe UI" : Qt.platform.os === "osx" ? Qt.application.font.family : "Adwaita Sans"
     property var desktopAccent: null
@@ -554,7 +555,7 @@ ApplicationWindow {
             height: stage.height
             requested: app.scene
             treatment: app.session.sceneTreatment
-            cityFallback: app.compact || app.page < 3 ? Scenes.sportFor(app.session.game?.league) : "neutral"
+            cityFallback: !app.compact && app.page < 3 ? Scenes.sportFor(app.session.game?.league) : "neutral"
             motion: app.motion
             compact: app.compact
             synchronous: app.demoCapture
@@ -564,15 +565,15 @@ ApplicationWindow {
             gradient: Gradient {
                 GradientStop {
                     position: 0
-                    color: app.backdrop.shade("#55091122")
+                    color: app.backdrop.shade(app.compact ? "#a00a1324" : "#55091122")
                 }
                 GradientStop {
                     position: 0.15
-                    color: app.backdrop.shade("#18081120")
+                    color: app.backdrop.shade(app.compact ? "#6b081726" : "#18081120")
                 }
                 GradientStop {
                     position: 0.30
-                    color: app.backdrop.shade(app.backdrop.overlayTint)
+                    color: app.backdrop.shade(app.compact ? "#4a08172a" : app.backdrop.overlayTint)
                 }
                 GradientStop {
                     position: 0.70
@@ -599,6 +600,7 @@ ApplicationWindow {
                       "Import": "ImportDialog.qml", "Record": "RecordDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",
                       "LibraryEdit": "LibraryEdit.qml", "Clip": "ClipDialog.qml", "Following": "Preferences.qml", "Details": "GameDetails.qml", "GameDay": "GameDay.qml",
                       "Schedule": "TeamSchedule.qml", "Calendar": "SportsCalendar.qml", "AgendaDetails": "GameDetails.qml",
+                      "CompactSleep": "CompactAction.qml", "CompactRecord": "CompactAction.qml", "CompactStop": "CompactAction.qml",
                       "Shortcuts": "ShortcutHelp.qml", "Stations": "CompactStations.qml", "Diagnostics": "Diagnostics.qml",
                       "Daily": "DailySettings.qml", "Station": "StationEditor.qml", "Playback": "PlaybackOptions.qml"})[app.overlay] || "Overlay.qml"
         }
@@ -618,12 +620,12 @@ ApplicationWindow {
         }
         ReminderBanner {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: app.compact ? parent.height - height - 150 : 84
+            y: app.compact ? 52 : 84
         }
         Rectangle {
             visible: (app.notice !== "" && app.noticeType !== "pregame-reminder") || app.session.radio.protectionUnsaved
             anchors.horizontalCenter: parent.horizontalCenter
-            y: app.overlay ? parent.height - height - 24 : app.compact ? parent.height * 0.4
+            y: app.overlay ? parent.height - height - 24 : app.compact ? 54
                 : app.liveMode && app.page === 3 ? (pageLoader.item?.noticeY ?? parent.height * 0.416) - height / 2
                 : parent.height * 0.32
             width: Math.min(parent.width - 24, message.implicitWidth + 44)

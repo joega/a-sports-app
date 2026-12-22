@@ -24,8 +24,8 @@ TestCase {
         compare(Scenes.resolve(baseball, chicago, 0, false), "fenway")
         compare(Scenes.resolve(hockey, boston, 3, false), "boston")
         compare(Scenes.resolve(baseball, chicago, 3, false), "chicago")
-        compare(Scenes.resolve(hockey, chicago, 3, true), "boston")
-        compare(Scenes.resolveDemo(hockey, chicago, 3, true), "arena")
+        compare(Scenes.resolve(hockey, chicago, 3, true), "chicago")
+        compare(Scenes.resolveDemo(hockey, chicago, 3, true), "chicago")
         compare(Scenes.resolveDemo(baseball, chicago, 0, false), "fenway")
         compare(Scenes.resolveDemo(Data.games["mlb-chc-stl"], chicago, 0, false), "baseball")
         compare(Scenes.resolveDemo(hockey, chicago, 3, false), "chicago")
@@ -41,7 +41,7 @@ TestCase {
         for (const league of Object.keys(scenes)) {
             const game = {id: league + ":321", league}
             compare(Scenes.resolve(game, boston, 0, false), scenes[league])
-            compare(Scenes.resolve(game, boston, 3, true), scenes[league])
+            compare(Scenes.resolve(game, boston, 3, true), "boston")
             compare(Scenes.resolve(game, boston, 4, false), "boston")
             compare(Scenes.resolve({}, boston, 1, false, league.toLowerCase()), scenes[league])
             compare(Scenes.resolve(Data.games["mlb-bos-nyy"], chicago, 2, false,
@@ -55,7 +55,7 @@ TestCase {
         compare(Scenes.resolve(game, boston, 0, false), "fenway")
         game.score = "2 – 1"
         game.venue = ""
-        compare(Scenes.resolve(game, boston, 0, true), "fenway")
+        compare(Scenes.resolve(game, boston, 0, false), "fenway")
         game.venue = "Yankee Stadium"
         compare(Scenes.resolve(game, boston, 0, false), "yankee")
         game.venue = "Citi Field"
@@ -77,7 +77,7 @@ TestCase {
             const station = {city, country: "U.S.A."}
             compare(Scenes.resolve(game, station, 3, false), "manhattan")
             compare(Scenes.resolve(game, station, 4, false), "manhattan")
-            compare(Scenes.resolve(game, station, 4, true), "fenway")
+            compare(Scenes.resolve(game, station, 4, true), "manhattan")
         }
         compare(Scenes.resolve(null, {city: "New York"}, 3, false), "manhattan")
         compare(Scenes.resolve(null, {city: "Boston", country: "United States"}, 3, false), "boston")
@@ -94,7 +94,7 @@ TestCase {
         for (const station of [{city: "London", country: "GB"}, {city: "London, England"},
                               {city: "Greater London", country: "United Kingdom"}, {city: "London, U.K."}]) {
             compare(Scenes.resolve(game, station, 4, false), "london")
-            compare(Scenes.resolve(game, station, 4, true), "los-angeles")
+            compare(Scenes.resolve(game, station, 4, true), "london")
         }
         for (const station of [{city: "London"}, {city: "London", country: "Canada"},
                               {city: "London, ON", country: "GB"}, {city: "LA"},
@@ -116,7 +116,7 @@ TestCase {
         ]) {
             for (const page of [3, 4]) {
                 compare(Scenes.resolve(game, {city, country}, page, false), scene, city)
-                compare(Scenes.resolve(game, {city, country}, page, true), "toronto")
+                compare(Scenes.resolve(game, {city, country}, page, true), scene, city)
             }
         }
     }
@@ -136,7 +136,7 @@ TestCase {
         ]) {
             for (const page of [3, 4]) {
                 compare(Scenes.resolve(game, {city, country}, page, false), scene, city)
-                compare(Scenes.resolve(game, {city, country}, page, true), "boston")
+                compare(Scenes.resolve(game, {city, country}, page, true), scene, city)
             }
         }
     }
@@ -153,7 +153,7 @@ TestCase {
         ]) {
             for (const page of [3, 4]) {
                 compare(Scenes.resolve(game, {city, country}, page, false), scene, city)
-                compare(Scenes.resolve(game, {city, country}, page, true), "boston")
+                compare(Scenes.resolve(game, {city, country}, page, true), scene, city)
             }
         }
     }
@@ -171,7 +171,7 @@ TestCase {
         ]) {
             for (const page of [3, 4]) {
                 compare(Scenes.resolve(game, {city, country}, page, false), scene, city)
-                compare(Scenes.resolve(game, {city, country}, page, true), "columbus")
+                compare(Scenes.resolve(game, {city, country}, page, true), scene, city)
             }
         }
     }
@@ -184,9 +184,9 @@ TestCase {
                 compare(Scenes.resolve(null, {city, country: "US"}, page, false), "neutral")
         }
         const game = {id:"mlb:1", league:"MLB", venueProvider:"mlb-stats", venueId:"3309"}
-        compare(Scenes.resolve(game, {}, 0, true), "washington")
+        compare(Scenes.resolve(game, {}, 0, false), "washington")
         game.venue = "Fenway Park"
-        compare(Scenes.resolve(game, {}, 0, true), "baseball")
+        compare(Scenes.resolve(game, {}, 0, false), "baseball")
         game.venue = "Nationals Park"
         game.neutralSite = true
         compare(Scenes.resolve(game, {}, 0, false), "baseball")
@@ -349,9 +349,9 @@ TestCase {
     function test_gameMarkets(data) {
         const game = {id: "1", league: data.league, venue: data.venue}
         compare(Scenes.resolve(game, boston, 0, false), data.expected)
-        compare(Scenes.resolve(game, chicago, 3, true), data.expected)
+        compare(Scenes.resolve(game, chicago, 0, false), data.expected)
         game.neutralSite = true
-        compare(Scenes.resolve(game, chicago, 0, true), Scenes.sportFor(game.league))
+        compare(Scenes.resolve(game, chicago, 0, false), Scenes.sportFor(game.league))
     }
 
     function test_addressContext() {
@@ -359,7 +359,7 @@ TestCase {
                                boston, 0, false), "football")
         const game = {id: "1", league: "NFL", venueCity: "Inglewood", venueState: "CA", venueCountry: "USA"}
         compare(Scenes.resolve(game, boston, 0, false), "los-angeles")
-        compare(Scenes.resolve({id: "1", league: "NFL"}, chicago, 0, true), "los-angeles")
+        compare(Scenes.resolve({id: "1", league: "NFL"}, chicago, 0, false), "los-angeles")
         game.venue = "SoFi Stadium"
         game.venueState = "IL"
         compare(Scenes.resolve(game, boston, 0, false), "football")
@@ -401,20 +401,20 @@ TestCase {
         const mls = JSON.parse(localServer.fixture("globalcalendar/daily-mls"))
         const event = mls.events.find(e => e.competitions[0].venue.fullName === "Subaru Park")
         const soccer = Spoilers.matchup(Espn.parseGame(event, "usa.1"))
-        compare(Scenes.resolve(soccer, chicago, 0, true), "philadelphia")
+        compare(Scenes.resolve(soccer, chicago, 0, false), "philadelphia")
         const stats = JSON.parse(localServer.fixture("globalcalendar/daily-mlb"))
         for (const [id, scene] of [[2681, "philadelphia"], [5325, "dallas"]]) {
             const row = stats.dates[0].games.find(g => g.venue.id === id)
             const game = Spoilers.matchup(Stats.parseGame(row))
             compare(Scenes.resolve(game, chicago, 0, false), scene)
             game.venueCity = "Toronto"
-            compare(Scenes.resolve(game, chicago, 0, true), "baseball")
+            compare(Scenes.resolve(game, chicago, 0, false), "baseball")
         }
     }
 
     function test_batchThreeProviders() {
         const stats = JSON.parse(localServer.fixture("stats/scheduled")).dates[0].games[0]
-        compare(Scenes.resolve(Spoilers.matchup(Stats.parseGame(stats)), chicago, 0, true), "detroit")
+        compare(Scenes.resolve(Spoilers.matchup(Stats.parseGame(stats)), chicago, 0, false), "detroit")
         const nfl = JSON.parse(localServer.fixture("espn/nfl-final")).events[0]
         compare(Scenes.resolve(Spoilers.matchup(Espn.parseGame(nfl, "nfl")), chicago, 0, false), "seattle")
 
@@ -426,7 +426,7 @@ TestCase {
         ]) {
             event.venue.default = name
             event.venueLocation = {default: city}
-            compare(Scenes.resolve(Spoilers.matchup(Nhl.parseGame(event)), chicago, 0, true), scene)
+            compare(Scenes.resolve(Spoilers.matchup(Nhl.parseGame(event)), chicago, 0, false), scene)
         }
     }
 
@@ -444,7 +444,7 @@ TestCase {
 
     function test_batchFourProviders() {
         const event = JSON.parse(localServer.fixture("espn/nba-live")).events[0]
-        compare(Scenes.resolve(Spoilers.matchup(Espn.parseGame(event, "nba")), chicago, 0, true), "denver")
+        compare(Scenes.resolve(Spoilers.matchup(Espn.parseGame(event, "nba")), chicago, 0, false), "denver")
         const stats = JSON.parse(localServer.fixture("stats/scheduled")).dates[0].games[0]
         for (const [id, name, scene] of [[2680, "Petco Park", "san-diego"], [19, "Coors Field", "denver"],
                                          [31, "PNC Park", "pittsburgh"]]) {
@@ -452,7 +452,7 @@ TestCase {
             const game = Spoilers.matchup(Stats.parseGame(stats))
             compare(Scenes.resolve(game, chicago, 0, false), scene)
             game.venue = ""
-            compare(Scenes.resolve(game, chicago, 0, true), scene)
+            compare(Scenes.resolve(game, chicago, 0, false), scene)
             game.venue = "Fenway Park"
             compare(Scenes.resolve(game, chicago, 0, false), "baseball")
             game.venue = name
@@ -494,14 +494,14 @@ TestCase {
         const game = Spoilers.matchup(Stats.parseGame(row))
         compare(Scenes.resolve(game, chicago, 0, false), "cleveland")
         game.venue = ""
-        compare(Scenes.resolve(game, chicago, 0, true), "cleveland")
+        compare(Scenes.resolve(game, chicago, 0, false), "cleveland")
         game.venue = "PNC Park"
-        compare(Scenes.resolve(game, chicago, 0, true), "baseball")
+        compare(Scenes.resolve(game, chicago, 0, false), "baseball")
 
         const event = JSON.parse(localServer.fixture("espn/mls-live")).events[0]
-        compare(Scenes.resolve(Espn.parseGame(event, "usa.1"), chicago, 0, true), "soccer")
+        compare(Scenes.resolve(Espn.parseGame(event, "usa.1"), chicago, 0, false), "soccer")
         event.competitions[0].venue = {fullName: "ScottsMiracle-Gro Field", address: {city: "Columbus", state: "OH"}}
-        compare(Scenes.resolve(Spoilers.matchup(Espn.parseGame(event, "usa.1")), chicago, 0, true), "columbus")
+        compare(Scenes.resolve(Spoilers.matchup(Espn.parseGame(event, "usa.1")), chicago, 0, false), "columbus")
     }
 
     function test_aliasesAndConflicts() {
@@ -527,8 +527,8 @@ TestCase {
         const nba = JSON.parse(localServer.fixture("espn/nba-final")).events[0]
         const court = Espn.parseGame(nba, "nba")
         for (const compact of [true, false]) {
-            compare(Scenes.resolve(ice, boston, 0, compact), "united-ice")
-            compare(Scenes.resolve(court, boston, 0, compact), "united-court")
+            compare(Scenes.resolve(ice, boston, 0, compact), compact ? "boston" : "united-ice")
+            compare(Scenes.resolve(court, boston, 0, compact), compact ? "boston" : "united-court")
         }
         compare(Scenes.resolve(ice, chicago, 1, false, "nhl"), "arena")
         compare(Scenes.resolve(court, chicago, 2, false, "nba"), "basketball")
@@ -596,18 +596,18 @@ TestCase {
         const venue = event.competitions[0].venue
         venue.address = {city: "London", country: "England"}
         const masked = Spoilers.matchup(Espn.parseGame(event, "eng.1"))
-        compare(Scenes.resolve(masked, boston, 0, true), "london")
+        compare(Scenes.resolve(masked, boston, 0, false), "london")
         venue.address.country = "Canada"
-        compare(Scenes.resolve(Spoilers.matchup(Espn.parseGame(event, "eng.1")), boston, 0, true), "soccer")
+        compare(Scenes.resolve(Spoilers.matchup(Espn.parseGame(event, "eng.1")), boston, 0, false), "soccer")
     }
 
     function test_neutralRefresh() {
         const game = {id: "mlb:55", league: "mlb"}
         compare(Scenes.resolve(Object.assign({}, game, {venue: "Fenway Park"}), boston, 0, false), "fenway")
         compare(Scenes.resolve(Object.assign({}, game, {neutralSite: true}), boston, 0, false), "baseball")
-        compare(Scenes.resolve(game, boston, 0, true), "baseball")
-        compare(Scenes.resolve(Object.assign({}, game, {venue: "Yankee Stadium"}), boston, 0, true), "baseball")
-        compare(Scenes.resolve(Object.assign({}, game, {neutralSite: false}), boston, 0, true), "yankee")
+        compare(Scenes.resolve(game, boston, 0, false), "baseball")
+        compare(Scenes.resolve(Object.assign({}, game, {venue: "Yankee Stadium"}), boston, 0, false), "baseball")
+        compare(Scenes.resolve(Object.assign({}, game, {neutralSite: false}), boston, 0, false), "yankee")
         compare(Scenes.resolve(null, boston, 0, false), "boston")
         compare(Scenes.resolve(game, boston, 0, false), "baseball")
     }
@@ -622,7 +622,7 @@ TestCase {
         const masked = Spoilers.matchup(game)
         compare(masked.venueProvider, "mlb-stats")
         compare(masked.venueId, "3313")
-        compare(Scenes.resolve(masked, boston, 0, true), "yankee")
+        compare(Scenes.resolve(masked, boston, 0, false), "yankee")
 
         const event = JSON.parse(localServer.fixture("mlb/mlb-scheduled")).events[0]
         event.competitions[0].venue.id = "fixture-id"

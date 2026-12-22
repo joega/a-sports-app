@@ -264,7 +264,7 @@ function resolve(game, station, page, compact, browseLeague) {
 function viewScene(league, station, page, compact, browseLeague, gameScene) {
     if (!compact && (page === 1 || page === 2) && browseLeague)
         return sportFor(browseLeague)
-    if ((!compact && (page === 3 || page === 4)) || !league)
+    if (compact || page === 3 || page === 4 || !league)
         return stationScene(station)
     return gameScene || sportFor(league)
 }

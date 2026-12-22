@@ -37,6 +37,15 @@ Canvas {
                 c.stroke();
         }
         switch (name) {
+        case "moon":
+            c.beginPath();
+            c.moveTo(10, 2);
+            c.bezierCurveTo(-4, 6, 3, 28, 18, 20);
+            c.quadraticCurveTo(21, 18, 22, 15);
+            c.bezierCurveTo(11, 18, 7, 9, 10, 2);
+            c.closePath();
+            c.stroke();
+            break;
         case "stop":
             c.fillRect(5, 5, 14, 14);
             break;

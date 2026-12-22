@@ -11,7 +11,6 @@ GlassCard {
     readonly property bool failed: (sample || radio) && source.error !== ""
     readonly property bool showWave: app.session.ready && (!radio || source.canSeek)
     readonly property string elapsedLabel: sample ? app.clock(Math.floor(source.positionMs / 1000)) : ""
-    readonly property bool small: mode === "compact"
     readonly property bool strip: mode === "strip"
     readonly property bool full: mode === "full"
     readonly property bool idle: full && radio && !source.hasSession && !failed && source.ready
@@ -27,50 +26,38 @@ GlassCard {
     function abbreviated(name, limit) {
         return name.length > limit ? name.slice(0, limit - 1) + "…" : name;
     }
-    readonly property int center: idle ? height / 2 : full ? height * 0.74 : small ? height * 0.785 : height / 2
-    readonly property int playSize: small ? 46 : tight ? 62 : full ? 80 : narrow ? 56 : 68
-    readonly property int labelSize: small ? 17 : 22
+    readonly property int center: idle ? height / 2 : full ? height * 0.74 : height / 2
+    readonly property int labelSize: 22
     // Reserve space for both ends of the dock. Only the waveform stretches
     // between the transport and the live/volume controls.
-    readonly property real titleWidth: small
-        ? Math.max(0, (live.visible ? live.x : sample ? width - 90 : width) - 102)
-        : Math.max(0, Math.min(310, transport.x - identity.x - cover.width - identity.spacing - 12))
+    readonly property real titleWidth: Math.max(0, Math.min(310, transport.x - identity.x - cover.width - identity.spacing - 12))
     tint: app.highContrast ? "#f5102030" : backdrop.playerTint
     Row {
         id: identity
         visible: !player.full
-        x: player.small || player.narrow ? 16 : 26
-        y: player.small ? 4 : (parent.height - height - (recording.visible && !player.recordingOnly ? recording.height : 0)) / 2
-        spacing: player.small || player.narrow ? 12 : 18
+        x: player.narrow ? 16 : 26
+        y: (parent.height - height - (recording.visible && !player.recordingOnly ? recording.height : 0)) / 2
+        spacing: player.narrow ? 12 : 18
         Artwork {
             id: cover
             sample: player.sample
-            width: player.small ? 41 : player.narrow ? 48 : 68
+            width: player.narrow ? 48 : 68
             anchors.verticalCenter: parent.verticalCenter
             height: width
         }
         Column {
             anchors.verticalCenter: parent.verticalCenter
-            spacing: player.small ? 0 : 3
+            spacing: 3
             LabelText {
                 text: player.saved ? app.dvr.title(app.dvr.playingRow) : player.sample ? (player.source.silent ? "Silent sample" : "Ballpark") : app.session.station.name
                 bold: true
-                px: player.small ? 21 : 24
+                px: 24
                 width: player.titleWidth
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 17
-                Glyph {
-                    visible: player.small && player.radio
-                    x: Math.min(parent.paintedWidth + 6, parent.width + 2)
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: "down"
-                    ink: app.mint
-                    width: 18
-                    height: width
-                }
             }
             LabelText {
-                visible: player.strip || (player.small && player.radio)
+                visible: player.strip
                 objectName: player.sample && player.strip ? "samplePosition" : "playerContext"
                 text: {
                     if (player.saved) {
@@ -78,8 +65,6 @@ GlassCard {
                             return (player.savedClip ? "Clip" : "Saved") + "  ·  " + app.clock(Math.floor(player.source.positionMs / 1000));
                         return player.savedKind + "  ·  " + player.savedTime;
                     }
-                    if (player.small)
-                        return player.source.state === "idle" ? "Radio" : "Radio  ·  " + player.source.status;
                     if (player.recordingOnly)
                         return "Ready to play";
                     if (player.radio && player.showWave)
@@ -88,58 +73,49 @@ GlassCard {
                         return "Local audio   ·   " + player.elapsedLabel;
                     return app.session.station.call + "  ·  " + app.session.station.city.split(",")[0];
                 }
-                px: player.small ? 15 : 20
+                px: 20
                 fontSizeMode: Text.HorizontalFit
-                minimumPixelSize: player.small ? 14 : 16
+                minimumPixelSize: 16
                 width: player.titleWidth
                 color: "#ccdeee"
             }
         }
         MouseArea {
-            objectName: player.small && player.radio ? "compactStations" : ""
             parent: identity.parent
             x: identity.x
             y: identity.y
-            width: identity.width + (player.small && player.radio ? 20 : 0)
+            width: identity.width
             height: identity.height
             visible: identity.visible
             cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                if (player.small && player.radio) {
-                    app.overlay = "Stations";
-                    return;
-                }
-                app.navigate(3);
-                if (app.compact)
-                    app.switchSize();
-            }
+            onClicked: app.navigate(3)
         }
     }
     Waveform {
         id: wave
         objectName: "waveform"
         visible: player.showWave
-        x: player.small ? 16 : player.strip ? transport.x + transport.width + (player.narrow ? 12 : 36) : 34
-        y: player.small ? parent.height * 0.365 : player.strip ? (parent.height - height) / 2 : 28
+        x: player.strip ? transport.x + transport.width + (player.narrow ? 12 : 36) : 34
+        y: player.strip ? (parent.height - height) / 2 : 28
         width: player.strip ? Math.max(1, (live.visible ? live.x : volumeRow.x) - (player.narrow ? 10 : 22) - x) : parent.width - 2 * x
-        height: player.small ? 26 : player.strip ? 54 : Math.max(26, parent.height * 0.41 - y)
+        height: player.strip ? 54 : Math.max(26, parent.height * 0.41 - y)
     }
     ActionKey {
         id: recording
         objectName: "recordingStatus"
-        // Use the existing window header in compact and the artwork margin on Radio.
+        // Keep the recording indicator in the artwork margin on Radio.
         parent: player.strip ? player : player.parent
         visible: player.visible && app.dvr.activeCount > 0
-        readonly property int limit: player.strip && player.narrow ? 9 : player.small ? 15 : 20
+        readonly property int limit: player.strip && player.narrow ? 9 : 20
         text: "Recording " + player.abbreviated(player.recordingStation, limit)
               + (app.dvr.activeCount > 1 ? " +" + (app.dvr.activeCount - 1) : "")
         hint: "Open recording in Library · " + player.recordingStation
-        x: player.recordingOnly ? wave.x + (wave.width - width) / 2 : player.strip ? identity.x : player.small ? 36 : 0
-        y: player.recordingOnly ? (parent.height - height) / 2 : player.strip ? identity.y + identity.height : player.small ? 0 : 16
+        x: player.recordingOnly ? wave.x + (wave.width - width) / 2 : player.strip ? identity.x : 0
+        y: player.recordingOnly ? (parent.height - height) / 2 : player.strip ? identity.y + identity.height : 16
         height: player.full || player.recordingOnly ? 46 : 30
         framed: player.full || player.recordingOnly
         dot: true
-        px: player.small ? 15 : player.strip ? 17 : 20
+        px: player.strip ? 17 : 20
         onClicked: app.dvr.showLibrary("Recordings", player.job?.id)
     }
     ActionKey {
@@ -150,11 +126,11 @@ GlassCard {
         text: player.full ? qsTr("Station unavailable · Other feeds") : qsTr("Other feeds")
         hint: qsTr("Choose another broadcast of this game")
         x: wave.x + (wave.width - width) / 2
-        y: wave.y + (wave.height - height) / 2 + (player.small ? 2 : 0)
-        height: player.small ? 28 : 40
+        y: wave.y + (wave.height - height) / 2
+        height: 40
         framed: true
         ink: app.mint
-        px: player.small ? 15 : player.strip ? 17 : 20
+        px: player.strip ? 17 : 20
         onClicked: {
             if (app.compact)
                 app.switchSize();
@@ -168,7 +144,7 @@ GlassCard {
         x: wave.x
         width: wave.width
         y: wave.y + (wave.height - height) / 2
-        px: player.small ? 15 : 20
+        px: 20
         maximumLineCount: 2
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter
@@ -178,9 +154,9 @@ GlassCard {
         objectName: player.sample && !player.strip ? "samplePosition" : ""
         visible: !player.strip && player.sample && app.session.ready
         text: player.sample && player.full ? player.elapsedLabel + "  /  " + app.clock(Math.floor(player.source.durationMs / 1000)) : player.elapsedLabel
-        x: player.small ? parent.width - width - 20 : 34
-        y: player.small ? 14 : wave.y + wave.height + 4
-        px: player.small ? 17 : 20
+        x: 34
+        y: wave.y + wave.height + 4
+        px: 20
     }
     LabelText {
         visible: player.full && !player.sample && player.showWave
@@ -196,7 +172,7 @@ GlassCard {
         objectName: player.failed ? "retryAudio" : player.sample ? (player.strip ? "stop" : "") : "liveButton"
         text: {
             if (player.saved)
-                return "Go live on " + player.abbreviated(player.targetStation, player.small || player.strip ? 8 : 28);
+                return "Go live on " + player.abbreviated(player.targetStation, player.strip ? 8 : 28);
             if (player.failed)
                 return "Retry";
             if (player.sample)
@@ -217,9 +193,9 @@ GlassCard {
         }
         ink: app.mint
         px: player.radio && (player.strip || player.tight) ? 17 : player.labelSize
-        height: player.small ? 36 : 44
-        x: player.strip ? volumeRow.x - width - (player.narrow ? 10 : 24) : parent.width - width - (player.small ? 13 : 27)
-        y: player.small ? 9 : player.full ? wave.y + wave.height - 8 : (parent.height - height) / 2
+        height: 44
+        x: player.strip ? volumeRow.x - width - (player.narrow ? 10 : 24) : parent.width - width - 27
+        y: player.full ? wave.y + wave.height - 8 : (parent.height - height) / 2
         onClicked: {
             if (player.saved)
                 player.source.goLive();
@@ -234,115 +210,39 @@ GlassCard {
                 player.source.stop();
         }
     }
-    Row {
+    TransportRow {
         id: transport
-        enabled: app.session.ready
-        opacity: enabled ? 1 : 0.50
+        stations: player.full && !player.sample
+        playSize: player.tight ? 62 : player.full ? 80 : player.narrow ? 56 : 68
+        skipSize: player.tight ? 32 : player.full ? 44 : player.narrow ? 32 : 36
         x: player.strip ? Math.max(276, Math.min(480, parent.width * 0.28)) : (parent.width - width) / 2
         y: player.center - height / 2
-        spacing: player.small ? 14 : player.tight ? 10 : player.full ? 31 : player.narrow ? 9 : 18
-        ActionKey {
-            visible: player.full && !player.sample
-            anchors.verticalCenter: parent.verticalCenter
-            glyph: "prev"
-            iconSize: 36
-            hint: "Previous station"
-            onClicked: app.session.stepStation(-1)
-        }
-        ActionKey {
-            anchors.verticalCenter: parent.verticalCenter
-            objectName: "rewind"
-            enabled: !player.radio || player.source.canSeek
-            opacity: player.radio && !enabled ? 0.5 : 1
-            glyph: "back"
-            iconSize: player.small ? 26 : player.tight ? 32 : player.full ? 44 : player.narrow ? 32 : 36
-            width: iconSize + 8
-            height: width
-            hint: "Back 30 seconds"
-            onClicked: app.session.player.skip(-30)
-        }
-        ActionKey {
-            width: player.playSize
-            height: width
-            fill: app.mint
-            round: true
-            ink: "#0c2433"
-            iconSize: width * 0.5
-            glyph: app.session.playing ? "pause" : "play"
-            objectName: "play"
-            enabled: !player.radio || player.source.canToggle
-            opacity: player.radio && !enabled ? 0.5 : 1
-            hint: app.session.playing ? "Pause" : "Play"
-            onClicked: app.session.player.togglePlayback()
-        }
-        ActionKey {
-            anchors.verticalCenter: parent.verticalCenter
-            objectName: "forward"
-            enabled: !player.radio || player.source.canSeek
-            opacity: player.radio && !enabled ? 0.5 : 1
-            glyph: "forward"
-            iconSize: player.small ? 26 : player.tight ? 32 : player.full ? 44 : player.narrow ? 32 : 36
-            width: iconSize + 8
-            height: width
-            hint: "Forward 30 seconds"
-            onClicked: app.session.player.skip(30)
-        }
-        ActionKey {
-            visible: player.full && !player.sample
-            anchors.verticalCenter: parent.verticalCenter
-            glyph: "next"
-            iconSize: 36
-            hint: "Next station"
-            onClicked: app.session.stepStation(1)
-        }
+        spacing: player.tight ? 10 : player.full ? 31 : player.narrow ? 9 : 18
     }
     Row {
         id: volumeRow
         enabled: app.session.ready
         opacity: enabled ? 1 : 0.50
-        x: player.strip ? parent.width - width - (player.radio && player.source.canStop ? 154 : 86) : player.small ? 10 : player.narrow ? 14 : 28
+        x: player.strip ? parent.width - width - (player.radio && player.source.canStop ? 154 : 86) : player.narrow ? 14 : 28
         y: player.center - height / 2
-        spacing: player.small ? 0 : player.narrow ? 4 : 12
+        spacing: player.narrow ? 4 : 12
         ActionKey {
             objectName: "mute"
             glyph: app.session.volume > 0 ? "volume" : "mute"
-            iconSize: player.small ? 22 : 30
-            width: player.small ? 38 : 46
+            iconSize: 30
+            width: 46
             height: width
             hint: app.session.volume > 0 ? "Mute" : "Unmute"
             onClicked: app.session.toggleMute()
         }
         VolumeSlider {
-            small: player.small
             visible: !(player.radio && player.strip && player.width < 1030)
             objectName: "volume"
             anchors.verticalCenter: parent.verticalCenter
-            width: player.small ? (app.audioService ? Math.min(80, transport.x - volumeRow.x - 84) : 80)
-                                : player.strip ? (player.narrow ? 66 : Math.min(160, player.width * 0.09)) : player.narrow ? 108 : 220
-            height: player.small ? 32 : 44
+            width: player.strip ? (player.narrow ? 66 : Math.min(160, player.width * 0.09)) : player.narrow ? 108 : 220
+            height: 44
         }
-        ActionKey {
-            visible: !!app.audioService
-            objectName: visible ? "outputButton" : ""
-            glyph: app.audioService?.outputId.startsWith("cast-") ? "cast"
-                   : app.audioService?.outputId.startsWith("sonos-") ? "speaker"
-                   : app.audioService?.outputId.startsWith("airplay-") ? "airplay" : "headphones"
-            ink: app.audioService?.outputId ? app.mint : "white"
-            iconSize: player.small ? 21 : 28
-            width: player.small ? 38 : 46
-            height: width
-            hint: {
-                const service = app.audioService;
-                const selected = service?.outputDevices.find(d => d.id === service.outputId);
-                return selected ? "Audio output · " + selected.name.replace(/</g, "‹") : "Choose audio output";
-            }
-            onClicked: {
-                app.outputOrigin = this;
-                app.overlay = "Outputs";
-            }
-            Keys.onReturnPressed: clicked()
-            Keys.onEnterPressed: clicked()
-        }
+        OutputButton {}
     }
     ActionKey {
         visible: player.strip && (!player.radio || !player.source.canStop)
@@ -357,7 +257,7 @@ GlassCard {
     Row {
         visible: !player.strip || (player.radio && player.source.canStop)
         anchors.right: parent.right
-        anchors.rightMargin: player.small ? 14 : player.strip || player.narrow ? 10 : 31
+        anchors.rightMargin: player.strip || player.narrow ? 10 : 31
         y: player.center - height / 2
         spacing: player.narrow ? 6 : 14
         ActionKey {
@@ -391,9 +291,9 @@ GlassCard {
             framed: true
             dot: true
             objectName: "record"
-            px: player.small ? 16 : 23
-            height: player.small ? 36 : 49
-            text: app.session.player.recordStart >= 0 ? "Stop" : player.small ? "Rec" : "Record"
+            px: 23
+            height: 49
+            text: app.session.player.recordStart >= 0 ? "Stop" : "Record"
             onClicked: app.session.player.record(app.session.stationId)
         }
         ActionKey {
@@ -401,9 +301,9 @@ GlassCard {
             objectName: player.radio || (player.sample && !player.strip) ? "stop" : ""
             text: player.radio ? "Stop playback" : "Stop"
             hint: "Stop playback"
-            framed: !player.strip && !player.small
-            px: player.small ? 15 : player.strip || player.narrow ? 17 : 20
-            height: player.small ? 36 : 49
+            framed: !player.strip
+            px: player.strip || player.narrow ? 17 : 20
+            height: 49
             onClicked: player.source.stop()
         }
     }

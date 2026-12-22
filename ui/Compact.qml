@@ -1,144 +1,184 @@
 import QtQuick
 
 Item {
-    readonly property bool empty: app.liveMode && !app.session.gameId
+    id: compact
+    property string tab: "Listen"
+    readonly property bool tall: app.tallRadio
+    readonly property bool listening: tab === "Listen"
+    readonly property var station: app.radioStation
+    readonly property bool saved: app.dvr.saved
+    readonly property bool favorite: app.session.favorites.includes(app.session.stationId)
+    readonly property bool demo: !app.liveMode && !app.sampleMode
+
     MouseArea {
         anchors.fill: parent
         onPressed: app.startSystemMove()
         onDoubleClicked: app.switchSize()
     }
-    Glyph {
-        x: 13
-        y: 7
-        width: 17
-        height: 17
-        ink: app.mint
-        name: "bars"
-    }
-    LabelText {
-        x: 39
-        y: 5
-        px: 15
-        visible: !app.dvr.activeCount
-        text: app.sampleMode ? "A Sports App   ·   Demo scores" : "A Sports App"
-        bold: true
-        shadow: true
-    }
-    ActionKey {
-        x: parent.width - 63
-        width: 30
-        height: 30
-        iconSize: 17
-        glyph: "expand"
-        hint: "Full window"
-        objectName: "restore"
-        onClicked: app.switchSize()
-    }
-    ActionKey {
-        x: parent.width - 32
-        width: 30
-        height: 30
-        iconSize: 17
-        glyph: "close"
-        hint: "Close"
-        onClicked: app.close()
-    }
-    LabelText {
-        anchors.horizontalCenter: parent.horizontalCenter
-        visible: parent.empty
-        y: parent.height * 0.128
-        px: 23
-        bold: true
-        shadow: true
-        text: app.liveMode ? app.session.catalog.emptyTitle : ""
-    }
-    component TeamCode: LabelText {
-        width: Math.min(implicitWidth, 68)
-        horizontalAlignment: Text.AlignHCenter
-        fontSizeMode: Text.HorizontalFit
-        minimumPixelSize: 15
-        px: 22
-        bold: true
-        shadow: true
-        height: 51
-    }
-    Row {
-        objectName: "compactMatchup"
-        visible: !parent.empty
-        y: parent.height * 0.108
-        anchors.horizontalCenter: parent.horizontalCenter
-        spacing: 13
-        TeamMark {
-            teamId: app.session.game.a
-            width: 51
-            height: 51
+    Item {
+        id: header
+        objectName: "compactHeader"
+        width: parent.width
+        height: 50
+        Row {
+            x: 13
+            y: 10
+            spacing: 3
+            Repeater {
+                model: app.liveMode ? ["Listen", "Library", "Schedules"] : ["Listen"]
+                ActionKey {
+                    required property string modelData
+                    objectName: "compact" + modelData
+                    width: implicitWidth + 12
+                    height: 31
+                    dot: modelData === "Library" && app.dvr.activeCount > 0
+                    fill: compact.tab === modelData ? "#36ffffff" : "transparent"
+                    text: modelData
+                    px: 15
+                    Accessible.checked: compact.tab === modelData
+                    onClicked: compact.tab = modelData
+                }
+            }
+            LabelText {
+                visible: !app.liveMode
+                height: 31
+                px: 14
+                text: app.sampleMode ? qsTr("Local sample") : qsTr("Preview")
+            }
         }
-        TeamCode {
-            text: app.session.catalog.teams[app.session.game.a]?.code || ""
-        }
-        LabelText {
-            objectName: "compactScore"
-            width: Math.min(implicitWidth, 162)
-            fontSizeMode: Text.HorizontalFit
-            minimumPixelSize: 24
-            horizontalAlignment: Text.AlignHCenter
-            text: app.session.game.score ? (app.session.hiddenScore ? "• – •" : app.session.game.score) : "vs"
-            px: 40
-            bold: true
-            shadow: true
-            height: 51
-        }
-        TeamCode {
-            text: app.session.catalog.teams[app.session.game.b]?.code || ""
-        }
-        TeamMark {
-            teamId: app.session.game.b
-            width: 51
-            height: 51
+        Row {
+            anchors.right: parent.right
+            anchors.rightMargin: 10
+            y: 9
+            spacing: 4
+            OutputButton { width: 34; iconSize: 18 }
+            ActionKey {
+                width: 34
+                height: width
+                iconSize: 18
+                glyph: "expand"
+                hint: qsTr("Full window")
+                objectName: "restore"
+                onClicked: app.switchSize()
+            }
+            ActionKey {
+                width: 34
+                height: width
+                iconSize: 18
+                glyph: "close"
+                hint: qsTr("Close")
+                onClicked: app.close()
+            }
         }
     }
-    Row {
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: parent.height * 0.278
-        spacing: 7
-        Rectangle {
-            width: 9
-            height: 9
-            radius: 5
-            color: app.mint
+
+    Item {
+        id: identity
+        visible: compact.listening
+        x: 22
+        width: parent.width - x * 2
+        height: compact.tall ? 98 : 75
+        y: 52 + Math.max(0, player.y - height - 52) * 0.32
+        ActionKey {
+            objectName: "compactStations"
+            width: heart.visible ? heart.x - 8 : parent.width
+            height: parent.height
+            enabled: !app.sampleMode
+            hint: compact.saved ? qsTr("Browse saved audio") : qsTr("Change station")
+            onClicked: {
+                if (compact.saved)
+                    compact.tab = "Library";
+                else if (compact.demo)
+                    app.session.stepStation(1);
+                else
+                    app.openStationSearch();
+            }
+            Artwork {
+                id: logo
+                sample: app.sampleMode
+                width: parent.height
+                height: width
+            }
+            Column {
+                x: logo.width + 17
+                width: parent.width - x
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: compact.tall ? 5 : 2
+                LabelText {
+                    width: parent.width
+                    text: compact.saved ? app.dvr.playingRow?.stationName ?? qsTr("Saved audio")
+                        : app.sampleMode ? qsTr("Local audio")
+                        : [compact.station?.call, compact.station?.city?.split(",")[0]].filter(Boolean).join("   ·   ")
+                    px: compact.tall ? 16 : 14
+                    color: "#eef4ff"
+                    shadow: true
+                }
+                LabelText {
+                    objectName: "compactTitle"
+                    width: parent.width
+                    text: compact.saved ? app.dvr.title(app.dvr.playingRow)
+                        : app.sampleMode ? "Ballpark" : compact.station?.name ?? ""
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 17
+                    bold: true
+                    px: compact.tall ? 26 : 25
+                    shadow: true
+                }
+                Row {
+                    spacing: 6
+                    LabelText {
+                        text: compact.saved ? qsTr("Library") : app.sampleMode ? qsTr("Sample playback")
+                            : compact.demo ? qsTr("Next station") : qsTr("Change station")
+                        px: 15
+                        color: app.mint
+                        shadow: true
+                        bold: true
+                    }
+                    Glyph {
+                        visible: !app.sampleMode
+                        name: "down"
+                        width: 14
+                        height: width
+                        ink: app.mint
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                }
+            }
+        }
+        ActionKey {
+            id: heart
+            visible: !compact.saved && !app.sampleMode
+            objectName: "compactFavorite"
+            anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            visible: app.liveMode ? !!app.session.game.live && !app.session.game.stale : !!app.session.game.score
-        }
-        LabelText {
-            objectName: "compactStatus"
-            width: Math.min(implicitWidth, 430)
-            text: app.liveMode && !app.session.gameId ? app.session.catalog.dayLabel : app.liveMode && app.session.game.stale ? app.session.catalog.status(app.session.game.league.toLowerCase()) : app.liveMode ? app.session.catalog.dayLabel + "   ·   " + app.session.game.detail : app.session.game.detail || app.session.game.time
-            px: 16
-            bold: true
-            shadow: true
+            width: 34
+            height: 40
+            glyph: compact.favorite ? "heart" : "outline"
+            ink: compact.favorite ? app.mint : "white"
+            hint: compact.favorite ? qsTr("Remove from favorites") : qsTr("Add to favorites")
+            iconSize: 22
+            onClicked: app.session.toggleFavorite(app.session.stationId)
         }
     }
-    ActionKey {
-        visible: app.liveMode && !parent.empty
-        objectName: "compactProtection"
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: parent.height * 0.37
-        height: 33
-        px: 15
-        iconSize: 17
-        framed: true
-        fill: "#90102134"
-        glyph: app.session.hiddenScore ? "eye" : "hide"
-        text: app.session.hiddenScore ? "Reveal score" : "Hide score"
-        onClicked: app.session.toggleScore()
-    }
-    Player {
-        mode: "compact"
+    CompactPlayer {
+        id: player
         objectName: "compactPlayer"
-        x: 12
-        width: parent.width - 2 * x
-        height: 134
-        y: parent.height - height - 12
+        visible: compact.listening
+        x: 13
+        width: parent.width - 26
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 12
+        height: compact.tall ? 247 : 162
+    }
+    Loader {
+        active: !compact.listening
+        anchors.fill: parent
+        anchors.margins: 12
+        anchors.topMargin: header.height + 4
+        sourceComponent: CompactLibrary {
+            schedules: compact.tab === "Schedules"
+            onListen: compact.tab = "Listen"
+        }
     }
     MouseArea {
         width: 14

@@ -26,6 +26,10 @@ QtObject {
         }
     }
 
+    function stop() {
+        playing = false;
+        delay = 0;
+    }
     function togglePlayback() {
         playing = !playing;
     }
