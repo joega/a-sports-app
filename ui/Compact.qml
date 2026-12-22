@@ -89,11 +89,13 @@ Item {
         visible: compact.listening
         anchors.horizontalCenter: parent.horizontalCenter
         width: compact.listenWidth - 44
-        height: compact.tall ? 98 : 75
-        y: 52 + compact.inset + Math.max(0, player.y - compact.inset - height - 52) * 0.32
+        readonly property real space: player.y - compact.inset - 52 - (presets.visible ? presets.height + 6 : 0)
+        readonly property bool tight: height < (compact.tall ? 84 : 74)
+        height: Math.min(compact.tall ? 98 : 75, space)
+        y: 52 + compact.inset + (space - height) * 0.32
         ActionKey {
             objectName: "compactStations"
-            width: heart.visible ? heart.x - 8 : parent.width
+            width: heart.visible ? actions.x - 8 : parent.width
             height: parent.height
             enabled: !app.sampleMode
             hint: compact.saved ? qsTr("Browse saved audio") : qsTr("Change station")
@@ -115,8 +117,9 @@ Item {
                 x: logo.width + 17
                 width: parent.width - x
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: compact.tall ? 5 : 2
+                spacing: identity.tight ? 1 : compact.tall ? 5 : 2
                 LabelText {
+                    visible: !identity.tight
                     width: parent.width
                     text: {
                         if (compact.saved) {
@@ -140,7 +143,7 @@ Item {
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: 17
                     bold: true
-                    px: compact.tall ? 26 : 25
+                    px: identity.tight ? 22 : compact.tall ? 26 : 25
                     shadow: true
                 }
                 Row {
@@ -164,20 +167,46 @@ Item {
                 }
             }
         }
-        ActionKey {
-            id: heart
-            visible: !compact.saved && !app.sampleMode
-            objectName: "compactFavorite"
+        Column {
+            id: actions
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            width: 34
-            height: 40
-            glyph: compact.favorite ? "heart" : "outline"
-            ink: compact.favorite ? app.mint : "white"
-            hint: compact.favorite ? qsTr("Remove from favorites") : qsTr("Add to favorites")
-            iconSize: 22
-            onClicked: app.session.toggleFavorite(app.session.stationId)
+            ActionKey {
+                id: heart
+                visible: !compact.saved && !app.sampleMode
+                objectName: "compactFavorite"
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 34
+                height: identity.tight ? 26 : 40
+                glyph: compact.favorite ? "heart" : "outline"
+                ink: compact.favorite ? app.mint : "white"
+                hint: compact.favorite ? qsTr("Remove from favorites") : qsTr("Add to favorites")
+                iconSize: identity.tight ? 19 : 22
+                onClicked: app.session.toggleFavorite(app.session.stationId)
+            }
+            ActionKey {
+                id: toggle
+                objectName: "compactPresets"
+                visible: app.liveMode && !compact.saved && app.session.presets.length > 0
+                height: identity.tight ? 26 : 30
+                text: qsTr("Presets")
+                px: 14
+                ink: presets.visible ? app.mint : "white"
+                fill: "#8a10263c"
+                Accessible.checked: presets.visible
+                hint: presets.visible ? qsTr("Hide presets") : qsTr("Show favorite stations in preset order")
+                onClicked: app.session.presetsExpanded = !app.session.presetsExpanded
+            }
         }
+    }
+    StationPresets {
+        id: presets
+        objectName: "stationPresets"
+        visible: toggle.visible && app.session.presetsExpanded
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: compact.listenWidth - 26
+        height: Math.max(36, Math.min(48, player.y - compact.inset - 110))
+        y: (identity.y + identity.height + player.y - height) / 2
     }
     CompactPlayer {
         id: player

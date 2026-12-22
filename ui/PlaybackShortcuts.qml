@@ -33,6 +33,15 @@ Item {
         enabled: app.liveMode && !app.compact && !app.overlay
         onActivated: keys.dvr.showLibrary("Recordings")
     }
+    Instantiator {
+        model: Math.min(10, keys.session.presets.length)
+        delegate: Key {
+            required property int index
+            enabled: keys.listening && !keys.dvr.saved
+            sequence: String((index + 1) % 10)
+            onActivated: keys.session.choosePreset(index)
+        }
+    }
     Key { sequences: ["P", "Ctrl+P"]; onActivated: keys.player.togglePlayback() }
     Key { sequences: ["M", "Ctrl+M"]; onActivated: keys.session.toggleMute() }
     Key { sequence: "G"; onActivated: keys.player.goLive() }

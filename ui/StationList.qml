@@ -12,7 +12,11 @@ Item {
     readonly property var catalog: app.session.catalog
     property string filter: "All"
     property bool favoritesOnly: false
-    readonly property var matches: StationSearch.matches(catalog.stations, catalog.stationIds,
+    readonly property bool ordering: favoritesOnly && !pairing && filter === "All" && !search.text.trim()
+    readonly property real orderWidth: ordering ? (compact ? 78 : 96) : 0
+    readonly property var orderedIds: favoritesOnly ? app.session.presets
+        : app.session.presets.concat(catalog.stationIds.filter(id => !app.session.favorites.includes(id)))
+    readonly property var matches: StationSearch.matches(catalog.stations, orderedIds,
         filter, search.text, app.session.favorites, favoritesOnly)
     function choose(id) {
         if (id)
@@ -21,6 +25,12 @@ Item {
     function focusSearch() {
         search.forceActiveFocus();
         search.selectAll();
+    }
+    function move(id, step) {
+        if (ordering && app.session.movePreset(id, step)) {
+            list.currentIndex = matches.indexOf(id);
+            list.forceActiveFocus();
+        }
     }
     function favorite(id) {
         const index = matches.indexOf(id);
@@ -149,8 +159,16 @@ Item {
         }
         model: directory.matches
         activeFocusOnTab: true
-        Keys.onUpPressed: {
-            if (currentIndex <= 0)
+        Keys.onDownPressed: event => {
+            if (directory.ordering && event.modifiers === Qt.AltModifier)
+                directory.move(directory.matches[currentIndex], 1);
+            else
+                event.accepted = false;
+        }
+        Keys.onUpPressed: event => {
+            if (directory.ordering && event.modifiers === Qt.AltModifier)
+                directory.move(directory.matches[currentIndex], -1);
+            else if (currentIndex <= 0)
                 search.forceActiveFocus();
             else
                 decrementCurrentIndex();
@@ -184,7 +202,7 @@ Item {
             }
             ActionKey {
                 objectName: directory.pairing ? "pairingStation" + row.index : "station-" + row.modelData
-                width: parent.width - (directory.compact ? 50 : directory.pairing ? 0 : 156)
+                width: parent.width - directory.orderWidth - (directory.compact ? 50 : directory.pairing ? 0 : 156)
                 height: parent.height
                 hint: (directory.pairing || app.session.player.state === "idle" ? "Choose " : "Listen to ") + (row.info?.name ?? "")
                     + (row.problem ? "  ·  " + row.problem : "")
@@ -222,7 +240,8 @@ Item {
                     height: directory.compact ? 21 : parent.height
                     width: parent.width - x - 10
                     objectName: "stationContext-" + row.modelData
-                    text: row.problem || [directory.compact ? row.info?.call : "", row.info?.location || row.info?.city].filter(Boolean).join("   ·   ")
+                    text: row.problem || [directory.ordering ? qsTr("Preset %1").arg(row.index + 1) : "",
+                        directory.compact ? row.info?.call : "", row.info?.location || row.info?.city].filter(Boolean).join("   ·   ")
                     color: row.problem ? "#ffccaa" : "#fcfdff"
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: directory.compact ? 14 : 17
@@ -232,13 +251,36 @@ Item {
             ActionKey {
                 visible: !directory.pairing && !directory.compact && !!row.info?.custom
                 objectName: "edit-" + row.modelData
-                x: parent.width - 150
+                x: parent.width - 150 - directory.orderWidth
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Edit"
                 px: 19
                 onClicked: {
                     app.editingStation = row.modelData;
                     app.overlay = "Station";
+                }
+            }
+            Row {
+                visible: directory.ordering
+                anchors.right: parent.right
+                anchors.rightMargin: 52
+                anchors.verticalCenter: parent.verticalCenter
+                Repeater {
+                    model: directory.ordering ? [-1, 1] : []
+                    ActionKey {
+                        required property int modelData
+                        readonly property bool up: modelData < 0
+                        objectName: (up ? "presetUp-" : "presetDown-") + row.modelData
+                        width: directory.orderWidth / 2
+                        height: Math.min(width, row.height)
+                        enabled: up ? row.index > 0 : row.index < list.count - 1
+                        opacity: enabled ? 1 : 0.3
+                        glyph: "down"
+                        rotation: up ? 180 : 0
+                        iconSize: directory.compact ? 17 : 21
+                        hint: (up ? qsTr("Move %1 up") : qsTr("Move %1 down")).arg(row.info?.name || "")
+                        onClicked: directory.move(row.modelData, modelData)
+                    }
                 }
             }
             ActionKey {
