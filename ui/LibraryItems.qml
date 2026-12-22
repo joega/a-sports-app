@@ -6,8 +6,26 @@ Item {
     readonly property var dvr: app.dvr
     readonly property bool schedules: dvr.tab === "Schedules"
     readonly property bool clips: dvr.tab === "Clips"
+    readonly property bool bookmarks: dvr.tab === "Bookmarks"
     readonly property string kind: clips ? "clip" : "recording"
-    readonly property var rows: schedules ? [] : clips ? dvr.clips : dvr.recordings
+    readonly property var rows: {
+        if (schedules || clips)
+            return clips ? dvr.clips : [];
+        if (!bookmarks)
+            return dvr.recordings;
+        // Keep each mark tied to its exact file, even for interrupted shows.
+        const marks = [];
+        for (const file of dvr.recordings) {
+            for (const mark of file.bookmarks || []) {
+                marks.push({id: file.id + "/" + mark.id, file, mark, label: dvr.masked ? "Bookmark" : mark.name,
+                    stationName: file.stationName, playable: file.playable && file.status !== "recording"});
+            }
+        }
+        return marks;
+    }
+    function rowTitle(row) {
+        return row?.mark ? row.label : dvr.title(row);
+    }
     function groupKey(row) {
         return row?.showId || row?.id || "";
     }
@@ -33,7 +51,8 @@ Item {
         return {byId, groups};
     }
     function matchesPart(row, term) {
-        return !term || [dvr.title(row), row.stationName, stateText(row)].join(" ").toLowerCase().includes(term);
+        return !term || [rowTitle(row), row.stationName, stateText(row), row.file ? dvr.title(row.file) : "",
+            dvr.masked ? "" : row.sourceTitle].join(" ").toLowerCase().includes(term);
     }
     readonly property var matches: {
         const term = search.text.trim().toLowerCase();
@@ -108,6 +127,13 @@ Item {
         }
     }
     function playSelection() {
+        if (bookmarks) {
+            const r = selected;
+            if (r?.playable && !dvr.busy)
+                dvr.send("playSaved", {kind: "recording", id: r.file.id, positionMs: Math.round(r.mark.position * 1000),
+                    speed: r.file.id === dvr.savedId ? dvr.speed : 1});
+            return;
+        }
         if (hasShowAction) {
             playShow();
             return;
@@ -143,6 +169,8 @@ Item {
         }
     }
     function stateText(row) {
+        if (row.mark)
+            return row.playable ? lengthText(row.mark.position) : "Unavailable";
         if (row.status === "recording")
             return "Recording";
         if (clips)
@@ -163,14 +191,14 @@ Item {
     Row {
         spacing: 10
         Repeater {
-            model: ["Recordings", "Clips", "Schedules"]
+            model: ["Recordings", "Bookmarks", "Clips", "Schedules"]
             ActionKey {
                 required property string modelData
                 objectName: "library" + modelData
                 text: modelData
                 framed: page.dvr.tab === text
-                width: Math.min(172, (page.width * 0.62 - 36) / 3)
-                px: page.width < 930 ? 19 : 23
+                width: Math.min(172, (page.width - search.width - 44) / 4)
+                px: page.width < 810 ? 16 : page.width < 1050 ? 19 : 23
                 ink: framed ? app.mint : "white"
                 fill: framed ? "#303fcfbd" : "transparent"
                 onClicked: page.dvr.tab = text
@@ -182,15 +210,15 @@ Item {
         objectName: "searchLibrary"
         visible: !page.schedules
         anchors.right: parent.right
-        width: Math.min(440, page.width * 0.38)
+        width: Math.min(440, page.width * 0.31)
         height: 48
         leftPadding: 46
         rightPadding: 48
         font.family: app.typeface
-        font.pixelSize: 20
+        font.pixelSize: page.width < 880 ? 17 : 20
         Keys.onDownPressed: if (list.count) list.forceActiveFocus()
         onAccepted: page.playSelection()
-        placeholderText: "Search " + page.dvr.tab.toLowerCase()
+        placeholderText: page.width < 880 ? "Search" : "Search " + page.dvr.tab.toLowerCase()
         placeholderTextColor: "#c4d5e2"
         color: "white"
         selectByMouse: true
@@ -230,13 +258,14 @@ Item {
         }
         LabelText {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: search.text ? "No matches" : page.clips ? "No clips yet" : "No recordings yet"
+            text: search.text ? "No matches" : page.bookmarks ? "No bookmarks yet" : page.clips ? "No clips yet" : "No recordings yet"
             px: 30
             bold: true
         }
         LabelText {
             anchors.horizontalCenter: parent.horizontalCenter
             text: search.text ? "Try a different title or station."
+                : page.bookmarks ? "Play a recording and press Ctrl+B to save a bookmark."
                 : page.clips ? "Save a highlight from live history or a recording."
                 : "Record a station now or schedule a show for later."
             color: "#dce5f2"
@@ -245,11 +274,13 @@ Item {
         ActionKey {
             anchors.horizontalCenter: parent.horizontalCenter
             framed: true
-            text: search.text ? "Clear search" : page.clips ? "Open Radio" : "Record now"
-            enabled: !!search.text || page.clips || !!page.dvr.available
+            text: search.text ? "Clear search" : page.bookmarks ? "Open Recordings" : page.clips ? "Open Radio" : "Record now"
+            enabled: !!search.text || page.bookmarks || page.clips || !!page.dvr.available
             onClicked: {
                 if (search.text)
                     search.clear();
+                else if (page.bookmarks)
+                    page.dvr.tab = "Recordings";
                 else if (page.clips)
                     app.navigate(3);
                 else
@@ -302,7 +333,7 @@ Item {
             fill: active ? "#367ae6c7" : "transparent"
             framed: list.activeFocus && active
             activeFocusOnTab: false
-            hint: page.dvr.title(row) + " · " + status.text + (multi ? " · " + group.length + " parts" : "")
+            hint: page.rowTitle(row) + " · " + status.text + (multi ? " · " + group.length + " parts" : "")
             onClicked: {
                 page.selectedId = page.initialPart(modelData);
                 list.currentIndex = index;
@@ -315,7 +346,7 @@ Item {
                 px: 22
                 bold: true
                 color: entry.active ? app.mint : "white"
-                text: page.dvr.title(entry.row)
+                text: page.rowTitle(entry.row)
             }
             LabelText {
                 id: status
@@ -335,7 +366,8 @@ Item {
                 width: parent.width - x - 16
                 px: 18
                 color: "#dce5f2"
-                text: [entry.multi ? entry.group.length + " parts" : "", page.dateText(entry.row),
+                text: entry.row.file ? page.dvr.title(entry.row.file) + "   ·   " + page.dateText(entry.row.file)
+                    : [entry.multi ? entry.group.length + " parts" : "", page.dateText(entry.row),
                     entry.row.stationName !== page.dvr.title(entry.row) ? entry.row.stationName : "",
                     !entry.multi && entry.row.durationSeconds ? page.lengthText(entry.row.durationSeconds) : ""].filter(Boolean).join("   ·   ")
             }
@@ -363,11 +395,78 @@ Item {
         color: "#4affffff"
     }
     LibraryDetail {
-        visible: !!page.selected && list.visible
+        visible: !page.bookmarks && !!page.selected && list.visible
         x: list.width + 30
         y: list.y
         width: parent.width - x
         height: list.height
         library: page
+    }
+    Column {
+        id: bookmarkDetail
+        readonly property var entry: page.selected?.mark ? page.selected : null
+        readonly property var file: entry?.file
+        visible: page.bookmarks && !!entry
+        x: list.width + 30
+        y: list.y
+        width: parent.width - x
+        spacing: 12
+        LabelText {
+            width: parent.width
+            objectName: "bookmarkTitle"
+            text: bookmarkDetail.entry?.label || ""
+            px: 26
+            bold: true
+        }
+        LabelText {
+            width: parent.width
+            text: bookmarkDetail.file ? page.dvr.title(bookmarkDetail.file) : ""
+            px: 21
+        }
+        LabelText {
+            width: parent.width
+            color: "#dce5f2"
+            text: {
+                const f = bookmarkDetail.file;
+                return f ? [f.stationName, f.showPart ? "Part " + f.showPart : "",
+                    page.lengthText(bookmarkDetail.entry.mark.position)].filter(Boolean).join("   ·   ") : "";
+            }
+            px: 18
+        }
+        Flow {
+            width: parent.width
+            spacing: 8
+            ActionKey {
+                objectName: "playBookmark"
+                text: bookmarkDetail.entry?.playable ? "Play from here" : "Audio unavailable"
+                enabled: !!bookmarkDetail.entry?.playable && !page.dvr.busy
+                opacity: enabled ? 1 : 0.6
+                fill: app.mint
+                framed: true
+                ink: "#11243a"
+                px: 18
+                onClicked: page.playSelection()
+            }
+            ActionKey {
+                objectName: "showBookmarkRecording"
+                text: "Show recording"
+                px: 18
+                onClicked: {
+                    const id = bookmarkDetail.file.id;
+                    page.dvr.tab = "Recordings";
+                    page.selectPart(id);
+                    list.forceActiveFocus();
+                }
+            }
+            ActionKey {
+                objectName: "deleteBookmark"
+                text: "Remove bookmark"
+                px: 18
+                ink: "#ff9898"
+                enabled: !page.dvr.busy
+                onClicked: page.dvr.send("removeBookmark", {kind: "recording", id: bookmarkDetail.file.id,
+                    bookmarkId: bookmarkDetail.entry.mark.id})
+            }
+        }
     }
 }

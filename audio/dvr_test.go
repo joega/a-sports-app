@@ -131,7 +131,16 @@ func TestDVRLiveCutAndClipLibrary(t *testing.T) {
 	})
 	dvrCommand(t, d, libraryRequest{Action: "delete", Kind: "clip", ID: clip.ID}, true)
 	dvrCommand(t, d, libraryRequest{Action: "bookmark", ID: clip.ID, Title: "Mark"}, true)
-	dvrCommand(t, d, libraryRequest{Action: "freeze", Kind: "clip", ID: clip.ID}, true)
+	dvrCommand(t, d, libraryRequest{Action: "freeze", Kind: "clip", ID: clip.ID}, false)
+	retrim := libraryRequest{Action: "export", FromMs: 50, ToMs: 350, Title: "Replay", Path: path}
+	dvrCommand(t, d, retrim, true)
+	retrim.Path = filepath.Join(filepath.Dir(path), "Replay.opus")
+	s = dvrCommand(t, d, retrim, false)
+	if len(s.Library.Clips) != 2 || s.Library.Clips[0].SourceRecordingID != "" ||
+		s.Library.Clips[0].SourceStart != .15 || s.Library.Clips[0].SourceTitle != freeze.StationName ||
+		s.Library.Clips[1].AudioSHA256 != clip.AudioSHA256 {
+		t.Fatal("lost live provenance or changed parent", s.Library.Clips)
+	}
 	if err := d.apply(request{Op: "stop"}); err != nil {
 		t.Fatal(err)
 	}

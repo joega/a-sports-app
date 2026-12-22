@@ -241,14 +241,14 @@ Flickable {
                 onClicked: detail.dvr.playOriginal(detail.row)
             }
             Button {
-                visible: detail.playable && !detail.library.clips
+                visible: detail.playable
                 objectName: "makeClip"
                 framed: detail.current
                 ink: detail.current ? app.mint : "white"
-                text: "Clip"
+                text: detail.library.clips ? "Trim a copy" : "Clip"
                 glyph: "clip"
                 iconSize: 20
-                onClicked: detail.dvr.openClip("recording", detail.row.id)
+                onClicked: detail.dvr.openClip(detail.library.kind, detail.row.id)
             }
             Button {
                 visible: detail.current && !detail.library.clips

@@ -105,7 +105,7 @@ QtObject {
     function openClip(kind, id) {
         if (busy)
             return;
-        const row = recordings.find(r => r.id === id);
+        const row = (kind === "clip" ? clips : recordings).find(r => r.id === id);
         const playhead = savedId === id && saved ? owner.session.player.positionMs : (row?.resumePosition || 0) * 1000;
         frozenPlayheadMs = Math.round(playhead);
         // Yakker leaves room after a saved playhead and moves the two-minute
@@ -160,7 +160,8 @@ QtObject {
         } else if (result.preview) {
             preview = result.preview;
         } else if (result.cut) {
-            const offset = frozenPlayheadMs - Math.round(result.cut.sourceStart * 1000);
+            // A re-trim uses the clip playhead, independent of the original recording offset.
+            const offset = frozenPlayheadMs - (result.cut.windowStartMs ?? Math.round(result.cut.sourceStart * 1000));
             cut = Object.assign({}, result.cut, {playheadMs: result.cut.kind === "live"
                 ? result.cut.durationMs : Math.max(0, Math.min(result.cut.durationMs, offset))});
             if (owner.compact)

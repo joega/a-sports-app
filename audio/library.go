@@ -136,7 +136,7 @@ func (d *dvrSession) cut(c libraryRequest) error {
 			return errors.New("Could not create the recording folder. Check permissions.")
 		}
 	}
-	clip.SourceStart += float64(from) / Rate
+	clip.SourceStart = float64(frames(clip.SourceStart)+from) / Rate
 	clip.DurationSeconds = float64(to-from) / Rate
 	ch := make(chan error, 1)
 	d.exporting = ch
@@ -182,12 +182,27 @@ func (d *dvrSession) freeze(c libraryRequest) error {
 		}
 		a, err = h.Freeze(from, to)
 		source = recording.Clip{StationName: c.StationName, SourceTitle: c.StationName, SourceStart: float64(from-first) / Rate}
-	case "recording":
-		row, path, e := d.store.RecordingPath(c.ID)
-		if e != nil {
-			return e
+	case "recording", "clip":
+		var path string
+		var length int64
+		if c.Kind == "clip" {
+			clip, e := d.store.ClipPath(c.ID)
+			if e != nil {
+				return e
+			}
+			path, length = clip.Path, frames(clip.DurationSeconds)
+			// Carry the original part through every trim, never the parent
+			// export's identity, filename or fingerprint.
+			source = recording.Clip{StationName: clip.StationName, SourceTitle: clip.SourceTitle,
+				SourceRecordingID: clip.SourceRecordingID, SourceStart: clip.SourceStart}
+		} else {
+			row, filename, e := d.store.RecordingPath(c.ID)
+			if e != nil {
+				return e
+			}
+			path, length = filename, frames(row.DurationSeconds)
+			source = recording.Clip{StationName: row.StationName, SourceTitle: row.Label, SourceRecordingID: row.ID}
 		}
-		length := frames(row.DurationSeconds)
 		file, e := OpenSaved(path, length)
 		if e != nil {
 			return e
@@ -198,12 +213,12 @@ func (d *dvrSession) freeze(c libraryRequest) error {
 		}
 		to = min(length, from+120*Rate)
 		if from >= to {
-			return errors.New("Choose a position before the end of the recording.")
+			return errors.New("Choose a position before the end of the saved audio.")
 		}
 		a, err = file.Freeze(context.Background(), from, to)
-		source = recording.Clip{StationName: row.StationName, SourceTitle: row.Label, SourceRecordingID: row.ID, SourceStart: float64(from) / Rate}
+		source.SourceStart = float64(frames(source.SourceStart)+from) / Rate
 	default:
-		return errors.New("Select a recording or buffered station.")
+		return errors.New("Select a recording, clip or buffered station.")
 	}
 	if err != nil {
 		return err
@@ -213,6 +228,6 @@ func (d *dvrSession) freeze(c libraryRequest) error {
 		return err
 	}
 	d.frozen, d.clip = a, source
-	d.result.Cut = map[string]any{"durationMs": a.Frames() * 1000 / Rate, "peaks": peaks, "detail": detail, "sourceStart": source.SourceStart, "sourceTitle": source.SourceTitle, "kind": c.Kind, "id": c.ID}
+	d.result.Cut = map[string]any{"durationMs": a.Frames() * 1000 / Rate, "peaks": peaks, "detail": detail, "windowStartMs": from * 1000 / Rate, "sourceStart": source.SourceStart, "sourceTitle": source.SourceTitle, "kind": c.Kind, "id": c.ID}
 	return nil
 }

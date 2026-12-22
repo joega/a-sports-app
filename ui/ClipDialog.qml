@@ -6,15 +6,17 @@ SportsDialog {
     objectName: "clipEditor"
     panelWidth: 980
     panelHeight: controls.implicitHeight + 126
-    title: cut.kind === "live" ? "Clip live history" : "Clip a recording"
+    readonly property bool trimming: cut.kind === "clip"
+    title: trimming ? "Trim a copy" : cut.kind === "live" ? "Clip live history" : "Clip a recording"
     readonly property var dvr: app.dvr
     readonly property var cut: dvr.cut
     readonly property int fromMs: Math.round(range.first.value)
     readonly property int toMs: Math.round(range.second.value)
-    readonly property double offset: Math.round(cut.sourceStart * 1000)
+    readonly property double offset: trimming ? cut.windowStartMs || 0 : Math.round(cut.sourceStart * 1000)
     readonly property bool valid: fromMs < toMs && toMs <= cut.durationMs
     readonly property bool previewing: dvr.previewing
-    readonly property string sourceName: dvr.title({label: cut.sourceTitle, id: cut.id})
+    readonly property string sourceName: dvr.title(trimming ? dvr.clips.find(r => r.id === cut.id)
+        : {label: cut.sourceTitle, id: cut.id})
     readonly property string stamp: Qt.formatDateTime(new Date(), "yyyyMMdd-HHmmss-zzz")
     readonly property string problem: !valid ? "Choose an end after the start."
         : !clipTitle.text.trim() ? "Enter a title."
@@ -26,7 +28,7 @@ SportsDialog {
     readonly property var peaks: Array.from(cut.detail || cut.peaks)
     // Start with the last 30 seconds at the playhead. A new recording
     // without a resume point starts with its first 30 seconds.
-    readonly property int initialEnd: cut.playheadMs >= 500 ? Math.min(duration, cut.playheadMs) : Math.min(duration, 30000)
+    readonly property int initialEnd: trimming ? duration : cut.playheadMs >= 500 ? Math.min(duration, cut.playheadMs) : Math.min(duration, 30000)
     property int previewFromMs: 0
     property int previewToMs: 0
     property int positionMs: Math.min(duration, cut.playheadMs ?? duration)
@@ -200,7 +202,8 @@ SportsDialog {
             wrapMode: Text.Wrap
             px: 19
             color: "#c4d5e2"
-            text: (editor.cut.kind === "live" ? "Live history is frozen." : "Times are relative to the recording.")
+            text: (editor.trimming ? "Times are relative to this clip."
+                : editor.cut.kind === "live" ? "Live history is frozen." : "Times are relative to the recording.")
                 + " Drag the handles or click the lower waveform.\nUse ← or → to move a handle or the cursor by 50 ms. Hold Shift to move by one second."
         }
         LabelText { text: "Overview"; px: 20; bold: true }
@@ -214,7 +217,7 @@ SportsDialog {
             to: editor.duration
             stepSize: 1
             snapMode: RangeSlider.SnapAlways
-            first.value: Math.max(0, editor.initialEnd - 30000)
+            first.value: editor.trimming ? 0 : Math.max(0, editor.initialEnd - 30000)
             second.value: editor.initialEnd
             enabled: editor.editable && !editor.previewing
             first.handle: Grip { handle: range.first; start: true; Accessible.name: "Clip start" }
@@ -366,7 +369,7 @@ SportsDialog {
             caption: "Clip title"
             fieldName: "clipTitle"
             maximumLength: 256
-            text: editor.sourceName + " · Clip"
+            text: editor.sourceName + (editor.trimming ? " · Trimmed" : " · Clip")
         }
         Row {
             spacing: 12

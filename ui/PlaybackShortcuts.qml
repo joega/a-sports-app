@@ -12,7 +12,7 @@ Item {
     readonly property bool available: app.liveMode && !app.overlay && !typing
     readonly property bool listening: available && (app.compact || app.page === 3 || app.page === 4)
     readonly property bool canClip: listening && dvr.available && !dvr.busy
-        && (dvr.saved ? dvr.service.savedType === "recording" : player.canSeek && player.positionMs >= 250)
+        && (dvr.saved || (player.canSeek && player.positionMs >= 250))
 
     component Key: Shortcut {
         autoRepeat: false
@@ -58,7 +58,7 @@ Item {
     Key {
         sequences: ["C", "Ctrl+Shift+C"]
         enabled: keys.canClip
-        onActivated: keys.dvr.openClip(keys.dvr.saved ? "recording" : "live", keys.dvr.savedId)
+        onActivated: keys.dvr.openClip(keys.dvr.saved ? keys.dvr.service.savedType : "live", keys.dvr.savedId)
     }
     Key {
         sequence: "Ctrl+R"
