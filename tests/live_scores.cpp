@@ -108,7 +108,7 @@ class LiveScoreTests : public QObject {
             {"atlanta", "wzgc-fm"}, {"philadelphia", "wip-fm"}, {"montreal", "tsn-690"},
             {"detroit", "wxyt-fm"}, {"seattle", "kiro-am"}, {"minneapolis", "kfan"},
             {"san-diego", "kpbs"}, {"denver", "kkfn-fm"}, {"pittsburgh", "kdka-fm"},
-            {"columbus", "wbns-fm"}, {"cleveland", "wkrk-fm"}, {"dublin", "off-the-ball"}, {"washington", "wjfk-fm"},
+            {"columbus", "wbns-fm"}, {"cleveland", "wkrk-fm"}, {"cincinnati", "wlw-am"}, {"dublin", "off-the-ball"}, {"washington", "wjfk-fm"},
             {"boston", "weei-fm"}};
         // Exercise the other photographs directly, without synthesizing games.
         if (qEnvironmentVariableIntValue("SPORTS_SCENE_ALL"))
@@ -270,6 +270,18 @@ class LiveScoreTests : public QObject {
         QVERIFY(!item("favoriteStations") && !item("playerStrip"));
         QVERIFY(item("listenGame")->property("hint").toString().contains("unconfirmed"));
         capture("following-focus");
+        click("openDailyAgenda");
+        QTRY_VERIFY(item("dailyAgendaList"));
+        QCOMPARE(item("dailyAgendaList")->property("count").toInt(), 0);
+        evaluate(engine, "win.session.catalog.favoriteTeams = ['eng.1:362','nba:11','nhl:6','nfl:17']");
+        QTRY_COMPARE(item("dailyAgendaList")->property("count").toInt(), 4);
+        capture("daily-agenda");
+        window->resize(760, 560);
+        capture("daily-agenda-narrow");
+        click("closeDailyAgenda");
+        window->resize(944, 1030);
+        evaluate(engine, "win.session.catalog.favoriteTeams = []");
+        QTRY_COMPARE(label("heroScore"), "1 – 0");
         evaluate(engine, "match.radio = {national:['BBC Radio 5 Live']}; update()");
         QVERIFY(item("listenGame")->property("hint").toString().contains("BBC Radio 5 Live"));
         const auto hint = item("listenGame")->property("hint").toString();
@@ -355,7 +367,7 @@ class LiveScoreTests : public QObject {
             << QString("nhl") << QString("United Center") << 6 << 16 << QString("united-ice");
         market("chicago-basketball", "chicago", {"wscr"})
             << QString("nba") << QString("United Center") << 2 << 4 << QString("united-court");
-        market("los-angeles", "los-angeles", {"klac", "knx-am", "kpcc"})
+        market("los-angeles", "los-angeles", {"klac", "knx-am", "kpcc", "kabc-am"})
             << QString("nfl") << QString("SoFi Stadium") << 25 << 14 << QString("los-angeles");
         market("london", "london", {"bbc-radio-5-live", "talksport", "talksport-2"})
             << QString("eng.1") << QString("Emirates Stadium") << 367 << 359 << QString("london");
@@ -369,9 +381,9 @@ class LiveScoreTests : public QObject {
             << QString("nba") << QString("Xfinity Mobile Arena") << 2 << 20 << QString("philadelphia");
         market("montreal", "montreal", {"tsn-690"})
             << QString("nhl") << QString("Centre Bell") << 10 << 8 << QString("montreal");
-        market("detroit", "detroit", {"wxyt-fm", "wwj-am"})
+        market("detroit", "detroit", {"wxyt-fm", "wwj-am", "wcsx-fm"})
             << QString("mlb") << QString("Comerica Park") << 5 << 6 << QString("detroit");
-        market("seattle", "seattle", {"kiro-am", "kuow", "kjr-fm"})
+        market("seattle", "seattle", {"kiro-am", "kuow", "kjr-fm", "kjr-am"})
             << QString("nfl") << QString("Lumen Field") << 25 << 26 << QString("seattle");
         market("minneapolis", "minneapolis", {"kfan", "know"})
             << QString("nba") << QString("Target Center") << 7 << 16 << QString("minneapolis");
@@ -383,12 +395,14 @@ class LiveScoreTests : public QObject {
             << QString("nfl") << QString("Acrisure Stadium") << 33 << 23 << QString("pittsburgh");
         market("columbus", "columbus", {"wbns-fm", "wodc-fm"})
             << QString("nhl") << QString("Nationwide Arena") << 17 << 29 << QString("columbus");
-        market("cleveland", "cleveland", {"wkrk-fm"})
+        market("cleveland", "cleveland", {"wkrk-fm", "wtam-am"})
             << QString("mlb") << QString("Progressive Field") << 17 << 5 << QString("cleveland");
         // Synthetic college matchup for venue artwork only. No scheduled event is implied.
         market("dublin", "dublin", {"off-the-ball"})
             << QString("college-football") << QString("Aviva Stadium") << 103 << 87 << QString("dublin");
 
+        market("cincinnati", "cincinnati", {"wlw-am", "wcky-am"})
+            << QString("mlb") << QString("Great American Ball Park") << 16 << 17 << QString("cincinnati");
         market("washington", "washington", {"wjfk-fm"})
             << QString("nhl") << QString("Capital One Arena") << 6 << 15 << QString("washington");
 
@@ -876,6 +890,7 @@ class LiveScoreTests : public QObject {
             // Flush both the snapshot check and the deferred delivery.
             QCoreApplication::processEvents();
             QCOMPARE(desktop.types, QStringList({"game-start", "game-final"}));
+            QTRY_COMPARE(profile.noticeHistory()["rows"].toList().size(), 2);
             QCOMPARE(desktop.gameIds, QStringList({"nhl:123", "nhl:123"}));
             QVERIFY(!window->isVisible());
             if (!launch) {
@@ -883,6 +898,11 @@ class LiveScoreTests : public QObject {
                 QTRY_VERIFY(window->isVisible());
                 QTRY_COMPARE(engine.evaluate("win.session.gameId").toString(), "nhl:123");
                 QCOMPARE(label("heroScore"), "2 – 3");
+                click("settings");
+                click("openNotifications");
+                QTRY_VERIFY(item("notificationSearch"));
+                capture("notifications");
+                click("closeSports");
             }
             QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         }

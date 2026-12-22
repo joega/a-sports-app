@@ -38,13 +38,14 @@ const sanDiego = {scene: "san-diego", countries: us, states: ["ca", "california"
 const denver = {scene: "denver", countries: us, states: ["co", "colorado"], cities: ["denver"]}
 const pittsburgh = {scene: "pittsburgh", countries: us, states: ["pa", "pennsylvania"], cities: ["pittsburgh"]}
 const columbus = {scene: "columbus", countries: us, states: ["oh", "ohio"], cities: ["columbus"]}
+const cincinnati = {scene: "cincinnati", countries: us, states: ["oh", "ohio"], cities: ["cincinnati"]}
 const cleveland = {scene: "cleveland", countries: us, states: ["oh", "ohio"], cities: ["cleveland"]}
 const washington = {scene: "washington", countries: us, states: ["dc", "district of columbia"],
     cities: ["washington", "washington dc", "district of columbia"]}
 const dublin = {scene: "dublin", countries: ["ie", "irl", "ireland", "republic of ireland"],
     states: ["dublin", "county dublin", "co dublin", "leinster"], cities: ["dublin", "baile atha cliath"]}
 const markets = [boston, chicago, ny, la, london, dallas, fortWorth, toronto, atlanta, philadelphia,
-    montreal, detroit, seattle, minneapolis, sanDiego, denver, pittsburgh, columbus, cleveland, dublin, washington]
+    montreal, detroit, seattle, minneapolis, sanDiego, denver, pittsburgh, columbus, cincinnati, cleveland, dublin, washington]
 
 // Keep the actual city and state for each site, including New York teams
 // playing in New Jersey. Most suburbs only identify a market for games.
@@ -154,6 +155,8 @@ const venues = [
         "historic crew stadium", "columbus crew stadium", "mapfre stadium", "ohio stadium",
         "value city arena", "value city arena at the schottenstein center",
         "value city arena at the jerome schottenstein center", "schottenstein center", "jerome schottenstein center"]},
+    {site: cincinnati, names: ["great american ball park", "great american ballpark", "paycor stadium",
+        "paul brown stadium", "tql stadium", "nippert stadium", "fifth third arena", "cintas center"]},
     {site: cleveland, names: ["progressive field", "jacobs field"], mlbId: "5"},
     {site: cleveland, names: ["huntington bank field", "cleveland browns stadium",
         "rocket arena", "rocket mortgage fieldhouse", "quicken loans arena", "gund arena", "wolstein center"]},

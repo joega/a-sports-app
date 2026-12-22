@@ -176,6 +176,14 @@ TestCase {
         }
     }
 
+    function test_cincinnati() {
+        for (const page of [3, 4])
+            compare(Scenes.resolve(null, {city:"Cincinnati", country:"US"}, page, false), "cincinnati")
+        const game = {id:"mlb:1", league:"MLB", venue:"Great American Ball Park"}
+        compare(Scenes.resolve(game, {}, 0, false), "cincinnati")
+        game.neutralSite = true
+        compare(Scenes.resolve(game, {}, 0, false), "baseball")
+    }
     function test_washington() {
         for (const page of [3, 4]) {
             for (const city of ["Washington, DC", "Washington, D.C.", "Washington, District of Columbia"])

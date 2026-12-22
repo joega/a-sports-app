@@ -38,7 +38,7 @@ Item {
         if (game.masked)
             return qsTr("Score protected");
         const reminder = radio.spoilerMode ? 0 : Agenda.reminder(game, catalog, app.daily, now);
-        return [game.league, game.stale ? qsTr("Stale") : "", catalog.watches[game.id] > now ? qsTr("Watching") : "",
+        return [catalog.leagueName(game.league), game.stale ? qsTr("Stale") : "", catalog.watches[game.id] > now ? qsTr("Watching") : "",
             broadcast(game), game.tv ? "TV · " + game.tv : "", reminder ? qsTr("Reminder %1").arg(time(reminder)) : ""]
             .filter(Boolean).join("   ·   ");
     }

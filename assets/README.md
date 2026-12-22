@@ -1,12 +1,12 @@
 # Artwork
 
-Twenty-nine AI-generated scenes cover 20 skylines, two ballparks, two United
+Thirty AI-generated scenes cover 21 skylines, two ballparks, two United
 Center configurations and five sport backgrounds. Qt draws
 the interface and team marks separately. City and venue artwork can take
 priority over the generic scenes without changing team identities.
 
 [Build-time packing](../cmake/Artwork.cmake) leaves these sources intact.
-The default uses quality 94 JPEG at original size for 26 scenes and keeps
+The default uses quality 94 JPEG at original size for 27 scenes and keeps
 the Boston, Fenway and generic hockey PNGs for exact demo reproduction.
 The [Qt encoder](../tools/pack-artwork.cpp) uses lossless WebP for raster
 team logos only when it saves space and preserves every premultiplied pixel.
