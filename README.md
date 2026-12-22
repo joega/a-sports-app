@@ -207,6 +207,11 @@ player to open that job in Library. **Stop playback** ends listening. Use
   tab lists upcoming times and missed runs. A missed run links to storage,
   the recorder, the matching schedule or its recording details. Saved schedules retain the stream
   address they were given. Edit a schedule to pick up a changed custom URL.
+- **Start early** gives the station time to connect. Try 10 seconds for a
+  weekly show and increase it if that station takes longer. A **Partial**
+  label can mean some of that extra time was lost. Library tells you whether
+  capture began during pre-roll or after the scheduled start. Check the
+  actual end time separately.
 - **Keep the computer awake.** By default the app needs to stay running for
   schedules and captures. On Linux you can use the [login recorder](#unattended-recording)
   to quit the app while recording. If interrupted, the recorder can continue

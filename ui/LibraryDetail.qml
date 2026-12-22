@@ -39,6 +39,22 @@ Flickable {
         return first + " – " + Qt.formatDateTime(to, format);
     }
 
+    function captureReason(r) {
+        // Keep the recorder's partial status. A slow connection may have
+        // consumed only the early padding, or the start of the show itself.
+        if (r.status !== "partial" || r.reason !== "started after capture window began")
+            return r.reason;
+        const offset = Date.parse(r.startedAt) - Date.parse(r.plannedStart);
+        if (!isFinite(offset))
+            return r.reason;
+        if (offset === 0)
+            return "Started on time without pre-roll";
+        const seconds = Math.abs(offset) / 1000;
+        const amount = seconds < 1 ? "under 1s" : seconds < 60 ? Math.floor(seconds) + "s" : library.lengthText(seconds);
+        return offset < 0 ? "Started during pre-roll, " + amount + " before the show"
+                          : "Started " + amount + " after the scheduled start";
+    }
+
     function interruption() {
         if (!part)
             return "";
@@ -138,6 +154,7 @@ Flickable {
             }
         }
         LabelText {
+            objectName: "captureStatus"
             width: parent.width
             wrapMode: Text.Wrap
             maximumLineCount: 3
@@ -159,7 +176,7 @@ Flickable {
                     return status + "   ·   " + (r.reason || "Audio unavailable");
                 const seconds = detail.current ? detail.player.positionMs / 1000 : r.resumePosition;
                 const progress = (seconds ? detail.library.lengthText(seconds) + " / " : "") + detail.library.lengthText(r.durationSeconds);
-                return [status, progress, r.reason].filter(Boolean).join("   ·   ");
+                return [status, progress, detail.captureReason(r)].filter(Boolean).join("   ·   ");
             }
         }
         LabelText {

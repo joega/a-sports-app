@@ -450,6 +450,22 @@ index and checks media and backup contents. Recorder cursor checkpoints
 alone don't invalidate a review. Use the app's command line for migration
 so profile validation, selection, backup checks and rollback stay together.
 
+## Optional Linux field check
+
+From the repository root, `python3 tests/field_recorder.py build/a-sports-audio --station wbns-fm`
+uses a real network stream. Choose a bundled station ID. Run this while signed
+in with a systemd user manager. The check takes about two minutes. It starts
+a transient user service with a private library and schedules a one-minute
+weekly show with ten seconds of pre-roll and five seconds of post-roll.
+
+The client exits before capture. After the service finishes recording, the
+check verifies the next weekly start, file size, captured interval, resume
+after reopening and silent playback to the end. It allows a partial status
+only when the station connected during pre-roll. The temporary service has a
+200-second lifetime limit. Normal cleanup stops it and removes the library.
+This does not enable a login service, verify a fresh login or test what
+program the station carried.
+
 ## Offline tests
 
 Run `ctest --test-dir build -R '^recorder_recovery$' --output-on-failure`

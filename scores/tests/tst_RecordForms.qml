@@ -425,6 +425,22 @@ TestCase {
         dvr.tab = "Clips";
         verify(!planned.visible && !padded.visible && !actual.visible);
     }
+    function test_lateConnectionWithPadding() {
+        const partial = {id: "r", status: "partial", playable: true, durationSeconds: 73,
+            reason: "started after capture window began", captureStart: "2026-12-22T00:48:50Z",
+            plannedStart: "2026-12-22T00:49:00Z", startedAt: "2026-12-22T00:48:52.627Z"};
+        dvr.recordings = [partial];
+        const page = createTemporaryObject(items, app);
+        const status = findChild(page, "captureStatus");
+        verify(status.text.includes("Partial") && status.text.includes("7s before the show"));
+        dvr.recordings = [Object.assign({}, partial, {startedAt: "2026-12-22T00:49:03Z"})];
+        verify(status.text.includes("3s after the scheduled start"));
+        dvr.recordings = [Object.assign({}, partial, {startedAt: ""})];
+        verify(status.text.includes(partial.reason));
+        dvr.recordings = [Object.assign({}, partial, {reason: "stream or encoder interrupted"})];
+        verify(status.text.includes("stream or encoder interrupted"));
+    }
+
     function test_missingPart() {
         const first = {id: "1", showId: "s", showPart: 1, status: "partial", playable: true, endedAt: "2028-01-01T00:01:00Z"};
         const middle = {id: "2", showId: "s", showPart: 2, status: "missing", startedAt: "2028-01-01T00:01:00.250Z",

@@ -431,13 +431,24 @@ Keep Yakker and Sportray installed through the trial. A rehearsal can expose pro
 
 - [x] Check the selected import, rollback selection, both legacy schedulers and both legacy alert profiles before enabling anything. On December 21 the Linux desktop reported a running user service manager, notification service, portal and tray watcher.
 - [x] Run [three simulated Sunday broadcasts](audio/internal/recording/weekly_test.go) across the New York fall clock change. Each started once and stopped on time. Reopening during the repeated hour preserved history and the next local start. Ten runs under the Go race detector passed.
-- [ ] Verify an unattended live capture in a disposable Linux user service, then reopen and resume it.
+- [x] Verify [unattended network capture](audio/README.md#optional-linux-field-check) in a temporary systemd user service. After exit and reopen, check the recording, next weekly date, saved position and playback through the end. The check leaves the installed recorder and personal settings alone.
 - [x] Rehearse hidden alerts, opening the game from a notification and suppression across restarts. Over 128 muted transitions could evict a recent start or final and allow a duplicate. Reserve up to 32 existing slots for the newest starts and finals. Keep the seven-day expiry and retain the latest timestamp when merging duplicates.
 - [x] Rehearse hockey and baseball from Following through compact mode, a hidden window, protected score updates, recording, an outage, saved replay and a return to the selected live station. All 19 Linux Release test groups passed together.
 - [x] Check the live executable on a private Linux desktop bus with a temporary subset of imported preferences. The selected station responded to play, pause, resume and stop. Restart stayed stopped. Private PipeWire routing, delay and device loss passed, as did save, reload and removal in a disposable AirPlay keyring.
 - [ ] Follow a full game on the usual desktop. Check the 9A layout, compact recording indicator, background controls, live audio, saved replay and the return to live.
 - [ ] Confirm a real alert and a weekly show across seven days on the chosen profile. Check login, sleep recovery outside an active capture and duplicate legacy activity.
 - [ ] Check physical audio outputs, TV delay and AirPlay pairing in sight of the device. Review optional legacy controls before deciding whether to retire either app.
+
+### Unattended recordings · December 21, 2026
+
+The first WBNS run saved 58.552 seconds of a one-minute window and reported a partial recording. The next checks allowed ten seconds before the scheduled minute and five seconds after it. The client exited before capture began. Times below are recorder observations, not a measurement of program content.
+
+| Station | Saved audio | Start relative to show | End relative to show | Result |
+| --- | ---: | ---: | ---: | --- |
+| WBNS-FM · Columbus | 73.336 s | 7.373 s early | 5.001 s late | Partial pre-roll, resumed after reopening |
+| WBZ-FM · Boston | 73.493 s | 8.554 s early | 5.001 s late | Complete, resumed after reopening |
+
+The Library now explains whether a delayed connection used up early padding or missed the scheduled start. It preserves the recorder's partial status and unrelated warnings. Checked the timing messages, hidden alerts and both game workflows at 150% scaling.
 
 ## Platform checks throughout
 
@@ -461,7 +472,7 @@ Run fixture and contract tests on every change. Test clean packages without deve
 
 ## Next implementation steps
 
-Start 11D with the [weekly trial](docs/phase11a/README.md#what-still-matters-in-order) on the imported profile. Confirm one recurring broadcast and one real alert without duplicating legacy jobs. Compare the scheduled and actual recording times, resume after reopening the app, and test sleep recovery away from an active recording.
+Continue 11D with the [weekly trial](docs/phase11a/README.md#what-still-matters-in-order) on the imported profile. Choose one alert owner and one recurring broadcast. Disable only overlapping legacy jobs and alerts before turning on the replacements. Keep the app open for local schedules or opt into the Linux login recorder. Confirm an alert opens the right matchup, compare scheduled and actual recording times, resume after reopening and verify the next airing. Test sleep recovery away from an active recording.
 
 During the 10E field check, choose a speaker at low volume, open **Audio output → Output & delay** and try **Remember**. Restart with playback stopped. Confirm System default is selected, reconnect the saved output, then try the delay against a TV picture. Verify that **Go live** keeps the adjustment and **Reset** clears it. With an AirPlay receiver in sight, check the first code, a second connection after restart and **Forget**.
 
