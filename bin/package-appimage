@@ -52,7 +52,7 @@ def prepare_tools(work, cache, fetch):
     subprocess.run([tool, "--appimage-extract"], cwd=work, check=True, stdout=subprocess.DEVNULL)
 
 
-def check_image(image, work, version, previous):
+def check_image(image, work, version, previous, desktop):
     unpack = work / "Release – Montréal"
     unpack.mkdir()
     subprocess.run([image, "--appimage-extract"], cwd=unpack, check=True, stdout=subprocess.DEVNULL)
@@ -75,6 +75,10 @@ def check_image(image, work, version, previous):
         env.pop(key, None)
     subprocess.run([image, "--appimage-extract-and-run", "--mode", "sample", "--null-output",
                     "--audio-smoke-test"], env=env, cwd=unpack, timeout=60, check=True)
+    if desktop:
+        subprocess.run(["dbus-run-session", f"--config-file={ROOT / 'tests/desktop-bus.conf'}",
+                        "--", sys.executable, ROOT / "tests/switch_profile.py", image, "gdbus"],
+                       env=env, cwd=unpack, timeout=100, check=True)
 
 
 def main():
@@ -84,6 +88,8 @@ def main():
     parser.add_argument("--previous", type=Path, help="earlier extracted installation prefix")
     parser.add_argument("--tools", type=Path, default=ROOT / "build/appimage-tools")
     parser.add_argument("--fetch-tools", action="store_true", help="download missing pinned tools")
+    parser.add_argument("--check-desktop", action="store_true",
+                        help="test live launch and profile rollback with dbus-run-session and gdbus")
     args = parser.parse_args()
     if sys.platform != "linux" or platform.machine() != "x86_64":
         parser.error("Use a native x86-64 Linux build")
@@ -113,7 +119,7 @@ def main():
                         "--comp", "zstd", "--mksquashfs-opt=-processors", "--mksquashfs-opt=4",
                         "--mksquashfs-opt=-b", "--mksquashfs-opt=1M", app, image],
                        check=True, cwd=work, env=dict(os.environ, ARCH="x86_64"))
-        check_image(image, work, version, args.previous)
+        check_image(image, work, version, args.previous, args.check_desktop)
         digest = checksum(image)
         output.mkdir()
         image.rename(output / image.name)

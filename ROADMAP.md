@@ -36,8 +36,8 @@ The prototype at `45896d6` is the visual baseline. The milestones below are orde
 | 11A · Functional parity audit (review complete) | Compare everyday tasks against Yakker and Sportray and identify what still matters before switching | 7 + 9B + 10E |
 | 11B · Game radio (Linux and live WBNS check verified) | Check the Listen choices against game broadcasts and online restrictions | 11A |
 | 11C · Performance and endurance (Linux automated checks passed) | Resume interrupted shows and verify extended listening, simultaneous recording and recovery | 11A + 9C |
-| 11D · Real-world qualification (in progress) | Complete the weekly trial with speakers, alerts and unattended recordings | 11B + 11C |
-| 11E · Cross-platform release (preparation underway) | Verify native packages, upgrades and rollback on the target systems | 11D before release |
+| 11D · Real-world qualification (weekly trial underway) | Complete the weekly trial with speakers, alerts and unattended recordings | 11B + 11C |
+| 11E · Cross-platform release (Linux candidate verified, native CI pending) | Verify native packages, upgrades and rollback on the target systems | 11D before release |
 
 **Tracking rule.** Mark a milestone complete when its user check passes. Record the commit, platform and evidence alongside it. Track readiness by platform. Linux can advance to personal testing while native Windows or macOS checks are pending. Make small local commits that leave the preview runnable.
 
@@ -452,11 +452,11 @@ The Library now explains whether a delayed connection used up early padding or m
 
 ## 11E · Cross-platform release
 
-Build candidates alongside the 11D trial. Use temporary profiles, recordings and service fixtures throughout. Keep distribution and replacement of the trial installation separate from these checks.
+[Candidate guide and measurements](docs/phase11e/README.md) · The 0.1.0 Linux AppImage is 107.6 MiB. Median Radio startup was 172 ms extracted and 362 ms with extraction on every launch. All 19 Linux Release groups passed with Qt 6.12.1. Tests used temporary profiles, recordings and service fixtures. The 11D installation stays in use.
 
 - [x] **11E.1 · Linux candidate.** Built the versioned x86-64 AppImage with the app, audio helper, Qt, artwork and launcher. Checked the extracted payload and the single-file extraction fallback. A mounted FUSE launch remains a field check. [AirPlay setup](audio/README.md#airplay) stays optional.
 - [x] **11E.2 · Native package preparation.** The desktop workflow now creates versioned Windows x64 and separate Intel and Apple Silicon ZIPs, checks the extracted payloads from a Unicode path and uploads verified packages with SHA-256 checksums. Workflow lint, local archive fixtures, Windows resource compilation and recorder test cross-compiles passed. Native runner results are still required.
-- [ ] **11E.3 · Upgrade and rollback.** Rehearse replacing an older package while keeping schedules, recordings, listening progress, speaker choices and alerts. Verify the separate Linux login recorder and the rollback path.
+- [x] **11E.3 · Linux upgrade and rollback.** Verified the 9E archive against the extracted AppImage. A weekday rule, recordings, progress, bookmarks, clips, alerts and remembered output delays survived the relevant handoffs. Tested busy-owner protection, idle helper replacement and reconnect with a private service manager. A newly staged profile keeps alerts off. The 9E app needs the original compatible profile for rollback because it predates saved speaker settings.
 - [ ] **11E.4 · Distribution review.** Review dependency notices, artwork rights, signing, notarization and update policy before public distribution.
 - [ ] **11E.5 · Native qualification.** Collect runner results and exercise native playback, desktop controls, notifications and device changes on the target systems.
 
@@ -481,6 +481,8 @@ Run fixture and contract tests on every change. Test clean packages without deve
 | Visual quality | Compare the four baseline captures on every visual change, including 1400 × 1120, 480 × 320, a narrow tiled window and high DPI. Check real long names, missing logos, offline information, masked results, contrast and resizing. Measure startup, idle CPU, memory and playback stability before adding more art or animation. |
 
 ## Next implementation steps
+
+Run the native desktop workflow when a remote runner is available. Check the Windows and both Mac ZIPs against earlier builds on their respective hosts. Proceed with 11E.4 before public distribution. Leave the weekly trial running on its existing installation.
 
 Continue 11D with the [weekly trial](docs/phase11a/README.md#what-still-matters-in-order) on the imported profile. Choose one alert owner and one recurring broadcast. Disable only overlapping legacy jobs and alerts before turning on the replacements. Keep the app open for local schedules or opt into the Linux login recorder. Confirm an alert opens the right matchup, compare scheduled and actual recording times, resume after reopening and verify the next airing. Test sleep recovery away from an active recording.
 

@@ -3,6 +3,8 @@
 import json
 import os
 from pathlib import Path
+import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -10,9 +12,12 @@ import time
 
 
 def test(app, gdbus, home):
+    image = app.suffix == ".AppImage"
+    command = [app, "--appimage-extract-and-run"] if image else [app]
     env = dict(os.environ, HOME=str(home), QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
                XDG_DATA_HOME=str(home / "data"), XDG_CONFIG_HOME=str(home / "config"),
-               XDG_STATE_HOME=str(home / "state"), XDG_CACHE_HOME=str(home / "cache"))
+               XDG_STATE_HOME=str(home / "state"), XDG_CACHE_HOME=str(home / "cache"),
+               XDG_RUNTIME_DIR=str(home))
     data = home / "data/a-sports-app"
     original = home / "config/a-sports-app/live"
     original.mkdir(parents=True)
@@ -25,13 +30,16 @@ def test(app, gdbus, home):
     before = source.read_bytes()
 
     def migrate(action, *args, fail=False):
-        result = subprocess.run([app, "--migration", action, *args], capture_output=True,
+        result = subprocess.run([*command, "--migration", action, *args], capture_output=True,
                                 env=env, timeout=15)
         assert bool(result.returncode) == fail, (action, result.stderr)
         return json.loads(result.stderr if fail else result.stdout)
 
     def launch(profile, dvr):
-        child = subprocess.Popen([app, "--mode", "live", "--view", "library", "--null-output"], env=env)
+        # The AppImage's default launch must open live mode. No station
+        # starts automatically. The normal binary needs explicit live mode.
+        args = [] if image else ["--mode", "live", "--view", "library", "--null-output"]
+        child = subprocess.Popen([*command, *args], env=env, start_new_session=True)
         bus = [gdbus, "call", "--session", "--dest", "org.freedesktop.DBus",
                "--object-path", "/org/freedesktop/DBus", "--method",
                "org.freedesktop.DBus.GetConnectionUnixProcessID", "org.mpris.MediaPlayer2.ASportsApp"]
@@ -40,7 +48,10 @@ def test(app, gdbus, home):
             while time.monotonic() < until:
                 assert child.poll() is None
                 owner = subprocess.run(bus, env=env, capture_output=True, timeout=3)
-                if (owner.returncode == 0 and owner.stdout.strip() == f"(uint32 {child.pid},)".encode()
+                match = re.fullmatch(rb"\(uint32 (\d+),\)", owner.stdout.strip())
+                # An AppImage runtime and its AppRun shell supervise the
+                # actual Qt process. Never send Quit outside this test group.
+                if (owner.returncode == 0 and match and os.getpgid(int(match[1])) == child.pid
                         and (dvr / "recordings.lock").exists() and (profile / "profile.json.lock").exists()):
                     break
                 time.sleep(.1)
@@ -56,7 +67,7 @@ def test(app, gdbus, home):
             assert not (profile / "profile.json.lock").exists()
         finally:
             if child.poll() is None:
-                child.kill()
+                os.killpg(child.pid, signal.SIGKILL)
                 child.wait()
 
     token = migrate("preview")["token"]

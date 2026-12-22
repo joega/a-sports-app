@@ -3,6 +3,7 @@
 
 import argparse
 import datetime as dt
+import filecmp
 import json
 import os
 import shlex
@@ -122,10 +123,11 @@ def wait_for(predicate, timeout=6):
         time.sleep(0.1)
 
 
-def exercise(executable, library, units, url, connections, after_quit):
+def exercise(executable, library, units, url, connections, after_quit, previous):
     notices = library.parent / "notices"
     lock = library.parent / "sleep-lock"
-    with helper(executable, library) as first:
+    installed = library / "login-recorder/a-sports-audio"
+    with helper(previous or executable, library) as first:
         assert first.library["available"] and not first.library.get("loginEnabled")
         assert units.unit is None
         first.dvr("settings", settings=dict(first.library["settings"], freeSpaceReserveBytes=0))
@@ -153,6 +155,18 @@ def exercise(executable, library, units, url, connections, after_quit):
             sleepProtection=True, notifyStarts=True, notifyOutcomes=True))
         assert first.library["sleepProtection"] == "standby"
         now = dt.datetime.now(dt.timezone.utc)
+        if previous:
+            # A real enabled rule must survive the change of owner, but
+            # must never be due while the test is running.
+            future = now + dt.timedelta(hours=6)
+            first.dvr("schedule", schedule=dict(
+                kind="weekly", weekdays=[1, 2, 3, 4, 5], timezone="UTC", enabled=True,
+                startTime=future.strftime("%H:%M"),
+                endTime=(future + dt.timedelta(minutes=15)).strftime("%H:%M"),
+                stationId="custom-login", stationName="Loopback", streamUrl=url,
+                label="Weekday trial"))
+            weekly, = first.library["schedules"]
+            assert weekly["nextStart"] and filecmp.cmp(previous, installed, shallow=False)
         if after_quit:
             now = (now + dt.timedelta(seconds=6, minutes=1)).replace(second=0, microsecond=0)
         end = now + dt.timedelta(minutes=4)
@@ -190,6 +204,9 @@ def exercise(executable, library, units, url, connections, after_quit):
         assert units.service.poll() is None
         second.dvr("retryLogin")
         assert units.starts == 2
+        if previous:
+            assert filecmp.cmp(previous, installed, shallow=False)
+            assert weekly in second.library["schedules"]
         second.dvr("stopRecord", id=active["id"])
         second.wait(lambda reply: reply.get("library", {}).get("activeCount") == 0)
         wait_for(lambda: "released" in lock.read_text())
@@ -198,6 +215,19 @@ def exercise(executable, library, units, url, connections, after_quit):
         assert len(messages.splitlines()) == 2 and "Partial recording saved" in messages
         assert all(private not in messages for private in ("Loopback", "Login test", url))
         assert connections == ["/radio.mp3"]
+        if previous:
+            # Refresh an idle owner's private binary, then let the previous
+            # client verify the same schedule, options and recording.
+            second.dvr("disableLogin")
+            second.dvr("enableLogin")
+            assert units.starts == 3 and filecmp.cmp(executable, installed, shallow=False)
+            assert second.library["sleepProtection"] == "standby"
+            assert weekly in second.library["schedules"]
+    if previous:
+        with helper(previous, library, strict=True) as old:
+            assert old.library["loginEnabled"] and weekly in old.library["schedules"]
+            saved, = old.library["recordings"]
+            assert saved["id"] == active["id"] and saved["playable"]
 
     # Fail between sessions. The marker must prevent a silent local takeover.
     units.service.kill()
@@ -207,7 +237,7 @@ def exercise(executable, library, units, url, connections, after_quit):
         assert third.library["error"]
         third.dvr("retryLogin")
         assert third.library["available"] and third.library["loginEnabled"]
-        assert units.starts == 3
+        assert units.starts == (4 if previous else 3)
         third.dvr("disableLogin")
         assert third.library["available"] and not third.library.get("loginEnabled")
         assert units.unit is None
@@ -215,6 +245,8 @@ def exercise(executable, library, units, url, connections, after_quit):
         assert local.library["available"] and not local.library.get("loginEnabled")
         row, = local.library["recordings"]
         assert row["id"] == active["id"] and row["playable"]
+        if previous:
+            assert weekly in local.library["schedules"]
         assert notices.read_text() == messages
         assert connections == ["/radio.mp3"]
 
@@ -223,6 +255,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("helper", type=Path)
     parser.add_argument("mp3", type=Path)
+    parser.add_argument("--previous-helper", type=Path, help="start a capture with an earlier installed recorder")
     parser.add_argument("--after-quit", action="store_true",
                         help="Wait for a real minute boundary with no client running")
     args = parser.parse_args()
@@ -230,5 +263,6 @@ if __name__ == "__main__":
         root = Path(tmp).resolve()
         library = root / "DVR 100% $test"
         with mock_systemd(root, library) as units:
-            exercise(args.helper.resolve(), library, units, *fixture, args.after_quit)
+            exercise(args.helper.resolve(), library, units, *fixture, args.after_quit,
+                     args.previous_helper.resolve() if args.previous_helper else None)
     print("Verified opt-in, one capture across clients, retry after failure and idle disable.")

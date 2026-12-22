@@ -29,6 +29,13 @@ def snapshot(path):
     return {p: p.read_bytes() for p in path.rglob("*") if p.is_file()}
 
 
+def saved_audio(library):
+    index = read(library / "recordings.json")
+    files = [Path(r["folder"]) / r["filename"] for r in index["recordings"]]
+    files.extend(Path(c["path"]) for c in index["clips"])
+    return {p.name: p.read_bytes() for p in files}
+
+
 def profiles(root):
     legacy = root / "legacy"
     write(root / "config/live/profile.json", dict(version=1, settings=dict(
@@ -147,6 +154,53 @@ def verify_files(target, station, original, originals):
     return parts
 
 
+def upgrade_library(previous, executable, library, parts):
+    """Keep an enabled weekday rule and resume across upgrades in both directions."""
+    second, = [r for r in parts if r.get("parentId")]
+    # Stay well outside the capture window even at midnight or on weekends.
+    start = dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=6)
+    rule = dict(kind="weekly", weekdays=[1, 2, 3, 4, 5], timezone="UTC", enabled=True,
+                startTime=start.strftime("%H:%M"), endTime=(start + dt.timedelta(hours=1)).strftime("%H:%M"),
+                stationId="custom-recovery", stationName="Loopback", label="Weekday drive",
+                preRollSeconds=120, postRollSeconds=300)
+    index = read(library / "recordings.json")
+    with helper(previous, library, strict=True) as old:
+        settings = dict(old.library["settings"], concurrency=2, freeSpaceReserveBytes=0)
+        old.dvr("settings", settings=settings)
+        old.dvr("schedule", schedule=dict(rule, streamUrl=index["schedules"][0]["streamUrl"]))
+        scheduled, = [s for s in old.library["schedules"] if s["enabled"]]
+        assert all(scheduled[k] == v for k, v in rule.items())
+        assert scheduled["nextCaptureStart"] and scheduled["nextCaptureEnd"]
+
+    def check(player):
+        state = player.library
+        assert state["settings"] == settings and state["activeCount"] == 0
+        assert len(state["schedules"]) == 2 and scheduled in state["schedules"]
+        assert len(state["recordings"]) == 2 and all(r["playable"] for r in state["recordings"])
+        assert state["clips"][0]["playable"]
+        row, = [r for r in state["recordings"] if r["id"] == second["id"]]
+        assert row["bookmarks"] == second["bookmarks"] and row["parentId"] == second["parentId"]
+        return row
+
+    def resume(player, row):
+        player.dvr("playSaved", kind="recording", id=row["id"])
+        first = player.wait(lambda r: r.get("savedId") == row["id"] and r["playing"])
+        assert first["positionMs"] >= int(row["resumePosition"] * 1000) - 1
+        if first["positionMs"] < 400:
+            player.wait(lambda r: r.get("savedId") == row["id"] and r["positionMs"] >= 400)
+        player.send("pause")
+
+    with helper(executable, library, strict=True) as candidate:
+        row = check(candidate)
+        assert row["showResumeId"] == second["id"] and row["showResumePosition"] == 0.25
+        resume(candidate, row)
+    with helper(previous, library, strict=True) as rollback:
+        saved = check(rollback)
+        assert saved["resumePosition"] >= 0.4
+        resume(rollback, saved)
+    return read(library / "recordings.json")["recordings"]
+
+
 def restore_library(previous, executable, root, target, parts):
     """Recover a truncated working index and reconnect one moved recording."""
     library = target / "dvr"
@@ -174,8 +228,7 @@ def restore_library(previous, executable, root, target, parts):
         assert any(p.read_bytes() == damaged for p in (library / "metadata-backups").glob("original-*"))
         player.dvr("locate", kind="recording", id=second["id"], path=str(moved))
     restored = read(index)
-    schedule, = restored["schedules"]
-    assert not schedule["enabled"]
+    assert len(restored["schedules"]) == 2 and not any(s["enabled"] for s in restored["schedules"])
     linked, = [r for r in restored["recordings"] if r["id"] == second["id"]]
     assert linked["parentId"] == second["parentId"] and linked["bookmarks"] == second["bookmarks"]
     assert linked["resumePosition"] == second["resumePosition"]
@@ -249,18 +302,39 @@ def run(app, executable, mp3, root, previous_app=None):
     cli("activate", token, fail=True)
     profile.write_bytes(originals[profile])
     cli("activate", token)
+    backup_before = snapshot(target / "backup")
+    media_before = saved_audio(target / "dvr")
+    assert len(media_before) == 3
+    parts = upgrade_library(previous, executable, target / "dvr", parts)
+    # Pre-output-picker packages reject unknown preferences. Exercise the new
+    # fields on the active copy, keeping the original profile downgrade-safe.
+    outputs = dict(defaultDelayMs=600, rememberedOutputs=[
+        dict(id="a" * 32, name="Headphones", delayMs=100),
+        dict(id="cast-" + "b" * 32, name="Kitchen", delayMs=2300),
+        dict(id="airplay-" + "c" * 32, name="Den", delayMs=4000, paired=True)])
+    active = target / "profile/profile.json"
+    current = read(active)
+    current["settings"].update(outputs, alerts=True, alertHistory=dict(schemaVersion=1, fingerprints=[
+        dict(fingerprint="nhl:123:start", seenAt=int(dt.datetime.now(dt.timezone.utc).timestamp()*1000))]))
+    write(active, current)
     # The candidate inherits the previous installation's selected profile.
     importer = app
     profile_before = snapshot(target / "profile")
-    backup_before = snapshot(target / "backup")
     # A second import now sees the same material in both the active copy and
     # the old widget. Deduplicate by identity even though audio paths changed.
     repeat = cli("preview")
     assert repeat["active"] == token and repeat["token"] != token
-    for key in ("teams", "favorites", "stations", "watches", "recordings", "clips", "bookmarks", "schedules"):
+    assert repeat["schedules"] == report["schedules"] + 1
+    for key in ("teams", "favorites", "stations", "watches", "recordings", "clips", "bookmarks"):
         assert repeat[key] == report[key], (key, repeat[key], report[key])
     cli("stage", repeat["token"])
     cli("verify", repeat["token"])
+    staged = read(root / "data/imports" / repeat["token"] / "profile/profile.json")["settings"]
+    # A newly staged copy must not start duplicate alerts. Opening the
+    # existing selection must preserve its live switches and dedupe history.
+    expected = dict(current["settings"], alerts=False)
+    del expected["alertHistory"]
+    assert staged == expected and read(active) == current
     assert cli("preview")["active"] == token
     restore_library(previous, executable, root, target, parts)
     with helper(executable, target / "dvr") as player:
@@ -276,7 +350,10 @@ def run(app, executable, mp3, root, previous_app=None):
     marker.unlink()
     cli("rollback", token)
     assert not cli("preview")["active"]
-    assert (target / "dvr/recordings.json").exists()
+    if previous_app:
+        importer = previous_app
+        assert not cli("preview")["active"]
+    assert saved_audio(target / "dvr") == media_before
     assert snapshot(target / "profile") == profile_before
     assert snapshot(target / "backup") == backup_before
     for path, data in originals.items():
@@ -294,4 +371,4 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="migration test ") as tmp:
         run(args.app.resolve(), args.helper.resolve(), args.mp3.resolve(), Path(tmp).resolve(),
             args.previous_app.resolve() if args.previous_app else None)
-    print("Verified migration, backup recovery, missing audio relocation, multipart playback and rollback.")
+    print("Verified migration, output delays, weekday schedule, saved progress, recovery and rollback.")

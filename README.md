@@ -615,6 +615,10 @@ See [artwork notes](assets/README.md) for sources and the
 
 ## Check an installed build
 
+See the [desktop candidate guide](docs/phase11e/README.md) for the Linux
+AppImage, Windows and macOS ZIPs, optional AirPlay setup, startup measurements
+and the login recorder upgrade procedure.
+
 With a deployable Qt SDK, build and install into a fresh directory. The
 [desktop workflow](.github/workflows/desktop.yml) includes the native steps
 for each OS, including ad hoc signing on macOS.
@@ -636,8 +640,10 @@ with assertions enabled and uses only temporary data.
 For an upgrade rehearsal add `--previous /path/to/previous-install` to
 `bin/check-package`. Use a trusted, extracted package for the same OS and
 architecture. That installation creates and activates the fixture profile.
-The candidate then opens it, checks favorites and schedules, recovers the
-library and rolls back. Both installations remain in place.
+The candidate then opens it, checks favorites, active rules, saved progress,
+alerts and speaker delays, recovers the library and rolls back. Linux also
+tests an older login recorder during a capture and updates its private helper
+while idle under an isolated service manager. Both installations remain in place.
 
 On Linux, measure startup and cycle the artwork using the same build’s
 test driver and the installed Qt libraries. Keep the matching SDK available

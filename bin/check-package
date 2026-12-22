@@ -95,6 +95,11 @@ def check(root, previous=None, version=None):
         if previous:
             migration.extend(["--previous-app", previous / folder / app.name])
         subprocess.run(migration, cwd=work, env=env, check=True, timeout=150)
+        if previous and sys.platform.startswith("linux"):
+            subprocess.run([sys.executable, source / "tests/login_recorder.py", audio,
+                            source / "audio/ballpark.mp3", "--previous-helper",
+                            previous / folder / audio.name], cwd=work, env=env,
+                           check=True, timeout=90)
         # Exercise the staged codec linkage and helper with no SDK on PATH.
         soak = Path(__file__).resolve().with_name("soak-dvr")
         subprocess.run([sys.executable, soak, "--helper", audio, "--seconds", "8"],
