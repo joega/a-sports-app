@@ -55,7 +55,7 @@ func (m migrationMedia) verifyCopy(path string) error {
 }
 
 func (m migrationMedia) copyTo(path string) error {
-	in, err := openClipFile(m.Original)
+	in, err := OpenAudioFile(m.Original)
 	if err != nil {
 		return errors.New("cannot reopen reviewed DVR audio")
 	}

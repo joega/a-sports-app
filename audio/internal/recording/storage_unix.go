@@ -75,7 +75,8 @@ func availableBytes(path string) (int64, error) {
 	return int64(s.Bavail) * int64(s.Bsize), nil
 }
 
-func openClipFile(path string) (*os.File, error) {
+// OpenAudioFile opens an audio source without following a final symlink.
+func OpenAudioFile(path string) (*os.File, error) {
 	fd, err := unix.Open(path, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, err

@@ -18,5 +18,5 @@ var errPrivateStorage = fmt.Errorf("secure recorder storage: %w", errors.ErrUnsu
 func preparePrivateDirectory(string) error                     { return errPrivateStorage }
 func ownedDirectory(string, os.FileMode) error                 { return errPrivateStorage }
 func lockFile(string, string) (*os.File, error)                { return nil, errPrivateStorage }
-func openClipFile(string) (*os.File, error)                    { return nil, errPrivateStorage }
+func OpenAudioFile(string) (*os.File, error)                   { return nil, errPrivateStorage }
 func openMetadataAt(*os.Root, string, int64) (*os.File, error) { return nil, errPrivateStorage }

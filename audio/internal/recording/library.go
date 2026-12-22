@@ -98,7 +98,7 @@ const maxRecordingBytes = 1 << 30
 
 func audioFingerprint(path string, expectedBytes, limit int64) (os.FileInfo, string, error) {
 	unavailable := errors.New("Choose a readable Opus file on this device.")
-	file, err := openClipFile(path)
+	file, err := OpenAudioFile(path)
 	if err != nil {
 		return nil, "", unavailable
 	}

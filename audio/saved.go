@@ -13,6 +13,8 @@ import (
 	"io"
 	"os"
 	"unsafe"
+
+	"github.com/joega/a-sports-app/audio/internal/recording"
 )
 
 // SavedFile reads the single-stream Ogg Opus files produced by the recorder and clip editor.
@@ -45,7 +47,7 @@ func OpenSaved(path string, frames int64) (*SavedFile, error) {
 	if frames <= 0 || frames > maxSavedFrames {
 		return nil, errors.New("invalid audio length")
 	}
-	f, err := os.Open(path)
+	f, err := recording.OpenAudioFile(path)
 	if err != nil {
 		return nil, err
 	}

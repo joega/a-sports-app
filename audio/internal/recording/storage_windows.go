@@ -215,7 +215,9 @@ func lockFile(dir, name string) (*os.File, error) {
 	return os.NewFile(uintptr(h), filepath.Join(dir, name)), nil
 }
 
-func openClipFile(path string) (*os.File, error) {
+// OpenAudioFile lets the recorder rename a growing capture while its decoder
+// is still reading it. A plain os.Open handle blocks publication on Windows.
+func OpenAudioFile(path string) (*os.File, error) {
 	return openWindowsPath(path, windows.GENERIC_READ, false)
 }
 func openMetadataAt(root *os.Root, name string, limit int64) (*os.File, error) {
