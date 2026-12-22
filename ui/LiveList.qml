@@ -1,11 +1,21 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import "../scores/model/FollowingGames.js" as FollowingGames
 import "../scores/model/ScoreChangePresentation.js" as Changes
 
 GlassCard {
     id: panel
     property bool allGames: false
     readonly property var dataSource: app.session.catalog
+    readonly property string density: app.profile?.settings.scoreDensity ?? "standard"
+    readonly property real rowHeight: {
+        const available = games.height / Math.min(3, Math.max(1, games.count));
+        if (density === "compact")
+            return allGames ? 64 : Math.max(52, Math.min(64, available));
+        if (density === "comfortable")
+            return allGames ? 96 : Math.max(88, Math.min(96, available));
+        return allGames ? 82 : Math.max(52, Math.min(88, available));
+    }
     property string selectedLeague: ""
     readonly property string league: dataSource.enabledLeagues.includes(selectedLeague) ? selectedLeague : ""
     property var board: null
@@ -21,12 +31,16 @@ GlassCard {
     }
     // A new clock or score should update the existing delegate, keeping its
     // keyboard focus, scroll position and change baseline intact.
-    readonly property string keys: JSON.stringify(ids.filter(id => {
-        const g = rows[id];
-        return g && (!league || id.startsWith(league + ":"))
-            && (!liveOnly || masked || (g.live && !g.stale))
-            && (!query || matches(g.a) || matches(g.b));
-    }))
+    readonly property string keys: {
+        const filtered = ids.filter(id => {
+            const g = rows[id];
+            return g && (!league || id.startsWith(league + ":"))
+                && (!liveOnly || masked || (g.live && !g.stale))
+                && (!query || matches(g.a) || matches(g.b));
+        });
+        return JSON.stringify(allGames && app.profile?.settings.favoriteOrder
+            ? FollowingGames.favoritesFirst(filtered, rows, dataSource.favoriteTeams) : filtered);
+    }
     readonly property var gameIds: JSON.parse(keys)
     function open(id, details) {
         if (!id)
@@ -376,7 +390,7 @@ GlassCard {
                 color: app.accentFill(0x32)
             }
             width: games.width - 12
-            height: panel.allGames ? 82 : Math.max(52, Math.min(88, games.height / Math.min(3, Math.max(1, games.count))))
+            height: panel.rowHeight
             ActionKey {
                 id: select
                 Keys.onPressed: event => {

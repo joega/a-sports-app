@@ -15,3 +15,15 @@ function select(games, favorites, watches, followed) {
         .sort((a, b) => a.rank - b.rank || a.index - b.index)
         .map(item => item.game)
 }
+
+// Scores keeps the complete slate and the original order within each rank.
+function favoritesFirst(ids, rows, favorites) {
+    if (!favorites.length)
+        return ids
+    const ranks = new Map(favorites.map((id, index) => [id, index]))
+    return ids.map((id, index) => {
+        const game = rows[id]
+        return {id, index, rank: Math.min(ranks.get(game.a) ?? favorites.length,
+            ranks.get(game.b) ?? favorites.length)}
+    }).sort((a, b) => a.rank - b.rank || a.index - b.index).map(item => item.id)
+}

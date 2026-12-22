@@ -133,7 +133,7 @@ static int runWindow(QApplication &app, ImportService &migration) {
     if ((smoke && (!sample || capture)) || (!live && !sample && options.isSet("null-output")))
         return report(
             "Use --audio-smoke-test only with --mode sample and no capture. Demo has no audio.", 2);
-    const auto view = options.isSet("view") ? options.value("view") : sample ? "radio" : "following";
+    auto view = options.isSet("view") ? options.value("view") : sample ? "radio" : "following";
     if (!QStringList{"following", "hockey", "radio", "compact", "scores", "standings", "library"}
              .contains(view))
         return report("Unknown view.", 2);
@@ -172,6 +172,8 @@ static int runWindow(QApplication &app, ImportService &migration) {
                     if (!profile->isOpen())
                         return report(profile->error());
                 }
+                if (!options.isSet("view"))
+                    view = profile->settings().value("startPage", view).toString();
                 properties.insert("migration", QVariant::fromValue(&migration));
                 desktop = std::make_unique<Desktop>();
                 desktop->listenForActivation(path);

@@ -14,6 +14,14 @@ TestCase {
             [nhl,watched,mlb])
         compare(Following.select(games,[],[],[]),[])
     }
+    function test_scoresFavoriteOrder() {
+        const ids = ["other", "second", "both", "last", "first"]
+        const rows = {other: {a: "x", b: "y"}, second: {a: "b", b: "x"},
+            both: {a: "b", b: "a"}, last: {a: "z", b: "x"}, first: {a: "a", b: "y"}}
+        compare(Following.favoritesFirst(ids, rows, ["a", "b"]), ["both", "first", "second", "other", "last"])
+        compare(Following.favoritesFirst(ids, rows, ["b", "a"]), ["second", "both", "first", "other", "last"])
+        compare(Following.favoritesFirst(ids, rows, []), ["other", "second", "both", "last", "first"])
+    }
     function test_watchExpiry() {
         const now = Date.now()
         const key = "nhl:123"
