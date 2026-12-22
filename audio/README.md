@@ -447,8 +447,18 @@ From the repository root, run `bin/soak-dvr --hours 8` after building. It
 uses two locally paced MP3 streams, a temporary library, silent output and
 the actual helper. It watches live continuity, recording growth and duplicate
 jobs, checks all Ogg pages and reopens the recording through the end.
-Linux additionally samples resident memory and CPU. CTest runs a short
-version and a separate forced-exit and restart check when Python is present.
+Linux additionally samples resident memory and CPU.
+
+Use `bin/soak-dvr --disconnect --seconds 600` for a ten-minute recovery
+run. The loopback station used for listening drops its first connection
+after three seconds. The separate station being recorded drops its first
+connection after nine seconds. The check expects one reconnect per stream,
+an unchanged live station and rewind history, and a linked continuation
+with the original capture deadline. It compares saved bytes and Ogg page
+timing on both files, then plays across the join and seeks near each end.
+Whole minutes finish automatically. Shorter smoke runs use Stop recording.
+The reported shortfall includes reconnect time and encoder boundaries.
+The recorder cannot reconstruct that missing audio.
 
 On Linux, CTest also runs the installed recorder binary with temporary
 replacements for `systemctl`, `systemd-inhibit` and `notify-send`. For the

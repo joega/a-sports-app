@@ -2,7 +2,9 @@
 """Offline, real-time DVR check. Run bin/soak-dvr --hours 8 after bin/build.
 
 The default 10-second smoke run stops manually. Whole-minute runs must
-finish on their own. Linux /proc provides helper CPU and resident memory.
+finish on their own. Use --disconnect to interrupt listening and recording
+in turn, then check both reconnect without a retune or a new job.
+Linux /proc provides helper CPU and resident memory.
 """
 import argparse
 import math
@@ -43,14 +45,21 @@ class Stream(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         self.server.opens[self.path] += 1
+        drop = self.server.disconnect and self.server.opens[self.path] == 1
         self.send_response(200)
         self.send_header("Content-Type", "audio/mpeg")
+        if drop:
+            # A truncated HTTP body is a transport error, unlike a clean EOF.
+            self.send_header("Content-Length", "1000000")
         self.end_headers()
         self.connection.settimeout(3)
         start = CLOCK()
+        deadline = start + (3 if self.path == "/a" else 9)
         frame = 0 if self.path == "/a" else 500
         try:
             while not self.server.stop.is_set():
+                if drop and CLOCK() >= deadline:
+                    return
                 offset = (frame * 360) % len(self.audio)
                 self.wfile.write(self.audio[offset:offset + 360])
                 frame += 1
@@ -100,7 +109,7 @@ def exercise(s, server, seconds):
     if seconds <= 60:
         s.dvr("settings", settings=dict(s.library["settings"], freeSpaceReserveBytes=0))
     s.send("tune", stationId="custom-a", generation=1, streamUrl=base+"/a")
-    s.wait(lambda r: r["playing"] and r["positionMs"] > 300)
+    live = s.wait(lambda r: r["playing"] and r["positionMs"] > 300)
     start = CLOCK()
     initial_cpu, baseline = resources(s.child.pid)
     peak = baseline
@@ -111,28 +120,61 @@ def exercise(s, server, seconds):
     manual = seconds % 60 != 0
     stopped = False
     item, = s.library["recordings"]
-    partial = Path(item["folder"]) / item["filename"]
+    first_id = item["id"]
+    interrupted = recovered = False
+    position = live["positionMs"]
+    last_progress = start
     size = 0
     last_growth = last_playing = start
     max_gap = next_sample = 0
-    while s.library["activeCount"]:
+    # There is no active job during the delay before an automatic retry.
+    parts = 2 if server.disconnect else 1
+    while s.library["activeCount"] or len(s.library["recordings"]) < parts:
         row = s.next(start + seconds + 15)
         now = CLOCK()
         elapsed = now - start
         require(elapsed < seconds + 15, "recording did not finish")
         require(row["stationId"] == "custom-a" and row["generation"] == 1,
                 "recording changed stations")
-        require(row["state"] not in {"interrupted", "recovering", "error"}, row["state"])
+        require(row["state"] not in {"recovering", "error"}, row["state"])
+        if row["state"] == "interrupted":
+            require(server.disconnect and not recovered and elapsed < 8, "unexpected live outage")
+            interrupted = True
+        # Positions are relative to the rolling rewind window once it fills.
+        if row["durationMs"] < row["rewindMinutes"] * 60000:
+            require(row["positionMs"] >= position, "live rewind history reset")
+            if row["positionMs"] > position:
+                last_progress = now
+            position = row["positionMs"]
+            require(now - last_progress < 4, "live cursor stalled")
         max_gap = max(max_gap, now - last_playing)
-        require(max_gap < 2, f"live playback or snapshot gap of {max_gap:.2f}s")
+        require(now - last_playing < (4 if interrupted and not recovered else 2),
+                f"live playback or snapshot gap of {max_gap:.2f}s")
         if row["playing"]:
             last_playing = now
+            if interrupted and row["state"] == "playing" and server.opens["/a"] == 2:
+                recovered = True
+        if server.disconnect and elapsed >= 8:
+            require(recovered, "live station did not recover before recorder disconnect")
+        rows = s.library["recordings"]
+        require(len(rows) <= parts and s.library["activeCount"] <= 1, "duplicate job")
+        active = [r for r in rows if r["status"] == "recording"]
+        if active and active[0]["id"] != item["id"]:
+            item, = active
+            require(item.get("parentId") == first_id, "unlinked retry")
+            size = 0
         require(row["durationMs"] - row["positionMs"] < 3000, "live audio fell behind")
         if elapsed >= next_sample:
-            if elapsed < seconds - 1:
-                written = partial.stat().st_size
+            if elapsed < seconds - 1 and active:
+                partial = Path(item["folder"]) / item["filename"]
+                try:
+                    written = partial.stat().st_size
+                except FileNotFoundError:
+                    # Finalization can rename a part between snapshot and stat.
+                    written = partial.with_suffix(".opus").stat().st_size
                 if written > size:
                     last_growth, size = now, written
+            if elapsed < seconds - 1:
                 require(now - last_growth < 5, "recording stopped growing")
             cpu, rss = resources(s.child.pid)
             peak = max(peak, rss)
@@ -141,23 +183,39 @@ def exercise(s, server, seconds):
                 print(f"{elapsed:.1f}s RSS={rss:.1f} MiB CPU={cpu-initial_cpu:.2f}s "
                       f"max live gap={max_gap:.3f}s", flush=True)
             next_sample = int(elapsed) + 1
-        require(len(s.library["recordings"]) == 1, "duplicate job or unexpected retry")
-        if elapsed >= seconds and manual and not stopped:
-            s.dvr("stopRecord", id=s.library["recordings"][0]["id"])
+        if elapsed >= seconds and manual and not stopped and active:
+            s.dvr("stopRecord", id=item["id"])
             stopped = True
-    item, = s.library["recordings"]
+    rows = sorted(s.library["recordings"], key=lambda r: r["startedAt"])
+    require(len(rows) == parts and rows[0]["id"] == first_id, "unexpected parts")
+    require(server.opens == {"/a": parts, "/b": parts}, f"unexpected requests {server.opens}")
     expected = ("partial", "stopped by user") if manual else ("complete", "")
-    require((item["status"], item["reason"]) == expected and item["playable"],
-            "unexpected recording outcome or unplayable file")
-    duration = item["durationSeconds"]
-    require(abs(duration - seconds) < 1.5, f"recorded {duration:.3f}s for {seconds}s")
-    require(server.opens == {"/a": 1, "/b": 1}, f"unexpected requests {server.opens}")
-    path = Path(item["folder"]) / item["filename"]
-    require(path.stat().st_size == item["bytes"], "library byte count mismatch")
-    check_pages(path, duration)
-    s.dvr("playSaved", kind="recording", id=item["id"], positionMs=0)
-    s.wait(lambda r: r.get("savedId") == item["id"] and r["positionMs"] >= 300)
-    s.send("seek", positionMs=int(duration * 1000) - 1000)
+    duration = sum(r["durationSeconds"] for r in rows)
+    if server.disconnect:
+        first, last = rows
+        require(first["status"] == "partial" and "interrupted" in first["reason"],
+                "lost interruption reason")
+        require(last.get("parentId") == first_id and first["showId"] == last["showId"]
+                and first["captureEnd"] == last["captureEnd"], "retry changed show or end time")
+        require(abs(first["durationSeconds"] - 9) < 1 and 0 < seconds - duration < 5,
+                f"unexpected capture gap of {seconds-duration:.3f}s")
+        print(f"reconnected both streams, recorded two parts, "
+              f"capture shortfall={seconds-duration:.3f}s", flush=True)
+        if not manual:
+            expected = ("partial", "started after scheduled beginning")
+    else:
+        require(abs(duration - seconds) < 1.5, f"recorded {duration:.3f}s for {seconds}s")
+    require((rows[-1]["status"], rows[-1]["reason"]) == expected,
+            f"unexpected recording outcome {rows[-1]['status']} {rows[-1]['reason']}")
+    for item in rows:
+        path = Path(item["folder"]) / item["filename"]
+        require(item["playable"] and path.stat().st_size == item["bytes"],
+                "unplayable recording or library byte count mismatch")
+        check_pages(path, item["durationSeconds"])
+    s.dvr("playSaved", kind="recording", id=first_id, positionMs=0)
+    for item in rows:
+        s.wait(lambda r: r.get("savedId") == item["id"] and r["positionMs"] >= 300)
+        s.send("seek", positionMs=int(item["durationSeconds"] * 1000) - 1000)
     s.wait(lambda r: r.get("savedId") == item["id"] and r["state"] == "paused"
            and r["positionMs"] == r["durationMs"], timeout=20)
     print(f"recorded={duration:.3f}s peak RSS={peak:.1f} MiB "
@@ -168,6 +226,8 @@ def exercise(s, server, seconds):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--helper", type=Path, default=ROOT / "build/a-sports-audio")
+    parser.add_argument("--disconnect", action="store_true",
+                        help="drop both streams in turn (at least 18 seconds)")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--hours", type=float)
     group.add_argument("--seconds", type=int, default=10)
@@ -175,6 +235,8 @@ def main():
     seconds = args.seconds if args.hours is None else round(args.hours * 3600)
     if not 4 <= seconds <= 43200:
         parser.error("choose between four seconds and twelve hours")
+    if args.disconnect and seconds < 18:
+        parser.error("--disconnect needs at least 18 seconds")
     if os.name == "posix":
         # Convert termination into normal cleanup for interrupted unattended runs.
         def terminate(*_):
@@ -182,6 +244,7 @@ def main():
         signal.signal(signal.SIGTERM, terminate)
     with tempfile.TemporaryDirectory(prefix="sports-soak-") as folder, \
             ThreadingHTTPServer(("127.0.0.1", 0), Stream) as server:
+        server.disconnect = args.disconnect
         server.stop = threading.Event()
         server.opens = {"/a": 0, "/b": 0}
         threading.Thread(target=server.serve_forever, daemon=True).start()
