@@ -22,5 +22,6 @@ if(BUILD_TESTING)
     file(GLOB_RECURSE fixtures RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS tests/fixtures/*.json)
     qt_add_resources(score_tests "score_fixtures" PREFIX "/" FILES ${fixtures})
     add_test(NAME scores COMMAND score_tests -input "${CMAKE_CURRENT_SOURCE_DIR}/tests")
-    set_tests_properties(scores PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+    # Match the desktop application's style. Native Windows scrollbars require a real HWND.
+    set_tests_properties(scores PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=Basic")
 endif()

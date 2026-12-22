@@ -7,7 +7,7 @@ Item {
     width: 1310
     height: 990
     property string overlay: ""
-    property string typeface: Qt.platform.os === "osx" ? "Helvetica Neue" : Qt.application.font.family
+    property string typeface: Qt.application.font.family
     property color mint: "#7df4d2"
     readonly property color dialogShade: "#ad061020"
     readonly property color dialogSurface: "#fc10263c"

@@ -9,7 +9,7 @@ TestCase {
     property bool quitting: false
     property bool motion: true
     property bool highContrast: false
-    property string typeface: Qt.platform.os === "osx" ? "Helvetica Neue" : Qt.application.font.family
+    property string typeface: Qt.application.font.family
     property color mint: "#7df4d2"
     property string chosen: ""
     property bool restored: false
