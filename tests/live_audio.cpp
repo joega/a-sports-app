@@ -1735,7 +1735,9 @@ class LiveAudioTests : public QObject {
         QCOMPARE(desktop.station, "WEEI 93.7");
         QTRY_VERIFY(item("waveform") && !item("waveform")->property("presenting").toBool());
         const auto edgeBeforeHide = audio.durationMs();
-        QTRY_VERIFY(audio.durationMs() > edgeBeforeHide);
+        // A growing buffer alone does not mean the live-edge seek has
+        // resumed playback. The desktop ignores Pause while buffering.
+        QTRY_VERIFY(audio.durationMs() > edgeBeforeHide && audio.playing() && desktop.state == "playing");
         QCOMPARE(desktop.durationMs, audio.durationMs());
         emit desktop.command("pause");
         QTRY_COMPARE(desktop.state, "paused");
