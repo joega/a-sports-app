@@ -407,7 +407,7 @@ The goal is to tell a listener which team a station covers and why it appears. A
 
 Follow [the Yakker comparison](docs/phase11a/recordings.md) through the full Library workflow. A show is one scheduled occurrence, including any recovered parts. Its title alone is never a grouping key.
 
-- [ ] Derive a show resume target using the last listening position, skip unavailable parts and offer a replay after completion. Preserve per-file playback and bookmarks.
+- [x] Derive a show resume target using the last listening position, skip unavailable parts and offer a replay after completion. Preserve per-file playback and bookmarks.
 - [ ] Group parts in Library, keep search and keyboard controls working, and provide Previous and Next navigation to each file.
 - [ ] Show the scheduled program, padded capture window and observed capture timestamps. Keep unknown ends explicit and respect spoiler protection.
 - [ ] Interrupt a scheduled capture twice, reopen the Library with a missing middle file and verify progress, recovery and replay with the real decoder.

@@ -100,6 +100,7 @@ func (d *dvrSession) snapshot(id uint64, err error) reply {
 			for i := range state.Schedules {
 				state.Schedules[i].StreamURL = ""
 			}
+			recording.AnnotateShowResume(state.Recordings)
 			s.Library.Snapshot = state
 			d.nextScan = time.Time{}
 			if d.managed || state.ActiveCount > 0 {

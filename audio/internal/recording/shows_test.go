@@ -2,6 +2,7 @@ package recording
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -101,5 +102,134 @@ func TestPlaybackBookmarkRetainsPartAndCompletionAfterReopen(t *testing.T) {
 	after, _ := os.ReadFile(m.path)
 	if string(before) != string(after) {
 		t.Fatal("snapshot wrote the index")
+	}
+}
+
+// Based on Yakker tools/go-player/listen_test.go TestResumeSelection.
+func TestShowResumeSelection(t *testing.T) {
+	rows := []Recording{
+		{ID: "third", ShowID: "show", Playable: true, StartedAt: "2026-01-01T02:00:00Z", DurationSeconds: 20},
+		{ID: "first", ShowID: "show", Playable: true, PlannedStart: "2026-01-01T00:00:00Z", DurationSeconds: 20},
+		{ID: "missing", ShowID: "show", StartedAt: "2026-01-01T01:00:00Z"},
+		{ID: "other", ShowID: "different", Playable: true, LastPlayedAt: "2026-01-03T00:00:00Z"},
+	}
+	third, first, missing := &rows[0], &rows[1], &rows[2]
+	check := func(id string, pos float64, state string) {
+		t.Helper()
+		AnnotateShowResume(rows)
+		for _, r := range rows[:3] {
+			if r.ShowResumeID != id || r.ShowResumePosition != pos || r.ShowResumeState != state {
+				t.Fatalf("want %s %s at %v, got %+v", state, id, pos, r)
+			}
+		}
+		if first.ShowPart != 1 || missing.ShowPart != 2 || third.ShowPart != 3 || rows[3].ShowPart != 0 {
+			t.Fatal("incorrect part numbers", rows)
+		}
+		if rows[3].ShowResumeID != "" || first.ID != "first" || third.ID != "third" {
+			t.Fatal("changed snapshot order or grouped unrelated shows")
+		}
+	}
+	check("first", 0, "play")
+	first.ResumePosition, third.ResumePosition = 1.25, 5
+	check("third", 5, "resume")
+	first.LastPlayedAt = "2026-01-02T00:00:00Z"
+	check("first", 1.25, "resume")
+	first.ResumePosition = 20
+	check("first", 0, "resume")
+	first.PlaybackCompleted = true
+	check("third", 0, "resume")
+	if third.ResumePosition != 5 {
+		t.Fatal("show resume changed per-part progress")
+	}
+	first.PlaybackCompleted = false
+	missing.LastPlayedAt = "2026-01-02T00:00:00.001Z"
+	check("third", 0, "resume")
+	third.PlaybackCompleted = true
+	check("first", 0, "replay")
+	third.LastPlayedAt = "2026-01-02T00:00:01Z"
+	check("first", 0, "replay")
+	first.Playable, third.Playable = false, false
+	check("", 0, "")
+}
+
+func TestShowResumeAfterReopenWithMissingMiddlePart(t *testing.T) {
+	m, now := metadataFixture(t)
+	m.mu.Lock()
+	s := m.state.clone()
+	m.mu.Unlock()
+	s.Recordings[0].StartedAt = timestamp(now.Add(-time.Hour))
+	for i, id := range []string{"middle", "last"} {
+		part := s.Recordings[0]
+		part.ID, part.ParentID, part.Filename = id, "saved", id+".opus"
+		part.StartedAt = timestamp(now.Add(time.Duration(i-2) * time.Minute))
+		path := filepath.Join(part.Folder, part.Filename)
+		if err := os.WriteFile(path, []byte(id), 0600); err != nil {
+			t.Fatal(err)
+		}
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		part.recordIdentity(path, info, CaptureResult{})
+		s.Recordings = append(s.Recordings, part)
+	}
+	m.mu.Lock()
+	err := m.commit(s)
+	m.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.AddBookmark("middle", Bookmark{Name: "Goal", Position: 7}); err != nil {
+		t.Fatal(err)
+	}
+	before := m.Snapshot().Recordings
+	AnnotateShowResume(before)
+	if before[1].ShowPart != 2 || !before[1].Playable {
+		t.Fatal("expected playable middle part before restart", before)
+	}
+	if err := m.SetPlaybackPosition("middle", 8); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(s.Settings.Folder, "middle.opus")); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Open(m.config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	rows := reopened.Snapshot().Recordings
+	if rows[1].ShowPart != 0 || rows[1].ShowResumeID != "" {
+		t.Fatal("desktop action leaked into the recording index")
+	}
+	AnnotateShowResume(rows)
+	middle := rows[1]
+	if middle.ID != "middle" || middle.Playable || middle.ShowResumeID != "last" || middle.ShowResumePosition != 0 || middle.ShowResumeState != "resume" {
+		t.Fatalf("did not advance past lost part: %+v", rows)
+	}
+	if len(middle.Bookmarks) != 1 || middle.Bookmarks[0].Position != 7 || middle.ResumePosition != 8 {
+		t.Fatal("lost missing part's progress or bookmark", middle)
+	}
+	if next := PlayablePartsAfter(rows, "saved"); len(next) != 1 || next[0].ID != "last" {
+		t.Fatal("unexpected queue after restart", next)
+	}
+}
+
+func TestShowPartOrderMatchesQueue(t *testing.T) {
+	rows := []Recording{
+		{ID: "a", ShowID: "show", Playable: true, StartedAt: "2026-01-01T01:00:00.000002Z"},
+		{ID: "c", ShowID: "show", Playable: true, StartedAt: "2026-01-01T01:00:00.000001Z"},
+		{ID: "b", ShowID: "show", Playable: true, StartedAt: "2026-01-01T01:00:00.000001Z"},
+		{ID: "active", ShowID: "show", Status: "recording", StartedAt: "2026-01-01T01:01:00Z"},
+	}
+	AnnotateShowResume(rows)
+	if rows[2].ShowPart != 1 || rows[3].ShowPart != 4 || rows[3].ShowResumeID != "b" {
+		t.Fatal("wrong chronological order", rows)
+	}
+	if next := PlayablePartsAfter(rows, "b"); len(next) != 2 || next[0].ShowPart != 2 || next[1].ShowPart != 3 {
+		t.Fatal("queue diverged from displayed order", next)
 	}
 }

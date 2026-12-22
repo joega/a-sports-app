@@ -51,11 +51,16 @@ type Recording struct {
 	Filename        string  `json:"filename"`
 	ParentID        string  `json:"parentId,omitempty"`
 	// ShowID is derived for snapshots; the index retains the original occurrence.
-	ShowID            string     `json:"showId,omitempty"`
-	LastPlayedAt      string     `json:"lastPlayedAt,omitempty"`
-	PlaybackCompleted bool       `json:"playbackCompleted,omitempty"`
-	Playable          bool       `json:"playable"`
-	Bookmarks         []Bookmark `json:"bookmarks,omitempty"`
+	ShowID string `json:"showId,omitempty"`
+	// Show resume is computed only for the outgoing desktop snapshot.
+	ShowPart           int        `json:"showPart,omitempty"`
+	ShowResumeID       string     `json:"showResumeId,omitempty"`
+	ShowResumePosition float64    `json:"showResumePosition,omitempty"`
+	ShowResumeState    string     `json:"showResumeState,omitempty"`
+	LastPlayedAt       string     `json:"lastPlayedAt,omitempty"`
+	PlaybackCompleted  bool       `json:"playbackCompleted,omitempty"`
+	Playable           bool       `json:"playable"`
+	Bookmarks          []Bookmark `json:"bookmarks,omitempty"`
 }
 
 type Bookmark struct {

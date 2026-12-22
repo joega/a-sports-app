@@ -129,3 +129,66 @@ func (o *snapshotOrder) update(rows []entry) {
 	}
 	slices.SortStableFunc(o.indices, func(i, j int) int { return dates[j].Compare(dates[i]) })
 }
+
+// AnnotateShowResume adds the same action to every part, including missing
+// ones. Sort pointers so the library keeps its display order. Derive this at
+// the desktop boundary so a running recorder need only supply part progress.
+func AnnotateShowResume(rows []Recording) {
+	groups := make(map[string][]*Recording)
+	for i := range rows {
+		r := &rows[i]
+		r.ShowPart, r.ShowResumeID, r.ShowResumePosition, r.ShowResumeState = 0, "", 0, ""
+		if r.ShowID != "" {
+			groups[r.ShowID] = append(groups[r.ShowID], r)
+		}
+	}
+	for _, parts := range groups {
+		if len(parts) < 2 {
+			continue
+		}
+		slices.SortFunc(parts, func(a, b *Recording) int { return compareParts(*a, *b) })
+		id, pos, state := showResume(parts)
+		for i, r := range parts {
+			r.ShowPart = i + 1
+			r.ShowResumeID, r.ShowResumePosition, r.ShowResumeState = id, pos, state
+		}
+	}
+}
+
+// Adapted from Yakker d1449db tools/go-player/listen.go selectedParts
+// (licenses/yakker.txt). An explicit zero overrides older per-part progress.
+func showResume(parts []*Recording) (string, float64, string) {
+	var first *Recording
+	latest := -1
+	var played time.Time
+	for i, r := range parts {
+		if first == nil && r.Playable {
+			first = r
+		}
+		if when := parseTime(r.LastPlayedAt); when.After(played) {
+			latest, played = i, when
+		} else if played.IsZero() && r.Playable && r.ResumePosition > 0 {
+			// Legacy indexes have positions but no listening timestamps.
+			latest = i
+		}
+	}
+	if first == nil {
+		return "", 0, ""
+	}
+	if latest < 0 {
+		return first.ID, 0, "play"
+	}
+	r := parts[latest]
+	if r.Playable && !r.PlaybackCompleted {
+		if r.ResumePosition >= r.DurationSeconds {
+			return r.ID, 0, "resume"
+		}
+		return r.ID, r.ResumePosition, "resume"
+	}
+	for _, next := range parts[latest+1:] {
+		if next.Playable && !next.PlaybackCompleted {
+			return next.ID, 0, "resume"
+		}
+	}
+	return first.ID, 0, "replay"
+}

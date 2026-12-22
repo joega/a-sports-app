@@ -110,7 +110,13 @@ func TestDVRDisconnectKeepsLiveAndLinksRemainingCapture(t *testing.T) {
 		second.StartedAt <= first.EndedAt || second.StartedAt >= first.CaptureEnd {
 		t.Fatalf("lost interruption or original capture window: %+v", parts)
 	}
+	if first.ShowPart != 1 || second.ShowPart != 2 {
+		t.Fatal("incorrect recovered part numbers", parts)
+	}
 	for _, part := range parts {
+		if part.ShowResumeID != firstID || part.ShowResumeState != "play" {
+			t.Fatal("missing show action on recovered part", part)
+		}
 		if !part.Playable || part.DurationSeconds <= 0 {
 			t.Fatal(part)
 		}
