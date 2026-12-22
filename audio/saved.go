@@ -39,8 +39,10 @@ type pageRef struct{ offset, granule int64 }
 var errPage = errors.New("invalid or damaged Ogg Opus page")
 var le = binary.LittleEndian
 
+const maxSavedFrames = 24 * 3600 * Rate
+
 func OpenSaved(path string, frames int64) (*SavedFile, error) {
-	if frames <= 0 || frames > 24*3600*Rate {
+	if frames <= 0 || frames > maxSavedFrames {
 		return nil, errors.New("invalid audio length")
 	}
 	f, err := os.Open(path)

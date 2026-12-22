@@ -24,6 +24,7 @@ type Playhead struct {
 	Length            int64
 	Speed             float64
 	Paused, Completed bool
+	Growing, Waiting  bool
 }
 
 type audioBlock struct {
@@ -34,7 +35,13 @@ type audioBlock struct {
 	err                error
 }
 
+type growth struct {
+	frames int64
+	final  bool
+}
+
 type queue struct {
+	growth  chan growth
 	cancel  context.CancelFunc
 	done    chan struct{}
 	blocks  chan audioBlock
@@ -55,17 +62,66 @@ type Deck struct {
 
 // Play prepares the initial file before replacing the previous queue.
 func (d *Deck) Play(parts []Part, start int64, speed float64, paused bool) error {
+	return d.play(parts, start, speed, paused, false)
+}
+
+// PlayGrowing takes an independent reader on a recorder-owned file. Frames
+// must cover only fully written pages, minus Opus pre-skip. Seeking to the
+// exact current edge waits for the next page without replaying samples.
+func (d *Deck) PlayGrowing(part Part, start int64, speed float64, paused bool) error {
+	if part.ID == "" || part.Frames <= 0 || start < 0 || start > part.Frames {
+		return errors.New("invalid growing recording range")
+	}
+	return d.play([]Part{part}, start, speed, paused, true)
+}
+
+// UpdateGrowing publishes the latest committed length, even while paused.
+// The worker owns the decoder and can keep the same descriptor across rename.
+// Ignore stale notifications for sources that have been replaced.
+func (d *Deck) UpdateGrowing(id string, frames int64, final bool) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	h := &d.head
+	if !h.Growing || h.ID != id {
+		return nil
+	}
+	if frames < h.Length || frames > maxSavedFrames {
+		return errors.New("invalid growing recording length")
+	}
+	if frames == h.Length && !final {
+		return nil
+	}
+	h.Length, h.Growing = frames, !final
+	if final && h.Frame == frames {
+		h.Completed, h.Paused = true, true
+		d.completed = append(d.completed, id)
+	}
+	// Coalesce updates when the audio queue is full. The only other
+	// participant is a receiver, so this send cannot block.
+	updates := d.queue.growth
+	select {
+	case <-updates:
+	default:
+	}
+	updates <- growth{frames, final}
+	return nil
+}
+
+func (d *Deck) play(parts []Part, start int64, speed float64, paused, growing bool) error {
 	if len(parts) == 0 {
 		return errors.New("no playable parts")
 	}
-	file, tempo, err := prepare(parts[0], start, speed)
+	file, tempo, err := prepare(parts[0], start, speed, growing)
 	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	q := &queue{cancel: cancel, done: make(chan struct{}), blocks: make(chan audioBlock, 50)}
+	if growing {
+		q.growth = make(chan growth, 1)
+	}
 	go q.fill(ctx, parts, file, tempo, speed)
-	d.replace(q, Playhead{ID: parts[0].ID, Frame: start, Length: parts[0].Frames, Speed: speed, Paused: paused})
+	d.replace(q, Playhead{ID: parts[0].ID, Frame: start, Length: parts[0].Frames, Speed: speed, Paused: paused, Growing: growing})
 	return nil
 }
 
@@ -136,7 +192,7 @@ func (d *Deck) replace(q *queue, head Playhead) {
 	old.close()
 }
 
-func prepare(part Part, start int64, speed float64) (*SavedFile, *Tempo, error) {
+func prepare(part Part, start int64, speed float64, growing bool) (*SavedFile, *Tempo, error) {
 	path, err := part.Path()
 	if err != nil {
 		return nil, nil, err
@@ -145,7 +201,7 @@ func prepare(part Part, start int64, speed float64) (*SavedFile, *Tempo, error) 
 	if err != nil {
 		return nil, nil, err
 	}
-	tempo, err := NewTempo(file, start, part.Frames, speed)
+	tempo, err := newTempo(file, start, part.Frames, speed, growing)
 	if err != nil {
 		file.Close()
 		return nil, nil, err
@@ -164,13 +220,14 @@ func (q *queue) fill(ctx context.Context, parts []Part, file *SavedFile, tempo *
 			return true
 		}
 	}
+	updates := q.growth
 	for i, p := range parts {
 		if i > 0 {
 			if ctx.Err() != nil {
 				return
 			}
 			var err error
-			file, tempo, err = prepare(p, 0, speed)
+			file, tempo, err = prepare(p, 0, speed, false)
 			if err != nil {
 				if !send(audioBlock{err: fmt.Errorf("skipping part %s: %w", p.ID, err)}) {
 					return
@@ -182,6 +239,19 @@ func (q *queue) fill(ctx context.Context, parts []Part, file *SavedFile, tempo *
 			b := audioBlock{id: p.ID, start: tempo.Position(), length: p.Frames}
 			n, err := tempo.ReadBlock(b.pcm[:])
 			if err != nil {
+				if err == io.EOF && updates != nil {
+					select {
+					case <-ctx.Done():
+						file.Close()
+						return
+					case change := <-updates:
+						tempo.extend(change.frames)
+						if change.final {
+							updates = nil
+						}
+						continue
+					}
+				}
 				if err != io.EOF {
 					send(audioBlock{err: fmt.Errorf("reading %s: %w", p.ID, err)})
 				}
@@ -210,7 +280,13 @@ func (d *Deck) Close() {
 	q.close()
 }
 func (d *Deck) Pause(value bool) { d.mu.Lock(); d.head.Paused = value; d.mu.Unlock() }
-func (d *Deck) Head() Playhead   { d.mu.Lock(); defer d.mu.Unlock(); return d.head }
+func (d *Deck) Head() Playhead   { d.mu.Lock(); defer d.mu.Unlock(); return d.playhead() }
+
+func (d *Deck) playhead() Playhead {
+	h := d.head
+	h.Waiting = h.Growing && !h.Paused && h.Frame == h.Length
+	return h
+}
 
 // Drain returns only transitions already heard, never events from read-ahead.
 func (d *Deck) Drain() (Playhead, []string, []error) {
@@ -218,7 +294,7 @@ func (d *Deck) Drain() (Playhead, []string, []error) {
 	defer d.mu.Unlock()
 	ids, errs := d.completed, d.warnings
 	d.completed, d.warnings = nil, nil
-	return d.head, ids, errs
+	return d.playhead(), ids, errs
 }
 
 // Render returns false only when the caller should render live audio.
@@ -258,12 +334,15 @@ func (d *Deck) Render(out []byte, volume int) bool {
 		}
 		q.offset += n
 		out = out[n*4:]
-		d.head.ID, d.head.Length = b.id, b.length
+		// Growing blocks can predate a later length update or finalization.
+		if q.growth == nil {
+			d.head.ID, d.head.Length = b.id, b.length
+		}
 		d.head.Frame = b.start + (b.end-b.start)*int64(q.offset)/int64(b.n)
 		if q.loop {
 			d.head.Frame %= b.length
 		}
-		d.head.Completed = d.head.Frame == b.length
+		d.head.Completed = !d.head.Growing && d.head.Frame == d.head.Length
 		if d.head.Completed && b.id != "" {
 			d.completed = append(d.completed, b.id)
 		}

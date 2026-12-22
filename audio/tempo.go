@@ -20,13 +20,29 @@ type Tempo struct {
 }
 
 func NewTempo(file *SavedFile, start, end int64, speed float64) (*Tempo, error) {
-	if !(speed >= .75 && speed <= 2) || start < 0 || start >= end || end > file.length {
+	return newTempo(file, start, end, speed, false)
+}
+
+func newTempo(file *SavedFile, start, end int64, speed float64, growing bool) (*Tempo, error) {
+	if !(speed >= .75 && speed <= 2) || start < 0 || start > end || (!growing && start == end) || end > file.length {
 		return nil, errors.New("invalid recording range or playback speed")
 	}
 	if err := file.SeekFrames(start); err != nil {
 		return nil, err
 	}
 	return &Tempo{file: file, start: start, frames: end - start, speed: speed, total: int64(math.Round(float64(end-start) / speed)), buf: make([]int16, 0, block*10)}, nil
+}
+
+// extend runs only on the decoder worker. Preserve pending samples, decoder
+// state and the source-time origin when the previous end becomes readable.
+func (t *Tempo) extend(end int64) {
+	if end == t.file.length {
+		return
+	}
+	t.file.length = end
+	t.frames = end - t.start
+	// One last source frame can round to zero new output at 2x speed.
+	t.total = max(t.output+1, int64(math.Round(float64(t.frames)/t.speed)))
 }
 
 // Position is in source frames, independent of decoder read-ahead.
