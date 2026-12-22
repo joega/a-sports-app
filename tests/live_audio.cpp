@@ -2077,6 +2077,7 @@ class LiveAudioTests : public QObject {
 #endif
         QTest::newRow("dvr") << QString("dvr") << false;
         QTest::newRow("radio") << QString() << false;
+        QTest::newRow("presets") << QString("presets") << false;
         QTest::newRow("controls") << QString() << true;
         QTest::newRow("hockey") << QString("nhl") << false;
         QTest::newRow("baseball") << QString("mlb") << false;
@@ -2156,6 +2157,9 @@ class LiveAudioTests : public QObject {
         QVERIFY(tmp.isValid());
         Profile profile(tmp.path());
         QVERIFY(profile.save({{"volume", 0.32}, {"stationId", "weei-fm"}}));
+        if (league == "presets")
+            QVERIFY(profile.save({{"favoriteStations", QStringList{
+                "weei-fm", "wbz-fm", "wscr", "wmvp-am", "wzgc-fm", "wbns-fm", "wkrk-fm"}}}));
         TestDesktop desktop;
         QStringList arguments{"--live", "--null-output"};
         if (!league.isEmpty() || !controls)
@@ -2191,6 +2195,56 @@ class LiveAudioTests : public QObject {
                 measureRuntime(audio, profile);
                 QCOMPARE(weei, 1);
                 QCOMPARE(wbz, 0);
+            } else if (league == "presets") {
+                click("filter");
+                QTRY_VERIFY(item("presetDown-weei-fm"));
+                click("presetDown-weei-fm");
+                const auto first = [&] { return profile.settings()["favoriteStations"].toStringList().value(0); };
+                QTRY_COMPARE(first(), "wbz-fm");
+                QTest::keyClick(window, Qt::Key_Up, Qt::AltModifier);
+                QTRY_COMPARE(first(), "weei-fm");
+                capture("radio-order");
+                QTest::keyClick(window, Qt::Key_2);
+                QTRY_COMPARE(session->property("stationId").toString(), "wbz-fm");
+                click("compactButton");
+                QTRY_VERIFY(item("compactPresets"));
+                QVERIFY(!item("preset-weei-fm"));
+                click("compactPresets");
+                QTRY_VERIFY(item("preset-weei-fm"));
+                click("preset-weei-fm");
+                QTRY_COMPARE(session->property("stationId").toString(), "weei-fm");
+                QCOMPARE(weei + wbz, 0);
+                click("play");
+                QTRY_VERIFY(audio.playing() && audio.stationId() == "weei-fm");
+                capture("presets-tall");
+                for (const auto size : {QSize(480, 414), QSize(480, 320), QSize(360, 240)}) {
+                    window->resize(size);
+                    QTRY_COMPARE(window->size(), size);
+                    QTRY_VERIFY(item("preset-wbz-fm"));
+                    capture("presets-" + QString::number(size.height()));
+                    auto box = [&](const char *id) {
+                        auto *target = item(id);
+                        return target->mapRectToScene(target->boundingRect());
+                    };
+                    QVERIFY(item("compactPlayer") && item("compactTitle"));
+                    QVERIFY(!box("preset-wbz-fm").intersects(box("compactPlayer")));
+                    QVERIFY(!box("preset-wbz-fm").intersects(box("compactTitle")));
+                }
+                QCOMPARE(weei, 1);
+                QTest::keyClick(window, Qt::Key_2);
+                QTRY_VERIFY(audio.playing() && audio.stationId() == "wbz-fm");
+                QTest::keyClick(window, Qt::Key_2);
+                click("compactStations");
+                QTRY_VERIFY(item("searchStations")->hasActiveFocus());
+                QTest::keyClick(window, Qt::Key_1);
+                QCOMPARE(item("searchStations")->property("text").toString(), "1");
+                QCOMPARE(session->property("stationId").toString(), "wbz-fm");
+                QTest::keyClick(window, Qt::Key_Escape);
+                QTRY_VERIFY(!item("closeStations"));
+                QCOMPARE(weei, 1);
+                QCOMPARE(wbz, 1);
+                click("stop");
+                QTRY_COMPARE(audio.state(), "idle");
             } else if (league == "dvr")
                 libraryControls(audio, tmp.path(), weei, wbz, engine, desktop, profile);
             else if (controls)
@@ -2286,6 +2340,9 @@ class LiveAudioTests : public QObject {
         click("compactItem-" + recordingId);
         QTRY_VERIFY(audio.playing() && audio.savedId() == recordingId);
         QTRY_VERIFY(item("compactTitle") && !item("recordRadio"));
+        QTest::keyClick(window, Qt::Key_1);
+        QCOMPARE(session->property("stationId").toString(), "wbz-fm");
+        QCOMPARE(audio.savedId(), recordingId);
         capture("radio-replay");
         click("stop");
         QTRY_VERIFY(audio.savedId().isEmpty() && audio.state() == "idle");
