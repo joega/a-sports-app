@@ -6,6 +6,34 @@
 
 static const QString airplayId = "airplay-0123456789abcdef0123456789abcdef";
 
+static int fakeCheck() {
+    std::string input;
+    if (!std::getline(std::cin, input) || std::cin.peek() != EOF)
+        return 1;
+    const auto request = QJsonDocument::fromJson(QByteArray::fromStdString(input)).object();
+    const auto id = request["stationId"].toString();
+    if (id == "weei-fm") {
+        if (request.size() != 1)
+            return 2;
+    } else if (!id.startsWith("custom-") || request.size() != 2 ||
+               request["streamUrl"] != "https://example.org/music?token=private") {
+        return 3;
+    }
+    auto status = id == "weei-fm" ? QString("ok") : id.mid(7);
+    if (status == "slow")
+        QThread::msleep(5000);
+    if (status == "large")
+        std::cout << std::string(2048, ' ');
+    if (status == "bad-json")
+        std::cout << "junk";
+    if (status == "unknown")
+        status = request["streamUrl"].toString();
+    QJsonObject reply{{"stationId", status == "wrong" ? QString("other") : id},
+                      {"status", QStringList{"wrong", "large", "bad-json", "exit"}.contains(status) ? QString("ok") : status}};
+    std::cout << QJsonDocument(reply).toJson(QJsonDocument::Compact).toStdString() << std::endl;
+    return status == "exit" ? 4 : 0;
+}
+
 // Launch this test executable as a child to exercise actual pipe boundaries
 // and failures without depending on a shell, interpreter or audio drivers.
 static int fakeHelper(QString mode) {
@@ -70,9 +98,11 @@ static int fakeHelper(QString mode) {
                 reply["peaks"] = QJsonArray{};
             } else if (mode == "live-wrong") {
                 reply["stationId"] = "other";
-            } else if (mode == "live-failure" && generation == 1) {
+            } else if ((mode == "live-failure" || mode == "live-local-error") && generation == 1) {
                 reply["state"] = "error";
                 reply["error"] = "Stream unavailable";
+                if (mode == "live-failure")
+                    reply["stationUnavailable"] = true;
                 reply["playing"] = false;
             } else if (mode == "live-stall") {
                 reply["state"] = "interrupted";
@@ -448,15 +478,88 @@ class AudioTests : public QObject {
         QTRY_COMPARE(audio.state(), "idle");
         QVERIFY(audio.peaks().isEmpty());
     }
+    void stationCheck() {
+        const QString url = "https://example.org/music?token=private";
+        Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "live", "--live"});
+        QVERIFY(!audio.checkStation("weei-fm"));
+        audio.retry();
+        QTRY_VERIFY(audio.ready());
+        audio.tune("wbz-fm");
+        QTRY_VERIFY(audio.playing());
+        audio.seek(12345);
+        QTRY_COMPARE(audio.positionMs(), 12345);
+        QSignalSpy state(&audio, &Audio::stateChanged);
+        QSignalSpy checked(&audio, &Audio::stationChecked);
+        QVERIFY(!audio.checkStation("unknown"));
+        QVERIFY(!audio.checkStation("weei-fm", url));
+        QVERIFY(!audio.checkStation("custom-"));
+        QVERIFY(!audio.checkStation("custom-ok"));
+        QVERIFY(!audio.checkStation("custom-ok", "file:///music"));
+        QVERIFY(!audio.checkStation("custom-ok", url + QString(2048, 'x')));
+        QVERIFY(!audio.checkStation("custom-a b", url));
+        QVERIFY(audio.checkStation("weei-fm"));
+        QVERIFY(!audio.checkStation("custom-ok", url));
+        QTRY_COMPARE(checked.count(), 1);
+        QCOMPARE(checked.takeFirst(), QVariantList({"weei-fm", "ok"}));
+        for (const QString status : {"ok", "timeout", "unsupported", "unavailable", "restricted", "invalid"}) {
+            const auto id = "custom-" + status;
+            QVERIFY(audio.checkStation(id, url));
+            QTRY_COMPARE(checked.count(), 1);
+            QCOMPARE(checked.takeFirst(), QVariantList({id, status}));
+        }
+        for (const QString bad : {"wrong", "bad-json", "unknown", "large", "exit"}) {
+            const auto id = "custom-" + bad;
+            QVERIFY(audio.checkStation(id, url));
+            QTRY_COMPARE(checked.count(), 1);
+            QCOMPARE(checked.takeFirst(), QVariantList({id, "error"}));
+        }
+        QCOMPARE(state.count(), 0);
+        QCOMPARE(audio.stationId(), "wbz-fm");
+        QCOMPARE(audio.positionMs(), 12345);
+        QVERIFY(audio.playing());
+        QVERIFY(audio.error().isEmpty());
+        QVERIFY(!audio.stationUnavailable());
+    }
+    void cancelStationCheck() {
+        Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "live", "--live"});
+        audio.retry();
+        QTRY_VERIFY(audio.ready());
+        QSignalSpy checked(&audio, &Audio::stationChecked);
+        QVERIFY(audio.checkStation("weei-fm"));
+        audio.cancelStationCheck();
+        QVERIFY(audio.checkStation("custom-slow", "https://example.org/music?token=private"));
+        audio.tune("wbz-fm");
+        QTRY_VERIFY(audio.playing());
+        QVERIFY(!audio.checkStation("weei-fm"));
+        audio.cancelStationCheck();
+        QVERIFY(audio.checkStation("weei-fm"));
+        QTRY_COMPARE(checked.count(), 1);
+        QCOMPARE(checked.first(), QVariantList({"weei-fm", "ok"}));
+        QVERIFY(audio.playing());
+    }
+    void noStationCheckInDemo() {
+        Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "demo"});
+        audio.retry();
+        QTRY_VERIFY(audio.ready());
+        QVERIFY(!audio.checkStation("weei-fm"));
+    }
+    void recoverStation_data() {
+        QTest::addColumn<QString>("mode");
+        QTest::newRow("stream") << QString("live-failure");
+        QTest::newRow("local") << QString("live-local-error");
+    }
     void recoverStation() {
-        Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "live-failure", "--live"});
+        QFETCH(QString, mode);
+        Audio audio(QCoreApplication::applicationFilePath(), {"--fake", mode, "--live"});
         audio.retry();
         QTRY_VERIFY(audio.ready());
         audio.tune("weei-fm");
         QTRY_COMPARE(audio.error(), "Stream unavailable");
+        QCOMPARE(audio.stationUnavailable(), mode == "live-failure");
         QVERIFY(audio.ready());
         QVERIFY(!audio.playing());
         audio.tune("weei-fm");
+        QVERIFY(!audio.stationUnavailable());
         QTRY_VERIFY(audio.playing());
         QVERIFY(audio.error().isEmpty());
     }
@@ -488,6 +591,8 @@ class AudioTests : public QObject {
 };
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
+    if (app.arguments().value(1) == "--check-station")
+        return argc == 2 ? fakeCheck() : 5;
     if (app.arguments().value(1) == "--fake")
         return fakeHelper(app.arguments().value(2));
     AudioTests tests;

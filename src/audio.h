@@ -13,6 +13,7 @@ class Audio final : public QObject {
     Q_PROPERTY(bool ready READ ready NOTIFY readyChanged)
     Q_PROPERTY(QString state READ state NOTIFY stateChanged)
     Q_PROPERTY(QString stationId READ stationId NOTIFY stateChanged)
+    Q_PROPERTY(bool stationUnavailable READ stationUnavailable NOTIFY stateChanged)
     Q_PROPERTY(QString metadata READ metadata NOTIFY stateChanged)
     Q_PROPERTY(int rewindMinutes READ rewindMinutes NOTIFY stateChanged)
     Q_PROPERTY(QVariantMap library READ library NOTIFY libraryChanged)
@@ -42,6 +43,7 @@ class Audio final : public QObject {
     bool ready() const { return connected; }
     QString state() const { return transport; }
     QString stationId() const { return station; }
+    bool stationUnavailable() const { return unavailable; }
     QString metadata() const { return title; }
     int rewindMinutes() const { return minutes; }
     QVariantMap library() const { return catalog; }
@@ -77,6 +79,8 @@ class Audio final : public QObject {
     Q_INVOKABLE void retry();
     Q_INVOKABLE void tune(const QString &id);
     Q_INVOKABLE void tuneCustom(const QString &id, const QString &url);
+    Q_INVOKABLE bool checkStation(const QString &id, const QString &url = {});
+    Q_INVOKABLE void cancelStationCheck();
     Q_INVOKABLE static bool validStreamUrl(const QString &url);
     Q_INVOKABLE void setRewindMinutes(int value);
     Q_INVOKABLE void goLive() { enqueue({{"op", "live"}}); }
@@ -86,6 +90,7 @@ class Audio final : public QObject {
     Q_INVOKABLE void seek(int absoluteMs);
     Q_INVOKABLE void setVolume(double value);
   signals:
+    void stationChecked(const QString &id, const QString &status);
     void libraryChanged();
     void libraryResult(const QVariantMap &result);
     void readyChanged();
@@ -98,6 +103,8 @@ class Audio final : public QObject {
     void airplayStorageFinished(const QString &id, bool forget, bool ok);
 
   private:
+    void launchCheck();
+    void finishCheck(const QString &status);
     void startTune(const QString &id, const QString &url);
     void enqueue(QJsonObject command);
     void dispatch();
@@ -110,6 +117,10 @@ class Audio final : public QObject {
     void shutdown();
 
     QProcess child;
+    QProcess probe;
+    QTimer probeWatchdog;
+    QString checkId;
+    QByteArray checkRequest;
     QTimer watchdog;
     QQueue<QJsonObject> queue;
     QByteArray buffer;
@@ -142,6 +153,7 @@ class Audio final : public QObject {
     QString title;
     int minutes = 30;
     QString streamError;
+    bool unavailable = false;
     bool connected = false;
     bool active = false;
     int position = 0;

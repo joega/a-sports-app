@@ -1,4 +1,5 @@
 #include "audio.h"
+#include "stations.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QJsonArray>
@@ -14,6 +15,21 @@
 namespace {
 constexpr int maxFrame = 64 * 1024;
 constexpr int maxCommands = 32;
+constexpr int maxCheckRequest = 8192;
+constexpr int maxCheckReply = 1024;
+
+bool customStationId(const QString &id) {
+    static const QRegularExpression pattern(R"(^custom-[a-z0-9-]{1,64}\z)");
+    return pattern.match(id).hasMatch();
+}
+
+bool bundledStationId(const QString &id) {
+    static const auto catalog = Stations(QString()).entries();
+    return std::any_of(catalog.cbegin(), catalog.cend(), [&](const QVariant &item) {
+        return item.toMap().value("id").toString() == id;
+    });
+}
+
 bool normalized(QJsonValue n) { return n.isDouble() && n.toDouble() >= 0 && n.toDouble() <= 1; }
 bool validOutputId(const QString &id) {
     static const QRegularExpression airplay(R"(^airplay-[0-9a-f]{32}\z)");
@@ -61,9 +77,50 @@ Audio::Audio(QString program, QStringList arguments, int timeoutMs) {
                                              : tr("Audio helper interrupted."));
     });
     connect(&child, &QProcess::finished, this, [this] { fail(tr("Audio helper exited.")); });
+
+    probe.setProgram(program);
+    probe.setArguments({"--check-station"});
+    probe.setStandardErrorFile(QProcess::nullDevice());
+    probeWatchdog.setSingleShot(true);
+    connect(&probeWatchdog, &QTimer::timeout, this, [this] { finishCheck("error"); });
+    connect(&probe, &QProcess::readyReadStandardOutput, this, [this] {
+        if (probe.bytesAvailable() > maxCheckReply && checkRequest.isEmpty())
+            finishCheck("error");
+    });
+    connect(&probe, &QProcess::errorOccurred, this, [this](QProcess::ProcessError code) {
+        if (code == QProcess::FailedToStart || code == QProcess::ReadError || code == QProcess::WriteError) {
+            if (checkRequest.isEmpty())
+                finishCheck("error");
+            else if (code == QProcess::FailedToStart)
+                launchCheck();
+        }
+    });
+    connect(&probe, &QProcess::finished, this, [this](int code, QProcess::ExitStatus exit) {
+        const auto bytes = probe.readAllStandardOutput();
+        // A canceled process can still deliver output. Reap it before starting its replacement.
+        if (!checkRequest.isEmpty()) {
+            launchCheck();
+            return;
+        }
+        if (checkId.isEmpty())
+            return;
+        if (exit != QProcess::NormalExit || code != 0 || bytes.size() > maxCheckReply) {
+            finishCheck("error");
+            return;
+        }
+        static const QSet<QString> allowed{"ok", "timeout", "unavailable", "unsupported", "restricted", "invalid"};
+        const auto result = QJsonDocument::fromJson(bytes).object();
+        const auto status = result["status"].toString();
+        finishCheck(result.size() == 2 && result["stationId"] == checkId && allowed.contains(status)
+                        ? status : "error");
+    });
 }
 
 Audio::~Audio() {
+    probe.disconnect(this);
+    cancelStationCheck();
+    if (probe.state() != QProcess::NotRunning)
+        probe.waitForFinished(1000);
     child.disconnect(this);
     shutdown();
 }
@@ -124,6 +181,7 @@ void Audio::fail(const QString &message) {
     catalog.clear();
     emit libraryChanged();
     streamError.clear();
+    unavailable = false;
     transport = "idle";
     position = duration = 0;
     waveform.clear();
@@ -161,9 +219,60 @@ void Audio::setRewindMinutes(int value) {
 void Audio::tune(const QString &id) { startTune(id, {}); }
 
 void Audio::tuneCustom(const QString &id, const QString &url) {
-    static const QRegularExpression customId(R"(^custom-[a-z0-9-]{1,64}\z)");
-    if (customId.match(id).hasMatch() && validStreamUrl(url))
+    if (customStationId(id) && validStreamUrl(url))
         startTune(id, url);
+}
+
+bool Audio::checkStation(const QString &id, const QString &url) {
+    if (!live || !connected || !checkId.isEmpty())
+        return false;
+    QJsonObject request{{"stationId", id}};
+    if (customStationId(id)) {
+        if (url.size() > 2048 || !url.isValidUtf16() || !validStreamUrl(url))
+            return false;
+        request.insert("streamUrl", url);
+    } else if (!url.isEmpty() || !bundledStationId(id)) {
+        return false;
+    }
+    const auto bytes = QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n';
+    if (bytes.size() > maxCheckRequest)
+        return false;
+    checkId = id;
+    checkRequest = bytes;
+    probeWatchdog.start(11000);
+    // Even a synchronous startup failure must reach the caller after checkStation returns.
+    QTimer::singleShot(0, this, &Audio::launchCheck);
+    return true;
+}
+
+void Audio::launchCheck() {
+    if (checkRequest.isEmpty() || probe.state() != QProcess::NotRunning)
+        return;
+    const auto request = std::exchange(checkRequest, {});
+    probe.start();
+    if (checkId.isEmpty() || !checkRequest.isEmpty())
+        return;
+    if (probe.write(request) != request.size()) {
+        finishCheck("error");
+        return;
+    }
+    probe.closeWriteChannel();
+}
+
+void Audio::cancelStationCheck() {
+    probeWatchdog.stop();
+    checkId.clear();
+    checkRequest.clear();
+    if (probe.state() != QProcess::NotRunning)
+        probe.kill();
+}
+
+void Audio::finishCheck(const QString &status) {
+    if (checkId.isEmpty())
+        return;
+    const auto id = checkId;
+    cancelStationCheck();
+    emit stationChecked(id, status);
 }
 
 void Audio::startTune(const QString &id, const QString &url) {
@@ -180,6 +289,7 @@ void Audio::startTune(const QString &id, const QString &url) {
     position = duration = 0;
     waveform.clear();
     streamError.clear();
+    unavailable = false;
     QJsonObject command{{"op", "tune"}, {"stationId", id}, {"generation", generation}};
     if (!url.isEmpty())
         command.insert("streamUrl", url);
@@ -483,7 +593,7 @@ void Audio::accept(const QJsonObject &frame) {
     // transport and library bindings that only change on actual transitions.
     const auto state = [this] {
         return std::tuple{transport, station, title, minutes, saved, kind, playbackRate,
-                          auditionMs, audition, active, waitingForDelay};
+                          auditionMs, audition, active, waitingForDelay, unavailable};
     };
     const auto previous = state();
     const bool moved = cursor != position || end != duration;
@@ -514,6 +624,7 @@ void Audio::accept(const QJsonObject &frame) {
             return fail(tr("Invalid radio state."));
         streamError = transport == "error"
             ? frame["error"].toString(tr("Station unavailable.")) : QString();
+        unavailable = transport == "error" && saved.isEmpty() && frame["stationUnavailable"].toBool();
     }
     if (id > 0)
         pending = 0;
