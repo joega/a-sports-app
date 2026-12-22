@@ -1,6 +1,8 @@
 package recording
 
 import (
+	"context"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -162,5 +164,91 @@ func TestTeamRestoreRemainsPaused(t *testing.T) {
 	}
 	if err := m.TeamCancel(snap.Revision, s.ID); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestTeamUpdatedStationCapturesOnceAcrossRestart(t *testing.T) {
+	m, now, count := engineFixture(t)
+	s := teamRule()
+	s.PreRollSeconds, s.PostRollSeconds = 120, 300
+	if err := m.TeamSchedule(m.Snapshot().Revision, s); err != nil {
+		t.Fatal(err)
+	}
+	s.StationID, s.StationName, s.StreamURL = "updated", "Updated station", "https://updated.invalid/live"
+	if err := m.TeamSchedule(m.Snapshot().Revision, s); err != nil {
+		t.Fatal(err)
+	}
+
+	// Reopen the persisted edit before capture. Keep the same fake encoder and
+	// clock across restarts, driving the worker's normal tick without real waits.
+	cfg, fake, free := m.config, m.startCapture, m.freeBytes
+	var capture CaptureOptions
+	restart := func() {
+		t.Helper()
+		if err := m.Close(); err != nil {
+			t.Fatal(err)
+		}
+		next, err := Open(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if err := next.Close(); err != nil {
+				t.Error(err)
+			}
+		})
+		next.freeBytes = free
+		next.startCapture = func(ctx context.Context, o CaptureOptions) (captureJob, error) {
+			capture = o
+			return fake(ctx, o)
+		}
+		m = next
+	}
+	restart()
+	start, end := now.Add(58*time.Minute), now.Add(2*time.Hour+5*time.Minute)
+	*now = start.Add(-time.Second)
+	tick(m)
+	if *count != 0 {
+		t.Fatal("capture began before pre-roll")
+	}
+	*now = start
+	tick(m)
+	snap := m.Snapshot()
+	if *count != 1 || snap.ActiveCount != 1 || len(snap.Recordings) != 1 || capture.URL != s.StreamURL || !capture.End.Equal(end) {
+		t.Fatalf("wrong capture at pre-roll: starts=%d options=%+v", *count, capture)
+	}
+	row := snap.Recordings[0]
+	if row.ScheduleID != s.ID || row.StationID != s.StationID || row.StationName != s.StationName || !row.captureStart().Equal(start) || !row.captureEnd().Equal(end) {
+		t.Fatal(row)
+	}
+	*now = end.Add(-time.Second)
+	tick(m)
+	if m.Snapshot().ActiveCount != 1 {
+		t.Fatal("capture ended before post-roll")
+	}
+	*now = end
+	tick(m)
+	for deadline := time.Now().Add(time.Second); m.Snapshot().ActiveCount > 0 && time.Now().Before(deadline); {
+		time.Sleep(time.Millisecond)
+		tick(m)
+	}
+	done := m.Snapshot()
+	if done.ActiveCount != 0 || len(done.Recordings) != 1 || done.Recordings[0].Status != "complete" || !parseTime(done.Recordings[0].EndedAt).Equal(end) {
+		t.Fatal(done.Recordings)
+	}
+	restart()
+	tick(m)
+	if err := m.TeamCancel(m.Snapshot().Revision, s.ID); err != nil {
+		t.Fatal(err)
+	}
+	restart()
+	tick(m)
+	after := m.Snapshot()
+	if *count != 1 || len(after.Schedules) != 0 || len(after.Recordings) != 1 || after.Recordings[0].ID != row.ID || !after.Recordings[0].Playable {
+		t.Fatal("lost or repeated game", after)
+	}
+	data, err := os.ReadFile(filepath.Join(after.Recordings[0].Folder, after.Recordings[0].Filename))
+	if err != nil || len(data) != 40 {
+		t.Fatal("missing retained audio", len(data), err)
 	}
 }
