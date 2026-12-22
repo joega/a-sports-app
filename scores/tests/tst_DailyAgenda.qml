@@ -18,7 +18,7 @@ TestCase {
     function stamp(minutes) { return new Date(now + minutes * 60000).toISOString(); }
     function openGameDay(id) { target = id; }
     function openLiveGame(id, day, details) { target = "today-" + id; }
-    readonly property var game: ({id: "mlb:9", league: "MLB", a: "a", b: "b", status: "scheduled", start: now + 3600000})
+    readonly property var game: ({id: "mlb:9", league: "mlb", a: "a", b: "b", status: "scheduled", start: now + 3600000})
     property var daily: ({alerts: true, reminders: true, reminderMinutes: 15, prefs: {}, quietAt: () => false})
     property QtObject radio: QtObject {
         property var liveRows: ({x: app.game})
@@ -27,6 +27,7 @@ TestCase {
         function resolveToday(id) { return {feeds: [{station: "s"}]}; }
     }
     property QtObject catalog: QtObject {
+        function leagueName(id) { return id.toUpperCase(); }
         property string dateKey: ""
         property var teams: ({a: {name: "A"}, b: {name: "B"}})
         property var stations: ({s: {name: "Game Radio"}})
@@ -71,6 +72,7 @@ TestCase {
         const list = findChild(view, "dailyAgendaList");
         tryCompare(list, "count", 1);
         tryVerify(() => !!list.currentItem);
+        verify(list.currentItem.hint.includes("MLB"));
         verify(list.currentItem.hint.includes("Game Radio"));
         verify(list.currentItem.hint.includes("Reminder"));
         list.forceActiveFocus();
