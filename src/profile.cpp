@@ -90,7 +90,7 @@ bool valid(const QJsonObject &data) {
             if (!v.isBool() && v != "busy")
                 return false;
         } else if (key == "omarchyAccent" || key == "highContrast" || key == "motion" || key == "spoilerMode"
-                   || key == "showOdds" || key == "ticker"
+                   || key == "showOdds" || key == "ticker" || key == "checkFavoriteStations"
                    || key == "alerts" || key == "scoreAlerts" || key == "finalAlerts"
                    || key == "startAlerts" || key == "closeAlerts" || key == "desktopAlerts"
                    || key == "reminders" || key == "quietHours" || key == "tickerPaused") {
@@ -269,8 +269,9 @@ bool Profile::save(const QVariantMap &changes) {
         next.insert(i.key(), i.value());
     // Off is the default. Removing this optional key on opt-out lets
     // earlier clients with a strict settings list read the profile again.
-    if (patch.value("omarchyAccent") == QJsonValue(false))
-        next.remove("omarchyAccent");
+    for (const auto key : {"omarchyAccent", "checkFavoriteStations"})
+        if (patch.value(key) == QJsonValue(false))
+            next.remove(key);
     // No recording keys remain when the last opt-in and exceptions are removed.
     for (const auto key : {"teamRecordings", "teamRecordSkips"})
         if (patch[key].isObject() && patch[key].toObject().isEmpty())

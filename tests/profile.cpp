@@ -5,6 +5,23 @@
 class ProfileTests : public QObject {
     Q_OBJECT
   private slots:
+    void stationChecksOptIn() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        {
+            Profile owner(dir.path());
+            QVERIFY(!owner.settings().contains("checkFavoriteStations"));
+            QVERIFY(owner.save({{"checkFavoriteStations", true}}));
+        }
+        {
+            Profile next(dir.path());
+            QCOMPARE(next.settings()["checkFavoriteStations"], QVariant(true));
+            QVERIFY(!next.save({{"checkFavoriteStations", "true"}}));
+            QVERIFY(!next.save({{"stationHealth", QVariantMap{{"wbz-fm", "ok"}}}}));
+            QVERIFY(next.save({{"checkFavoriteStations", false}}));
+        }
+        QVERIFY(Profile(dir.path()).settings().isEmpty());
+    }
     void desktopAccentOptIn() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
