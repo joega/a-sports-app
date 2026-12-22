@@ -913,6 +913,40 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void reminderWithoutPlayer() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"alerts", true}, {"reminders", true}}));
+        TestDesktop desktop;
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile, &desktop);
+        QVERIFY(!QTest::currentTestFailed());
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        evaluate(engine, R"JS(
+            var start = new Date();
+            start.setHours(19, 0, 0, 0);
+            var due = start.getTime() - win.daily.reminderMinutes * 60000;
+            var game = {league:"nhl", id:"nhl:912", providerGameId:"912", isValid:true,
+                awayTeam:{id:"nhl:10", abbreviation:"TOR"}, homeTeam:{id:"nhl:6", abbreviation:"BOS"},
+                status:"scheduled", startTime:start.toISOString(), awayScore:null, homeScore:null,
+                radio:{home:["WBZ-FM"]}};
+            feed.applyFixture("nhl", [game], due - 1000);
+        )JS");
+        QTRY_VERIFY(engine.evaluate("win.gameAlerts.upcomingIds.includes(game.id)").toBool());
+        evaluate(engine, "feed.roll(due)");
+        QTRY_COMPARE(desktop.types, QStringList{"pregame-reminder"});
+        QVERIFY(!desktop.listenOffered && !desktop.recordOffered);
+        emit desktop.fallback(desktop.gameIds.first(), desktop.days.first(), desktop.alerts.first(), desktop.types.first());
+        QTRY_VERIFY(item("reminderDetails"));
+        QVERIFY(!item("reminderListen") && !item("reminderRecord"));
+        evaluate(engine, "win.daily.setOption('reminders',false)");
+        QVERIFY(!item("reminderDetails"));
+        emit desktop.reminderAction("nhl:912", desktop.days.first(), "details");
+        QVERIFY(window->property("overlay").toString().isEmpty());
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void alertsWhileBrowsing() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());

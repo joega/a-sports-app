@@ -445,6 +445,20 @@ and alerts start off for a new profile.
   even with alerts off. Desktop delivery falls back to an in-app banner when
   unavailable. Select the alert to open the game. Linux D-Bus identifies each
   alert separately. Qt tray clicks identify only the most recent message.
+- **Pregame reminders** offer **Listen**, **Record** and **Game details**
+  in the app and on Linux desktops that support notification buttons. A
+  regular click on the reminder opens game details. Choose **In app** for
+  the full set of buttons on desktops that only show the message.
+  - **Listen** starts a single listed or saved feed when the player is idle
+    and there are no warnings. When there are multiple choices, an
+    unconfirmed station, a warning or an existing session, review the
+    station in the picker first.
+  - **Record** opens a one-time recording for review. Check the station and
+    timing before saving. An active team booking for the game suppresses
+    this shortcut. Without a matching station, only game details are offered.
+  - Keep the app running before the reminder is due. It checks listings for
+    eligible matchups while you browse other dates and checks again when you
+    click. A reminder expires when the game starts or its time changes.
 - **Sportray** reviews options missed by an earlier import from its original
   backup. It preserves saved choices and existing team customizations. Turn
   alerts off to apply the listed settings. A previously disabled reminder
