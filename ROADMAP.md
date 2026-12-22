@@ -461,6 +461,7 @@ The Library now explains whether a delayed connection used up early padding or m
   - [x] Documented [signing, notarization and one manual update path](docs/phase11e/distribution.md). CI retains test packages only in private repositories. Public signing and publication are separate owner decisions.
   - [x] [Media and data review](docs/phase11e/media.md) counted 956 team marks, 37 station marks and 28 scenes. The Linux release job now checks and hashes the resource inputs. Public clearance for the 993 marks is undocumented. Keep all artwork in the private build.
   - [x] [Audio review](docs/phase11e/audio.md) verified ten Go dependencies on four targets plus both codec trees. Added miniaudio and codec credits and exercised a modified Shine encoder in an isolated Linux helper. The Linux release job repeats both checks.
+  - [x] Built the [private audio source kit](docs/phase11e/audio-source.md) twice with identical hashes. From empty caches the extracted ZIP rebuilt both native codecs, relinked the helper, passed playback and encoder checks and rejected a modified module archive.
   - [ ] Verify the staged notices and runtime inventory against the final package.
 - [ ] **11E.5 · Native qualification.** Collect runner results and exercise native playback, desktop controls, notifications and device changes on the target systems.
 

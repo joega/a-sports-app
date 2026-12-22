@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.21)
+project(private_audio_rebuild LANGUAGES C)
+find_program(SPORTS_GO_EXECUTABLE go REQUIRED)
+set(SPORTS_OPUS_ARCHIVE "${CMAKE_CURRENT_SOURCE_DIR}/opus.tar.gz")
+set(SPORTS_OPUSENC_ARCHIVE "${CMAKE_CURRENT_SOURCE_DIR}/opusenc.tar.gz")
+include(cmake/Opus.cmake)
