@@ -92,6 +92,9 @@ def exercise(app, root, stack):
         require(sway.poll() is None and ipc.is_socket(), "Lost private Sway")
         return json.loads(run("swaymsg", "-s", ipc, "-r", *args))
 
+    shortcut = root / "compact-x11"
+    run("c++", "-std=c++17", Path(__file__).resolve().with_name("compact_x11.cpp"),
+        "-lX11", "-o", shortcut)
     outputs = msg("-t", "get_outputs")
     require(len(outputs) == 1 and outputs[0]["name"].startswith("HEADLESS-"), "Non-headless Sway")
     profile = root / "config/a-sports-app/live/profile.json"
@@ -152,9 +155,13 @@ def exercise(app, root, stack):
 
         def switch_size():
             time.sleep(.5)
-            require(window(), "Lost focus")
-            run("wtype", "-s", "200", "-M", "ctrl", "-s", "100",
-                "-k", "e", "-s", "100", "-m", "ctrl", "-s", "100")
+            focused = window()
+            require(focused, "Lost focus")
+            if platform == "xcb":
+                run(shortcut, str(focused["window"]))
+            else:
+                run("wtype", "-s", "200", "-M", "ctrl", "-s", "100",
+                    "-k", "e", "-s", "100", "-m", "ctrl", "-s", "100")
             time.sleep(.5)
 
         def compact(node):
@@ -169,11 +176,11 @@ def exercise(app, root, stack):
             action(tiled, "resize set width 960 px height 720 px")
             target = geometry("floating", lambda n: n["type"] == "floating_con"
                             and n["rect"]["width"] == 960)
-            if platform == "wayland":
-                switch_size()
-                geometry("compact", compact)
-                switch_size()
-                target = geometry("restored", lambda n: 900 <= n["rect"]["width"] <= 1000)
+            switch_size()
+            geometry("compact", compact)
+            switch_size()
+            target = geometry("restored", lambda n: 900 <= n["rect"]["width"] <= 1000
+                              and n["window_rect"]["height"] >= 560)
         owners = run("gdbus", "call", "--session", "--dest", "org.freedesktop.DBus",
                      "--object-path", "/org/freedesktop/DBus", "--method",
                      "org.freedesktop.DBus.ListNames")
