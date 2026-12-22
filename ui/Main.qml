@@ -361,7 +361,10 @@ ApplicationWindow {
         const status = catalog.source.statusByLeague[target.league];
         const id = catalog.matchupId(target);
         if (id) {
-            if (target.details) {
+            if (target.details === "gameDay") {
+                chooseGame(id);
+                openGameDay(id);
+            } else if (target.details) {
                 previewId = id;
                 overlay = "Details";
             } else {

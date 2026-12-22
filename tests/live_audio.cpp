@@ -558,7 +558,7 @@ class LiveAudioTests : public QObject {
             QCoreApplication::processEvents();
         };
         auto favorites = [&] { return profile.settings()["favoriteStations"].toStringList(); };
-        QCOMPARE(count(), 45);
+        QCOMPARE(count(), 51);
         capture("directory");
         QTest::keyClick(window, Qt::Key_K, Qt::ControlModifier);
         QTRY_VERIFY(item("searchStations")->hasActiveFocus());
@@ -585,9 +585,9 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(item("searchStations")->hasActiveFocus());
         enter("searchStations", {});
         click("filterSports");
-        QCOMPARE(count(), 31);
+        QCOMPARE(count(), 34);
         click("filterNews");
-        QCOMPARE(count(), 14);
+        QCOMPARE(count(), 17);
         // WBUR follows WBZ-AM in the catalog. F moves it to the top and
         // a second F must still target WBUR after the list reorders.
         enter("searchStations", "Boston");
@@ -771,7 +771,7 @@ class LiveAudioTests : public QObject {
         QCOMPARE(count(), 0);
         QVERIFY(!favorites().contains(id));
         QCOMPARE(profile.settings()["stationId"].toString(), "weei-fm");
-        QCOMPARE(Stations(profile.directory()).entries().size(), 45);
+        QCOMPARE(Stations(profile.directory()).entries().size(), 51);
         QCOMPARE(original, 1);
 
         // A concurrent profile replacement must not leave a phantom favorite.
@@ -941,6 +941,9 @@ class LiveAudioTests : public QObject {
         evaluate("match.clock='00:00'; feed.applyFixture(league,[match],Date.now(),'',true)");
         QVERIFY(label("pairedMatchup").contains("Score protected"));
         click("pairedMatchup");
+        QTRY_VERIFY(item("dayScore"));
+        QCOMPARE(label("dayScore"), "• – •");
+        click("closeSports");
         QVERIFY(engine.evaluate("!feed.dateKey").toBool());
         QCOMPARE(label("heroScore"), "• – •");
         QCOMPARE(audio.state(), "paused");
@@ -949,6 +952,13 @@ class LiveAudioTests : public QObject {
         QVERIFY(!item("compactScore") && item("compactStations"));
         QVERIFY(!item("compactStatus") && item("recordingStatus"));
         capture(league + "-compact");
+        QVERIFY(item("compactGameDay"));
+        click("compactGameDay");
+        QTRY_VERIFY(item("dayScore"));
+        QCOMPARE(audio.state(), "paused");
+        click("closeSports");
+        click("compactButton");
+        QTRY_COMPARE(window->size(), QSize(480, 480));
 
         const int pausedAt = audio.positionMs();
         click("outputButton");

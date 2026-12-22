@@ -96,7 +96,7 @@ bool valid(const QJsonObject &data) {
             // Preserve the original true (always) / false (exit) values.
             if (!v.isBool() && v != "busy")
                 return false;
-        } else if (key == "omarchyAccent" || key == "highContrast" || key == "motion" || key == "spoilerMode"
+        } else if (key == "hideGameContext" || key == "omarchyAccent" || key == "highContrast" || key == "motion" || key == "spoilerMode"
                    || key == "favoriteOrder" || key == "showOdds" || key == "ticker" || key == "checkFavoriteStations"
                    || key == "alerts" || key == "scoreAlerts" || key == "finalAlerts"
                    || key == "startAlerts" || key == "closeAlerts" || key == "desktopAlerts"
@@ -404,7 +404,7 @@ bool Profile::save(const QVariantMap &changes) {
         next.insert(i.key(), i.value());
     // Removing optional settings when reset to their defaults lets
     // earlier clients with a strict settings list read the profile again.
-    for (const auto key : {"omarchyAccent", "checkFavoriteStations", "favoriteOrder"})
+    for (const auto key : {"omarchyAccent", "checkFavoriteStations", "favoriteOrder", "hideGameContext"})
         if (patch.value(key) == QJsonValue(false))
             next.remove(key);
     if (patch.value("startPage") == "following")

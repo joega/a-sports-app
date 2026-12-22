@@ -1,4 +1,5 @@
 import QtQuick
+import "RadioContext.js" as Context
 import "GameIdentity.js" as Identity
 import "BroadcastStations.js" as Broadcasts
 import "../scores/model/SpoilerPresentation.js" as Spoilers
@@ -47,6 +48,24 @@ QtObject {
     readonly property var rows: project(games)
     readonly property var liveRows: owner.liveMode && catalog.dateKey ? project(liveGames) : rows
     readonly property var linkedGame: liveRows[linkedId] ?? rows[linkedId]
+    readonly property bool showContext: !owner.profile?.settings.hideGameContext
+    readonly property var contextGame: {
+        if (!owner.liveMode || !owner.player || !showContext || owner.player.service?.savedId || owner.player.service?.previewing)
+            return null;
+        if (linkedGame)
+            return linkedGame;
+        if (spoilerMode || protectedGames.length || !owner.player.playing || owner.player.delay > 1
+                || !owner.player.stationId || owner.player.stationId !== owner.stationId)
+            return null;
+        return Context.listed(liveRows, owner.stationId, id => resolveToday(id));
+    }
+    readonly property string contextLabel: contextGame
+        ? [contextGame.a, contextGame.b].map(id => catalog.teams[id]?.code || id).join(" vs ") : ""
+    function openContext() {
+        const game = contextGame;
+        if (game)
+            app.openLiveGame(game.id, game.gameDay, "gameDay");
+    }
     readonly property string matchup: linkedGame
         ? [catalog.teams[linkedGame.a]?.code, catalog.teams[linkedGame.b]?.code].filter(Boolean).join(" vs ") : ""
     function project(slate) {

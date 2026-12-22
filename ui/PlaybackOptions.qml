@@ -3,7 +3,7 @@ import QtQuick
 SportsDialog {
     title: "Listening options"
     panelWidth: 770
-    panelHeight: 660
+    panelHeight: 726
     component Minutes: Row {
         id: control
         required property string name
@@ -35,6 +35,16 @@ SportsDialog {
     Column {
         width: parent.width
         spacing: 13
+        ActionKey {
+            objectName: "gameContext"
+            text: app.session.radio.showContext ? qsTr("Game links on Radio · On") : qsTr("Game links on Radio · Off")
+            hint: qsTr("Show a Game day link for a paired game or a single listed broadcast")
+            Accessible.checked: app.session.radio.showContext
+            ink: app.session.radio.showContext ? app.mint : "white"
+            framed: true
+            px: 19
+            onClicked: app.session.save({hideGameContext:app.session.radio.showContext})
+        }
         LabelText { text: "Rewind history"; bold: true }
         Row {
             spacing: 12

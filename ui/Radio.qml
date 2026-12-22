@@ -10,7 +10,7 @@ Item {
     readonly property real stationsHeight: height - heroHeight - playerHeight - stage.panelGap
     readonly property real heroHeight: Math.min(510, Math.max(192, Math.min(stage.height * 0.416 - 82, height - stage.panelGap - 404)))
     readonly property real noticeY: fullPlayer.y
-    readonly property var linkedGame: app.dvr.saved ? null : app.session.radio.linkedGame
+    readonly property var linkedGame: app.dvr.saved ? null : app.session.radio.contextGame
     property bool favoritesOnly: !app.liveMode
     readonly property var matches: app.liveMode ? [] : StationSearch.matches(app.session.catalog.stations,
         app.session.catalog.stationIds.filter(id => !favoritesOnly || app.session.favorites.includes(id)), "All", search.text)
@@ -105,11 +105,11 @@ Item {
                 const game = radio.linkedGame;
                 if (!game)
                     return "";
-                return app.session.station.city + "   ·   " + app.session.radio.matchup
-                    + (game.masked ? "   ·   Score protected" : "");
+                return app.session.radio.contextLabel + "   ·   " + (game.masked ? qsTr("Score protected")
+                    : app.session.radio.linkedGame ? qsTr("Game day") : qsTr("Listed broadcast"));
             }
-            hint: "Open game details"
-            onClicked: app.openLiveGame(app.session.radio.linkedId, app.session.radio.pairedGames[app.session.radio.linkedId]?.gameDay)
+            hint: qsTr("Open Game day for %1").arg(app.session.radio.contextLabel)
+            onClicked: app.session.radio.openContext()
         }
         LabelText {
             visible: !radio.linkedGame

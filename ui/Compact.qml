@@ -118,8 +118,21 @@ Item {
                 width: parent.width - x
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: identity.tight ? 1 : compact.tall ? 5 : 2
+                ActionKey {
+                    id: gameLink
+                    objectName: "compactGameDay"
+                    visible: !identity.tight && !compact.saved && !!app.session.radio.contextGame
+                    height: compact.tall ? 20 : 17
+                    width: Math.min(implicitWidth, parent.width)
+                    px: compact.tall ? 15 : 13
+                    ink: app.mint
+                    fill: "#ad10263c"
+                    text: app.session.radio.contextLabel + "  ›"
+                    hint: qsTr("Open Game day for %1").arg(app.session.radio.contextLabel)
+                    onClicked: app.session.radio.openContext()
+                }
                 LabelText {
-                    visible: !identity.tight
+                    visible: !identity.tight && !gameLink.visible
                     width: parent.width
                     text: {
                         if (compact.saved) {
