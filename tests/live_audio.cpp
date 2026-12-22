@@ -155,7 +155,11 @@ class LiveAudioTests : public QObject {
         QCOMPARE(first("recordings")["stationId"].toString(), "wbz-fm");
         QVERIFY(audio.playing());
         QVERIFY(audio.durationMs() >= 38000);
+        QTRY_VERIFY(label("libraryStatus").contains("Recording"));
+        click("shows-active");
+        QTRY_VERIFY(item("stopRecord"));
         capture("recording");
+        click("shows-all");
         // Changing the ballpark and the radio backdrop must leave both
         // independent connections (listening and recording) untouched.
         const auto head = audio.positionMs();
@@ -446,6 +450,8 @@ class LiveAudioTests : public QObject {
         QTRY_COMPARE(rows("schedules").size(), 1);
         const auto rule = first("schedules");
         QCOMPARE(rule["kind"].toString(), "weekly");
+        QTRY_VERIFY(label("libraryStatus").contains("Next"));
+        capture("upcoming");
         click("compactButton");
         click("compactSchedules");
         const auto compactRule = "compactItem-" + rule["id"].toString();
@@ -2217,6 +2223,7 @@ class LiveAudioTests : public QObject {
                 QVERIFY(profile.recentStations().isEmpty());
                 click("play");
                 QTRY_VERIFY(audio.playing() && audio.stationId() == "weei-fm");
+                QTest::mouseMove(window, QPoint(4, 4));
                 capture("presets-tall");
                 for (const auto size : {QSize(480, 414), QSize(480, 320), QSize(360, 240)}) {
                     window->resize(size);
@@ -2362,6 +2369,8 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(recording()["playable"].toBool() && recording()["status"] != "recording");
         QTest::keyClick(window, Qt::Key_4, Qt::ControlModifier);
         QTRY_VERIFY(item("compactItem-" + recordingId));
+        click("shows-unplayed");
+        QTRY_VERIFY(item("compactItem-" + recordingId));
         capture("radio-files");
         click("compactItem-" + recordingId);
         QTRY_VERIFY(audio.playing() && audio.savedId() == recordingId);
@@ -2371,6 +2380,11 @@ class LiveAudioTests : public QObject {
         QCOMPARE(session->property("stationId").toString(), "wbz-fm");
         QCOMPARE(audio.savedId(), recordingId);
         capture("radio-replay");
+        click("compactLibrary");
+        click("shows-resume");
+        QTRY_VERIFY(item("compactItem-" + recordingId));
+        capture("radio-continue");
+        click("compactListen");
         click("stop");
         QTRY_VERIFY(audio.savedId().isEmpty() && audio.state() == "idle");
         QCOMPARE(wbz, 2);

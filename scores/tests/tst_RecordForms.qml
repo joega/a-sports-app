@@ -18,7 +18,7 @@ TestCase {
     readonly property color divider: "#39ffffff"
     property string overlay: ""
     property var session: ({
-        stationId: "a", favorites: [], player: {positionMs: 1000, playing: true},
+        stationId: "a", favorites: [], presets: [], recentStations: [], player: {positionMs: 1000, playing: true},
         catalog: {stationIds: ["a", "b"], stations: {a: {name: "Radio A"}, b: {name: "Radio B"}}}
     })
     Item { id: stage; property real unit: 1 }
@@ -303,6 +303,41 @@ TestCase {
         dialog.submit();
         dvr.completed(data.action, true);
         compare(overlay, "");
+    }
+    function test_listeningFilters() {
+        const show = {playable: true, durationSeconds: 5000, status: "completed", stationName: "Radio A"};
+        dvr.recordings = [
+            Object.assign({}, show, {id: "a", label: "New"}),
+            Object.assign({}, show, {id: "b", label: "First", resumePosition: 10, lastPlayedAt: "2028-02-01T09:01:00Z"}),
+            Object.assign({}, show, {id: "c", label: "Finished", playbackCompleted: true}),
+            Object.assign({}, show, {id: "d", label: "Later", resumePosition: 5, lastPlayedAt: "2028-02-01T10:00:00Z"}),
+            Object.assign({}, show, {id: "e", label: "Live", status: "recording", playable: false})
+        ];
+        const page = createTemporaryObject(items, app);
+        verify(page);
+        const list = findChild(page, "libraryList");
+        tryCompare(list, "count", 5);
+        for (const [filter, id, count] of [["resume", "d", 2], ["played", "c", 1],
+                ["active", "e", 1], ["unplayed", "a", 1]]) {
+            findChild(page, "shows-" + filter).clicked();
+            tryCompare(list, "count", count);
+            compare(page.selectedId, id);
+        }
+        dvr.libraryOpened("b");
+        tryCompare(list, "count", 5);
+        compare(page.selectedId, "b");
+        findChild(page, "shows-active").clicked();
+        dvr.recordings = dvr.recordings.slice(0, 4);
+        tryCompare(list, "count", 0);
+        findChild(page, "shows-all").clicked();
+        tryCompare(list, "count", 4);
+        dvr.clips = [];
+        dvr.tab = "Clips";
+        tryCompare(list, "count", 0);
+        dvr.tab = "Recordings";
+        tryCompare(list, "count", 4);
+        compare(page.selectedId, "a");
+        verify(findChild(page, "removeSaved").visible);
     }
     function test_library() {
         const saved = {id: "b", label: "Some show", stationName: "Radio B", status: "partial", playable: true,

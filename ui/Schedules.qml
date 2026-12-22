@@ -97,7 +97,8 @@ Item {
                     text: line.missed ? [line.help[0], line.row.reason || "No reason reported"].filter(Boolean).join("  ·  ")
                         : !line.row.enabled ? "Paused"
                         : !line.row.nextCaptureStart ? "No upcoming capture"
-                        : "Next   " + Qt.formatDateTime(new Date(line.row.nextCaptureStart), "MMM d HH:mm:ss t")
+                        : (Date.parse(line.row.nextCaptureStart) > Date.now() ? "Next   " : "Started   ")
+                          + Qt.formatDateTime(new Date(line.row.nextCaptureStart), "MMM d HH:mm:ss t")
                           + " – " + Qt.formatDateTime(new Date(line.row.nextCaptureEnd), "MMM d HH:mm:ss t")
                 }
                 Row {

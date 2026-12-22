@@ -1,4 +1,5 @@
 import QtQuick
+import "ListeningProgress.js" as Progress
 import "GameIdentity.js" as Identity
 
 // One recorder per session, independent of the currently loaded page and player.
@@ -18,7 +19,9 @@ QtObject {
     readonly property var state: service?.library ?? ({})
     readonly property var settings: state.settings ?? ({})
     readonly property var recordings: Array.from(state.recordings ?? [])
-    readonly property var schedules: Array.from(state.schedules ?? [])
+    readonly property var schedulePlan: Progress.schedules(Array.from(state.schedules ?? []))
+    readonly property var schedules: schedulePlan.all
+    readonly property var nextSchedule: schedulePlan.next
     readonly property var clips: Array.from(state.clips ?? [])
     readonly property int activeCount: state.activeCount ?? 0
     readonly property bool available: !!service?.ready && !!state.available

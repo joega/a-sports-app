@@ -23,7 +23,13 @@ Item {
         maximumLineCount: 2
         shadow: true
         objectName: "libraryStatus"
+        readonly property var active: library.dvr.recordings.find(r => r.status === "recording")
+        readonly property var next: library.dvr.nextSchedule
         text: library.dvr.error || (!library.dvr.available ? "Recorder unavailable"
+            : active ? qsTr("Recording · %1").arg(active.stationName)
+                + (library.dvr.activeCount > 1 ? qsTr(" + %1 more").arg(library.dvr.activeCount - 1) : "")
+            : next ? qsTr("Next · %1 · %2").arg(next.stationName)
+                .arg(Qt.formatDateTime(new Date(next.nextCaptureStart || next.nextStart), "MMM d h:mm AP"))
             : library.dvr.activeCount + " of " + library.dvr.settings.concurrency + " slots in use   ·   "
               + Math.ceil(library.dvr.state.usedBytes / Forms.MiB) + " MiB used")
     }

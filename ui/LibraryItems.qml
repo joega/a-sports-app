@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import "ListeningProgress.js" as Progress
 
 Item {
     id: page
@@ -26,30 +27,9 @@ Item {
     function rowTitle(row) {
         return row?.mark ? row.label : dvr.title(row);
     }
-    function groupKey(row) {
-        return row?.showId || row?.id || "";
-    }
-    // Yakker groups by frozen occurrence, never by title. Keep real file IDs
-    // for edits, bookmarks, and links from clips or missed schedules.
-    readonly property var index: {
-        const byId = new Map(), groups = new Map();
-        for (const row of rows) {
-            byId.set(row.id, row);
-            const key = groupKey(row);
-            if (!groups.has(key))
-                groups.set(key, []);
-            groups.get(key).push(row);
-        }
-        for (const group of groups.values()) {
-            if (group.length > 1) {
-                // Older helpers return newest first. Current helpers also
-                // provide the exact playback order, including timestamp ties.
-                group.reverse();
-                group.sort((a, b) => (a.showPart || 0) - (b.showPart || 0));
-            }
-        }
-        return {byId, groups};
-    }
+    function groupKey(row) { return Progress.groupKey(row); }
+    readonly property bool shows: dvr.tab === "Recordings"
+    readonly property var index: shows ? filters.progress : Progress.index(rows)
     function matchesPart(row, term) {
         return !term || [rowTitle(row), row.stationName, stateText(row), row.file ? dvr.title(row.file) : "",
             dvr.masked ? "" : row.sourceTitle].join(" ").toLowerCase().includes(term);
@@ -57,8 +37,9 @@ Item {
     readonly property var matches: {
         const term = search.text.trim().toLowerCase();
         const result = [];
-        for (const [key, group] of index.groups) {
-            if (!term || group.some(r => matchesPart(r, term)))
+        const keys = index.byKey ? index[filters.filter].map(entry => entry.key) : index.groups.keys();
+        for (const key of keys) {
+            if (!term || index.groups.get(key)?.some(r => matchesPart(r, term)))
                 result.push(key);
         }
         return {term, keys: result};
@@ -169,14 +150,16 @@ Item {
     Connections {
         target: page.dvr
         ignoreUnknownSignals: true
-        function onTabChanged() { page.pendingRemoval = ""; search.clear(); }
+        function onTabChanged() { filters.filter = "all"; page.pendingRemoval = ""; search.clear(); }
         function onOriginalOpened(id) {
+            filters.filter = "all";
             page.dvr.tab = "Recordings";
             search.clear();
             page.selectPart(id);
             list.forceActiveFocus();
         }
         function onLibraryOpened(id) {
+            filters.filter = "all";
             search.clear();
             page.selectPart(page.index.byId.has(id) ? id : page.initialPart(page.ids[0]));
         }
@@ -260,6 +243,12 @@ Item {
             onClicked: search.clear()
         }
     }
+    RecordingFilters {
+        id: filters
+        y: 73
+        visible: page.shows && page.rows.length > 0
+        recordings: page.shows ? page.rows : []
+    }
     Rectangle { y: 64; width: parent.width; height: 1; color: "#4affffff" }
     Loader {
         active: page.schedules
@@ -281,13 +270,14 @@ Item {
         }
         LabelText {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: search.text ? "No matches" : page.bookmarks ? "No bookmarks yet" : page.clips ? "No clips yet" : "No recordings yet"
+            text: search.text || filters.filtered ? "No matches" : page.bookmarks ? "No bookmarks yet" : page.clips ? "No clips yet" : "No recordings yet"
             px: 30
             bold: true
         }
         LabelText {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: search.text ? "Try a different title or station."
+            text: filters.filtered ? qsTr("Try another listening filter or show all recordings.")
+                : search.text ? "Try a different title or station."
                 : page.bookmarks ? "Play a recording and press Ctrl+B to save a bookmark."
                 : page.clips ? "Save a highlight from live history or a recording."
                 : "Record a station now or schedule a show for later."
@@ -297,10 +287,13 @@ Item {
         ActionKey {
             anchors.horizontalCenter: parent.horizontalCenter
             framed: true
-            text: search.text ? "Clear search" : page.bookmarks ? "Open Recordings" : page.clips ? "Open Radio" : "Record now"
+            text: filters.filtered ? qsTr("Show all recordings") : search.text ? "Clear search" : page.bookmarks ? "Open Recordings" : page.clips ? "Open Radio" : "Record now"
             enabled: !!search.text || page.bookmarks || page.clips || !!page.dvr.available
             onClicked: {
-                if (search.text)
+                if (filters.filtered) {
+                    filters.filter = "all";
+                    search.clear();
+                } else if (search.text)
                     search.clear();
                 else if (page.bookmarks)
                     page.dvr.tab = "Recordings";
@@ -315,7 +308,7 @@ Item {
         id: list
         objectName: "libraryList"
         visible: !page.schedules && count > 0
-        y: 78
+        y: filters.visible ? 120 : 78
         width: Math.min(page.width * 0.49, Math.max(page.width * 0.41, page.width - 590))
         height: parent.height - y
         clip: true
@@ -350,6 +343,8 @@ Item {
             readonly property int missing: group.filter(r => r.status === "missing").length
             readonly property bool inPlayer: group.some(r => r.id === page.dvr.savedId)
             readonly property bool multi: group.length > 1
+            readonly property var progress: page.shows ? page.index.byKey?.get(modelData) : null
+            readonly property real resumeAt: inPlayer ? page.player.positionMs / 1000 : progress?.position ?? 0
             objectName: "libraryRow-" + (multi ? modelData : row.id)
             width: list.width - 18
             height: 94
@@ -379,9 +374,11 @@ Item {
                 px: 18
                 color: entry.recording ? "#ff9898" : entry.missing || !entry.playable ? "#ffccaa" : "#d2e2f0"
                 text: entry.recording ? "Recording" : entry.inPlayer ? "In player"
-                    : !entry.multi ? page.stateText(entry.row) : entry.missing ? entry.missing + " missing"
-                    : !entry.playable ? "Unavailable" : entry.row.showResumeState === "replay" ? "Played"
-                    : entry.row.showResumeState === "resume" ? "Resume" : "Saved"
+                    : !entry.progress || !entry.playable ? page.stateText(entry.row)
+                    : entry.missing ? entry.missing + " missing"
+                    : entry.progress.state === "played" ? qsTr("Played")
+                    : entry.progress.state === "resume" ? qsTr("Continue")
+                    : entry.row.status === "partial" ? qsTr("Partial") : qsTr("Unplayed")
             }
             LabelText {
                 x: 16
@@ -395,14 +392,14 @@ Item {
                     !entry.multi && entry.row.durationSeconds ? page.lengthText(entry.row.durationSeconds) : ""].filter(Boolean).join("   ·   ")
             }
             Rectangle {
-                visible: !entry.multi && !!entry.row.resumePosition && !!entry.row.durationSeconds
+                visible: !!entry.progress && entry.resumeAt > 0 && !!entry.progress.row.durationSeconds
                 x: 16
                 y: 78
                 width: parent.width - 32
                 height: 3
                 color: "#48ffffff"
                 Rectangle {
-                    width: parent.width * Math.min(1, (entry.row.resumePosition || 0) / (entry.row.durationSeconds || 1))
+                    width: parent.width * Math.min(1, entry.resumeAt / (entry.progress?.row.durationSeconds || 1))
                     height: parent.height
                     color: app.mint
                 }
