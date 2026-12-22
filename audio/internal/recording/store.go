@@ -126,6 +126,9 @@ func validateState(s diskState) error {
 		if parseTime(r.PlannedStart).IsZero() || parseTime(r.PlannedEnd).IsZero() || len(r.Occurrence) > 200 || !textOK(r.StreamURL, 4096) {
 			return errors.New("invalid recording interval")
 		}
+		if r.GrowingFrames != 0 {
+			return errors.New("invalid stored playback boundary")
+		}
 		if !r.validExtension() {
 			return errors.New("invalid recording extension")
 		}

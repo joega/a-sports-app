@@ -13,6 +13,8 @@ type Store interface {
 	Close() error
 	SchedulePreflight(Schedule) (*SchedulePreflight, error)
 	RecordingPath(string) (Recording, string, error)
+	GrowingPath(string) (Recording, string, error)
+	SetGrowingProgress(string, float64) error
 	ClipPath(string) (Clip, error)
 	SetSleepProtection(bool)
 	SetOptions(RecorderOptions)
@@ -156,7 +158,7 @@ func (c remoteStore) call(q serviceRequest) (serviceReply, error) {
 		return r, err
 	}
 	defer conn.Close()
-	if q.Action == "snapshot" {
+	if q.Action == "snapshot" || q.Action == "growingPath" || q.Action == "growingProgress" {
 		_ = conn.SetDeadline(time.Now().Add(500 * time.Millisecond))
 	}
 	if _, err = conn.Write(append(data, '\n')); err != nil {
@@ -168,7 +170,7 @@ func (c remoteStore) call(q serviceRequest) (serviceReply, error) {
 	if r.Version != serviceProtocol {
 		return r, ErrServiceProtocol
 	}
-	if (q.Action == "teamSchedule" || q.Action == "teamCancel") && r.Error == "Invalid recorder command." {
+	if r.Error == "Invalid recorder command." {
 		return r, ErrServiceProtocol
 	}
 	if r.Error == ErrRecorderBusy.Error() {
@@ -203,7 +205,16 @@ func (c remoteStore) SchedulePreflight(schedule Schedule) (*SchedulePreflight, e
 	return r.Preflight, err
 }
 func (c remoteStore) RecordingPath(id string) (Recording, string, error) {
-	r, err := c.call(serviceRequest{Action: "recordingPath", ID: id})
+	return c.recordingPath("recordingPath", id)
+}
+func (c remoteStore) GrowingPath(id string) (Recording, string, error) {
+	return c.recordingPath("growingPath", id)
+}
+func (c remoteStore) SetGrowingProgress(id string, seconds float64) error {
+	return c.command(serviceRequest{Action: "growingProgress", ID: id, Seconds: seconds})
+}
+func (c remoteStore) recordingPath(action, id string) (Recording, string, error) {
+	r, err := c.call(serviceRequest{Action: action, ID: id})
 	if err != nil {
 		return Recording{}, "", err
 	}

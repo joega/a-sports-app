@@ -97,6 +97,12 @@ func dispatch(m *Manager, q serviceRequest, r *serviceReply) error {
 			r.Preflight, err = m.SchedulePreflight(*q.Schedule)
 			return err
 		}
+	case "growingPath":
+		row, path, err := m.GrowingPath(q.ID)
+		r.Recording, r.Path = &row, path
+		return err
+	case "growingProgress":
+		return m.SetGrowingProgress(q.ID, q.Seconds)
 	case "recordingPath":
 		row, path, err := m.RecordingPath(q.ID)
 		r.Recording, r.Path = &row, path

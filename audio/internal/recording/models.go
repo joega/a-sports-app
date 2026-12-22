@@ -36,6 +36,8 @@ type Schedule struct {
 
 type Recording struct {
 	Extension
+	// Snapshot only. Completed pages on the active writer, in 48 kHz frames.
+	GrowingFrames   int64   `json:"growingFrames,omitempty"`
 	ID              string  `json:"id"`
 	ScheduleID      string  `json:"scheduleId"`
 	Label           string  `json:"label"`

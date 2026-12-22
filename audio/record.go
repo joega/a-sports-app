@@ -15,12 +15,14 @@ import "C"
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"hash"
 	"io"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unsafe"
 
@@ -35,6 +37,7 @@ type Recorder struct {
 }
 
 type capture struct {
+	prefix   *opusPrefix
 	ctx      context.Context
 	timer    *time.Timer
 	end      time.Time
@@ -84,7 +87,7 @@ func (r *Recorder) Start(parent context.Context, o recording.CaptureOptions) (re
 	}
 	window := captureWindow{limit: int64(time.Until(o.End).Seconds() * Rate), write: w.write}
 	ctx, cancel := context.WithCancel(parent)
-	j := &capture{ctx: ctx, cancel: cancel, done: make(chan recording.CaptureResult, 1), finished: make(chan struct{}), window: &window, end: o.End, timer: time.AfterFunc(time.Until(o.End), cancel)}
+	j := &capture{prefix: &w.prefix, ctx: ctx, cancel: cancel, done: make(chan recording.CaptureResult, 1), finished: make(chan struct{}), window: &window, end: o.End, timer: time.AfterFunc(time.Until(o.End), cancel)}
 	r.mu.Lock()
 	if r.active == nil {
 		r.active = make(map[*capture]struct{})
@@ -136,6 +139,7 @@ func (r *Recorder) Start(parent context.Context, o recording.CaptureOptions) (re
 // Pull complete pages out of libopusenc so the exclusive file descriptor
 // never has to be reopened by name and a crash loses only buffered audio.
 type opusWriter struct {
+	prefix  opusPrefix
 	enc     *C.OggOpusEnc
 	file    *os.File
 	digest  hash.Hash
@@ -172,8 +176,50 @@ func newOpusWriter(path string) (*opusWriter, error) {
 		return nil, err
 	}
 	digest := sha256.New()
-	return &opusWriter{enc: enc, file: f, digest: digest, pages: io.MultiWriter(f, digest)}, nil
+	w := &opusWriter{enc: enc, file: f, digest: digest}
+	// A failed identity check disables following this capture only.
+	w.prefix.file, _ = f.Stat()
+	w.pages = io.MultiWriter(f, digest, &w.prefix)
+	return w, nil
 }
+
+// opusPrefix is the last writer in the page fanout. Only whole, successfully
+// written pages advance the readable boundary. Encoder input can be ahead of
+// this by several packets and includes neither the page granule nor pre-skip.
+type opusPrefix struct {
+	file      os.FileInfo
+	skip      int64
+	bytes     int64
+	published atomic.Pointer[opusBoundary]
+}
+type opusBoundary struct{ bytes, frames int64 }
+
+func (p *opusPrefix) Write(page []byte) (int, error) {
+	p.bytes += int64(len(page))
+	le := binary.LittleEndian
+	switch le.Uint32(page[18:]) {
+	case 0:
+		header := 27 + int(page[26])
+		p.skip = int64(le.Uint16(page[header+10:]))
+	case 1: // OpusTags
+	default:
+		if frames := int64(le.Uint64(page[6:])) - p.skip; frames > 0 {
+			p.published.Store(&opusBoundary{p.bytes, frames})
+		}
+	}
+	return len(page), nil
+}
+
+func (j *capture) GrowingFrames(info os.FileInfo) int64 {
+	prefix := j.prefix
+	if prefix.file != nil && os.SameFile(prefix.file, info) {
+		if b := prefix.published.Load(); b != nil && info.Size() >= b.bytes {
+			return b.frames
+		}
+	}
+	return 0
+}
+
 func writeOpusPages(enc *C.OggOpusEnc, f io.Writer) error {
 	var data *C.uchar
 	var n C.opus_int32

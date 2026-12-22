@@ -34,11 +34,13 @@ type CaptureBackend interface {
 var ErrRecorderOwned = errors.New("another recorder already owns this library")
 
 type activeJob struct {
-	capture   captureJob
-	reason    string
-	resume    bool
-	stopping  bool
-	completed bool
+	listeningAt       string
+	listeningPosition float64
+	capture           captureJob
+	reason            string
+	resume            bool
+	stopping          bool
+	completed         bool
 }
 
 type Manager struct {
@@ -248,8 +250,12 @@ func (m *Manager) Snapshot() Snapshot {
 		rec.Bookmarks = append([]Bookmark(nil), rec.Bookmarks...)
 		rec.ShowID = m.order.shows[i]
 		rec.Playable = false
+		rec.GrowingFrames = 0
 		if info, _, err := scan.info(r); err == nil {
 			rec.Bytes = info.Size()
+			if r.Status == "recording" {
+				m.growingSnapshotLocked(&rec, info)
+			}
 			s.UsedBytes += info.Size()
 			rec.Playable = r.Status != "recording" && r.DurationSeconds > 0 && info.Size() > 0
 			if r.Status == "missing" && rec.Playable {
@@ -422,14 +428,7 @@ func (m *Manager) SetPlaybackProgress(id string, seconds float64, completed bool
 		}
 		r.ResumePosition = seconds
 		r.PlaybackCompleted = completed
-		// Keep ordering deterministic even for rapid switches or a clock correction.
-		playedAt := m.config.Now().UTC().Truncate(time.Millisecond)
-		for _, other := range s.Recordings {
-			if previous := parseTime(other.LastPlayedAt); !playedAt.After(previous) {
-				playedAt = previous.Add(time.Millisecond)
-			}
-		}
-		r.LastPlayedAt = playedAt.Format(time.RFC3339Nano)
+		r.LastPlayedAt = m.nextPlayedAtLocked()
 		if err := m.checkpointLocked(s); err != nil {
 			return err
 		}
@@ -945,6 +944,10 @@ func (m *Manager) finishLocked(id string, job *activeJob, result CaptureResult) 
 	early := endedAt.Before(r.captureEnd().Add(-2 * time.Second))
 	r.Bytes = result.Bytes
 	r.DurationSeconds = result.DurationSeconds
+	if job.listeningAt != "" && r.DurationSeconds > 0 {
+		r.ResumePosition = min(job.listeningPosition, r.DurationSeconds)
+		r.LastPlayedAt = job.listeningAt
+	}
 	r.Resume = job.resume
 	if job.reason != "" {
 		r.Reason = job.reason
