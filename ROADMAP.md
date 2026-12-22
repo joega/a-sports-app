@@ -467,7 +467,9 @@ The Library now explains whether a delayed connection used up early padding or m
   - [x] Check architecture and dependencies across Windows DLLs and executables and Mac frameworks, plugins and helpers. A locked extraction blocks delivery. Local archive fixtures passed. Native runner evidence is pending.
   - [x] [Linux virtual audio](docs/phase11e/linux-audio.md) passed three runs on the extracted helper. Both private outputs received audio, switching preserved the default and an unavailable device recovered to the working output.
   - [x] [Linux media controls and notifications](docs/phase11e/linux-desktop.md) passed three private D-Bus runs against the extracted app. The unmodified player served MPRIS. A test-only Qt plugin supplied the offline score changes and a simulated notification daemon confirmed action routing and banner fallback.
-  - [ ] Exercise real window management and record remaining native and physical checks separately.
+  - [x] [Linux window checks](docs/phase11e/linux-windowing.md) ran on private Sway displays using Qt Wayland and XCB via Xwayland. Tiled, floating and compact rendering and tray-absent close passed. Wayland restored with size drift. The Xwayland keyboard transition still needs checking.
+  - [ ] Collect Windows x64, Intel Mac and Apple Silicon runner results and native upgrade checks. Record physical output and keyboard behavior, tray or menu bar interaction, notification activation, sleep and resume and real-device changes separately for each OS.
+  - [ ] Keep local evaluation notes and the roadmap outside the tracked source tree after this checkpoint. The earlier project history retains them.
 
 ## Platform checks throughout
 
