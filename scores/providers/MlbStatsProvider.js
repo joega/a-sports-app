@@ -185,6 +185,7 @@ function parseGame(game) {
   var candidate = boundaryGame(game);
   if (!candidate) return null;
   var result = GameModel.normalizeGame(candidate);
+  if (!result.startTime || game.status?.startTimeTBD === true) result.timeKnown = false;
   var box = game.linescore;
   if (!isRecord(box) || (result.status !== "live" && result.status !== "final")) return result;
 

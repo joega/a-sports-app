@@ -1803,7 +1803,7 @@ class LiveScoreTests : public QObject {
             var g = win.session.radio.games[baseball.id];
             if (feed.radioDemand !== g.gameDay) throw new Error("Missing featured game demand");
             feed.radioDay = g.gameDay;
-            feed.mlbRadio = [{a:g.a, b:g.b, start:g.start, radio:{home:["WEEI","WEEI 93.7"], away:["WFAN"]}}];
+            feed.radioCache = {[g.gameDay]:{fetched:feed.nowMs, expires:feed.nowMs + 900000, rows:[{a:g.a, b:g.b, start:g.start, radio:{home:["WEEI","WEEI 93.7"], away:["WFAN"]}}]}};
         )JS");
         const auto hint = item("listenGame")->property("hint").toString();
         QVERIFY(hint.contains("MLB listing") && !hint.contains("unconfirmed"));
@@ -1821,7 +1821,7 @@ class LiveScoreTests : public QObject {
         capture("radio-listings-tiled");
         // A changed listing must also update a picker that is already open.
         evaluate(engine, R"JS(
-            feed.mlbRadio = [{a:g.a, b:g.b, start:g.start, radio:{home:["WBZ-FM","WEEI"], away:["Unknown"]}}];
+            feed.radioCache = {[g.gameDay]:{fetched:feed.nowMs, expires:feed.nowMs + 900000, rows:[{a:g.a, b:g.b, start:g.start, radio:{home:["WBZ-FM","WEEI"], away:["Unknown"]}}]}};
         )JS");
         QTRY_VERIFY(item("broadcast-wbz-fm") && item("broadcast-weei-fm") && !item("broadcast-wfan"));
         click("closeSports");

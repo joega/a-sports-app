@@ -410,6 +410,7 @@ function parseGame(event, leagueId) {
     isValid: true
   };
   if (GameModel) game = GameModel.normalizeGame(game);
+  if (!game.startTime || event.timeValid === false || competition.timeValid === false) game.timeKnown = false;
   if (leagueId === "nba" && (game.status === "live" || game.status === "intermission" || game.status === "final")) {
     // Each score response replaces the game snapshot, including its leaders.
     NBA_LEADER_CATEGORIES.forEach(function(categoryName) {

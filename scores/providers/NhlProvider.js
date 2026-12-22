@@ -262,6 +262,7 @@ function parseGame(event) {
   var candidate = boundaryGame(event);
   if (!candidate) return null;
   var game = GameModel ? GameModel.normalizeGame(candidate) : candidate;
+  if (!game.startTime || event.gameScheduleState === "TBD") game.timeKnown = false;
   if (game.status === "scheduled" && event.gameType === 2) {
     var away = event.awayTeam.record;
     var home = event.homeTeam.record;

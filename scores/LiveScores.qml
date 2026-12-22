@@ -42,6 +42,9 @@ QtObject {
     property var scheduleStorage: null
     property var scheduleFixtures: ({})
     readonly property BrowseQueue browse: BrowseQueue { scores: root }
+    property var recordTeams: []
+    readonly property TeamGameFeed teamFeed: TeamGameFeed { scores: root }
+    onRecordTeamsChanged: reconcile(false)
     property var clubDemand: []
     readonly property RadioListings clubs: RadioListings { scores: root }
     onClubDemandChanged: if (ready) clubs.sync()
@@ -97,7 +100,7 @@ QtObject {
 
     function wanted(id, date) {
         return selected.includes(id) && (date === day(id) || (keepLive && date === liveDay(id))
-            || !!windowRequests[date]?.includes(id))
+            || !!windowRequests[date]?.includes(id) || !!teamFeed.days[id]?.includes(date))
     }
 
     function day(id) {
@@ -112,11 +115,11 @@ QtObject {
         return date.replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3")
     }
 
-    function reconcile() {
+    function reconcile(clearManual = true) {
         if (!ready)
             return
         invalidateRadio()
-        manualKeys = []
+        if (clearManual) manualKeys = []
         for (const request of Object.values(pending)) {
             if (enabled && wanted(request.league, request.date))
                 continue
@@ -207,6 +210,8 @@ QtObject {
         roll(time)
         if (radioDemand && nowMs >= nextRadioCheck)
             requestRadio(radioDemand)
+        for (const date of teamFeed.radioDates)
+            hydrateRadio(date)
         // A refresh covers every league on this date, including those that
         // must wait behind another league on the same host.
         if (manual)
@@ -218,7 +223,7 @@ QtObject {
         const order = []
         function add(id, date) {
             const slot = id + ":" + date
-            const due = cache[slot]?.dueAt ?? 0
+            const due = teamFeed.deadline(id, date, cache[slot])
             if (manualKeys.includes(slot) || nowMs >= due)
                 order.push({id, date, slot, due})
         }
@@ -230,6 +235,10 @@ QtObject {
         for (const date of extraDates)
             for (const id of windowRequests[date])
                 if (date !== day(id) && (!keepLive || date !== liveDay(id)))
+                    add(id, date)
+        for (const [id, dates] of Object.entries(teamFeed.days))
+            for (const date of dates)
+                if (date !== day(id) && (!keepLive || date !== liveDay(id)) && !windowRequests[date]?.includes(id))
                     add(id, date)
         order.sort((a, b) => a.due - b.due)
         for (const {id, date, slot} of order) {
@@ -268,7 +277,7 @@ QtObject {
             browse.completeMatchingDay(request, response)
         if (request.discard || !enabled || !wanted(id, request.date))
             return
-        const parsed = outcome.code ? null : parse(request.provider, response.body, id)
+        const parsed = outcome.code ? null : parse(request.provider, response.body, id, request.dateKey)
         if (id === "mlb")
             mlbHealth = !parsed || parsed.errors.length
                 ? Fallback.recordFailure(mlbHealth, request.provider, time)
@@ -290,12 +299,12 @@ QtObject {
             return null
         try {
             const payload = JSON.parse(body)
-            if (expectedDay && (payload.dates?.length !== 1 || payload.dates[0]?.date !== expectedDay))
-                return null
-            if (provider === "mlb-stats")
-                return Stats.parseScoreResponse(payload)
-            return provider === "nhl" ? Nhl.parseScoreResponse(payload)
-                                      : Espn.parseScoreboardResponse(payload, league)
+            const parsed = provider === "mlb-stats" ? Stats.parseScoreResponse(payload)
+                : provider === "nhl" ? Nhl.parseScoreResponse(payload)
+                                     : Espn.parseScoreboardResponse(payload, league)
+            if (expectedDay && !parsed.errors.length)
+                parsed.incomplete = !teamFeed.complete(provider, payload, expectedDay, parsed.games)
+            return parsed
         } catch (error) {
             return null
         }
@@ -307,39 +316,57 @@ QtObject {
     property string radioDemand: ""
     onRadioDemandChanged: if (radioDemand) requestRadio(radioDemand)
     property string radioDay: ""
-    property double nextRadioCheck: 0
-    property var mlbRadio: []
+    property var radioCache: ({})
+    property var radioPending: ({})
+    readonly property double nextRadioCheck: radioCache[radioDay]?.expires ?? 0
+    readonly property var mlbRadio: radioCache[radioDay]?.rows ?? []
     function invalidateRadio() {
         clubs.sync()
-        if (!radioDay) return
-        if (!enabled || !selected.includes("mlb") || radioDay !== day("mlb")) {
-            browse.cancel("radio:" + radioDay)
+        if (!enabled || !selected.includes("mlb") || radioDay !== day("mlb"))
             radioDay = ""
-            nextRadioCheck = 0
+        const wanted = date => enabled && selected.includes("mlb")
+            && (date === radioDay || teamFeed.radioDates.includes(date))
+        for (const date of Object.keys(radioPending)) {
+            if (!wanted(date)) {
+                browse.cancel("radio:" + date)
+                delete radioPending[date]
+            }
         }
-        if (mlbRadio.length && nowMs >= nextRadioCheck)
-            mlbRadio = []
+        for (const [date, item] of Object.entries(radioCache)) {
+            if (!wanted(date) || nowMs >= item.expires || nowMs < item.fetched) {
+                const next = Object.assign({}, radioCache)
+                delete next[date]
+                radioCache = next
+            }
+        }
     }
 
     function requestRadio(date) {
         if (!enabled || !selected.includes("mlb") || date !== day("mlb")
-                || !/^\d{8}$/.test(date) || !Dates.isDateKey(iso(date))
-                || (date === radioDay && nowMs < nextRadioCheck))
+                || !/^\d{8}$/.test(date) || !Dates.isDateKey(iso(date)))
             return
         invalidateRadio()
         radioDay = date
-        nextRadioCheck = nowMs + 60000
+        hydrateRadio(date)
+    }
+
+    // The picker and recording rules share a single paced lookup per date.
+    function hydrateRadio(date) {
+        if (radioPending[date] || radioCache[date]) return
         const dateKey = iso(date)
         const route = {league: "mlb", dateKey, kind: "mlb-radio",
                        url: Stats.buildScoreUrl(dateKey) + ",broadcasts"}
-        browse.enqueue("radio:" + date, route, response => {
-            if (date !== radioDay || !enabled) return
+        if (browse.enqueue("radio:" + date, route, response => {
+            delete radioPending[date]
+            if (!enabled || !selected.includes("mlb") || (date !== radioDay && !teamFeed.radioDates.includes(date))) return
             const result = response.exitCode === 0 ? parse("mlb-stats", response.body, "mlb", dateKey) : null
-            if (!result || result.errors.length) return
-            mlbRadio = result.games.map(g => ({a: g.awayTeam.id, b: g.homeTeam.id,
-                start: Date.parse(g.startTime), radio: g.radio}))
-            nextRadioCheck = nowMs + 15 * 60000
-        })
+            const ok = result && !result.errors.length && !result.incomplete && result.games.length > 0
+            const rows = !ok ? [] : result.games.map(g => ({id: g.id, a: g.awayTeam.id, b: g.homeTeam.id,
+                start: Date.parse(g.startTime), timeKnown: g.timeKnown !== false, radio: g.radio}))
+            radioCache = Object.assign({}, radioCache, {[date]: {
+                rows, fetched: nowMs, expires: nowMs + (ok ? teamFeed.freshMs : 60000)}})
+        }))
+            radioPending[date] = true
     }
 
     function applyFixture(id, rows, time, errorCode = "", live = false) {
@@ -385,6 +412,7 @@ QtObject {
                 preserveGameIds(old, parsed.games, provider)
             next = Freshness.applySuccess(old, parsed.games, nowMs)
             next.provider = provider
+            next.incomplete = !!parsed.incomplete
             next.intervalMs = Poll.selectCadence(parsed.games, [], true, nowMs,
                 Poll.seedForGames(parsed.games), iso(date), today).intervalMs
         }
