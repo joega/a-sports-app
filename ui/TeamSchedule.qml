@@ -6,6 +6,10 @@ SportsDialog {
     readonly property var catalog: app.session.catalog
     readonly property var service: catalog.source.schedule
     property string team: ""
+    readonly property string league: team.split(":")[0]
+    readonly property bool favorite: catalog.favoriteTeams.includes(team)
+    property string section: "schedule"
+    readonly property bool showingSchedule: !team || section === "schedule"
     property int rangePage: 0
     property bool recent: false
     property string selectedDay: ""
@@ -32,7 +36,7 @@ SportsDialog {
     }
 
     function load() {
-        if (!allowed.length)
+        if (!showingSchedule || !allowed.length)
             service.cancel();
         else
             service.load(scope, false, rangePage);
@@ -49,6 +53,7 @@ SportsDialog {
         selectedDay = "";
         list.restore = null;
         recent = results;
+        section = "schedule";
         list.positionViewAtBeginning();
     }
     Component.onCompleted: {
@@ -64,73 +69,152 @@ SportsDialog {
         Qt.callLater(load);
     }
     Component.onDestruction: service?.cancel()
+    onShowingScheduleChanged: Qt.callLater(load)
     onAllowedChanged: Qt.callLater(load)
     Connections {
         target: page.service
         function onTodayChanged() { Qt.callLater(page.load); }
     }
 
-    title: team ? (catalog.teams[team]?.name ?? team) + qsTr("   ·   Schedule") : qsTr("Favorites schedule")
+    title: team ? catalog.teams[team]?.name || team : qsTr("Favorites schedule")
     panelWidth: 1060
-    panelHeight: 858
+    panelHeight: Math.min(878, Math.max(690, stage.height - 36))
+    customHeading: team ? teamHeader : null
+    Component {
+        id: teamHeader
+        Item {
+            TeamMark {
+                teamId: page.team
+                width: 56
+                height: width
+                anchors.verticalCenter: parent.verticalCenter
+            }
+            LabelText {
+                objectName: "teamTitle"
+                x: 72
+                width: buttons.x - x - 16
+                height: parent.height
+                text: page.title
+                px: 30
+                minimumPixelSize: 20
+                fontSizeMode: Text.HorizontalFit
+                bold: true
+            }
+            Row {
+                id: buttons
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 14
+                LabelText {
+                    text: page.catalog.leagueName(page.league)
+                    height: 48
+                    color: "#b7cbde"
+                    px: 20
+                }
+                ActionKey {
+                    objectName: "teamFavorite"
+                    glyph: page.favorite ? "heart" : "outline"
+                    text: page.favorite ? qsTr("Favorited") : qsTr("Favorite")
+                    hint: page.favorite ? qsTr("Remove from favorites") : qsTr("Add to favorites")
+                    ink: page.favorite ? app.mint : "white"
+                    px: 19
+                    onClicked: page.catalog.favorite(page.team)
+                }
+                ActionKey {
+                    objectName: "teamRecord"
+                    visible: app.dvr.available && !!page.eligible.length
+                    text: qsTr("Record by team")
+                    px: 18
+                    dot: true
+                    framed: true
+                    onClicked: app.dvr.openTeams("", page.team)
+                }
+            }
+        }
+    }
+    component Tab: ActionKey {
+        required property bool selected
+        px: 20
+        height: 48
+        ink: selected ? app.mint : "white"
+        fill: selected ? app.accentFill(0x30, "#303ab49e") : "transparent"
+        Accessible.checked: selected
+        width: implicitWidth + 16
+    }
     Row {
-        spacing: 8
-        visible: !!page.table
-        ActionKey {
-            text: qsTr("Upcoming & live")
+        spacing: 6
+        Tab {
+            visible: !!page.table || !!page.team
+            text: page.team ? qsTr("Upcoming") : qsTr("Upcoming & live")
             objectName: "upcomingGames"
-            width: stage.narrow ? 176 : 222
-            px: stage.narrow ? 18 : 23
-            ink: page.recent || page.selectedDay ? "white" : "#10263c"
-            fill: page.recent || page.selectedDay ? "#14ffffff" : app.mint
+            selected: page.showingSchedule && !page.recent
             onClicked: page.showResults(false)
         }
-        ActionKey {
-            text: qsTr("Recent results")
+        Tab {
+            visible: !!page.table || !!page.team
+            text: page.team ? qsTr("Results") : qsTr("Recent results")
             objectName: "recentGames"
-            width: stage.narrow ? 154 : 202
-            px: stage.narrow ? 18 : 23
-            ink: page.recent && !page.selectedDay ? "#10263c" : "white"
-            fill: page.recent && !page.selectedDay ? app.mint : "#14ffffff"
+            selected: page.showingSchedule && page.recent
             onClicked: page.showResults(true)
+        }
+        Tab {
+            visible: !!page.team && page.catalog.source.standings.leagues.includes(page.league)
+            objectName: "teamTabStandings"
+            text: qsTr("Standings")
+            selected: page.section === "standings"
+            onClicked: page.section = "standings"
+        }
+        Tab {
+            visible: !!page.team
+            objectName: "teamTabRadio"
+            text: qsTr("Radio")
+            selected: page.section === "radio"
+            onClicked: page.section = "radio"
         }
     }
     Row {
         anchors.right: parent.right
-        spacing: stage.narrow ? 8 : 20
+        spacing: 12
         ActionKey {
-            px: stage.narrow ? 18 : 23
+            px: 18
             objectName: "scheduleFavorites"
             visible: !!page.team
-            glyph: "heart"
-            text: qsTr("Favorites")
+            text: qsTr("Favorites schedule")
             ink: app.mint
             onClicked: {
+                page.section = "schedule";
                 page.team = "";
                 page.changeRange(0);
             }
         }
         ActionKey {
-            px: stage.narrow ? 18 : 23
+            px: 19
             objectName: "scheduleCalendar"
             text: qsTr("Calendar")
             onClicked: app.overlay = "Calendar"
         }
         ActionKey {
-            visible: !!page.table
-            px: stage.narrow ? 18 : 23
+            visible: page.showingSchedule && !!page.table
             glyph: "refresh"
-            text: qsTr("Refresh")
+            hint: qsTr("Refresh schedule")
             enabled: !!page.table?.canRefresh
             opacity: enabled ? 1 : 0.45
             onClicked: page.service.load(page.scope, true, page.rangePage)
         }
     }
+    Loader {
+        anchors.fill: parent
+        anchors.topMargin: 64
+        active: !page.showingSchedule
+        sourceComponent: page.section === "standings" ? standingsTab : radioTab
+    }
+    Component { id: standingsTab; TeamStandings { team: page.team } }
+    Component { id: radioTab; TeamRadio { team: page.team } }
 
     Rectangle {
         id: coverage
         y: 66
-        visible: !!page.table
+        visible: page.showingSchedule && !!page.table
         width: parent.width
         height: 106
         radius: 15
@@ -214,6 +298,7 @@ SportsDialog {
     }
     LabelText {
         objectName: "scheduleStatus"
+        visible: page.showingSchedule
         width: parent.width
         y: page.table ? 174 : 78
         height: 69
@@ -230,13 +315,14 @@ SportsDialog {
         wrapMode: Text.Wrap
     }
     LabelText {
-        visible: !!page.table?.hasData && !page.table?.loading && !page.games.length
+        visible: page.showingSchedule && !!page.table?.hasData && !page.table?.loading && !page.games.length
         anchors.centerIn: list
         text: page.selectedDay ? qsTr("No games listed on %1").arg(Dates.shortDateLabel(page.selectedDay))
             : page.recent ? qsTr("No recent results listed in this range") : qsTr("No upcoming games listed in this range")
     }
     AgendaList {
         id: list
+        visible: page.showingSchedule
         objectName: "agendaList"
         table: page.table
         y: 248

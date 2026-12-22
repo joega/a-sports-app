@@ -7,7 +7,9 @@ QtObject {
     required property var owner
     readonly property TeamRecorder teams: TeamRecorder { controller: dvr }
     property string teamGameId: ""
-    function openTeams(gameId = "") {
+    property string recordingTeam: ""
+    function openTeams(gameId = "", team = "") {
+        recordingTeam = team;
         teamGameId = gameId;
         teams.refresh();
         owner.overlay = "TeamRecord";

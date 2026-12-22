@@ -7,6 +7,12 @@ Rectangle {
     readonly property var dataSource: app.session.catalog
     property string league: "nhl"
     property bool favoritesOnly: false
+    Component.onCompleted: {
+        if (app.orderFavoritesOnOpen) {
+            favoritesOnly = true;
+            app.orderFavoritesOnOpen = false;
+        }
+    }
     property bool leagueOrder: false
     // Some college teams are known only while their scoreboard is loaded.
     function teamName(id) {
@@ -280,7 +286,7 @@ Rectangle {
                     objectName: "favorite-" + teamRow.modelData
                     hint: "Toggle favorite for " + teamRow.displayName
                     height: parent.height
-                    width: parent.width - (picker.favoritesOnly ? 124 : 122)
+                    width: parent.width - (picker.favoritesOnly ? 173 : 120)
                     onClicked: picker.dataSource.favorite(teamRow.modelData)
                     TeamMark {
                         x: 6
@@ -308,18 +314,18 @@ Rectangle {
                     }
                 }
                 ActionKey {
-                    visible: !picker.favoritesOnly
                     objectName: "schedule-" + teamRow.modelData
                     anchors.right: parent.right
+                    anchors.rightMargin: picker.favoritesOnly ? 108 : 0
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Schedule"
+                    text: picker.favoritesOnly ? "" : qsTr("Team page")
+                    glyph: picker.favoritesOnly ? "right" : ""
+                    hint: qsTr("Open %1 team page").arg(teamRow.displayName)
+                    ink: app.mint
                     px: 19
-                    enabled: picker.dataSource.enabledLeagues.includes(picker.league)
+                    enabled: picker.dataSource.enabledLeagues.includes(teamRow.modelData.split(":")[0])
                     opacity: enabled ? 1 : 0.4
-                    onClicked: {
-                        app.previewId = teamRow.modelData;
-                        app.overlay = "Schedule";
-                    }
+                    onClicked: app.openTeam(teamRow.modelData)
                 }
                 Row {
                     visible: picker.favoritesOnly

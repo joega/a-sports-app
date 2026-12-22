@@ -7,6 +7,7 @@ Rectangle {
     property int panelWidth: 960
     property int panelHeight: 810
     property bool compactHeader: false
+    property Component customHeading: null
     readonly property bool agendaBack: app.overlay === "AgendaDetails"
     function dismiss() {
         if (agendaBack)
@@ -46,7 +47,15 @@ Rectangle {
                 px: 32
                 onClicked: app.backFromPanel()
             }
+            Loader {
+                active: !!dialog.customHeading
+                sourceComponent: dialog.customHeading
+                x: back.visible ? 70 : 32
+                width: parent.width - x - 90
+                height: surface.header
+            }
             LabelText {
+                visible: !dialog.customHeading
                 x: back.visible ? 70 : dialog.compactHeader ? 18 : 32
                 width: parent.width - x - 84
                 height: surface.header

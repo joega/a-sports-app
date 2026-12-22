@@ -171,11 +171,8 @@ GlassCard {
                 width: metrics.x
                 visible: !!row.team
                 objectName: "standing-" + row.team?.id
-                hint: "View schedule for " + teamName.text
-                onClicked: {
-                    app.previewId = row.team.id;
-                    app.overlay = "Schedule";
-                }
+                hint: qsTr("Open %1 team page").arg(teamName.text)
+                onClicked: app.openTeam(row.team.id)
                 LabelText {
                     width: 60
                     height: parent.height

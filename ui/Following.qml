@@ -170,6 +170,15 @@ Item {
                 width: Math.min(parent.width * 0.294, 460)
                 height: parent.height
                 x: parent.width / 2 + (index ? 1 : -1) * parent.teamOffset - width / 2
+                ActionKey {
+                    visible: app.liveMode
+                    objectName: "heroTeam-" + modelData
+                    y: matchup.markBottom - matchup.markSize
+                    width: parent.width
+                    height: matchup.markSize + 48
+                    hint: qsTr("Open %1 team page").arg(app.session.catalog.teams[modelData]?.name ?? modelData)
+                    onClicked: app.openTeam(modelData)
+                }
                 TeamMark {
                     objectName: "heroMark-" + modelData
                     height: matchup.markSize

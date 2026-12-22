@@ -148,11 +148,8 @@ SportsDialog {
                         width: parent.width * 0.35
                         height: parent.height
                         x: index ? parent.width - width : 0
-                        hint: "View " + name.text + " schedule"
-                        onClicked: {
-                            app.previewId = modelData;
-                            app.overlay = "Schedule";
-                        }
+                        hint: qsTr("Open %1 team page").arg(name.text)
+                        onClicked: app.openTeam(modelData)
                         TeamMark {
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: 8
@@ -174,7 +171,7 @@ SportsDialog {
                         LabelText {
                             y: 141
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: "Team schedule  ›"
+                            text: qsTr("Team page  ›")
                             color: app.mint
                             px: 19
                         }

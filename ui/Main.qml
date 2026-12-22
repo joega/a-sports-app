@@ -100,6 +100,11 @@ ApplicationWindow {
     property var agendaOrigin: null
     property var agendaReturn: null
     property var agendaDetail: null
+    property bool orderFavoritesOnOpen: false
+    function openFavoriteOrder() {
+        orderFavoritesOnOpen = true;
+        overlay = "Following";
+    }
     function openTeam(team) {
         if (!liveMode || !team || !session.catalog.enabledLeagues.includes(team.split(":")[0]))
             return;
@@ -562,7 +567,7 @@ ApplicationWindow {
         Loader {
             anchors.fill: parent
             active: app.overlay !== ""
-            source: ({"Settings": app.liveMode ? "SettingsIndex.qml" : "Overlay.qml", "Broadcasts": "GameBroadcasts.qml", "Background": "BackgroundPicker.qml", "Providers": "ProviderStatus.qml", "Outputs": "OutputPicker.qml",
+            source: ({"Settings": app.liveMode ? "SettingsIndex.qml" : "Overlay.qml", "Broadcasts": "GameBroadcasts.qml", "Background": "BackgroundPicker.qml", "Personalization": "Personalization.qml", "Providers": "ProviderStatus.qml", "Outputs": "OutputPicker.qml",
                       "Recorder": "RecorderDialog.qml", "Metadata": "MetadataDialog.qml", "TeamRecord": "TeamRecordDialog.qml", "Health": "StationHealthDialog.qml",
                       "Import": "ImportDialog.qml", "Record": "RecordDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",
                       "LibraryEdit": "LibraryEdit.qml", "Clip": "ClipDialog.qml", "Following": "Preferences.qml", "Details": "GameDetails.qml",

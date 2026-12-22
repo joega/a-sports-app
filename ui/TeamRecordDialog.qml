@@ -13,7 +13,7 @@ SportsDialog {
     readonly property var saved: Object.keys(service.rules)
     readonly property var choices: {
         const game = catalog.games[app.dvr.teamGameId];
-        const ids = game ? [game.a, game.b] : [];
+        const ids = app.dvr.recordingTeam ? [app.dvr.recordingTeam] : game ? [game.a, game.b] : [];
         return Array.from(new Set(ids.concat(saved, catalog.favoriteTeams)));
     }
     readonly property bool ready: app.dvr.available && !app.dvr.busy && !service.busy
