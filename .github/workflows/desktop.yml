@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      check_upgrades:
+        description: Rehearse upgrade and rollback from the verified native baseline
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -26,10 +31,10 @@ jobs:
           - { runner: windows-2025, qt: '6.8.3', arch: win64_msvc2022_64 }
           # aqt 3.3.0 cannot resolve the compiler-specific Windows index
           # introduced in 6.11. See miurahr/aqtinstall#959.
-          - { runner: windows-2025, qt: '6.10.3', arch: win64_msvc2022_64 }
-          - { runner: macos-15-intel, qt: '6.8.3', arch: clang_64 }
+          - { runner: windows-2025, qt: '6.10.3', arch: win64_msvc2022_64, upgrade: true }
+          - { runner: macos-15-intel, qt: '6.8.3', arch: clang_64, upgrade: true }
           - { runner: macos-15, qt: '6.8.3', arch: clang_64 }
-          - { runner: macos-15, qt: '6.12.1', arch: clang_64 }
+          - { runner: macos-15, qt: '6.12.1', arch: clang_64, upgrade: true }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,6 +116,31 @@ jobs:
           python3 tools/media-review/inventory.py build > build/media-inputs.tsv
           python3 bin/package-appimage build build/verified-package --fetch-tools --check-desktop
           cp build/media-inputs.tsv build/verified-package/
+      - name: Check out the verified native package baseline
+        id: baseline
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && inputs.check_upgrades && matrix.upgrade }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: a8415a0aaff763b5d81674b4f951185e887104c8
+          path: build/previous-src
+      - name: Stage the earlier app and recorder in a separate installation
+        id: previous
+        if: ${{ !cancelled() && steps.baseline.outcome == 'success' }}
+        shell: bash
+        run: |
+          args=()
+          if [[ "$RUNNER_OS" = Windows ]]; then args=(-A x64); fi
+          cmake -S build/previous-src -B build/previous-build "${args[@]}" \
+            -DCMAKE_BUILD_TYPE=Release -DSPORTS_DEPLOY_QT=ON -DBUILD_TESTING=OFF
+          cmake --build build/previous-build --config Release --parallel 3
+          cmake --install build/previous-build --config Release --prefix "$PWD/build/previous-stage"
+          if [[ "$RUNNER_OS" = macOS ]]; then
+            app=build/previous-stage/a-sports-app.app
+            codesign --force --sign - "$app/Contents/MacOS/a-sports-audio"
+            codesign --force --deep --sign - "$app"
+            codesign --verify --deep --strict "$app"
+          fi
       - name: Archive and test the extracted native package
         # Collect deployment diagnostics even if a UI test failed. A failed
         # job still blocks artifact retention below.
@@ -119,7 +149,11 @@ jobs:
         run: |
           interpreter=python3
           if [[ "$RUNNER_OS" = Windows ]]; then interpreter=python; fi
-          "$interpreter" bin/package-native build build/verified-package
+          args=()
+          if [[ "${{ steps.previous.outcome }}" = success ]]; then
+            args=(--previous build/previous-stage)
+          fi
+          "$interpreter" bin/package-native build build/verified-package "${args[@]}"
       # Repository readers can download workflow artifacts. Keep the review
       # builds private pending distribution clearance.
       - name: Retain the verified candidate in private repositories

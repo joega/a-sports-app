@@ -603,7 +603,10 @@ Use [package-appimage](bin/package-appimage) for Linux or [package-native](bin/p
 
 With a deployable Qt SDK, build and install into a fresh directory. The
 [desktop workflow](.github/workflows/desktop.yml) includes the native steps
-for each OS, including ad hoc signing on macOS.
+for each OS, including ad hoc signing on macOS. A manual run with
+`check_upgrades` enabled builds a pinned earlier revision in a separate
+directory on Windows x64 and both Mac architectures. It checks the extracted
+candidate against that installation using disposable profiles and recordings.
 
 ```sh
 cmake -S . -B build/package -DCMAKE_BUILD_TYPE=Release -DSPORTS_DEPLOY_QT=ON
