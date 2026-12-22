@@ -6,6 +6,7 @@
 #include "migration.h"
 #include "importservice.h"
 #include "stations.h"
+#include <QElapsedTimer>
 #include <QJsonDocument>
 #include <QProcess>
 #include <QQuickStyle>
@@ -575,6 +576,8 @@ class LiveAudioTests : public QObject {
         click("liveButton");
         QTRY_COMPARE(label("programTitle"), "Community Sports");
         capture("radio-live");
+        // Metadata can reach the live edge while audio is still buffering.
+        QTRY_VERIFY(audio.playing() && item("play") && item("play")->isEnabled());
         click("play");
         QTRY_COMPARE(audio.state(), "paused");
         click("rewind");
@@ -727,7 +730,7 @@ class LiveAudioTests : public QObject {
         // at the live edge so existing delay protection doesn't mask this test.
         QCOMPARE(label("heroScore"), hockey ? "3 – 2" : "4 – 3");
         click("liveButton");
-        QTRY_VERIFY(audio.durationMs() - audio.positionMs() < 1000);
+        QTRY_VERIFY(audio.playing() && audio.durationMs() - audio.positionMs() < 1000);
         click("listenGame");
         click(hockey ? "pairingStation1" : "pairingStation0");
         click("pairingTeam0");
@@ -803,7 +806,7 @@ class LiveAudioTests : public QObject {
             QCOMPARE(requests, 2);
         }
         click("liveButton");
-        QTRY_VERIFY(audio.durationMs() - audio.positionMs() < 1000);
+        QTRY_VERIFY(audio.playing() && audio.durationMs() - audio.positionMs() < 1000);
         click("play");
         QTRY_COMPARE(audio.state(), "paused");
         const int cursor = audio.positionMs();
@@ -1614,15 +1617,25 @@ class LiveAudioTests : public QObject {
                 if (controls)
                     socket->write(QByteArray("\x02StreamTitle='Community Sports';").leftJustified(33, '\0'));
                 auto *timer = new QTimer(socket);
-                connect(timer, &QTimer::timeout, socket, [&, socket, offset = 400000]() mutable {
+                // This loopback server shares the renderer's event loop. A
+                // slow frame coalesces timer ticks, but a real station keeps
+                // sending bytes. Catch up by elapsed time at the same rate.
+                QElapsedTimer pacing;
+                pacing.start();
+                connect(timer, &QTimer::timeout, socket, [&, socket, pacing, offset = 400000]() mutable {
                     if (socket->state() != QAbstractSocket::ConnectedState)
                         return;
-                    socket->write(track.mid(offset, 1200));
-                    offset += 1200;
-                    if (offset >= track.size())
-                        offset = 0;
+                    auto bytes = qMin<qint64>(pacing.restart() * 12, 24000);
+                    while (bytes > 0) {
+                        const auto count = qMin<qint64>(bytes, track.size() - offset);
+                        socket->write(track.constData() + offset, count);
+                        offset += int(count);
+                        bytes -= count;
+                        if (offset == track.size())
+                            offset = 45; // Skip the fixture's ID3 header on repeats.
+                    }
                 });
-                timer->start(100);
+                timer->start(50);
             });
         });
 
@@ -1759,7 +1772,7 @@ class LiveAudioTests : public QObject {
         QCOMPARE(weei, 1);
         QVERIFY(profile.save({{"background", false}}));
         click("liveButton");
-        QTRY_VERIFY(audio.durationMs() - audio.positionMs() < 1000);
+        QTRY_VERIFY(audio.playing() && audio.durationMs() - audio.positionMs() < 1000);
         const auto peaks = audio.peaks();
         QVERIFY(std::any_of(peaks.cbegin(), peaks.cend(),
                             [](const QVariant &n) { return n.toDouble() > 0; }));

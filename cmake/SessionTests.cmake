@@ -39,6 +39,10 @@ if(BUILD_TESTING)
         target_link_libraries(live_audio_tests PRIVATE sports_core Qt6::Test Qt6::QuickTest Qt6::Network)
         add_dependencies(live_audio_tests a-sports-app audio_tests)
         add_test(NAME live_audio COMMAND live_audio_tests)
+        if(APPLE AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
+            # The fixture pumps real-time radio alongside software-rendered UI.
+            set_tests_properties(live_audio PROPERTIES RUN_SERIAL TRUE)
+        endif()
         set_tests_properties(live_audio PROPERTIES TIMEOUT 120
             ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;SPORTS_TEST_HELPER=${SPORTS_AUDIO_HELPER};SPORTS_TEST_APP=$<TARGET_FILE:a-sports-app>;SPORTS_FAKE_AUDIO=$<TARGET_FILE:audio_tests>")
     endif()
