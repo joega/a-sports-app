@@ -39,7 +39,7 @@ Item {
             return;
         }
         const rule = app.dvr.schedules.find(s => s.id === row.scheduleId);
-        if (action === "Edit schedule" && rule)
+        if (action === "Edit schedule" && rule && !rule.teamGame)
             app.dvr.editSchedule(rule);
         else
             app.dvr.showLibrary("Recordings", id);
@@ -52,8 +52,9 @@ Item {
         id: notice
         wrapMode: Text.Wrap
         px: 20
-        color: "#c4d5e2"
-        text: app.dvr.managed ? "The login recorder runs after Quit. Stay signed in and keep the computer awake."
+        color: app.dvr.teams.problem ? "#ffccaa" : "#c4d5e2"
+        text: app.dvr.teams.problem ? "Team recording · " + app.dvr.teams.problem
+            : app.dvr.managed ? "The login recorder runs after Quit. Stay signed in and keep the computer awake."
             : "Keep the app running and the computer awake. Removing a schedule leaves its recordings intact."
     }
     ListView {
@@ -73,7 +74,7 @@ Item {
             readonly property var row: modelData
             readonly property bool missed: row.status === "missed"
             readonly property var help: missed ? page.guidance(row) : []
-            readonly property bool hasRule: missed && app.dvr.schedules.some(s => s.id === row.scheduleId)
+            readonly property bool hasRule: missed && app.dvr.schedules.some(s => s.id === row.scheduleId && !s.teamGame)
             readonly property bool confirming: page.confirming === row.id
             width: list.width - 20
             height: Math.max(112, details.height + 24)
@@ -123,7 +124,9 @@ Item {
                     px: 18
                     color: "#dce5f2"
                     text: line.missed ? "Missed   ·   " + Qt.formatDateTime(new Date(line.row.plannedStart), "ddd MMM d, HH:mm t")
-                        : Forms.ruleText(line.row) + "   ·   " + page.padding(line.row.preRollSeconds) + " early, "
+                        : (line.row.teamGame ? "Game starts " + Qt.formatDateTime(
+                            new Date(line.row.date + "T" + line.row.startTime + ":00Z"), "ddd MMM d, HH:mm t")
+                            : Forms.ruleText(line.row)) + "   ·   " + page.padding(line.row.preRollSeconds) + " early, "
                             + page.padding(line.row.postRollSeconds) + " extra"
                 }
             }
@@ -143,8 +146,17 @@ Item {
                     onClicked: page.recover(line.row.id)
                 }
                 ActionKey {
-                    visible: !line.missed
+                    visible: !line.missed && !!line.row.teamGame
+                    objectName: "manageTeamGame-" + line.row.id
+                    text: "Team recording"
+                    framed: true
+                    px: 18
+                    onClicked: app.dvr.openTeams(line.row.teamGame)
+                }
+                ActionKey {
+                    visible: !line.missed && !line.row.teamGame
                     objectName: "editSchedule-" + line.row.id
+                    enabled: visible
                     framed: true
                     px: 18
                     text: line.confirming ? "Cancel" : "Edit"
@@ -156,10 +168,10 @@ Item {
                     }
                 }
                 ActionKey {
-                    visible: !line.missed
+                    visible: !line.missed && !line.row.teamGame
                     objectName: "removeSchedule-" + line.row.id
                     text: line.confirming ? "Confirm removal" : "Remove"
-                    enabled: !app.dvr.busy
+                    enabled: visible && !app.dvr.busy
                     px: 20
                     ink: "#ffccaa"
                     onClicked: {

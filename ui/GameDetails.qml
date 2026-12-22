@@ -204,6 +204,13 @@ SportsDialog {
                     ink: detail.showOdds ? app.mint : "white"
                     onClicked: detail.catalog.save({showOdds: !detail.showOdds})
                 }
+                ActionKey {
+                    objectName: "recordTeam"
+                    visible: app.dvr.available
+                    text: "Record by team"
+                    px: 21
+                    onClicked: app.dvr.openTeams(detail.gameId)
+                }
             }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter

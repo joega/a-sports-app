@@ -218,6 +218,16 @@ Item {
             }
         }
     }
+    ActionKey {
+        objectName: "openTeamRecord"
+        visible: page.schedules
+        anchors.right: parent.right
+        text: "Record by team"
+        px: page.width < 880 ? 17 : 20
+        framed: true
+        dot: true
+        onClicked: page.dvr.openTeams()
+    }
     TextField {
         id: search
         objectName: "searchLibrary"

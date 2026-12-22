@@ -547,7 +547,7 @@ ApplicationWindow {
             anchors.fill: parent
             active: app.overlay !== ""
             source: ({"Settings": app.liveMode ? "SettingsIndex.qml" : "Overlay.qml", "Broadcasts": "GameBroadcasts.qml", "Background": "BackgroundPicker.qml", "Providers": "ProviderStatus.qml", "Outputs": "OutputPicker.qml",
-                      "Recorder": "RecorderDialog.qml", "Metadata": "MetadataDialog.qml",
+                      "Recorder": "RecorderDialog.qml", "Metadata": "MetadataDialog.qml", "TeamRecord": "TeamRecordDialog.qml",
                       "Import": "ImportDialog.qml", "Record": "RecordDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",
                       "LibraryEdit": "LibraryEdit.qml", "Clip": "ClipDialog.qml", "Following": "Preferences.qml", "Details": "GameDetails.qml",
                       "Schedule": "TeamSchedule.qml", "Calendar": "SportsCalendar.qml", "AgendaDetails": "GameDetails.qml",

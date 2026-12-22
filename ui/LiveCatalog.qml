@@ -6,6 +6,7 @@ import "../scores/providers/LeagueCatalog.js" as Leagues
 import "../scores/model/GameDetailModel.js" as Details
 import "../scores/model/GameOutcomePresentation.js" as Outcome
 import "Fixtures.js" as Data
+import "TeamPlans.js" as Planner
 
 // One scoreboard belongs to the session. Pages only read its current snapshot.
 QtObject {
@@ -54,11 +55,15 @@ QtObject {
     // Share only the last normal window height for this session.
     property int scoreWindowHeight: 460
     property string dateKey: ""
+    // Saving an unrelated preference should not restart the scheduler.
+    readonly property string recordSelection: JSON.stringify(Object.keys(profile?.settings.teamRecordings ?? {}))
+    readonly property var recordingData: Planner.project(source.teamFeed.slates, source.recordTeams)
     readonly property LiveScores source: LiveScores {
         objectName: "scoreSource"
         enabled: catalog.polling
         keepLive: true
-        clubDemand: app.session?.radio?.clubDemand ?? []
+        recordTeams: JSON.parse(catalog.recordSelection)
+        clubDemand: (app.session?.radio?.clubDemand ?? []).concat(catalog.recordingData?.demand ?? [])
         radioDemand: app.session?.radio?.listingDay ?? ""
         scheduleStorage: catalog.profile
         windowViews: app.scoreWindows.map(view => ({date: view.dateKey, league: view.leagueFilter}))

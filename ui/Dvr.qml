@@ -5,6 +5,13 @@ import "GameIdentity.js" as Identity
 QtObject {
     id: dvr
     required property var owner
+    readonly property TeamRecorder teams: TeamRecorder { controller: dvr }
+    property string teamGameId: ""
+    function openTeams(gameId = "") {
+        teamGameId = gameId;
+        teams.refresh();
+        owner.overlay = "TeamRecord";
+    }
     readonly property var service: owner.liveMode ? owner.audioService : null
     readonly property var state: service?.library ?? ({})
     readonly property var settings: state.settings ?? ({})
@@ -21,10 +28,10 @@ QtObject {
     readonly property bool busy: !!pending
     readonly property bool managed: state.loginEnabled ?? false
     readonly property bool committing: ["enableLogin", "disableLogin", "retryLogin", "metadataBackup",
-        "metadataRestore", "metadataExport"].includes(pending)
+        "metadataRestore", "metadataExport", "teamSchedule", "teamCancel"].includes(pending)
     readonly property bool working: committing || (!managed && activeCount > 0) || ["record", "export"].includes(pending)
     readonly property bool needsWindow: working || (!managed && (pending === "schedule"
-        || schedules.some(s => s.enabled)))
+        || schedules.some(s => s.enabled))) || teams.enabled
     readonly property bool masked: owner.liveMode && (owner.session.radio.spoilerMode || owner.session.radio.protectedGames.length > 0)
     property string pending: ""
     property string protection: ""
@@ -83,6 +90,10 @@ QtObject {
         return start && start !== original.originalStartMs ? start : 0;
     }
     function editSchedule(row) {
+        if (row.teamGame) {
+            openTeams(row.teamGame);
+            return;
+        }
         problem = "";
         draft = Object.assign({}, row, {mode: row.kind});
         owner.overlay = "Record";
@@ -152,6 +163,10 @@ QtObject {
             if (!result.error && protection)
                 owner.session.radio.protect(protection);
             protection = "";
+        }
+        if (action === "teamSchedule" || action === "teamCancel") {
+            teams.finish(result.error || "");
+            return;
         }
         if (result.error) {
             problem = result.error;

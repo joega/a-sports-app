@@ -1135,6 +1135,104 @@ class LiveAudioTests : public QObject {
         window->close();
     }
 
+    void automaticTeamGames() {
+        warnings.clear();
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"motion", false}}));
+        TestDesktop desktop;
+        Audio audio(qEnvironmentVariable("SPORTS_TEST_HELPER"),
+                    {"--live", "--null-output", "--library", tmp.filePath("DVR")});
+        QQmlApplicationEngine engine;
+        connect(&engine, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
+            for (const auto &e : errors)
+                warnings << e.toString();
+        });
+        loadSportsWindow(engine, "library",
+                      {{"liveMode", true},
+                       {"scorePolling", false},
+                       {"desktopService", QVariant::fromValue(&desktop)},
+                       {"audioService", QVariant::fromValue(&audio)},
+                       {"profile", QVariant::fromValue(&profile)}});
+        QVERIFY(!engine.rootObjects().isEmpty());
+        window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(1120, 896);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        audio.retry();
+        QTRY_VERIFY_WITH_TIMEOUT(audio.ready() && audio.library()["available"].toBool(), 10000);
+        auto jobs = [&] { return audio.library()["schedules"].toList(); };
+        auto first = [&] { return jobs().value(0).toMap(); };
+        auto *source = window->findChild<QObject *>("scoreSource");
+        QVERIFY(source);
+        engine.globalObject().setProperty("feed", engine.newQObject(source));
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        const auto seed = engine.evaluate(R"JS(
+            // Exercise the real service and recorder with a synthetic slate and
+            // no provider calls. All windows are several hours in the future.
+            feed.transport = {request(route, done) {}};
+            var slot = Math.floor(Date.now() / 60000) * 60000 + 4 * 3600000;
+            var fixture = {id:"nhl:2026020123", providerGameId:"2026020123", league:"nhl",
+                status:"scheduled", startTime:new Date(slot).toISOString(),
+                awayTeam:{id:"nhl:6"}, homeTeam:{id:"nhl:8"}, venue:"Bell Centre",
+                radio:{away:["WBZ-FM"]}};
+            function publishGame() {
+                feed.publish("nhl", {games:[fixture], errors:[]}, "", "nhl", feed.day("nhl"));
+            }
+            feed.enabled = true;
+            publishGame();
+        )JS");
+        QVERIFY2(!seed.isError(), qPrintable(seed.toString()));
+        click("librarySchedules");
+        click("openTeamRecord");
+        QTRY_VERIFY(item("saveTeamRule"));
+        QVERIFY(jobs().isEmpty());
+        QCOMPARE(label("teamDuration"), "180");
+        click("saveTeamRule");
+        QTRY_VERIFY2_WITH_TIMEOUT(!jobs().isEmpty(), qPrintable(label("teamRecordSummary") + warnings.join(' ')), 5000);
+        QCOMPARE(jobs().size(), 1);
+        QCOMPARE(first()["stationId"].toString(), "wbz-fm");
+        QCOMPARE(first()["teamGame"].toString(), "nhl:2026020123");
+        QCOMPARE(first()["preRollSeconds"].toInt(), 300);
+        QCOMPARE(first()["postRollSeconds"].toInt(), 1800);
+        QCOMPARE(first()["timezone"].toString(), "UTC");
+        QTRY_VERIFY(label("teamPlan-nhl:2026020123").contains("Scheduled"));
+        capture("team-rule");
+        window->resize(760, 560);
+        capture("team-rule-compact");
+        window->resize(1120, 896);
+        const auto oldStart = first()["startTime"];
+        QVERIFY(!engine.evaluate("fixture.startTime=new Date(slot + 3600000).toISOString(); "
+                                 "fixture.radio={away:['WEEI']}; publishGame()").isError());
+        QTRY_COMPARE(first()["stationId"].toString(), "weei-fm");
+        QVERIFY(first()["startTime"] != oldStart);
+        QCOMPARE(jobs().size(), 1);
+        QTRY_VERIFY(item("skipTeamGame-nhl:2026020123")->isEnabled());
+        click("skipTeamGame-nhl:2026020123");
+        QTRY_VERIFY(jobs().isEmpty());
+        QTRY_COMPARE(label("skipTeamGame-nhl:2026020123"), "Restore");
+        click("skipTeamGame-nhl:2026020123");
+        QTRY_COMPARE(jobs().size(), 1);
+        click("closeSports");
+        QTRY_VERIFY(item("manageTeamGame-team-nhl-2026020123"));
+        capture("team-schedules");
+        click("manageTeamGame-team-nhl-2026020123");
+        QTRY_VERIFY(item("removeTeamRule"));
+        click("removeTeamRule");
+        click("removeTeamRule");
+        QTRY_VERIFY(jobs().isEmpty());
+        QVERIFY(!profile.settings().contains("teamRecordings"));
+        click("closeSports");
+        QVERIFY(!engine.evaluate("win.previewId = fixture.id; win.overlay = 'Details'").isError());
+        QTRY_VERIFY(item("recordTeam"));
+        click("recordTeam");
+        QTRY_VERIFY(item("saveTeamRule"));
+        QVERIFY(jobs().isEmpty());
+        QVERIFY(!profile.settings().contains("teamRecordings"));
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void metadataWorkflow() {
         warnings.clear();
         QTemporaryDir tmp;
