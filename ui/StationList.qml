@@ -169,6 +169,7 @@ Item {
             required property int index
             required property string modelData
             readonly property var info: directory.catalog.stations[modelData]
+            readonly property string problem: app.stationHealth?.failed(modelData) ? app.stationHealth.label(modelData) : ""
             readonly property bool selected: modelData === directory.selected
             width: list.width - 16
             height: directory.compact ? 53 : directory.pairing ? 62
@@ -186,6 +187,7 @@ Item {
                 width: parent.width - (directory.compact ? 50 : directory.pairing ? 0 : 156)
                 height: parent.height
                 hint: (directory.pairing || app.session.player.state === "idle" ? "Choose " : "Listen to ") + (row.info?.name ?? "")
+                    + (row.problem ? "  ·  " + row.problem : "")
                 onClicked: directory.choose(row.modelData)
                 Artwork {
                     x: directory.compact ? 7 : 14
@@ -219,7 +221,9 @@ Item {
                     y: directory.compact ? 27 : 0
                     height: directory.compact ? 21 : parent.height
                     width: parent.width - x - 10
-                    text: [directory.compact ? row.info?.call : "", row.info?.location || row.info?.city].filter(Boolean).join("   ·   ")
+                    objectName: "stationContext-" + row.modelData
+                    text: row.problem || [directory.compact ? row.info?.call : "", row.info?.location || row.info?.city].filter(Boolean).join("   ·   ")
+                    color: row.problem ? "#ffccaa" : "#fcfdff"
                     px: directory.compact ? 14 : 20
                 }
             }

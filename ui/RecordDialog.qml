@@ -132,7 +132,12 @@ SportsDialog {
         width: 574
         height: parent.height
         spacing: 14
-        Note { text: "Choose a station without changing what’s playing." }
+        Note {
+            readonly property bool issue: !!app.stationHealth?.failed(form.stationId)
+            color: issue ? "#ffccaa" : "#c4d5e2"
+            text: issue ? qsTr("Last check failed. Review the station before recording.")
+                        : qsTr("Choose a station without changing what’s playing.")
+        }
         StationList {
             objectName: "recordStationList"
             width: parent.width

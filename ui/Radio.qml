@@ -15,6 +15,18 @@ Item {
     readonly property var matches: app.liveMode ? [] : StationSearch.matches(app.session.catalog.stations,
         app.session.catalog.stationIds.filter(id => !favoritesOnly || app.session.favorites.includes(id)), "All", search.text)
     ActionKey {
+        visible: app.liveMode && !app.dvr.activeCount
+        y: 16
+        objectName: "stationHealth"
+        framed: true
+        readonly property int count: app.stationHealth.issues.length
+        text: count ? qsTr("Station health · %1").arg(count) : qsTr("Station health")
+        ink: count ? "#ffccaa" : "white"
+        glyph: "pulse"
+        px: 20
+        onClicked: app.overlay = "Health"
+    }
+    ActionKey {
         visible: app.liveMode
         anchors.right: parent.right
         y: 16

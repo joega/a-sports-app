@@ -143,9 +143,28 @@ GlassCard {
         px: player.small ? 15 : player.strip ? 17 : 20
         onClicked: app.dvr.showLibrary("Recordings", player.job?.id)
     }
+    ActionKey {
+        id: alternatives
+        objectName: "playerAlternatives"
+        visible: player.radio && player.failed && !player.saved && !player.showWave && player.source.service.stationUnavailable
+            && !!app.session.radio.alternativeGame(app.session.stationId)
+        text: player.full ? qsTr("Station unavailable · Other feeds") : qsTr("Other feeds")
+        hint: qsTr("Choose another broadcast of this game")
+        x: wave.x + (wave.width - width) / 2
+        y: wave.y + (wave.height - height) / 2 + (player.small ? 2 : 0)
+        height: player.small ? 28 : 40
+        framed: true
+        ink: app.mint
+        px: player.small ? 15 : player.strip ? 17 : 20
+        onClicked: {
+            if (app.compact)
+                app.switchSize();
+            app.session.radio.openAlternatives(app.session.stationId);
+        }
+    }
     LabelText {
         objectName: "audioError"
-        visible: (player.sample || player.radio) && !player.showWave && !player.recordingOnly && !player.idle
+        visible: !alternatives.visible && (player.sample || player.radio) && !player.showWave && !player.recordingOnly && !player.idle
         text: player.failed ? player.source.error : player.radio ? player.source.status : "Connecting to audio helper…"
         x: wave.x
         width: wave.width

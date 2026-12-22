@@ -21,6 +21,7 @@ QtObject {
     property double now: Date.now()
     property double resumeAt: 0
     property string editedWhileTuned: ""
+    property string observedFailure: ""
     readonly property Timer clock: Timer {
         running: health.automatic || Object.keys(health.results).length > 0
         repeat: true
@@ -97,6 +98,11 @@ QtObject {
     }
     function observe() {
         const id = service.stationId;
+        // Rewind settings and metadata share the transport notification.
+        // Do not reapply an old tune error after a successful recheck.
+        if (id && service.stationUnavailable && observedFailure === id)
+            return;
+        observedFailure = service.stationUnavailable ? id : "";
         if (id !== editedWhileTuned)
             editedWhileTuned = "";
         if (!id || service.savedId || !stations[id] || editedWhileTuned === id)

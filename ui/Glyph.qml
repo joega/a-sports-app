@@ -37,6 +37,12 @@ Canvas {
                 c.stroke();
         }
         switch (name) {
+        case "stop":
+            c.fillRect(5, 5, 14, 14);
+            break;
+        case "pulse":
+            line([2, 12, 7, 12, 10, 4, 14, 20, 17, 12, 22, 12]);
+            break;
         case "speaker":
             c.strokeRect(5, 2, 14, 20);
             ring(12, 7, 1.4);

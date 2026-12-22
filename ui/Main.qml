@@ -187,6 +187,8 @@ ApplicationWindow {
     property bool clipOpen: false
     property Item outputOrigin: null
     onOverlayChanged: {
+        if (overlay !== "Health" && stationHealth?.scanning)
+            stationHealth.stop();
         if (overlay !== "AgendaDetails")
             agendaDetail = null;
         if (!overlay || overlay === "Settings" || overlay === "Quit")
@@ -554,7 +556,7 @@ ApplicationWindow {
             anchors.fill: parent
             active: app.overlay !== ""
             source: ({"Settings": app.liveMode ? "SettingsIndex.qml" : "Overlay.qml", "Broadcasts": "GameBroadcasts.qml", "Background": "BackgroundPicker.qml", "Providers": "ProviderStatus.qml", "Outputs": "OutputPicker.qml",
-                      "Recorder": "RecorderDialog.qml", "Metadata": "MetadataDialog.qml", "TeamRecord": "TeamRecordDialog.qml",
+                      "Recorder": "RecorderDialog.qml", "Metadata": "MetadataDialog.qml", "TeamRecord": "TeamRecordDialog.qml", "Health": "StationHealthDialog.qml",
                       "Import": "ImportDialog.qml", "Record": "RecordDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",
                       "LibraryEdit": "LibraryEdit.qml", "Clip": "ClipDialog.qml", "Following": "Preferences.qml", "Details": "GameDetails.qml",
                       "Schedule": "TeamSchedule.qml", "Calendar": "SportsCalendar.qml", "AgendaDetails": "GameDetails.qml",

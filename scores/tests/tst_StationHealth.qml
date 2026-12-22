@@ -123,12 +123,16 @@ TestCase {
         audio.state = "error";
         verify(h.failed("b"));
         h.check("b");
+        audio.stationChecked("b", "ok");
+        audio.stateChanged();
+        verify(!h.failed("b"));
+        h.check("b");
         audio.stationUnavailable = false;
         audio.state = "playing";
         compare(audio.canceled, 1);
         verify(!h.failed("b"));
         h.check("b");
-        compare(audio.calls.length, 1);
+        compare(audio.calls.length, 2);
         audio.accept = false;
         h.check("a");
         verify(!h.busy);

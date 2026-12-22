@@ -3,7 +3,7 @@ import QtQuick
 SportsDialog {
     title: "Settings"
     panelWidth: 906
-    panelHeight: 646
+    panelHeight: 701
 
     component Group: Column {
         required property string heading
@@ -110,6 +110,12 @@ SportsDialog {
             spacing: 21
             Group {
                 heading: "Audio"
+                Entry {
+                    objectName: "settingsHealth"
+                    caption: qsTr("Station health")
+                    value: app.stationHealth.automatic ? qsTr("Auto") : qsTr("Manual")
+                    onClicked: app.openSetting("Health")
+                }
                 Entry {
                     objectName: "settingsPlayback"
                     caption: "Rewind & sleep timer"
