@@ -173,14 +173,23 @@ def exercise(app, root, stack):
         if view == "compact":
             target = geometry("compact", compact)
         else:
-            action(tiled, "resize set width 960 px height 720 px")
-            target = geometry("floating", lambda n: n["type"] == "floating_con"
-                            and n["rect"]["width"] == 960)
-            switch_size()
-            geometry("compact", compact)
-            switch_size()
-            target = geometry("restored", lambda n: 900 <= n["rect"]["width"] <= 1000
-                              and n["window_rect"]["height"] >= 560)
+            # Check for cumulative frame growth, then resize manually to catch
+            # implementations that only remember the first window geometry.
+            target = tiled
+            for width, height in ((960, 720), (1050, 820)):
+                action(target, f"resize set width {width} px height {height} px")
+                target = geometry("floating", lambda n: n["type"] == "floating_con"
+                                  and n["rect"]["width"] == width)
+                expected = target["window_rect"]
+                for _ in range(2):
+                    switch_size()
+                    geometry("compact", compact)
+                    switch_size()
+                    target = geometry("restored", lambda n: n["type"] == "floating_con"
+                                      and n["window_rect"]["height"] >= 560)
+                    actual = target["window_rect"]
+                    require(all(actual[k] == expected[k] for k in ("width", "height")),
+                            f"{platform} client drifted from {expected} to {actual}")
         owners = run("gdbus", "call", "--session", "--dest", "org.freedesktop.DBus",
                      "--object-path", "/org/freedesktop/DBus", "--method",
                      "org.freedesktop.DBus.ListNames")

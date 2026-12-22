@@ -243,7 +243,9 @@ ApplicationWindow {
         Qt.quit();
     }
     visible: true
-    flags: compact ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
+    // Changing the decoration mode on Wayland makes Qt renegotiate the
+    // frame with the compositor, adding its margins on every restore.
+    flags: compact && !Qt.platform.pluginName.startsWith("wayland") ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
     function notify(message, gameId = "", day = "") {
         noticeGame = gameId;
         noticeDay = day;
