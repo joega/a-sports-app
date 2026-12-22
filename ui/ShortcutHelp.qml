@@ -44,7 +44,7 @@ SportsDialog {
             ["G / R", "Go live / Start or retry radio"],
             ["Ctrl+R", "Open recording form"],
             ["Ctrl+B", "Bookmark recording (full view)"],
-            ["C / Ctrl+Shift+C", "Clip radio or playing recording"],
+            ["C / Ctrl+Shift+C", "Clip radio or trim saved audio"],
             ["Clip editor"],
             ["I / O", "Mark start / end at cursor"],
             ["← / →", "Move cursor or edge by 50 ms"],

@@ -233,12 +233,18 @@ player to open that job in Library. **Stop playback** ends listening. Use
   will replace the saved audio.
   While any game is protected, the Library uses station names and generic
   bookmark labels to avoid revealing results in saved titles.
+- **Bookmarks** collects marks from every recording. Search by bookmark,
+  show or station, then use **Play from here** or **Show recording** to
+  return to the exact part. Confirm removal to delete a bookmark.
 - **Clip** freezes up to two minutes of buffered radio
   or a recording. The initial selection covers up to 30 seconds at the playhead.
   Use the top handles for the range and the lower waveform for fine adjustments.
   Zoom in, click a moment and press **I** or **O** to set the start or end.
   Preview either edge, play the selection once or **Loop** until you press **P**.
   Export to a new `.opus` file. Existing files are never overwritten.
+- **Trim a copy** in Clips starts with the full clip selected. Export to a
+  different file to keep both edits. Each copy remembers its starting
+  position in the original recording, even after several trims.
 - **Play original** in Clips opens the source recording at the start of the clip,
   including the correct part of a recovered show. Use **Locate file** on a
   missing recording to reconnect it after a move. **Remove entry** keeps the
@@ -307,6 +313,12 @@ and hardwood for NBA games. Neutral sites, unknown markets and conflicting
 locations use a sport-specific scene.
 Selecting a league in Scores or Standings changes the scenery without changing your featured game.
 
+In **Following**, open **All followed** to focus on one favorite team or
+league. A league includes the games you already follow, including individual
+watches. Changing dates keeps the filter. On a quiet day, use **Upcoming**
+or **Recent results** to open the schedule for your favorites or selected
+team, when available.
+
 In Scores, filter by league, search by team
 name or abbreviation, or turn on **Live only**. A changed score briefly
 highlights its row when Motion is on. Final results show W and L when there
@@ -319,6 +331,10 @@ is a clear winner. Protected games hide those cues and disable Live only.
 - **Calendar** previews the selected day. Pick a
   matchup to feature it or choose **Open scores** for the day. **Back to
   agenda** restores the selected row and scroll position.
+  **Details** opens a matchup directly from a calendar or schedule. A
+  **Schedule only** label means the daily scoreboard has no unique match.
+  You can still read the available facts and press Escape to return to the
+  same row. Hidden scores stay protected.
 - **Favorites schedule** combines the
   first 32 eligible favorites and lists a matchup once when you follow both
   teams. The first page covers 14 days back through 20 days ahead. Page by
@@ -350,9 +366,12 @@ or press **Ctrl+K** to find stations. Combine words in any order, such as
 **Enter** to choose. **Escape** closes the compact picker without expanding.
 Favorites appear first. Select **Favorites** to see only those stations, then
 narrow the list with **Sports**, **News** or **Custom**. **Add** saves
-a direct MP3, AAC or HLS address and favorites the new station. Custom
-addresses are stored in plain text in `live/stations.json`. Use public
-URLs without credentials or access tokens. Editing a station leaves the
+a direct MP3, AAC or HLS address and favorites the new station. City,
+country and station website are optional. Search includes the website host
+and path. Stream addresses, website queries and fragments stay out of search.
+The arrow beside a station’s name on Radio opens its website in your browser.
+Custom addresses are stored in plain text in `live/stations.json`. Use
+public URLs without credentials or access tokens. Editing a station leaves the
 current connection alone until you tune it again. Muting and restarting keeps
 the player silent. Unmute restores the previous listening volume when available.
 
@@ -412,6 +431,12 @@ and the current playback rate. Switching recordings changes the track ID
 without exposing the recording title. The optional
 [Omarchy widget](integrations/omarchy/README.md) uses that same player.
 The standalone app works without Quickshell.
+
+On Linux, **Settings → Appearance → Omarchy accent** follows the desktop
+accent as the theme changes. Dark colors are lightened for readability.
+The default mint returns if the theme is missing or unreadable. The option is off by
+default. It works independently of the widget and preserves **Soft dusk**
+or your chosen background treatment.
 
 ## Listen alongside a game
 
@@ -511,7 +536,7 @@ cmake --build build/demo --config Release --parallel 4
 | Left / Right, [ / ] | Adjust volume by 5% or skip 30 seconds in the player views |
 | G / R | Go live / start or retry a stopped or failed station |
 | Ctrl+R / Ctrl+B | Review a new recording / add a bookmark while playing a recording in full view |
-| C or Ctrl+Shift+C | Clip buffered radio or the playing recording |
+| C or Ctrl+Shift+C | Clip buffered radio or trim a playing recording or clip |
 | I / O | Set clip start / end at the cursor or preview playhead |
 | Left / Right in clip editor | Nudge a focused handle or cursor by 50 ms. Hold Shift for one second |
 | P / Ctrl+P in clip editor | Preview once / loop the selection. Press either again to stop |
@@ -533,6 +558,8 @@ the volume slider.
 The compact player requests 480 × 320. Drag the scene to move it and the
 bottom-right corner to resize it. A tiling compositor can override the
 requested window size. Use a floating window to see the intended dimensions.
+On Wayland, compact mode keeps the same window decoration policy as full
+view so repeated switches preserve the client size.
 
 ## Test playback and rendering
 
@@ -548,6 +575,12 @@ at zero volume with the local MP3, run
 ```sh
 ./build/a-sports-app --mode sample --audio-smoke-test
 ```
+
+For a longer Linux check, run `python3 tests/scene_endurance.py build`.
+The test listens to one local stream and records a second while cycling
+through 19 city scenes 32 times. It reports resident memory for Qt and the
+audio helper, then exercises saved playback, bookmarks and clip export.
+Use `--cycles` to change the number of passes.
 
 To check native output routing on Linux without physical speakers, run
 `python3 tests/output_linux.py build/a-sports-audio`. This opt-in test
