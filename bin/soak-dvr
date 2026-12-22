@@ -15,12 +15,12 @@ import sys
 import tempfile
 import threading
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "tests"))
-from recorder_helper import helper
+from recorder_helper import LoopbackServer, helper
 
 CLOCK = time.monotonic
 
@@ -243,7 +243,7 @@ def main():
             raise SystemExit("soak interrupted")
         signal.signal(signal.SIGTERM, terminate)
     with tempfile.TemporaryDirectory(prefix="sports-soak-") as folder, \
-            ThreadingHTTPServer(("127.0.0.1", 0), Stream) as server:
+            LoopbackServer(Stream) as server:
         server.disconnect = args.disconnect
         server.stop = threading.Event()
         server.opens = {"/a": 0, "/b": 0}

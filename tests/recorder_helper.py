@@ -4,10 +4,21 @@ import json
 import os
 import queue
 import signal
+import socketserver
 import subprocess
 import threading
 import time
 from contextlib import contextmanager
+
+
+class LoopbackServer(socketserver.ThreadingTCPServer):
+    """Serve the test station without HTTPServer's reverse DNS lookup."""
+
+    daemon_threads = True
+
+    def __init__(self, handler):
+        super().__init__(("127.0.0.1", 0), handler)
+        self.server_name, self.server_port = self.server_address
 
 
 class CommandError(AssertionError):

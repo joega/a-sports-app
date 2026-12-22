@@ -77,9 +77,10 @@ jobs:
             grep '^CMAKE_GENERATOR:INTERNAL=Visual Studio ' build/CMakeCache.txt
           fi
       - name: Compile the app, helper and tests
+        id: compile
         run: cmake --build build --config Release --parallel 3
       - name: Run the native test suite
-        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error --timeout 180
+        run: ctest --test-dir build -C Release --parallel 2 --output-on-failure --no-tests=error --timeout 180
       - name: Test the compatibility Linux build away from the checkout
         if: runner.os == 'Linux' && matrix.qt == '6.8.3'
         shell: bash
@@ -96,7 +97,9 @@ jobs:
           python3 bin/package-appimage build build/verified-package --fetch-tools --check-desktop
           cp build/media-inputs.tsv build/verified-package/
       - name: Archive and test the extracted native package
-        if: runner.os == 'Windows' || runner.os == 'macOS'
+        # Collect deployment diagnostics even if a UI test failed. A failed
+        # job still blocks artifact retention below.
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && (runner.os == 'Windows' || runner.os == 'macOS') }}
         shell: bash
         run: |
           interpreter=python3

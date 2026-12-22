@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-from recorder_helper import helper
+from recorder_helper import LoopbackServer, helper
 
 
 @contextmanager
@@ -42,7 +42,7 @@ def stream(mp3):
             except OSError:
                 pass  # Killing or stopping the recorder closes the stream.
 
-    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+    with LoopbackServer(Handler) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
