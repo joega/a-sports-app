@@ -5,6 +5,33 @@
 class ProfileTests : public QObject {
     Q_OBJECT
   private slots:
+    void displayPreferences() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QVariantMap prefs{{"startPage", "library"}, {"scoreDensity", "comfortable"},
+                                {"favoriteOrder", true}, {"motion", false}};
+        {
+            Profile owner(dir.path());
+            for (const auto page : {"following", "scores", "standings", "radio", "library"})
+                QVERIFY(owner.save({{"startPage", page}}));
+            QVERIFY(owner.save({{"scoreDensity", "compact"}}));
+            QVERIFY(owner.save(prefs));
+            QVERIFY(!owner.save({{"startPage", "Scores"}, {"favoriteOrder", false}}));
+            QVERIFY(!owner.save({{"startPage", 1}}));
+            QVERIFY(!owner.save({{"scoreDensity", "dense"}}));
+            QVERIFY(!owner.save({{"scoreDensity", false}}));
+            QVERIFY(!owner.save({{"favoriteOrder", 0}}));
+            QVERIFY(!owner.save({{"favoriteOrder", "true"}}));
+            QCOMPARE(owner.settings(), prefs);
+        }
+        {
+            Profile next(dir.path());
+            QCOMPARE(next.settings(), prefs);
+            QVERIFY(next.save({{"startPage", "following"}, {"scoreDensity", "standard"}, {"favoriteOrder", false}}));
+        }
+        const QVariantMap expected{{"motion", false}};
+        QCOMPARE(Profile(dir.path()).settings(), expected);
+    }
     void stationChecksOptIn() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());

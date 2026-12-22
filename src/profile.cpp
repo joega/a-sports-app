@@ -82,6 +82,12 @@ bool valid(const QJsonObject &data) {
         } else if (key == "volume" || key == "unmuteVolume") {
             if (!v.isDouble() || v.toDouble() < 0 || v.toDouble() > 1 || (key == "unmuteVolume" && v.toDouble() == 0))
                 return false;
+        } else if (key == "startPage") {
+            if (v != "following" && v != "scores" && v != "standings" && v != "radio" && v != "library")
+                return false;
+        } else if (key == "scoreDensity") {
+            if (v != "standard" && v != "compact" && v != "comfortable")
+                return false;
         } else if (key == "sceneTreatment") {
             if (!sceneTreatment(v.toString()))
                 return false;
@@ -90,7 +96,7 @@ bool valid(const QJsonObject &data) {
             if (!v.isBool() && v != "busy")
                 return false;
         } else if (key == "omarchyAccent" || key == "highContrast" || key == "motion" || key == "spoilerMode"
-                   || key == "showOdds" || key == "ticker" || key == "checkFavoriteStations"
+                   || key == "favoriteOrder" || key == "showOdds" || key == "ticker" || key == "checkFavoriteStations"
                    || key == "alerts" || key == "scoreAlerts" || key == "finalAlerts"
                    || key == "startAlerts" || key == "closeAlerts" || key == "desktopAlerts"
                    || key == "reminders" || key == "quietHours" || key == "tickerPaused") {
@@ -267,11 +273,15 @@ bool Profile::save(const QVariantMap &changes) {
     const auto patch = QJsonObject::fromVariantMap(changes);
     for (auto i = patch.begin(); i != patch.end(); ++i)
         next.insert(i.key(), i.value());
-    // Off is the default. Removing this optional key on opt-out lets
+    // Removing optional settings when reset to their defaults lets
     // earlier clients with a strict settings list read the profile again.
-    for (const auto key : {"omarchyAccent", "checkFavoriteStations"})
+    for (const auto key : {"omarchyAccent", "checkFavoriteStations", "favoriteOrder"})
         if (patch.value(key) == QJsonValue(false))
             next.remove(key);
+    if (patch.value("startPage") == "following")
+        next.remove("startPage");
+    if (patch.value("scoreDensity") == "standard")
+        next.remove("scoreDensity");
     // No recording keys remain when the last opt-in and exceptions are removed.
     for (const auto key : {"teamRecordings", "teamRecordSkips"})
         if (patch[key].isObject() && patch[key].toObject().isEmpty())
