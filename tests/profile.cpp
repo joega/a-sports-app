@@ -5,6 +5,42 @@
 class ProfileTests : public QObject {
     Q_OBJECT
   private slots:
+    void noticeHistory() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QVariantMap event{{"id", "nhl:12"}, {"day", "20260601"}, {"type", "pregame-reminder"},
+                          {"at", 1234567890123LL}, {"away", "nhl:6"}, {"home", "nhl:10"}};
+        const QVariantMap capture{{"id", QString(32, 'a')}, {"type", "missed"}, {"at", 1234567890124LL}};
+        QVariantMap history{{"cleared", 0}, {"rows", QVariantList{event, capture}}};
+        {
+            Profile owner(dir.path());
+            QVERIFY(owner.noticeHistory().isEmpty());
+            QVERIFY(owner.saveNoticeHistory(history));
+            QVERIFY(owner.settings().isEmpty());
+            QVERIFY(!Profile(dir.path()).saveNoticeHistory(history));
+            auto invalid = history;
+            invalid["rows"] = QVariantList(101, event);
+            QVERIFY(!owner.saveNoticeHistory(invalid));
+            for (const auto field : {"id", "label", "type", "away", "day"}) {
+                auto bad = event;
+                bad[field] = "https://example.org/private";
+                invalid["rows"] = QVariantList{bad};
+                QVERIFY(!owner.saveNoticeHistory(invalid));
+            }
+        }
+        Profile copy(dir.path());
+        QCOMPARE(copy.noticeHistory(), history);
+        history["rows"] = QVariantList{};
+        history["cleared"] = 1234567890125LL;
+        QVERIFY(copy.saveNoticeHistory(history));
+        QCOMPARE(copy.noticeHistory(), history);
+        QFile file(dir.filePath("notifications.json"));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({"cleared":0,"rows":[{"id":"secret"}]})");
+        file.close();
+        QVERIFY(copy.noticeHistory().isEmpty());
+    }
+
     void recentStations() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());

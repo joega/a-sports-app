@@ -1,5 +1,6 @@
 #include "profile.h"
 #include "scenetreatment.h"
+#include <QDate>
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
@@ -265,6 +266,56 @@ bool Profile::saveRecentStations(const QStringList &ids) const {
     if (!file.open(QIODevice::WriteOnly) || !file.setPermissions(QFile::ReadOwner | QFile::WriteOwner))
         return false;
     return file.write(bytes) == bytes.size() && file.commit();
+}
+
+// This local journal is independent of both portable settings and the alert
+// deduplication ledger. Never accept arbitrary message text, paths or URLs.
+static bool validNotices(const QJsonObject &history) {
+    static const QSet<QString> gameTypes{"game-start", "game-final", "close-game", "score-change", "pregame-reminder"};
+    static const QSet<QString> outcomes{"complete", "partial", "error", "missed", "missing"};
+    static const QRegularExpression recording(R"(\A[a-f0-9]{32}\z)");
+    static const QRegularExpression game(R"(\A(?:nhl|mlb|nba|nfl|college-football|mens-college-basketball|eng\.1|usa\.1):[A-Za-z0-9_-]{1,64}\z)");
+    constexpr qint64 latest = 253402300799999LL;
+    const auto cleared = history["cleared"].toInteger(-1);
+    const auto rows = history["rows"].toArray();
+    if (history.size() != 2 || cleared < 0 || cleared > latest || !history["rows"].isArray() || rows.size() > 100)
+        return false;
+    for (const auto value : rows) {
+        const auto row = value.toObject();
+        const auto at = row["at"].toInteger(-1);
+        const auto id = row["id"].toString(), type = row["type"].toString();
+        if (at <= 0 || at > latest)
+            return false;
+        if (outcomes.contains(type)) {
+            if (row.size() != 3 || !recording.match(id).hasMatch())
+                return false;
+        } else if (!gameTypes.contains(type) || row.size() != 6 || !game.match(id).hasMatch()
+                   || !game.match(row["away"].toString()).hasMatch() || !game.match(row["home"].toString()).hasMatch()
+                   || !QDate::fromString(row["day"].toString(), "yyyyMMdd").isValid()) {
+            return false;
+        }
+    }
+    return true;
+}
+
+QVariantMap Profile::noticeHistory() const {
+    QByteArray bytes;
+    if (!opened || !readProfile(QDir(directory()).filePath("notifications.json"), bytes))
+        return {};
+    const auto data = QJsonDocument::fromJson(bytes).object();
+    return validNotices(data) ? data.toVariantMap() : QVariantMap{};
+}
+
+bool Profile::saveNoticeHistory(const QVariantMap &history) const {
+    const auto data = QJsonObject::fromVariantMap(history);
+    const QFileInfo info(QDir(directory()), "notifications.json");
+    if (!opened || !validNotices(data) || info.isSymLink() || (info.exists() && !info.isFile()))
+        return false;
+    const auto bytes = QJsonDocument(data).toJson(QJsonDocument::Compact);
+    QSaveFile file(info.filePath());
+    return bytes.size() <= maxFileBytes && file.open(QIODevice::WriteOnly)
+        && file.setPermissions(QFile::ReadOwner | QFile::WriteOwner)
+        && file.write(bytes) == bytes.size() && file.commit();
 }
 
 static bool validLaunchMode(const QString &mode) {
