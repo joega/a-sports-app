@@ -778,7 +778,12 @@ class LiveAudioTests : public QObject {
         QCOMPARE(audio.stationId(), station);
         checkRecording();
         click("tab0");
-        QVERIFY(audio.playing());
+        // The output can still be reopening as the score page appears.
+        // Require playback to settle on the existing connection, without a retune.
+        QTRY_VERIFY(audio.playing());
+        QVERIFY(listener && listener->state() == QAbstractSocket::ConnectedState);
+        QCOMPARE(requests, 2);
+        checkRecording();
         evaluate("match.homeScore++; publish()");
         QCOMPARE(label("heroScore"), hockey ? "• – •" : "4 – 4");
         if (!hockey) {

@@ -144,7 +144,10 @@ class DemoWindowTests : public QObject {
         const auto current = [&] {
             return deck->property("current").value<QObject *>()->property("resource").toString();
         };
-        QTRY_COMPARE(current(), "boston/soft-dusk");
+        // Software rendering can queue several full-size background decodes.
+        // Bound the asynchronous work separately from the immediate UI checks.
+        constexpr int decodeTimeoutMs = 15000;
+        QTRY_COMPARE_WITH_TIMEOUT(current(), "boston/soft-dusk", decodeTimeoutMs);
         click("settings");
         click("backgroundSettings");
         QCOMPARE(state("overlay").toString(), "Background");
@@ -155,7 +158,7 @@ class DemoWindowTests : public QObject {
         click("treatment-warm-sepia");
         click("treatment-blue-hour");
         click("treatment-monochrome");
-        QTRY_COMPARE(current(), "boston/monochrome");
+        QTRY_COMPARE_WITH_TIMEOUT(current(), "boston/monochrome", decodeTimeoutMs);
         QCOMPARE(session->property("treatmentLabel").toString(), "Black & white");
         QTest::keyClick(window, Qt::Key_Left);
         QCOMPARE(session->property("sceneTreatment").toString(), "blue-hour");
@@ -163,7 +166,7 @@ class DemoWindowTests : public QObject {
         click("option1");
         click("backgroundSettings");
         click("treatment-soft-dusk");
-        QTRY_COMPARE(current(), "boston/soft-dusk");
+        QTRY_COMPARE_WITH_TIMEOUT(current(), "boston/soft-dusk", decodeTimeoutMs);
         QCOMPARE(deck->property("blend").toDouble(), 0.);
         click("closeBackground");
         QCOMPARE(state("overlay").toString(), "");
