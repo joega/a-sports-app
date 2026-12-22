@@ -1,6 +1,6 @@
 # A Sports App
 
-A Qt Quick and C++20 dashboard for eight leagues and 45 radio stations,
+A Qt Quick and C++20 dashboard for eight leagues and 51 radio stations,
 including WEEI 93.7 and 98.5 The Sports Hub. One [score service](scores/README.md)
 adapted from Sportray supplies the main window, ticker and alerts.
 One [audio helper](audio/README.md) keeps Yakker’s rewind history across all
@@ -195,6 +195,27 @@ on **Library** means a recorder is active. Choose the named recording in the
 player to open that job in Library. **Stop playback** ends listening. Use
 **Stop recording** in Library to end a capture early.
 
+- **Listen from beginning** opens an active recording once the first audio
+  pages are ready. Pause, rewind or change speed while it keeps recording.
+  At the current end, the player waits for more audio. When recording ends,
+  playback continues from the same position. Use **Go live** to tune to the
+  recording station while capture is in progress. In compact Library, select
+  the active row to start or resume. Use **Manage** for more controls.
+  The recorder holds your position in memory until it saves the finished
+  recording. A recorder crash can lose that position. Clips and bookmarks
+  become available after the file is finalized.
+- **+15 min** and **+30 min** move the deadline for this capture only. The
+  recorder checks capacity and upcoming bookings before extending it.
+- **Auto overtime** is optional on individual game schedules and team rules.
+  Keep the app open and the league enabled for live updates. In the last
+  five minutes, fresh live or delayed status adds 15 minutes. A confirmed
+  final starts the configured postgame padding, even if the game ends
+  early. Explicit manual extensions are honored. The limit is two hours
+  past the original padded deadline. Without fresh updates, the recorder
+  keeps its last deadline.
+- **Library → Reliability** groups related parts and shows actual and planned
+  lengths, outcomes, storage and upcoming conflicts. The conflict review
+  covers active captures and each schedule’s next known occurrence.
 - **Record a game** from its **Details** panel. Check the station and title,
   end time, time zone and overtime padding. A game starts with a three-hour
   window plus 30 minutes of padding. If the feed moves the start while you
@@ -206,7 +227,7 @@ player to open that job in Library. **Stop playback** ends listening. Use
   rules. You can also start from a matchup in **Details**. Select a team,
   review the timing and press **Record this team**. Each rule starts with
   three hours of game time, five minutes early and 30 extra minutes.
-  The duration is fixed, so allow extra time for overtime or delays.
+  The default duration is fixed. Enable **Auto overtime** to follow game status.
   You can have up to 16 team rules. Favoriting a team alone never records it.
   - The app checks today and the next two days while running. It uses saved
     game or team choices and published game listings, including alternate
@@ -326,6 +347,11 @@ bookmarks and edits when the index is readable. A damaged index can only
 recover entries in the backup. Restoring leaves audio files untouched.
 
 ## Scores and standings
+
+**Following → Daily agenda** brings together today’s favorite and watched
+games, available broadcasts, reminders and recording schedules, plus recent
+recordings from the last 24 hours. It stays on today when you browse
+another date. Choose **Back to Following** to return to the featured game.
 
 Open **Teams** to enable the NBA, NFL, NCAA football, NCAA men’s basketball,
 Premier League or MLS alongside the default NHL and MLB. The team picker
@@ -505,6 +531,10 @@ to review recent failures. Custom stations are excluded from the scan.
   checks at most one due bundled favorite per minute while idle. Results
   stay in memory for six hours, or 30 minutes after a failure. Closing the
   app clears them. Normal playback can also update a station's status.
+- If an established station disconnects, the player retries up to eight
+  times with increasing waits. **Retry** reconnects in place and keeps
+  buffered audio, volume and pause position. After the last attempt, the
+  player waits for you to retry or choose another station.
 - A failed stream remains available for retry. If the same matchup has a
   matching alternative, **Other feeds** opens its Listen choices. Selecting
   a different feed for this session leaves your saved choices and recording
@@ -522,6 +552,12 @@ status. Refresh the preview or save the displayed report to a new local
 recording titles, logs and audio. The app sends nothing automatically.
 
 ## Desktop and alerts
+
+**Settings → Notification center** keeps the last 100 game alerts, reminders
+and recording outcomes on this device. Search the list, open an entry or
+confirm **Clear all**. The list uses local references and applies the
+current spoiler settings whenever you open it. Clearing it leaves alert
+preferences and recordings intact.
 
 Open **Settings → Alerts, ticker & desktop** in live mode. The ticker, tray mode
 and alerts start off for a new profile.
@@ -584,6 +620,15 @@ default. It works independently of the widget and preserves **Soft dusk**
 or your chosen background treatment.
 
 ## Listen alongside a game
+
+On Radio, click the matchup to open **Game day**. In compact mode the
+link replaces the station location when there is room. Live scores stay
+in the full window. Disable the links under **Listening options**.
+
+An explicitly paired game takes priority. A station selected on its own
+can show **Listed broadcast** for a single fresh, unambiguous game listing.
+That label does not guarantee the online stream carries the game or turn
+on automatic spoiler protection. Use **Listen** on the matchup to pair it.
 
 Choose **Game day** from Following or the matchup’s **Details** to keep
 one game open. The view starts with play-by-play when available. Switch to
@@ -802,7 +847,7 @@ Available views are `following`, `hockey`, `radio`, `compact`, `scores`,
 Each scene uses a single still image with a horizon-aware crop, a softened
 copy sampled under each glass panel and a separate layer of native controls.
 Radio and Library show local skylines
-for all 45 bundled stations across 20 markets.
+for all 51 bundled stations across 21 markets.
 For a custom station, include the region when a city name is ambiguous.
 Examples include `London, UK`, `Columbus, OH`, `Cleveland, OH` and `Dublin, Ireland`.
 Other markets keep the gradient. You can listen to a station from another

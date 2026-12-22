@@ -7,7 +7,7 @@ The CMake build needs no separate codec installation or music file at runtime.
 
 With `--live`, the helper starts idle and opens listening streams on Tune.
 With a library, scheduled captures can start independently of listening.
-The [station catalog](stations.json) includes Yakker’s 37 original stations and six additional game broadcasters. The player also accepts custom HTTP(S) streams.
+The [station catalog](stations.json) includes Yakker’s 37 original stations and 14 additional broadcasters. The player also accepts custom HTTP(S) streams.
 Programming and geographical availability depend on the broadcaster.
 Only custom URLs cross the private input pipe. Replies omit URLs and PCM audio.
 
@@ -314,7 +314,9 @@ For a separate discovery-only check, use `SPORTS_CHECK_AIRPLAY=1 go test
 
 Use the same version, handshake, volume, pause, play, seek, stop and quit
 messages. To start listening after hello, tune with an increasing positive
-generation. Retry uses another Tune with a fresh generation.
+generation. Retry a failed initial tune with a fresh generation. For an
+established station, `retryStream` takes the current generation and reuses
+the stream state and buffer.
 
 ```json
 {"v":1,"id":2,"op":"tune","stationId":"weei-fm","generation":1}
@@ -343,8 +345,9 @@ fresh receiver. Discard older snapshots while a retune is pending.
 - `playing` means the device has audio to consume. Muting sets volume to
   zero. `paused` holds the cursor while the station continues to buffer.
 - `interrupted` indicates a connection gap. Buffered audio can continue
-  playing. Established stations keep reconnecting with Yakker’s backoff,
-  preserving a paused cursor. A new tune that cannot start after four
+  playing. Established stations retry up to eight times with Yakker’s
+  capped backoff, preserving a paused cursor. The retry budget resets after
+  five seconds of decoded audio. A new tune that cannot start after four
   attempts reports `error` with a message and keeps the pipe open for Retry.
 - `recovering` indicates that the device supervisor is reopening a stopped
   or stalled output. The station, rewind history and volume survive driver
@@ -404,6 +407,19 @@ An export acknowledges submission first, then returns the result on a progress
 frame. The [command handler](dvr.go) and [playback and cut logic](library.go)
 define the supported fields. The helper strips stream addresses from snapshots.
 Stored schedules include stream addresses in the private on-disk index.
+
+Use `extendRecord` with an active recording ID, revision and
+`durationMinutes` of 15 or 30. Game schedules can opt in with `autoExtend`
+and a league-qualified `gameId` or team booking identifier. The desktop
+sends `gameStatus` with the captured game and recording IDs, revision,
+`gameState` and the provider observation timestamp in `observedAt`.
+The recorder validates the observation and owns the deadline.
+
+For an active row with positive `growingFrames`, use `playGrowing` with
+the recording ID and optional `positionMs`. The independent reader follows
+complete Opus pages at 48 kHz. The row stays unavailable for editing until
+publication. The player keeps the normal saved recording identity through
+publication and checks progress against the latest readable duration.
 
 For multi-part recordings the desktop helper derives `showPart` (one-based
 playback order) and a shared `showResumeId`, `showResumePosition` (seconds,
