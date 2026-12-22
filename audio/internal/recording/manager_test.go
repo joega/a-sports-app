@@ -930,11 +930,17 @@ func TestUnexpectedStreamEndRetriesWithBoundedBackoff(t *testing.T) {
 		return &finishedCapture{result: result, done: resultChannel(result)}, nil
 	}
 	saveRule(t, m, rule("a"))
-	*now = now.Add(time.Hour)
+	// A delayed start and a broken connection are independent events.
+	*now = now.Add(time.Hour + 3*time.Second)
 	tick(m)
 	tick(m)
 	if *count != 1 || m.Snapshot().ActiveCount != 0 {
 		t.Fatal("first failure did not wait before retry")
+	}
+	first := m.Snapshot().Recordings[0]
+	if first.Status != "partial" || !strings.Contains(first.Reason, "started after scheduled beginning") ||
+		!strings.Contains(first.Reason, "interrupted") {
+		t.Fatalf("expected both late start and interruption, got %q", first.Reason)
 	}
 	*now = now.Add(time.Second)
 	tick(m)

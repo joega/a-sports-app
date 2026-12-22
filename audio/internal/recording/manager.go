@@ -902,22 +902,22 @@ func (m *Manager) finishLocked(id string, job *activeJob, result CaptureResult) 
 	if job.reason != "" {
 		r.Reason = job.reason
 	}
-	if errors.Is(result.Err, errCaptureStopTimeout) || errors.Is(result.Err, errCaptureEncoderFailed) {
-		const warning = "recording could not finish cleanly; ending audio may be missing"
-		if r.Reason == "" {
-			r.Reason = warning
-		} else {
-			r.Reason += "; " + warning
+	// A late start is independent of why the capture ended. Preserve it
+	// alongside any stream failure, without calling an explicit stop an outage.
+	var warning string
+	switch {
+	case errors.Is(result.Err, errCaptureStopTimeout), errors.Is(result.Err, errCaptureEncoderFailed):
+		warning = "recording could not finish cleanly; ending audio may be missing"
+	case errors.Is(result.Err, errCaptureReaderTimeout):
+		warning = "stream reader stalled; saved audio was finalized but the ending may be incomplete"
+	case result.Err != nil && job.reason == "":
+		warning = "stream or encoder interrupted"
+	}
+	if warning != "" {
+		if r.Reason != "" {
+			r.Reason += "; "
 		}
-	} else if errors.Is(result.Err, errCaptureReaderTimeout) {
-		const warning = "stream reader stalled; saved audio was finalized but the ending may be incomplete"
-		if r.Reason == "" {
-			r.Reason = warning
-		} else {
-			r.Reason += "; " + warning
-		}
-	} else if result.Err != nil && r.Reason == "" {
-		r.Reason = "stream or encoder interrupted"
+		r.Reason += warning
 	}
 	if job.reason == "" && early && now.Before(r.captureEnd()) {
 		// Unexpected EOF and stream/encoder failures retry at most twice, while
