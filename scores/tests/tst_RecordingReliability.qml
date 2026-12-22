@@ -1,0 +1,101 @@
+import QtQuick
+import QtTest
+import "../../ui" as Ui
+import "../../ui/RecordingReliability.js" as Reliability
+
+TestCase {
+    id: app
+    name: "RecordingReliability"
+    when: windowShown
+    visible: true
+    width: 1200
+    height: 710
+    property string typeface: Qt.application.font.family
+    property color mint: "#7df4d2"
+    property string overlay: ""
+    property string opened: ""
+    property QtObject dvr: QtObject {
+        property bool available: true
+        property bool busy: false
+        property bool masked: true
+        property var recordings: []
+        property var schedules: []
+        property var settings: ({concurrency: 1, storageCapBytes: 8388608, freeSpaceReserveBytes: 1048576})
+        property var state: ({activeCount: 0, usedBytes: 8388608})
+        function title(row) { return masked ? row.stationName : row.label; }
+        function showLibrary(tab, id = "") { app.opened = tab + id; }
+    }
+    Component { id: panel; Ui.RecordingReliability { width: 676; height: 450 } }
+
+    function stamp(minutes) { return new Date(Date.UTC(2090, 2, 7, 10, minutes)).toISOString(); }
+    function show(id, status) {
+        return {id, status, label: "Hidden result", stationName: "Station",
+            plannedStart: stamp(5), plannedEnd: stamp(55), captureStart: stamp(0), captureEnd: stamp(60)};
+    }
+    function rule(start, end) {
+        return {enabled: true, label: "Hidden result", stationName: "Radio",
+            nextStart: stamp(start + 1), nextCaptureStart: stamp(start), nextCaptureEnd: stamp(end)};
+    }
+    function test_history() {
+        const a = Object.assign(show("a", "partial"), {showId: "retry", showPart: 1,
+            durationSeconds: 600, endedAt: stamp(10), reason: "Stream interrupted", playable: true});
+        const b = Object.assign(show("b", "complete"), {showId: "retry", showPart: 2,
+            durationSeconds: 2940, startedAt: stamp(11), playable: true});
+        const rows = [b, a, show("c", "complete"), show("d", "missed"), show("e", "error"),
+            show("f", "missing"), show("g", "recording")];
+        const report = Reliability.history(rows);
+        compare(report.rows.length, 6);
+        for (const status of Object.keys(report.counts))
+            compare(report.counts[status], 1);
+        compare(report.rows[0].planned, 3600);
+        compare(report.rows[0].seconds, 3540);
+        compare(report.rows[0].row.id, "a");
+        compare(report.rows[0].gap, 60);
+        delete b.startedAt;
+        verify(isNaN(Reliability.history(rows).rows[0].gap));
+        b.status = "recording";
+        compare(Reliability.history(rows).counts.recording, 2);
+    }
+    function test_slots() {
+        const paused = Object.assign(rule(1, 70), {enabled: false});
+        const rules = [rule(60, 80), rule(59, 60), rule(50, 60), paused, rule(-9, -3)];
+        const active = [show("live", "recording")];
+        const plan = Reliability.bookings(rules, active, 2, Date.parse(stamp(0)));
+        compare(plan.next.nextCaptureStart, stamp(50));
+        compare(plan.conflicts.length, 1);
+        compare(plan.conflicts[0].nextCaptureStart, stamp(59));
+        compare(Reliability.bookings(rules, [], 2, Date.parse(stamp(0))).conflicts.length, 0);
+    }
+    function test_panel() {
+        dvr.recordings = [];
+        dvr.schedules = [];
+        const view = createTemporaryObject(panel, app);
+        verify(view);
+        compare(view.count, 0);
+        verify(findChild(view, "reliabilityCapacity").text.includes("Storage cap reached"));
+        dvr.schedules = [rule(15, 20), rule(10, 25)];
+        dvr.recordings = [Object.assign(show("x", "error"), {reason: "cannot start recording encoder"})];
+        tryCompare(view, "count", 1);
+        view.forceActiveFocus();
+        keyClick(Qt.Key_Down);
+        tryVerify(() => !!view.currentItem);
+        verify(view.currentItem.hint.includes("cannot start recording encoder"));
+        verify(view.currentItem.hint.includes("60:00"));
+        verify(!view.currentItem.hint.includes("Hidden result"));
+        const conflict = findChild(view, "reliabilityConflict");
+        verify(conflict.visible && conflict.text.includes("Radio"));
+        verify(!conflict.text.includes("Hidden result"));
+        dvr.masked = false;
+        verify(view.currentItem.hint.includes("Hidden result"));
+        view.forceActiveFocus();
+        keyClick(Qt.Key_Return);
+        compare(opened, "Recordingsx");
+        view.width = 1100;
+        findChild(view, "reliabilitySchedules").clicked();
+        compare(opened, "Schedules");
+        findChild(view, "reliabilityStorage").clicked();
+        compare(overlay, "Storage");
+        dvr.recordings = [];
+        tryCompare(view, "count", 0);
+    }
+}

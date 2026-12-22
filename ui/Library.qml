@@ -5,6 +5,12 @@ Item {
     id: library
     readonly property var dvr: app.dvr
     readonly property int header: stage.pageHeader
+    property bool reliability: false
+    Connections {
+        target: library.dvr
+        function onLibraryOpened(id) { library.reliability = false; }
+        function onOriginalOpened(id) { library.reliability = false; }
+    }
     LabelText {
         y: (library.header - height - libraryStatus.height - 6) / 2
         id: title
@@ -20,7 +26,7 @@ Item {
         px: library.header < 95 ? 17 : 19
         color: library.dvr.error ? "#ffccaa" : "#e3edf7"
         wrapMode: Text.Wrap
-        maximumLineCount: 2
+        maximumLineCount: library.header < 110 ? 1 : 2
         shadow: true
         objectName: "libraryStatus"
         readonly property var active: library.dvr.recordings.find(r => r.status === "recording")
@@ -35,13 +41,26 @@ Item {
     }
     Row {
         id: actions
+        readonly property bool condensed: library.width < 1190
+        readonly property bool iconsOnly: library.width < 895
         anchors.right: parent.right
         y: (library.header - height) / 2
-        spacing: library.width < 1050 ? 6 : 12
+        spacing: actions.condensed ? 6 : 12
         ActionKey {
-            px: library.width < 1050 ? 19 : 23
+            id: health
+            objectName: "libraryReliability"
+            px: actions.condensed ? 18 : 22
+            framed: true
+            text: library.reliability ? qsTr("Back to library") : qsTr("Reliability")
+            hint: library.reliability ? text : qsTr("Recording reliability")
+            ink: library.reliability ? app.mint : "white"
+            onClicked: library.reliability = !library.reliability
+        }
+        ActionKey {
+            px: actions.condensed ? 19 : 23
             objectName: "recordNow"
-            text: "Record now"
+            text: actions.iconsOnly ? "" : "Record now"
+            hint: "Record now"
             dot: true
             framed: true
             enabled: library.dvr.available
@@ -49,19 +68,20 @@ Item {
             onClicked: library.dvr.openRecord("now", app.session.stationId, "")
         }
         ActionKey {
-            px: library.width < 1050 ? 19 : 23
+            px: actions.condensed ? 19 : 23
             objectName: "newSchedule"
             glyph: "plus"
-            text: "New schedule"
+            text: actions.iconsOnly ? "" : "New schedule"
+            hint: "New schedule"
             framed: true
             enabled: library.dvr.available
             opacity: enabled ? 1 : 0.5
             onClicked: library.dvr.openRecord("once", app.session.stationId, "")
         }
         ActionKey {
-            px: library.width < 1050 ? 19 : 23
+            px: actions.condensed ? 19 : 23
             objectName: "openRecorder"
-            text: library.width < 1050 ? "Settings" : "Recording settings"
+            text: actions.condensed ? "" : "Recording settings"
             hint: "Recording settings"
             glyph: "settings"
             framed: true
@@ -72,7 +92,7 @@ Item {
             }
         }
         ActionKey {
-            px: library.width < 1050 ? 19 : 23
+            px: actions.condensed ? 19 : 23
             objectName: "libraryRefresh"
             hint: "Refresh library"
             glyph: "refresh"
@@ -86,8 +106,20 @@ Item {
         width: parent.width
         height: parent.height - y
         LibraryItems {
+            visible: !library.reliability
             anchors.fill: parent
             anchors.margins: 22
+        }
+        Loader {
+            active: library.reliability
+            anchors.fill: parent
+            anchors.margins: 22
+            sourceComponent: Component { RecordingReliability {} }
+            onLoaded: item.forceActiveFocus()
+            Keys.onEscapePressed: {
+                library.reliability = false;
+                health.forceActiveFocus();
+            }
         }
     }
 }
