@@ -192,13 +192,19 @@ class LiveAudioTests : public QObject {
             {"Petco Park", "san-diego"}, {"Coors Field", "denver"}, {"PNC Park", "pittsburgh"},
             {"Nationwide Arena", "columbus"}, {"Progressive Field", "cleveland"}, {"Aviva Stadium", "dublin"}};
         QHash<QString, QImage> samples;
-        for (int pass = 0; pass < 2; ++pass) {
+        // Extra rounds exercise the real player, recorder and scene cache in
+        // one process. Keep the second pass rapid in the ordinary CI test.
+        const int rounds = qMax(2, qEnvironmentVariableIntValue("SPORTS_DVR_SCENE_CYCLES"));
+        QElapsedTimer elapsed;
+        elapsed.start();
+        for (int pass = 0; pass < rounds; ++pass) {
             for (const auto &[venue, city] : sites) {
                 const auto change = engine.evaluate(QString("changeVenue('%1')").arg(venue));
                 QVERIFY2(!change.isError(), qPrintable(change.toString()));
                 QTRY_COMPARE(window->property("displayedScene").toString(), city);
-                if (pass == 0) {
+                if (pass == 0 || rounds > 2)
                     QTRY_COMPARE(deck->property("blend").toDouble(), 0.);
+                if (pass == 0) {
                     samples.insert(city, photos->sample(city + "/soft-dusk"));
                 }
                 const auto *layer = deck->property("displayedLayer").value<QObject *>();
@@ -213,6 +219,19 @@ class LiveAudioTests : public QObject {
                 QVERIFY(photos->sample("boston/soft-dusk").isNull());
             QVERIFY(audio.playing());
             QCOMPARE(audio.library()["activeCount"].toInt(), 1);
+            if (rounds > 2) {
+                QCOMPARE(weei, 1);
+                QCOMPARE(wbz, 1);
+                QStringList memory;
+                QFile status("/proc/self/status");
+                if (status.open(QIODevice::ReadOnly)) {
+                    for (const auto &line : status.readAll().split('\n'))
+                        if (line.startsWith("VmRSS:") || line.startsWith("VmHWM:"))
+                            memory << QString::fromLatin1(line.simplified());
+                }
+                qInfo().noquote() << "DVR scene pass" << pass + 1 << "elapsed_ms" << elapsed.elapsed()
+                                  << "played_ms" << audio.positionMs() << memory.join(' ');
+            }
         }
         click("tab3");
         click("tab0");
