@@ -13,7 +13,7 @@ Item {
         Accessible.selected: current
         width: implicitWidth + navigation.tabPadding
         height: header.height
-        px: stage.narrow ? 22 : 25
+        px: navigation.tabSize
         fill: current ? (app.highContrast ? "#ef112438" : "#38ffffff") : "transparent"
         ink: current && app.highContrast ? app.mint : "white"
         onClicked: app.navigate(pageIndex)
@@ -40,6 +40,16 @@ Item {
             height: parent.height
             Accessible.role: Accessible.PageTabList
             Accessible.name: "Main navigation"
+            // Reserve the button insets and row gaps before fitting a wider
+            // fallback typeface. Both groups keep the same type size.
+            TextMetrics {
+                id: normalTabs
+                font.family: app.typeface
+                font.pixelSize: stage.narrow ? 22 : 25
+                text: following.text + scores.text + standings.text
+            }
+            readonly property int tabSize: Math.max(16, Math.floor(normalTabs.font.pixelSize
+                * Math.min(1, (width / 2 - 3 * 12 - 2 * sports.spacing - 12) / Math.max(1, normalTabs.advanceWidth))))
             // Keep a little space on both sides of the longer group when tiled.
             readonly property real sportsWidth: following.implicitWidth + scores.implicitWidth
                                                 + standings.implicitWidth + 2 * sports.spacing

@@ -24,6 +24,12 @@ class LiveScoreTests : public QObject {
     void click(const QString &name) {
         QuickItems::clickCenter(window, name);
     }
+    void waitForDelegates(QQmlApplicationEngine &engine) {
+        // A ListView can start incubating buffered rows during polish.
+        // Finish them before the next synthetic click unloads the page.
+        QVERIFY(QQuickTest::qWaitForPolish(window));
+        QTRY_VERIFY(!engine.incubationController() || !engine.incubationController()->incubatingObjectCount());
+    }
     QString label(const QString &name) {
         auto *target = item(name);
         return target ? target->property("text").toString() : QString();
@@ -426,8 +432,7 @@ class LiveScoreTests : public QObject {
         };
         checkStations();
         evaluate(engine, QString("win.session.tune('%1')").arg(stations.first()));
-        // The photo can finish before the Radio ListView builds its buffered rows.
-        QTRY_VERIFY(!engine.incubationController() || !engine.incubationController()->incubatingObjectCount());
+        waitForDelegates(engine);
         evaluate(engine, "win.navigate(4)");
         QCOMPARE(window->property("scene").toString(), city);
         capture(city + "-library");
@@ -621,6 +626,8 @@ class LiveScoreTests : public QObject {
             for (int page = 0; page < 5; ++page) {
                 click(QString("tab%1").arg(page));
                 QCOMPARE(window->property("page").toInt(), page);
+                if (page == 3)
+                    waitForDelegates(engine);
                 for (int i = 0; i < 5; ++i) {
                     const auto fill = item(QString("tab%1").arg(i))->property("fill").value<QColor>();
                     QCOMPARE(fill.alpha() > 0, i == page);
@@ -629,6 +636,7 @@ class LiveScoreTests : public QObject {
             QCOMPARE(item("scenes")->property("glyph").toString(), "heart");
             click("scenes");
             QVERIFY(item("closeFollowing"));
+            waitForDelegates(engine);
             click("closeFollowing");
         }
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
@@ -670,6 +678,7 @@ class LiveScoreTests : public QObject {
         capture("settings-min");
         click("settingsTeams");
         capture("preferences-min");
+        waitForDelegates(engine);
         click("panelBack");
         click("settingsPlayback");
         QVERIFY(item("listeningRecorder"));
@@ -728,6 +737,12 @@ class LiveScoreTests : public QObject {
         click("customTeam");
         QTRY_VERIFY2(profile.settings().contains("teamAlerts"), qPrintable(profile.error()));
         click("team-scoreAlerts");
+        auto *reminders = item("team-reminders");
+        QVERIFY(reminders);
+        for (auto *parent = reminders->parentItem(); parent; parent = parent->parentItem()) {
+            if (parent->clip())
+                QVERIFY(parent->boundingRect().contains(reminders->mapRectToItem(parent, reminders->boundingRect())));
+        }
         click("team-reminders");
         capture("teams");
         const auto team = profile.settings()["teamAlerts"].toMap()["nhl:6"].toMap();

@@ -4,7 +4,9 @@ SportsDialog {
     id: settings
     title: "Alerts, ticker & desktop"
     panelWidth: 820
-    panelHeight: page === 3 ? 442 : page === 4 ? 760 : 682
+    // Wrapped text and font metrics can push the last team toggle past
+    // the viewport. Include the whole column in the dialog's scroll range.
+    panelHeight: Math.max(page === 3 ? 442 : page === 4 ? 760 : 682, settingsColumn.implicitHeight + 126)
     property int page: 0
     readonly property var catalog: app.session.catalog
     readonly property var favorites: catalog.favoriteTeams
@@ -104,6 +106,7 @@ SportsDialog {
     }
 
     Column {
+        id: settingsColumn
         width: parent.width
         spacing: 12
         Row {
