@@ -31,6 +31,37 @@ QtObject {
     property var favorites: liveMode ? catalog.featuredStations.slice() : catalog.stationIds.slice()
     readonly property var presets: favorites.filter(id => catalog.stationIds.includes(id))
     property bool presetsExpanded: false
+    property var recentStations: []
+    readonly property string lastStation: recentStations.find(id => id !== stationId && catalog.stationIds.includes(id)) || ""
+    property string heardStation: ""
+    // Only the helper knows when a tune actually succeeded. A silent picker
+    // selection, failed request or saved recording is not a listening event.
+    readonly property Connections playbackHistory: Connections {
+        target: session.liveMode ? session.player.service : null
+        function onStateChanged() {
+            const audio = session.player.service;
+            if (audio.state === "idle" || audio.savedId)
+                session.heardStation = "";
+            const id = audio.stationId;
+            if (!session.loaded || !audio.playing || audio.savedId || audio.previewing || !id
+                || id === session.heardStation || !session.catalog.stationIds.includes(id))
+                return;
+            session.heardStation = id;
+            if (session.recentStations[0] !== id)
+                session.setRecentStations([id, ...session.recentStations.filter(old => old !== id)].slice(0, 10));
+        }
+    }
+    function setRecentStations(ids) {
+        if (profile && !profile.saveRecentStations(ids)) {
+            message(qsTr("Could not save recent stations."));
+            return;
+        }
+        recentStations = ids;
+    }
+    function returnToStation() {
+        if (liveMode && lastStation && !player.service.savedId && !player.service.previewing)
+            tune(lastStation);
+    }
     property int rewindMinutes: 30
     property double sleepUntil: 0
     property int sleepDuration: 0
@@ -78,6 +109,8 @@ QtObject {
             stationId = "weei-fm";
         }
         favorites = favorites.filter(key => key !== id);
+        if (recentStations.includes(id))
+            setRecentStations(recentStations.filter(key => key !== id));
         const kept = map => {
             const next = Object.assign({}, map);
             for (const key of Object.keys(next))
@@ -102,8 +135,10 @@ QtObject {
     Component.onCompleted: {
         if (profile) {
             const prefs = profile.settings;
-            if (liveMode)
+            if (liveMode) {
                 radio.restore(prefs);
+                recentStations = Array.from(profile.recentStations()).filter(id => catalog.stationIds.includes(id));
+            }
             if (!liveMode && initialView !== "hockey" && [catalog.baseball, catalog.hockey].includes(prefs.gameId))
                 gameId = prefs.gameId;
             if (catalog.stationIds.includes(prefs.stationId))

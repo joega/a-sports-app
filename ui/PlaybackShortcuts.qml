@@ -45,6 +45,7 @@ Item {
     Key { sequences: ["P", "Ctrl+P"]; onActivated: keys.player.togglePlayback() }
     Key { sequences: ["M", "Ctrl+M"]; onActivated: keys.session.toggleMute() }
     Key { sequence: "G"; onActivated: keys.player.goLive() }
+    Key { sequence: "L"; onActivated: keys.session.returnToStation() }
     Key {
         sequence: "R"
         enabled: keys.listening && !keys.dvr.saved && ["error", "idle"].includes(keys.player.state)

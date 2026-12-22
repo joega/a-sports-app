@@ -5,6 +5,34 @@
 class ProfileTests : public QObject {
     Q_OBJECT
   private slots:
+    void recentStations() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QStringList ids{"wbz-fm", "custom-123", "weei-fm"};
+        {
+            Profile owner(dir.path());
+            QVERIFY(owner.recentStations().isEmpty());
+            QVERIFY(owner.saveRecentStations(ids));
+            QVERIFY(!owner.saveRecentStations({"wbz-fm", "wbz-fm"}));
+            QVERIFY(!owner.saveRecentStations({"https://example.com/live"}));
+            QStringList tooMany;
+            for (int i = 0; i < 11; ++i)
+                tooMany.append(QString::number(i));
+            QVERIFY(!owner.saveRecentStations(tooMany));
+            QVERIFY(!Profile(dir.path()).saveRecentStations({}));
+            QVERIFY(owner.settings().isEmpty());
+        }
+        Profile copy(dir.path());
+        QCOMPARE(copy.recentStations(), ids);
+        QVERIFY(copy.saveRecentStations({}));
+        QVERIFY(copy.recentStations().isEmpty());
+        QFile file(dir.filePath("recent-stations.json"));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"(["wbz-fm",3])");
+        file.close();
+        QVERIFY(copy.recentStations().isEmpty());
+    }
+
     void windowPreferences() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());

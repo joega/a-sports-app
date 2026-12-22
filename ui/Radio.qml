@@ -14,7 +14,14 @@ Item {
     property bool favoritesOnly: !app.liveMode
     readonly property var matches: app.liveMode ? [] : StationSearch.matches(app.session.catalog.stations,
         app.session.catalog.stationIds.filter(id => !favoritesOnly || app.session.favorites.includes(id)), "All", search.text)
+    LastStation {
+        y: health.y
+        x: health.visible ? health.width + 10 : 0
+        height: health.height
+        text: radio.width < 1070 ? qsTr("Last") : qsTr("Last station")
+    }
     ActionKey {
+        id: health
         visible: app.liveMode && !app.dvr.activeCount
         y: 16
         objectName: "stationHealth"

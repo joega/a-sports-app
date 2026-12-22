@@ -28,6 +28,8 @@ class Profile final : public QObject {
     Q_INVOKABLE bool saveWindowPreferences(const QString &launch, bool top, bool compact);
     Q_INVOKABLE QSize compactSize() const;
     Q_INVOKABLE bool saveCompactSize(QSize size);
+    Q_INVOKABLE QStringList recentStations() const;
+    Q_INVOKABLE bool saveRecentStations(const QStringList &ids) const;
     Q_INVOKABLE QString readScheduleCache() const;
     Q_INVOKABLE bool writeScheduleCache(const QString &json) const;
     Q_INVOKABLE bool save(const QVariantMap &changes);

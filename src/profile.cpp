@@ -227,6 +227,44 @@ bool Profile::validSettings(const QVariantMap &settings) {
            QJsonDocument(QJsonObject{{"version", version}, {"settings", data}}).toJson().size() <= maxFileBytes;
 }
 
+// Recent listening is local to this profile. Never save station metadata,
+// stream URLs or timestamps, or change the portable profile's schema.
+static bool validRecents(const QStringList &ids) {
+    if (ids.size() > 10)
+        return false;
+    QSet<QString> seen;
+    for (const auto &id : ids) {
+        if (!identifier(id) || seen.contains(id))
+            return false;
+        seen.insert(id);
+    }
+    return true;
+}
+
+QStringList Profile::recentStations() const {
+    QByteArray bytes;
+    if (!opened || !readProfile(QDir(directory()).filePath("recent-stations.json"), bytes))
+        return {};
+    const auto entries = QJsonDocument::fromJson(bytes).array();
+    QStringList ids;
+    for (const auto &entry : entries)
+        ids.append(entry.toString());
+    return validRecents(ids) ? ids : QStringList{};
+}
+
+bool Profile::saveRecentStations(const QStringList &ids) const {
+    if (!opened || !validRecents(ids))
+        return false;
+    const QFileInfo info(QDir(directory()).filePath("recent-stations.json"));
+    if (info.isSymLink() || (info.exists() && !info.isFile()))
+        return false;
+    QSaveFile file(info.filePath());
+    const auto bytes = QJsonDocument(QJsonArray::fromStringList(ids)).toJson(QJsonDocument::Compact);
+    if (!file.open(QIODevice::WriteOnly) || !file.setPermissions(QFile::ReadOwner | QFile::WriteOwner))
+        return false;
+    return file.write(bytes) == bytes.size() && file.commit();
+}
+
 static bool validLaunchMode(const QString &mode) {
     return mode == "full" || mode == "compact" || mode == "last";
 }

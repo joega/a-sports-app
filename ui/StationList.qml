@@ -12,12 +12,16 @@ Item {
     readonly property var catalog: app.session.catalog
     property string filter: "All"
     property bool favoritesOnly: false
+    readonly property bool recent: filter === "Recent"
+    property bool clearing: false
+    onFilterChanged: clearing = false
     readonly property bool ordering: favoritesOnly && !pairing && filter === "All" && !search.text.trim()
     readonly property real orderWidth: ordering ? (compact ? 78 : 96) : 0
     readonly property var orderedIds: favoritesOnly ? app.session.presets
         : app.session.presets.concat(catalog.stationIds.filter(id => !app.session.favorites.includes(id)))
-    readonly property var matches: StationSearch.matches(catalog.stations, orderedIds,
-        filter, search.text, app.session.favorites, favoritesOnly)
+    readonly property var matches: recent
+        ? StationSearch.matches(catalog.stations, app.session.recentStations, "All", search.text)
+        : StationSearch.matches(catalog.stations, orderedIds, filter, search.text, app.session.favorites, favoritesOnly)
     function choose(id) {
         if (id)
             chosen(id);
@@ -54,38 +58,43 @@ Item {
     Row {
         x: 4
         y: directory.compact ? 47 : 4
-        spacing: directory.compact ? 4 : 8
+        spacing: directory.compact || directory.narrow ? 4 : 8
         LabelText {
             visible: !directory.pairing && !directory.compact && !directory.narrow
             text: "Stations"
             bold: true
             px: 29
-            width: 150
+            width: 135
             height: 48
         }
         Repeater {
-            model: directory.pairing ? ["All","Favorites"] : ["All","Favorites","Sports","News","Custom"]
+            model: directory.pairing ? ["All","Favorites"] : ["All","Favorites","Recent","Sports","News","Custom"]
             ActionKey {
                 required property string modelData
                 objectName: modelData === "Favorites" ? "filter" : "filter" + modelData
                 text: modelData
-                px: directory.compact ? 15 : directory.narrow ? 18 : 21
+                px: directory.compact ? 14 : directory.narrow ? 17 : 21
                 height: directory.compact ? 34 : 48
                 readonly property bool selected: text === "Favorites" ? directory.favoritesOnly : directory.filter === text
                 Accessible.checked: selected
                 ink: selected ? app.mint : "#ebf3ff"
                 fill: selected ? app.accentFill(0x34, "#343ab49e") : "transparent"
-                width: directory.compact ? (directory.width - 24) / 5 : implicitWidth + (directory.narrow ? 8 : 18)
+                width: directory.compact ? (directory.width - 28) / 6 : implicitWidth + (directory.narrow ? 6 : 12)
                 onClicked: {
-                    if (text === "Favorites")
+                    if (text === "Favorites") {
+                        if (directory.recent)
+                            directory.filter = "All";
                         directory.favoritesOnly = !directory.favoritesOnly;
-                    else
+                    } else {
+                        if (text === "Recent")
+                            directory.favoritesOnly = false;
                         directory.filter = text;
+                    }
                 }
             }
         }
         ActionKey {
-            visible: !directory.pairing && !directory.compact
+            visible: !directory.pairing && !directory.compact && !directory.recent
             glyph: "plus"
             text: "Add"
             px: 21
@@ -98,10 +107,12 @@ Item {
         }
     }
     Rectangle {
+        id: searchBox
         anchors.right: parent.right
         anchors.rightMargin: directory.compact ? 48 : 8
         y: directory.compact ? 0 : 5
-        width: directory.compact ? parent.width - 52 : directory.pairing ? 356 : directory.narrow ? Math.min(340, parent.width * 0.34) : 342
+        width: (directory.compact ? parent.width - 52 : directory.pairing ? 356
+            : directory.narrow ? Math.min(340, parent.width * 0.34) : 342) - (clearRecent.visible ? clearRecent.width + 8 : 0)
         height: directory.compact ? 40 : 46
         color: "#42122131"
         radius: 12
@@ -117,13 +128,14 @@ Item {
             id: search
             objectName: directory.pairing ? "pairingSearch" : "searchStations"
             x: 43
-            width: parent.width - 88
+            width: parent.width - (text ? 88 : 51)
             height: parent.height
             font.pixelSize: directory.compact ? 17 : 20
             font.family: app.typeface
             color: "white"
             placeholderTextColor: "#cfdfec"
-            placeholderText: directory.narrow ? "Search stations" : "Station, city or country"
+            placeholderText: directory.recent ? (width < 150 ? qsTr("Search") : qsTr("Search recent"))
+                : directory.narrow ? "Search stations" : "Station, city or country"
             background: null
             onAccepted: directory.choose(directory.matches[list.currentIndex])
             Keys.onDownPressed: if (list.count) list.forceActiveFocus()
@@ -141,6 +153,30 @@ Item {
             height: parent.height
             hint: "Clear search"
             onClicked: search.clear()
+        }
+    }
+    ActionKey {
+        id: clearRecent
+        objectName: "clearRecent"
+        anchors.right: searchBox.left
+        anchors.rightMargin: 8
+        y: searchBox.y
+        height: searchBox.height
+        visible: directory.recent && app.session.recentStations.length > 0
+        text: directory.clearing ? qsTr("Clear all?") : qsTr("Clear recent")
+        hint: qsTr("Clear recent stations from this profile")
+        px: directory.compact ? 15 : 17
+        width: directory.compact ? 112 : 126
+        fill: directory.clearing ? "#8854252c" : "#25122131"
+        onClicked: {
+            if (directory.clearing)
+                app.session.setRecentStations([]);
+            directory.clearing = !directory.clearing;
+        }
+        Timer {
+            running: directory.clearing
+            interval: 4000
+            onTriggered: directory.clearing = false
         }
     }
     ListView {
@@ -303,7 +339,8 @@ Item {
         y: list.y
         height: list.height
         horizontalAlignment: Text.AlignHCenter
-        text: !directory.compact && !directory.favoritesOnly && directory.filter === "Custom" && !search.text ? "Add a direct stream to see it here." : "No matching stations"
+        text: directory.recent && !search.text ? qsTr("Stations appear here after you listen.")
+            : !directory.compact && !directory.favoritesOnly && directory.filter === "Custom" && !search.text ? "Add a direct stream to see it here." : "No matching stations"
         px: 22
     }
 }

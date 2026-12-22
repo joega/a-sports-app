@@ -149,6 +149,7 @@ Item {
                 Row {
                     spacing: 6
                     LabelText {
+                        anchors.verticalCenter: parent.verticalCenter
                         text: compact.saved ? qsTr("Library") : app.sampleMode ? qsTr("Sample playback")
                             : compact.demo ? qsTr("Next station") : qsTr("Change station")
                         px: 15
@@ -164,6 +165,7 @@ Item {
                         ink: app.mint
                         anchors.verticalCenter: parent.verticalCenter
                     }
+                    LastStation {}
                 }
             }
         }
