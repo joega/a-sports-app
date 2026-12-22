@@ -243,6 +243,11 @@ player to open that job in Library. **Stop playback** ends listening. Use
   in a linked part during a recoverable window. Library shows the capture
   interval for partial recordings and estimates the gap between linked parts
   when both timestamps are known. A gap in live audio is lost.
+- In **Library**, **Continue** puts the current show first, then the most
+  recently heard shows. **Unplayed** means the recorder has no saved
+  listening progress. **Played** shows completed listens. While a capture is
+  running, select **Recording** (**Rec** in compact mode) to find it.
+  **Schedules** puts the next capture first, including any early start.
 - **Recordings** groups files from one interrupted
   broadcast in a single row. **Resume show** continues where you left off,
   skipping missing files. **Replay show** starts at the first available part.
@@ -412,10 +417,17 @@ on the next live launch. Following is the default. An explicit `--view`
 takes precedence. **Compact**, **Standard** and **Comfortable** change row
 spacing immediately in Following, Scores and separate scores windows.
 
+**Window at launch** opens the **Full** window, the **Compact** player or
+the **Last view** you used. Last view remembers which size mode you left
+open. Launch screen still determines which tab you see in the full window.
+**Stay on top** applies only to compact mode. On native Wayland the desktop
+controls window stacking, so the switch is disabled.
+
 **Reorder favorites** sets the team priority used by Following. Turn on
 **Favorites first in Scores** to apply that priority to the full slate as
 well. **Reset to defaults** restores Following, Standard spacing and the
-usual Scores order. It keeps your teams and their saved priority.
+usual Scores order. It also restores Full at launch and turns off Stay on
+top. It keeps your teams and their saved priority.
 
 ## Radio
 
@@ -433,6 +445,23 @@ in the stream. The featured game and its score stay in the full window.
   in the compact player. The dot on Library indicates an active recording.
 - **Schedules** lists recording rules. Choose a rule to edit it in the
   full window. **Manage** opens the corresponding full Library section.
+
+### Presets and recent stations
+
+Favorite stations double as presets. Select **Favorites** with the **All**
+category and an empty search. Use the arrows on a station row or focus the
+list and press **Alt+Up** or **Alt+Down** to move it. In compact mode,
+**Presets** opens a row of logos. Use the arrows to see more stations.
+
+Press **1–9** or **0** for the first ten presets. **Last station** (**Last**
+in compact mode) or **L** returns to the previous station you heard.
+When stopped, a selection waits for Play. Switching a live stream clears
+its rewind buffer. Preset and Last shortcuts leave saved playback alone.
+
+**Recent** shows up to ten stations, newest first. The app saves station
+IDs locally after playback starts. Browsing, failed connections and
+playing a recording leave this list alone. Select **Clear recent** and
+confirm **Clear all?** to forget the list without changing favorites.
 
 ### Finding stations
 
@@ -665,6 +694,9 @@ cmake --build build/demo --config Release --parallel 4
 | Ctrl+Z | Undo the last favorite or watch change outside text fields |
 | Ctrl+E | Toggle between the full window and compact player |
 | Space | Play or pause |
+| 1–9 / 0 | Choose a favorite station by position in Radio, Library or compact mode |
+| L | Return to the last station in Radio, Library or compact mode |
+| Alt+Up / Alt+Down | Move a station in the unfiltered Favorites list |
 | P / M | Play or pause / mute in Radio, Library and compact mode |
 | Left / Right, [ / ] | Adjust volume by 5% or skip 30 seconds in the player views |
 | G / R | Go live / start or retry a stopped or failed station |
