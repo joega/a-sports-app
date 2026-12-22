@@ -24,6 +24,8 @@ TestCase {
         property bool liveMode: true
         property string stationId: "wfan"
         property var favorites: []
+        property var presets: []
+        property var recentStations: []
         property bool writable: true
         property var writes: []
         function save(changes) {

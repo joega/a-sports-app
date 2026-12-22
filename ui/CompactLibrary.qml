@@ -128,7 +128,9 @@ GlassCard {
                                     + " " + Qt.formatDateTime(new Date(start), "MMM d h:mm AP");
                             return when + "  ·  " + Forms.ruleText(row);
                         }
-                        const state = entry.active ? qsTr("Recording") : entry.current ? qsTr("Selected")
+                        const state = entry.active ? qsTr("Recording") : entry.current
+                            ? (app.session.playing ? qsTr("Playing %1") : qsTr("Paused %1"))
+                                .arg(app.clock(Math.floor(app.session.player.positionMs / 1000)))
                             : !entry.canPlay ? qsTr("Unavailable") : entry.show?.state === "played" ? qsTr("Played")
                             : entry.show?.state === "resume" ? qsTr("Continue %1").arg(app.clock(Math.floor(entry.show.position)))
                             : qsTr("Play");

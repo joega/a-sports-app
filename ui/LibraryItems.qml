@@ -259,9 +259,11 @@ Item {
     }
     Column {
         visible: !page.schedules && !list.count
-        anchors.centerIn: parent
-        spacing: 14
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: list.y + Math.max(0, (list.height - height) / 2)
+        spacing: list.height < 240 ? 8 : 14
         Glyph {
+            visible: list.height >= 220
             anchors.horizontalCenter: parent.horizontalCenter
             name: page.clips ? "clip" : "bars"
             ink: app.mint
@@ -288,7 +290,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             framed: true
             text: filters.filtered ? qsTr("Show all recordings") : search.text ? "Clear search" : page.bookmarks ? "Open Recordings" : page.clips ? "Open Radio" : "Record now"
-            enabled: !!search.text || page.bookmarks || page.clips || !!page.dvr.available
+            enabled: filters.filtered || !!search.text || page.bookmarks || page.clips || !!page.dvr.available
             onClicked: {
                 if (filters.filtered) {
                     filters.filter = "all";

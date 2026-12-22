@@ -1795,6 +1795,7 @@ class LiveScoreTests : public QObject {
                 click("launchMode-compact");
                 QVERIFY(profile.startsCompact());
                 click("launchMode-last");
+                capture("window-preferences");
                 QVERIFY(!profile.startsCompact());
                 QVERIFY(item("compactOnTop"));
                 QCOMPARE(item("compactOnTop")->isEnabled(), supported);

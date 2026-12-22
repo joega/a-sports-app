@@ -2363,6 +2363,20 @@ class LiveAudioTests : public QObject {
         const auto recordingId = recording()["id"].toString();
         QVERIFY(!recordingId.isEmpty());
         const auto recordedPath = QDir(recording()["folder"].toString()).filePath(recording()["filename"].toString());
+        // The fifth filter, both tabs and a full recording row still fit
+        // at the smallest supported size without taking over the transport.
+        window->resize(360, 240);
+        click("compactLibrary");
+        click("shows-active");
+        QTRY_VERIFY(item("compactItem-" + recordingId));
+        auto *activeFilter = item("shows-active");
+        auto *activeRow = item("compactItem-" + recordingId);
+        QVERIFY(activeFilter && activeFilter->mapToScene(activeFilter->boundingRect().topRight()).x() <= 360);
+        QVERIFY(activeRow->mapToScene(activeRow->boundingRect().bottomLeft()).y()
+                <= item("compactNow")->mapToScene(QPointF()).y());
+        capture("radio-active-minimum");
+        click("compactListen");
+        window->resize(480, 320);
         QTRY_VERIFY_WITH_TIMEOUT(QFileInfo(recordedPath).size() > 20000, 15000);
         click("recordingStatus");
         click("compactConfirm");
