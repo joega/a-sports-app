@@ -7,7 +7,7 @@ Item {
     width: 1310
     height: 990
     property string overlay: ""
-    property string typeface: "sans"
+    property string typeface: Qt.platform.os === "osx" ? "Helvetica Neue" : Qt.application.font.family
     property color mint: "#7df4d2"
     readonly property color dialogShade: "#ad061020"
     readonly property color dialogSurface: "#fc10263c"
@@ -60,10 +60,17 @@ Item {
             verify(!!item, "Missing " + name);
             return item;
         }
+        function clickControl(name) {
+            // Changing review/confirmation rows repacks the footer on the next polish pass.
+            verify(waitForPolish(app.Window.window));
+            const button = control(name);
+            verify(button.visible && button.enabled, "Unavailable " + name);
+            mouseClick(button);
+        }
         function open() {
             app.overlay = "Import";
             tryCompare(loader, "status", Loader.Ready);
-            wait(20);
+            verify(waitForPolish(app.Window.window));
         }
         function init() {
             failOnWarning(/.*/);
@@ -84,17 +91,16 @@ Item {
             compare(migration.request, ["preview", "desktop", "desktop", ""]);
             verify(!control("importStage").enabled);
             migration.finish({ready: false});
-            wait(30);
             verify(!control("importStage").enabled);
             verify(control("importSource-widget").missing);
             verify(!control("importSource-desktop").missing);
-            mouseClick(control("import-sports-widget"));
+            clickControl("import-sports-widget");
             compare(migration.request, ["preview", "widget", "desktop", ""]);
             migration.finish({});
-            mouseClick(control("import-radio-current"));
+            clickControl("import-radio-current");
             compare(migration.request, ["preview", "widget", "current", ""]);
             migration.finish({});
-            mouseClick(control("importStage"));
+            clickControl("importStage");
             compare(migration.request, ["stage", "widget", "current", "reviewed"]);
             app.overlay = "";
             open();
@@ -109,13 +115,12 @@ Item {
             app.session.player.canStop = true;
             verify(!control("importActivate").enabled);
             app.session.player.canStop = false;
-            mouseClick(control("importActivate"));
-            wait(30);
+            clickControl("importActivate");
             compare(app.switched, []);
             app.dvr.working = true;
             verify(!control("importConfirm").enabled);
             app.dvr.working = false;
-            mouseClick(control("importConfirm"));
+            clickControl("importConfirm");
             compare(app.switched, ["activate", "copy"]);
         }
         function test_allConflictsAvailable() {
@@ -124,7 +129,7 @@ Item {
             tryCompare(details, "count", 120);
             const originalHeight = details.height;
             tryVerify(() => control("importExpand").visible);
-            mouseClick(control("importExpand"));
+            clickControl("importExpand");
             tryVerify(() => details.height > originalHeight);
             details.positionViewAtEnd();
             tryVerify(() => details.itemAtIndex(119) !== null);
@@ -132,21 +137,15 @@ Item {
         }
         function test_rollback() {
             migration.finish({canRollback: true, ready: false});
-            wait(30);
-            mouseClick(control("importRollback"));
-            wait(30);
-            mouseClick(control("importCancel"));
-            wait(30);
+            clickControl("importRollback");
+            clickControl("importCancel");
             compare(app.switched, []);
-            mouseClick(control("importRollback"));
-            wait(30);
+            clickControl("importRollback");
             migration.finish({canRollback: true, token: "changed"});
             verify(!control("importConfirm").enabled);
-            mouseClick(control("importCancel"));
-            wait(30);
-            mouseClick(control("importRollback"));
-            wait(30);
-            mouseClick(control("importConfirm"));
+            clickControl("importCancel");
+            clickControl("importRollback");
+            clickControl("importConfirm");
             compare(app.switched, ["rollback", "changed"]);
         }
     }

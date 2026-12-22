@@ -6,6 +6,8 @@
 #include "migration.h"
 #include "importservice.h"
 #include "stations.h"
+#include <QJsonDocument>
+#include <QProcess>
 #include <QQuickStyle>
 #include <QtQuickTest/quicktest.h>
 #include <QQuickWindow>
@@ -1230,7 +1232,15 @@ class LiveAudioTests : public QObject {
         profile.reset();
         QVERIFY(migration.reviewSports()["settings"].toMap().isEmpty());
         const auto id = migration.pendingToken();
-        QCOMPARE(Migration::run(paths, migration.pendingAction(), {}, {}, id)["active"].toString(), id);
+        // The app, unlike this test executable, has the helper beside it inside the Mac bundle.
+        QProcess activation;
+        activation.start(qEnvironmentVariable("SPORTS_TEST_APP"),
+                         {"--migration", migration.pendingAction(), "--workspace", workspace.path(),
+                          "--token", id});
+        QVERIFY2(activation.waitForFinished(), qPrintable(activation.errorString()));
+        QCOMPARE(activation.exitStatus(), QProcess::NormalExit);
+        QVERIFY2(activation.exitCode() == 0, activation.readAllStandardError().constData());
+        QCOMPARE(QJsonDocument::fromJson(activation.readAllStandardOutput())["active"].toString(), id);
         QString error;
         QCOMPARE(Migration::active(paths, error), id);
         Profile copy(paths.profile(id));
