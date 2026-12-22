@@ -210,9 +210,12 @@ static int runWindow(QApplication &app, ImportService &migration) {
     if (smoke) {
         const QFont face(window->property("typeface").toString());
         const QFontMetrics metrics(face);
-        if (!window->property("sampleMode").toBool() || QFontInfo(face).family().isEmpty() ||
-            !metrics.inFont('A') || !metrics.inFont(QChar(0x2013)) || !canDecodeLogos())
-            return report("Check sample mode, font fallback and WebP/SVG deployment.");
+        if (!window->property("sampleMode").toBool())
+            return report("Audio smoke test requires sample mode.");
+        if (QFontInfo(face).family().isEmpty() || !metrics.inFont('A') || !metrics.inFont(QChar(0x2013)))
+            return report("Missing sample UI glyphs in " + QFontInfo(face).family());
+        if (!canDecodeLogos())
+            return report("Check WebP and SVG decoder deployment.");
         exerciseAudio(*audio);
     }
     if (audio)

@@ -1363,7 +1363,7 @@ class LiveScoreTests : public QObject {
         click("calendarScores");
         QVERIFY(item("backToAgenda"));
         click("backToAgenda");
-        QVERIFY(item("calendar-" + next.toString("yyyyMMdd")));
+        QTRY_VERIFY(item("calendar-" + next.toString("yyyyMMdd")));
         click("calendarScores");
         QVERIFY(!item("game-nhl:123"));
         click("today");

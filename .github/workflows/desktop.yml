@@ -87,7 +87,15 @@ jobs:
         id: compile
         run: cmake --build build --config Release --parallel 3
       - name: Run the native test suite
-        run: ctest --test-dir build -C Release --parallel 2 --output-on-failure --no-tests=error --timeout 180
+        shell: bash
+        run: |
+          export QT_FORCE_STDERR_LOGGING=1
+          if [[ "$RUNNER_OS" = Windows ]]; then
+            # Qt's offscreen backend uses FreeType instead of DirectWrite.
+            export QT_QPA_FONTDIR="$(cygpath -m -W)/Fonts"
+            test -f "$QT_QPA_FONTDIR/segoeui.ttf"
+          fi
+          ctest --test-dir build -C Release --parallel 2 --output-on-failure --no-tests=error --timeout 180
       - name: Test the compatibility Linux build away from the checkout
         if: runner.os == 'Linux' && matrix.qt == '6.8.3'
         shell: bash

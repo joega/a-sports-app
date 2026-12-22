@@ -121,7 +121,7 @@ class LiveAudioTests : public QObject {
         click("playbackOptions");
         click("listeningRecorder");
         enter("DefaultRecording", "721");
-        QVERIFY(!item("applyDefaultRecording")->isEnabled());
+        QVERIFY(item("applyDefaultRecording") && !item("applyDefaultRecording")->isEnabled());
         enter("DefaultRecording", "115");
         click("applyDefaultRecording");
         QTRY_COMPARE(profile.settings()["recordMinutes"].toInt(), 115);
@@ -426,7 +426,7 @@ class LiveAudioTests : public QObject {
         QVERIFY(!update.isError());
         QTRY_VERIFY(item("gameTimeChange"));
         QCOMPARE(label("submitRecording"), "Review recording");
-        QVERIFY(!item("submitRecording")->isEnabled());
+        QVERIFY(item("submitRecording") && !item("submitRecording")->isEnabled());
         QVERIFY(item("useNewGameTime"));
         capture("matchup");
         const auto oldTime = label("scheduleStart");
@@ -438,7 +438,7 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(item("gameTimeChange"));
         click("keepGameTimes");
         QCOMPARE(label("scheduleStart"), updatedTime);
-        QTRY_VERIFY(item("submitRecording")->isEnabled());
+        QTRY_VERIFY(item("submitRecording") && item("submitRecording")->isEnabled());
         click("submitRecording");
         QTRY_COMPARE(label("submitRecording"), "Save schedule");
         QVERIFY(label("recordWindow").contains("MiB"));
@@ -623,9 +623,9 @@ class LiveAudioTests : public QObject {
         QCOMPARE(session->property("sleepUntil").toDouble(), 0.);
         click("sleep30");
         enter("CustomSleep", "241");
-        QVERIFY(!item("applyCustomSleep")->isEnabled());
+        QVERIFY(item("applyCustomSleep") && !item("applyCustomSleep")->isEnabled());
         enter("CustomSleep", "0");
-        QVERIFY(!item("applyCustomSleep")->isEnabled());
+        QVERIFY(item("applyCustomSleep") && !item("applyCustomSleep")->isEnabled());
         enter("CustomSleep", "37");
         click("applyCustomSleep");
         QCOMPARE(session->property("sleepDuration").toInt(), 37);
@@ -1081,6 +1081,7 @@ class LiveAudioTests : public QObject {
         click("openRecorder");
         QTRY_VERIFY(label("recorderReadiness").contains("No upcoming schedules"));
         capture("recorder");
+        QVERIFY(item("changeLogin"));
         if (item("changeLogin")->isEnabled()) {
             click("changeLogin");
             QTRY_VERIFY(item("cancelLogin"));
@@ -1360,7 +1361,7 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(item("airplayPin") && item("airplayPin")->hasActiveFocus());
         for (auto key : {Qt::Key_0, Qt::Key_A, Qt::Key_1, Qt::Key_2})
             QTest::keyClick(window, key);
-        QVERIFY(!item("pairAirplay")->isEnabled());
+        QVERIFY(item("pairAirplay") && !item("pairAirplay")->isEnabled());
         QTest::keyClick(window, Qt::Key_3);
         QVERIFY(item("pairAirplay")->isEnabled());
         QVERIFY(item("airplayPin")->property("displayText").toString() != "0123");
