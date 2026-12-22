@@ -42,6 +42,9 @@ QtObject {
     property var scheduleStorage: null
     property var scheduleFixtures: ({})
     readonly property BrowseQueue browse: BrowseQueue { scores: root }
+    property var clubDemand: []
+    readonly property RadioListings clubs: RadioListings { scores: root }
+    onClubDemandChanged: if (ready) clubs.sync()
     readonly property StandingsService standings: StandingsService { scores: root }
     readonly property ScheduleService schedule: ScheduleService { scores: root; storage: root.scheduleStorage }
     readonly property var teamCatalog: Hockey.listTeams().concat(Teams.listTeamsForLeagues(
@@ -307,6 +310,7 @@ QtObject {
     property double nextRadioCheck: 0
     property var mlbRadio: []
     function invalidateRadio() {
+        clubs.sync()
         if (!radioDay) return
         if (!enabled || !selected.includes("mlb") || radioDay !== day("mlb")) {
             browse.cancel("radio:" + radioDay)

@@ -87,17 +87,34 @@ function ukStation(game, slate) {
     return "";
 }
 
-// Exact MLB listings supersede scoreboard entries only for the sides present.
-// Never join on a team name, city or date alone, even for an apparent single game.
+function overlaps(game, other) {
+    return other.id !== game.id && !other.finished && !["canceled", "postponed"].includes(other.status)
+        && (other.live && game.live || !!(other.start && game.start && Math.abs(other.start - game.start) < 2 * 3600000));
+}
+
+// A competing team may have moved to an alternate. Request only the visible
+// matchup and simultaneous games sharing one of its usual stations.
+function relevantClubs(game, slate) {
+    if (!game)
+        return [];
+    const stations = [teams[game.a], teams[game.b]].filter(Boolean);
+    return slate.filter(g => ["NHL", "NFL"].includes(g.league) && (g.id === game.id ||
+        (overlaps(game, g) && (stations.includes(teams[g.a]) || stations.includes(teams[g.b])))));
+}
+
+// Match each published side independently. A club listing already joined to
+// the slate must still agree on game ID, both teams and the exact start.
 function assignments(game, schedule) {
-    const exact = game.league === "MLB" && game.start ? schedule.filter(g =>
-        g.a === game.a && g.b === game.b && g.start === game.start) : [];
-    const mlb = exact.length === 1 ? exact[0].radio : null;
+    const baseball = game.league === "MLB";
+    const exact = game.start ? schedule.filter(g => g.a === game.a && g.b === game.b && g.start === game.start
+        && (baseball || (["NHL", "NFL"].includes(game.league) && g.id === game.id))) : [];
     const nhl = game.league === "NHL" ? Nhl.lookup(game) : {};
     const result = {};
     for (const key of ["home", "away", "national"]) {
-        if (mlb?.[key]?.length)
-            result[key] = {labels: mlb[key], reason: "MLB listing"};
+        const rows = baseball ? exact : exact.filter(g => g.radio?.[key]?.length);
+        const labels = rows.length === 1 ? rows[0].radio?.[key] : null;
+        if (labels?.length)
+            result[key] = {labels, reason: baseball ? "MLB listing" : "Club schedule"};
         else if (game.radio?.[key]?.length)
             result[key] = {labels: game.radio[key], reason: "Game listing"};
         else if (nhl[key]?.length)
@@ -154,15 +171,15 @@ function resolve(game, slate, schedule, available, favorites, prefs, override) {
         // A different explicit assignment frees the usual station. A named
         // station in any other game's listings can also create a conflict.
         const clash = slate.some(g => {
-            if (g.id === game.id || g.finished || ["canceled", "postponed"].includes(g.status)
-                    || !(g.live && game.live || g.start && game.start && Math.abs(g.start - game.start) < 2 * 3600000))
+            if (!overlaps(game, g))
                 return false;
             const other = assignments(g, schedule);
             // An unrecognized label could still be another spelling of the
             // shared station. Only a reviewed or identified alternate frees it.
             function mayUse(team, listing) {
                 return teams[team] === station && (!listing ||
-                    (listing.reason !== "Team listing" && !listed(listing.labels, available)));
+                    (listing.reason !== "Team listing" && !listed(listing.labels, available)
+                     && !(g.league === "NHL" && listing.reason === "Club schedule")));
             }
             return Object.values(other).some(row => listed(row.labels, [station]))
                 || mayUse(g.a, other.away) || mayUse(g.b, other.home);

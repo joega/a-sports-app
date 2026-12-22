@@ -15,10 +15,7 @@ SportsDialog {
         agenda = app.agendaDetail;
     }
     readonly property var entry: agenda?.game
-    readonly property string gameId: !entry ? preview : catalog.matchupId({
-        id: entry.id, day: agenda.context.date, league: entry.league,
-        origin: {away: entry.awayTeam.id, home: entry.homeTeam.id, start: entry.timeKnown ? Date.parse(entry.startTime) : 0}
-    })
+    readonly property string gameId: !entry ? preview : catalog.agendaGameId(agenda)
     readonly property bool cached: !!entry && !gameId
     readonly property var game: {
         if (entry && radio.standingsHidden(entry.league))

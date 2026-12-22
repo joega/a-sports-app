@@ -120,20 +120,25 @@ QtObject {
         return result;
     }
     // A hidden result keeps the same listing demand before and after the game.
-    readonly property string listingDay: {
+    readonly property var listingGame: {
         if (!owner.liveMode || !app.visible)
-            return "";
+            return null;
         const id = app.overlay === "Details" ? app.previewId
+                 : app.overlay === "AgendaDetails" && app.agendaDetail ? catalog.agendaGameId(app.agendaDetail)
                  : ["Broadcasts", "Pairing"].includes(app.overlay) ? pairingId
                  : !app.compact && app.page === 0 ? owner.gameId : "";
         const game = games[id];
-        return game?.league === "MLB" && (protectedGame(id) || game.live || game.status === "scheduled")
-            ? game.gameDay : "";
+        return game && (protectedGame(id) || game.live || game.status === "scheduled") ? game : null;
     }
+    readonly property string listingDay: listingGame?.league === "MLB" ? listingGame.gameDay : ""
+    readonly property var slate: Object.values(games)
+    readonly property var clubDemand: Broadcasts.relevantClubs(listingGame, slate)
+    readonly property var clubListings: owner.liveMode ? catalog.source.clubs.matches(slate) : []
     function resolve(id) {
         const game = games[id];
-        const schedule = game && catalog.source.radioDay === game.gameDay ? catalog.source.mlbRadio : [];
-        return Broadcasts.resolve(game, Object.values(games), schedule, catalog.stationIds,
+        const schedule = game && catalog.source.radioDay === game.gameDay
+            ? clubListings.concat(catalog.source.mlbRadio) : clubListings;
+        return Broadcasts.resolve(game, slate, schedule, catalog.stationIds,
                                   catalog.favoriteTeams, teamStations, gameStations[id]);
     }
     function recommendedStation(id) {

@@ -58,6 +58,7 @@ QtObject {
         objectName: "scoreSource"
         enabled: catalog.polling
         keepLive: true
+        clubDemand: app.session?.radio?.clubDemand ?? []
         radioDemand: app.session?.radio?.listingDay ?? ""
         scheduleStorage: catalog.profile
         windowViews: app.scoreWindows.map(view => ({date: view.dateKey, league: view.leagueFilter}))
@@ -355,6 +356,11 @@ QtObject {
             if (enabledLeagues.includes(g.league))
                 result[g.id] = row(g, true);
         return result;
+    }
+    function agendaGameId(agenda) {
+        const entry = agenda.game;
+        return matchupId({id: entry.id, day: agenda.context.date, league: entry.league,
+            origin: {away: entry.awayTeam.id, home: entry.homeTeam.id, start: entry.timeKnown ? Date.parse(entry.startTime) : 0}});
     }
     function matchupId(target) {
         if (games[target.id]?.gameDay === target.day)
