@@ -52,10 +52,7 @@ var client = &http.Client{CheckRedirect: streamRedirect, Transport: &http.Transp
 	},
 }}
 
-func fetch(ctx context.Context, addr string) (*http.Response, error) {
-	return fetchRadio(ctx, addr, false)
-}
-func fetchRadio(ctx context.Context, addr string, metadata bool) (*http.Response, error) {
+func (h *playlistCursor) fetchRadio(ctx context.Context, addr string, metadata bool) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", addr, nil)
 	if err != nil {
 		return nil, err
@@ -65,16 +62,33 @@ func fetchRadio(ctx context.Context, addr string, metadata bool) (*http.Response
 	if metadata {
 		req.Header.Set("Icy-MetaData", "1")
 	}
+	if h.check != nil && !h.check.allowRequest() {
+		return nil, errors.New("station check limit reached")
+	}
 	res, err := client.Do(req)
 	if err != nil {
 		return nil, err
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		res.Body.Close()
-		return nil, fmt.Errorf("HTTP %s", res.Status)
+		return nil, &streamHTTPError{res.StatusCode, res.Status}
+	}
+	if h.check != nil {
+		h.check.body.R = res.Body
+		res.Body = struct {
+			io.Reader
+			io.Closer
+		}{&h.check.body, res.Body}
 	}
 	return res, nil
 }
+
+type streamHTTPError struct {
+	code   int
+	status string
+}
+
+func (e *streamHTTPError) Error() string { return "HTTP " + e.status }
 
 type icyReader struct {
 	r              io.Reader
@@ -109,7 +123,7 @@ func (i *icyReader) Read(p []byte) (int, error) {
 }
 
 func (h *playlistCursor) receive(ctx context.Context, addr string, sink sampleSink) error {
-	res, err := fetchRadio(ctx, addr, h.title != nil)
+	res, err := h.fetchRadio(ctx, addr, h.title != nil)
 	if err != nil {
 		return err
 	}
@@ -148,12 +162,12 @@ func bounded(r io.Reader, limit int64) ([]byte, error) {
 	}
 	return b, err
 }
-func getBytes(ctx context.Context, base *url.URL, ref string, limit int64) (*url.URL, []byte, error) {
+func (h *playlistCursor) getBytes(ctx context.Context, base *url.URL, ref string, limit int64) (*url.URL, []byte, error) {
 	u, err := base.Parse(ref)
 	if err != nil {
 		return nil, nil, err
 	}
-	res, err := fetch(ctx, u.String())
+	res, err := h.fetchRadio(ctx, u.String(), false)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -190,7 +204,7 @@ func (h *playlistCursor) hls(ctx context.Context, base *url.URL, source io.Reade
 					break
 				}
 			}
-			u, b, err := getBytes(ctx, base, ref, 1<<20)
+			u, b, err := h.getBytes(ctx, base, ref, 1<<20)
 			if err != nil {
 				return err
 			}
@@ -210,7 +224,7 @@ func (h *playlistCursor) hls(ctx context.Context, base *url.URL, source io.Reade
 				if s.Limit != 0 || s.Map != nil || pl.Map != nil || s.Key != nil && s.Key.Method != "NONE" || pl.Key != nil && pl.Key.Method != "NONE" {
 					return errors.New("unsupported HLS encryption, byte range or initialization map")
 				}
-				_, b, err := getBytes(ctx, base, s.URI, 8<<20)
+				_, b, err := h.getBytes(ctx, base, s.URI, 8<<20)
 				if err != nil {
 					return err
 				}
@@ -231,7 +245,7 @@ func (h *playlistCursor) hls(ctx context.Context, base *url.URL, source io.Reade
 				return ctx.Err()
 			case <-time.After(time.Duration(max(0.5, min(pl.TargetDuration/2, 4)) * float64(time.Second))):
 			}
-			base, raw, err = getBytes(ctx, base, "", 1<<20)
+			base, raw, err = h.getBytes(ctx, base, "", 1<<20)
 			if err != nil {
 				return err
 			}
@@ -284,6 +298,7 @@ func segment(ctx context.Context, b []byte, out io.Writer) error {
 
 // Preserve the position in the HLS window across HTTP reconnects.
 type playlistCursor struct {
+	check     *stationCheckBudget
 	title     func(string)
 	connected func()
 	next      uint64

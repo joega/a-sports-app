@@ -13,13 +13,16 @@ import (
 	"github.com/joega/a-sports-app/audio/internal/sonos"
 )
 
+var errStationUnavailable = errors.New("Station unavailable. Try again.")
+
 type LiveFields struct {
-	Syncing    bool   `json:"syncing,omitempty"`
-	Metadata   string `json:"metadata"`
-	Rewind     int    `json:"rewindMinutes"`
-	Station    string `json:"stationId"`
-	Generation uint64 `json:"generation"`
-	State      string `json:"state"`
+	StationUnavailable bool   `json:"stationUnavailable,omitempty"`
+	Syncing            bool   `json:"syncing,omitempty"`
+	Metadata           string `json:"metadata"`
+	Rewind             int    `json:"rewindMinutes"`
+	Station            string `json:"stationId"`
+	Generation         uint64 `json:"generation"`
+	State              string `json:"state"`
 }
 
 type radio struct {
@@ -32,7 +35,7 @@ type radio struct {
 	output                              *player
 	station                             string
 	generation                          uint64
-	failure                             string
+	failure                             error
 	history                             *Player
 	cancel                              context.CancelFunc
 	done                                chan struct{}
@@ -165,10 +168,10 @@ func (r *radio) apply(c request) error {
 			return err
 		}
 		r.close()
-		r.station, r.generation, r.failure = c.Station, c.Generation, ""
+		r.station, r.generation, r.failure = c.Station, c.Generation, nil
 		h, err := newHistoryPlayer(Seconds)
 		if err != nil {
-			r.failure = "Could not initialize audio rewind. Try again."
+			r.failure = errors.New("Could not initialize audio rewind. Try again.")
 			return nil
 		}
 		// A private unlinked file, or a bounded memory ring on storage failure.
@@ -190,7 +193,7 @@ func (r *radio) apply(c request) error {
 		return nil
 	case "stop", "quit":
 		r.close()
-		r.station, r.failure = "", ""
+		r.station, r.failure = "", nil
 		return nil
 	case "volume":
 		if err := r.output.apply(c); err != nil {
@@ -251,7 +254,7 @@ func (r *radio) tick() (bool, error) {
 	failed := h.failed
 	h.mu.Unlock()
 	if failed {
-		r.failure = "Station unavailable. Try again."
+		r.failure = errStationUnavailable
 		r.close()
 	} else if ready && r.manager == nil {
 		r.startOutput()
@@ -289,9 +292,10 @@ func (r *radio) snapshot(id uint64, err error) reply {
 		Version:    version, ID: id, OK: err == nil,
 		Volume: r.output.volume, Peaks: make([]float64, peakCount),
 	}
-	if r.failure != "" {
+	if r.failure != nil {
 		s.State = "error"
-		s.Error = r.failure
+		s.Error = r.failure.Error()
+		s.StationUnavailable = errors.Is(r.failure, errStationUnavailable)
 	}
 	if err != nil {
 		s.Error = err.Error()

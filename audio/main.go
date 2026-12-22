@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"time"
 )
@@ -200,7 +201,18 @@ func main() {
 	library := flag.String("library", "", "Absolute directory for the live recorder and scheduler")
 	recorder := flag.Bool("recorder", false, "Run the opted-in login recorder without playback")
 	migrate := flag.Bool("migration", false, "Inspect or copy an offline recording library")
+	check := flag.Bool("check-station", false, "Check one station from stdin without playback")
 	flag.Parse()
+	if *check {
+		// Even transport diagnostics can include private station details.
+		log.SetOutput(io.Discard)
+		result := stationCheckResult{Status: "invalid"}
+		if flag.NFlag() == 1 && flag.NArg() == 0 {
+			result = checkStation(os.Stdin, 7*time.Second)
+		}
+		json.NewEncoder(os.Stdout).Encode(result)
+		return
+	}
 	if *recorder {
 		if err := runRecorder(*library); err != nil {
 			fmt.Fprintln(os.Stderr, "Recorder:", err)

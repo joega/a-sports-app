@@ -80,7 +80,7 @@ func (d *dvrSession) load(id, kind string, position *int, speed float64, paused 
 	if d.history != nil {
 		d.radio.close()
 	}
-	d.station, d.failure = "", ""
+	d.station, d.failure = "", nil
 	if d.manager == nil {
 		d.startOutput()
 	}

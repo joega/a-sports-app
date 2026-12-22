@@ -11,6 +11,18 @@ The [station catalog](stations.json) includes Yakker’s 37 original stations an
 Programming and geographical availability depend on the broadcaster.
 Only custom URLs cross the private input pipe. Replies omit URLs and PCM audio.
 
+With `--check-station`, send one JSON object of at most 8192 bytes and close
+stdin. For example, `{"stationId":"weei-fm"}` checks a catalog entry.
+Custom IDs require a `streamUrl` in the same object. The helper returns one
+line such as `{"stationId":"weei-fm","status":"ok"}` and exits. It opens no
+audio output, rewind buffer or recording library. The seven-second deadline
+includes reading stdin. The check reads up to 12 MiB of audio and playlist
+bodies across at most 16 resource fetches, following the usual redirect policy.
+`ok` requires decoded samples. Other results are `timeout`, `restricted`
+(HTTP 401, 403 or 451), `unavailable` (other HTTP or network failures),
+`unsupported` (no decodable audio) and `invalid` (bad request).
+The check omits URLs, metadata and raw errors from its response.
+
 Use Go 1.24 or newer with cgo enabled and a native C compiler, including
 MinGW-w64 GCC on Windows. The main CMake build links Opus 1.5.2
 and libopusenc 0.2.1 statically and places the helper beside the Qt executable.
@@ -311,6 +323,9 @@ generation. Retry uses another Tune with a fresh generation.
 {"v":1,"id":5,"op":"rewind","rewindMinutes":15}
 {"v":1,"id":6,"op":"tune","stationId":"custom-one","streamUrl":"https://example.org/live","generation":3}
 ```
+
+A live snapshot sets `stationUnavailable` to true only when startup stream
+retries are exhausted. Local rewind and device failures omit the field.
 
 Every live snapshot adds `generation` (initially zero), `stationId` and
 `state`, plus `rewindMinutes` and `metadata`. Metadata is the broadcaster’s

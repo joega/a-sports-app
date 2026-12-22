@@ -40,7 +40,8 @@ func TestStreamRedirectPrivacy(t *testing.T) {
 		http.Redirect(w, req, relay.URL, http.StatusFound)
 	}))
 	defer station.Close()
-	res, err := fetchRadio(t.Context(), station.URL+"/private?token=fixture", true)
+	var h playlistCursor
+	res, err := h.fetchRadio(t.Context(), station.URL+"/private?token=fixture", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +49,7 @@ func TestStreamRedirectPrivacy(t *testing.T) {
 	if res.StatusCode != http.StatusNoContent {
 		t.Fatal("stream redirect did not reach relay")
 	}
-	if res, err := fetch(t.Context(), station.URL+"/loop"); err == nil {
+	if res, err := h.fetchRadio(t.Context(), station.URL+"/loop", false); err == nil {
 		res.Body.Close()
 		t.Fatal("accepted redirect loop")
 	}
