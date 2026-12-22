@@ -40,7 +40,7 @@ Item {
             spacing: 7
             LabelText {
                 text: app.dvr.saved ? app.dvr.title(app.dvr.playingRow) : app.sampleMode ? "Ballpark" : app.session.station.name
-                width: app.liveMode ? Math.min(implicitWidth, radio.width - 80) : implicitWidth
+                width: app.liveMode ? Math.min(implicitWidth, radio.width - (site.visible ? 130 : 80)) : implicitWidth
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 26
                 px: radio.shortPage ? 36 : 46
@@ -55,6 +55,20 @@ Item {
                 ink: app.mint
                 hint: "Toggle favorite"
                 onClicked: app.session.toggleFavorite(app.session.stationId)
+            }
+            ActionKey {
+                id: site
+                objectName: "stationWebsite"
+                readonly property string address: app.liveMode && !app.dvr.saved ? app.session.station?.website || "" : ""
+                visible: !!address
+                anchors.verticalCenter: parent.verticalCenter
+                text: "↗"
+                px: 30
+                hint: qsTr("Open station website in your browser") + "  ·  " + address.split(/[?#]/)[0]
+                onClicked: {
+                    if (address && !Qt.openUrlExternally(address))
+                        app.notify(qsTr("Could not open the browser."))
+                }
             }
         }
         ActionKey {

@@ -61,6 +61,7 @@ class ProfileTests : public QObject {
             const auto row = entry.toMap();
             ids.insert(row.value("id").toString());
             QVERIFY(!row.contains("streamUrl"));
+            QVERIFY(!row.value("website").toString().isEmpty());
             QVERIFY(QFile::exists(":/assets/stations/" + QFileInfo(row.value("artwork").toString()).fileName()));
         }
         QCOMPARE(ids.size(), 37);

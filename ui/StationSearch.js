@@ -10,7 +10,7 @@ function matches(stations, ids, filter, query, favorites = [], favoritesOnly = f
         const s = stations[id];
         if (!s || (filter !== "All" && s.category !== filter.toLowerCase()))
             continue;
-        const detail = [s.name, s.call, s.city, s.country, countries[(s.country || "").toUpperCase()], s.category, s.website].join(" ").toLowerCase();
+        const detail = [s.name, s.call, s.city, s.country, countries[(s.country || "").toUpperCase()], s.category, s.website?.split(/[?#]/)[0]].join(" ").toLowerCase();
         if (!terms.every(term => detail.includes(term)))
             continue;
         if (favorites.includes(id))

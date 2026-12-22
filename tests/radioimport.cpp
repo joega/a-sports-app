@@ -132,7 +132,8 @@ void RadioImportTests::customDirectory() {
     QCOMPARE(row["website"], "https://radio.invalid/guide");
     QVERIFY(!QJsonDocument::fromVariant(reopened.entries()).toJson().contains("private"));
     for (const auto &bad : QStringList{"ftp://example.org", "https://", "https://name:private@example.org",
-                                       address, address + "#player", "https://example.org/" + QString(4096, 'x')}) {
+                                       address, address + "#player", "https://stream.invalid:443/live?private=1",
+                                       "https://stream.invalid/folder/../live?private=1#top", "https://example.org/" + QString(4096, 'x')}) {
         QVERIFY(reopened.store(id, "Edited", {}, address, "Canada", bad).isEmpty());
         QVERIFY(!reopened.error().contains("private"));
     }

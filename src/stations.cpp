@@ -12,13 +12,21 @@
 #include <QUuid>
 
 namespace {
+QUrl endpoint(QUrl url) {
+    if ((url.scheme() == "https" && url.port() == 443) || (url.scheme() == "http" && url.port() == 80))
+        url.setPort(-1);
+    if (url.path().isEmpty())
+        url.setPath("/");
+    return url.adjusted(QUrl::RemoveFragment | QUrl::NormalizePathSegments);
+}
+
 bool validWebsite(const QString &website, const QString &stream) {
     if (website.isEmpty())
         return true;
     const QUrl url(website, QUrl::StrictMode);
     return website.toUtf8().size() <= 4096 && url.isValid() && !url.host().isEmpty()
         && (url.scheme() == "http" || url.scheme() == "https") && url.port(1) > 0
-        && !url.authority().contains('@') && url.adjusted(QUrl::RemoveFragment) != QUrl(stream);
+        && !url.authority().contains('@') && endpoint(url) != endpoint(QUrl(stream));
 }
 
 QVariantList visibleEntries(const QVariantList &items) {
@@ -54,8 +62,10 @@ Stations::Stations(const QString &directory, QObject *parent) : QObject(parent) 
     if (bundled.open(QIODevice::ReadOnly)) {
         for (auto item : QJsonDocument::fromJson(bundled.readAll()).array().toVariantList()) {
             auto station = item.toMap();
-            station.remove("streamUrl");
-            station.remove("websiteUrl");
+            const auto stream = station.take("streamUrl").toString();
+            const auto website = station.take("websiteUrl").toString();
+            if (!website.isEmpty() && validWebsite(website, stream))
+                station.insert("website", website);
             catalog.append(station);
         }
     }

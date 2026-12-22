@@ -524,6 +524,9 @@ class LiveAudioTests : public QObject {
         QCOMPARE(label("searchStations"), "pmr");
         QCOMPARE(audio.volume(), 0.32);
         QCOMPARE(audio.state(), "idle");
+        QTRY_VERIFY(item("stationWebsite"));
+        enter("searchStations", "985thesportshub.com");
+        QTRY_COMPARE(count(), 1);
         enter("searchStations", "England");
         QTRY_COMPARE(count(), 3);
         enter("searchStations", "  USA   Boston  wbUR ");
@@ -589,7 +592,7 @@ class LiveAudioTests : public QObject {
         QVERIFY(item("customWebsite"));
         QVERIFY(store->error().contains("website"));
         QCOMPARE(count(), 0);
-        enter("customWebsite", "https://local.example.org/guide");
+        enter("customWebsite", "https://local.example.org/guide?draft=morning#newsroom");
         click("saveStation");
         QTRY_COMPARE(count(), 1);
         const auto id = store->entries().last().toMap()["id"].toString();
@@ -605,6 +608,10 @@ class LiveAudioTests : public QObject {
         QCOMPARE(count(), 1);
         enter("searchStations", "local.example.org");
         QCOMPARE(count(), 1);
+        enter("searchStations", "draft=morning");
+        QCOMPARE(count(), 0);
+        enter("searchStations", "newsroom");
+        QCOMPARE(count(), 0);
         enter("searchStations", "/weei");
         QCOMPARE(count(), 0);
         click("filter");
@@ -658,7 +665,7 @@ class LiveAudioTests : public QObject {
         QCOMPARE(label("customName"), "Community Radio");
         QCOMPARE(label("customUrl"), base + "/weei");
         QCOMPARE(label("customCountry"), "US");
-        QCOMPARE(label("customWebsite"), "https://local.example.org/guide");
+        QCOMPARE(label("customWebsite"), "https://local.example.org/guide?draft=morning#newsroom");
         enter("customName", "Portland Radio");
         enter("customCountry", "Canada");
         enter("customWebsite", "https://community.example.ca");
