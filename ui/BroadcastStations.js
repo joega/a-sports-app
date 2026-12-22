@@ -5,27 +5,35 @@
 const teams = {
     "mlb:2": "weei-fm", "mlb:6": "wxyt-fm", "mlb:10": "wfan", "mlb:12": "kiro-am",
     "mlb:13": "krld-fm", "mlb:14": "sportsnet-590", "mlb:16": "wscr", "mlb:19": "klac",
-    "mlb:22": "wip-fm", "mlb:23": "kdka-fm", "mlb:25": "kwfn-fm",
+    "mlb:21": "espn-new-york", "mlb:22": "wip-fm", "mlb:23": "kdka-fm", "mlb:25": "kwfn-fm",
     "nfl:1": "wzgc-fm", "nfl:5": "wkrk-fm", "nfl:6": "krld-fm", "nfl:8": "wxyt-fm",
     "nfl:16": "kfan", "nfl:17": "wbz-fm", "nfl:19": "wfan", "nfl:21": "wip-fm", "nfl:26": "kiro-am",
     "nba:1": "wzgc-fm", "nba:2": "wbz-fm", "nba:4": "wscr", "nba:6": "krld-fm",
     "nba:8": "wxyt-fm", "nba:12": "klac", "nba:17": "wfan", "nba:18": "espn-new-york",
     "nhl:3": "espn-new-york", "nhl:6": "wbz-fm", "nhl:8": "tsn-690",
     "nhl:17": "wxyt-fm", "nhl:29": "wbns-fm", "nhl:30": "kfan",
-    "usa.1:189": "wbz-fm", "usa.1:18418": "wzgc-fm",
-    "college-football:194": "wbns-fm", "college-football:221": "kdka-fm",
-    "mens-college-basketball:194": "wbns-fm", "mens-college-basketball:221": "kdka-fm"
+    "usa.1:189": "wbz-fm", "usa.1:9720": "tsn-690", "usa.1:18418": "wzgc-fm",
+    "college-football:135": "kfan", "college-football:194": "wbns-fm",
+    "college-football:221": "kdka-fm", "college-football:265": "kiro-am",
+    "mens-college-basketball:194": "wbns-fm", "mens-college-basketball:221": "kdka-fm",
+    "mens-college-basketball:265": "kiro-am"
 };
 
 // Match whole call signs and known provider spellings. Never use a city,
 // a bare frequency, a TV label or a generic brand like "The Fan".
 const aliases = {
+    WHSQ880: "espn-new-york", WHSQ880AM: "espn-new-york", AUDACYMETSRADIOWHSQ880AM: "espn-new-york",
+    "710KIROAM": "kiro-am", KFANFM1003: "kfan", KFAN1003FM: "kfan", "1003KFAN": "kfan",
+    "929THEGAME": "wzgc-fm", "923THEFANWKRK": "wkrk-fm", "923THEFAN": "wkrk-fm",
+    "971THEFAN": "wbns-fm", "971THETICKET": "wxyt-fm",
+    WWJ: "wwj-am", WWJAM: "wwj-am", WWJ950AM: "wwj-am", WWJAM950: "wwj-am",
+    WWJNEWSRADIO950: "wwj-am",
     KIRO710AM: "kiro-am", SEATTLESPORTS710AM: "kiro-am", SEATTLESPORTS710: "kiro-am",
     KLACAM570: "klac", DODGERSRADIOAM570: "klac", KWFN973: "kwfn-fm", "1053KRLD": "krld-fm",
     WXYT971FM: "wxyt-fm", SN590THEFAN: "sportsnet-590", ESPN880AM: "espn-new-york",
     WHSQ: "espn-new-york", KFXNFM: "kfan", CKGM: "tsn-690", CHUMAM: "tsn-1050",
     WEEI: "weei-fm", WEEIFM: "weei-fm", WEEI937: "weei-fm",
-    WBZFM: "wbz-fm", "985THESPORTSHUB": "wbz-fm", WBZAM: "wbz-am",
+    WBZFM: "wbz-fm", "985THESPORTSHUB": "wbz-fm", "985FMTHESPORTSHUB": "wbz-fm", WBZAM: "wbz-am",
     WFAN: "wfan", WFANFM: "wfan", WFANAM: "wfan", WFAN6601019FM: "wfan",
     WXYTFM: "wxyt-fm", "971FMTHETICKET": "wxyt-fm",
     WSCR: "wscr", "1043THESCORE": "wscr", KIRO: "kiro-am", KIROAM: "kiro-am",
@@ -46,7 +54,7 @@ function listedStations(labels, available) {
     for (const label of labels || []) {
         if (typeof label !== "string")
             continue;
-        const station = aliases[label.toUpperCase().replace(/[^A-Z0-9]/g, "")];
+        const station = aliases[label.toUpperCase().replace(/[^A-Z0-9+]/g, "")];
         if (station && available.includes(station) && !matches.includes(station))
             matches.push(station);
     }

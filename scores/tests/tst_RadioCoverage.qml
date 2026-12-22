@@ -1,0 +1,72 @@
+import QtQuick
+import QtTest
+import "../../ui/BroadcastStations.js" as Radio
+
+TestCase {
+    name: "RadioCoverage"
+    readonly property var catalog: ["espn-new-york", "kiro-am", "kfan", "tsn-690", "wbns-fm",
+                                    "wxyt-fm", "wwj-am", "wkrk-fm", "wzgc-fm", "wbz-fm", "talksport-2"]
+
+    function feeds(game, others = []) {
+        return Radio.choices(game, [game].concat(others), [], catalog, [], {}, "")
+    }
+
+    function test_usualStation_data() {
+        return [
+            {tag:"Mets", team:"mlb:21", station:"espn-new-york"},
+            {tag:"Montréal", team:"usa.1:9720", station:"tsn-690"},
+            {tag:"Minnesota football", team:"college-football:135", station:"kfan"},
+            {tag:"WSU football", team:"college-football:265", station:"kiro-am"},
+            {tag:"WSU basketball", team:"mens-college-basketball:265", station:"kiro-am"}
+        ]
+    }
+
+    function test_usualStation(data) {
+        const game = {id:"test", a:data.team, b:"opponent"}
+        compare(feeds(game), [{station:data.station, side:"away", reason:"Team radio"}])
+        game.radio = {away:["Unknown alternate"]}
+        compare(feeds(game), [])
+    }
+
+    function test_mlbListing() {
+        const game = {league:"MLB", a:"mlb:15", b:"mlb:21", start:Date.UTC(2026, 5, 12, 23)}
+        const labels = ["WHSQ 880AM", "Audacy Mets Radio WHSQ 880AM"]
+        for (const label of labels)
+            compare(Radio.listed([label], catalog), "espn-new-york")
+        const exact = Object.assign({}, game, {radio:{home:labels}})
+        compare(Radio.choices(game, [game], [exact], catalog, [], {}, ""),
+                [{station:"espn-new-york", side:"home", reason:"MLB listing"}])
+    }
+
+    function test_detroitAlternates() {
+        for (const team of ["nba:8", "nhl:17"]) {
+            const g = {b:team, a:"opponent", radio:{home:["WWJ Newsradio 950", "WWJ-AM 950", "WWJ 950 AM"]}}
+            compare(feeds(g), [{station:"wwj-am", side:"home", reason:"Game listing"}])
+            compare(Radio.choices(g, [g], [], ["wxyt-fm"], [], {}, ""), [])
+        }
+    }
+
+    function test_stationIdentity() {
+        compare(Radio.listedStations(["97.1 The Fan", "97.1 The Ticket", "92.3 The Fan WKRK",
+                "92.9 The Game", "KFAN FM 100.3", "710 KIRO-AM"], catalog),
+                ["wbns-fm", "wxyt-fm", "wkrk-fm", "wzgc-fm", "kfan", "kiro-am"])
+        compare(Radio.listedStations(["97.1", "950 AM", "The Fan", "KFAN+", "KFAN Plus 96.7",
+                "ESPN Radio", "880 AM", "KIRO-FM", "TSN"], catalog), [])
+        compare(Radio.listed(["98.5 FM The Sports Hub"], catalog), "wbz-fm")
+    }
+
+    function test_sharedFlagship() {
+        const cougars = {id:"wsu", a:"college-football:265", b:"other", live:true}
+        const mariners = {id:"sea", a:"mlb:12", b:"opponent", live:true}
+        compare(feeds(cougars, [mariners]), [])
+        compare(feeds(mariners, [cougars]), [])
+    }
+
+    function test_splitRights() {
+        compare(feeds({a:"mens-college-basketball:135", b:"nba:16"}), [])
+        const game = {league:"ENG.1", a:"eng.1:359", b:"eng.1:364", start:Date.UTC(2026, 11, 19, 15)}
+        compare(feeds(game), [])
+        game.radio = {national:["talkSPORT 2"]}
+        compare(feeds(game), [{station:"talksport-2", side:"national", reason:"Game listing"}])
+    }
+}
