@@ -450,6 +450,12 @@ or your chosen background treatment.
    An unconfirmed suggestion comes from a usual team station or a UK time
    slot. A listing identifies the scheduled broadcaster. The online stream
    can carry different programming, and some games have regional limits.
+   **Club schedule** means the home or away team published a station for
+   that matchup and start time. For example, Columbus can switch from
+   97.1 The Fan to 93.3 The Bus. **Bundled team listing** identifies a
+   saved NHL assignment when a fresh schedule is unavailable. If two games
+   list the same station, the app flags the overlap. It skips a usual
+   station when another team may need it at the same time.
    **Listen** tunes the current stream, even before kickoff. It leaves preferences
    and score visibility alone when starting at the live edge.
 3. For a manual choice, open **Details → Game radio settings** even when there's no match.
@@ -599,7 +605,7 @@ SPORTS_CHECK_STATIONS=1 SPORTS_TEST_HELPER="$PWD/build/a-sports-audio" \
   ./build/live_audio_tests publicStations
 ```
 
-To check public scoreboards, standings and a Bruins schedule, run
+To check public scoreboards, standings, club radio listings and a Bruins schedule, run
 `QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software ./build/scores/score_tests -input scores/checks`.
 This uses the production request limits and may take several minutes.
 

@@ -14,6 +14,18 @@ The initial schedule spans the previous 14 days, today and the next 20 days, wit
 
 Standings keep one table per supported league. Schedules and standings display their last success time, mark stale data after 15 minutes and enforce a one-minute retry interval. The shared queue gives daily scores priority until a browse request has waited 20 seconds. Details use [cached results](model/RecentForm.js) and only show form when five consecutive outcomes can be established. Game links are restricted to HTTPS pages on NHL, MLB and ESPN hosts.
 
+### Radio assignments
+
+Following and game details request extra listings for visible matchups, including a simultaneous game that shares a usual station. The app checks MLB's daily radio schedule and the [reviewed club pages](ClubRadio.h) through the existing browse queue. It does not send station preferences, alerts or recordings to the providers.
+
+[RadioListings](RadioListings.qml) retains only parsed schedules in memory for 15 minutes. It drops expired entries, cancels unused work and waits at least a minute after failure. A response must agree on the ordered teams and exact start before it can supply a side. Blank and duplicate cells never create a confirmed assignment. A current club page takes precedence over the old bundled NHL schedule. The [matcher](../ui/BroadcastStations.js) preserves manual choices and distinguishes published, bundled and unconfirmed suggestions.
+
+- The [NHL parser](providers/NhlRadioProvider.js) covers the Blue Jackets and Rangers from December 1, 2026 through April 10, 2027. The tables omit years, so verify the season header, dates, time zone rules, game ID prefix and club spellings before advancing the window.
+- The [NFL parser](providers/GameRadioProvider.js) checks upcoming games for the Bears, Browns, Cowboys, Eagles, Giants, Patriots, Seahawks and Vikings. Cards need a dated kickoff and a matching event record. A club may remove these fields after kickoff.
+- The [public club check](checks/tst_ClubRadio.qml) is opt-in. Run `QT_QPA_PLATFORM=offscreen ./build/scores/score_tests -input scores/checks/tst_ClubRadio.qml` during the season to check production requests and parsed counts. An empty schedule can indicate that no future game has a confirmed start. This check never starts a stream.
+
+### Transport and testing
+
 The production transport accepts only reviewed routes and rejects redirects. It limits responses to 2 MiB with a second conservative character limit in QML. Only the larger ESPN season and soccer fixture/result responses use the full character allowance. Offline tests can set `standingsFixtures` to a map of league IDs to raw JSON strings and `scheduleFixtures` to a map of team IDs to normalized games.
 
 On Linux, the gate shares Sportray's host locks and monotonic cooldown records under `$XDG_RUNTIME_DIR/sportray-https`. An unsafe or missing runtime directory blocks requests. Elsewhere the gate uses application-local storage. The per-host three-second gap starts at completion. An HTTP 429 or 503 pause applies even to manual refreshes.
