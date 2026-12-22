@@ -316,7 +316,9 @@ class ProfileTests : public QObject {
         QTemporaryDir dir;
         const QVariantMap rule{{"durationMinutes", 180}, {"preRollSeconds", 300},
                                {"postRollSeconds", 1800}, {"allowUsual", false}};
-        const QVariantMap prefs{{"teamRecordings", QVariantMap{{"nhl:29", rule}, {"usa.1:189", rule}}},
+        auto overtime = rule;
+        overtime.insert("autoExtend", true);
+        const QVariantMap prefs{{"teamRecordings", QVariantMap{{"nhl:29", overtime}, {"usa.1:189", rule}}},
                                 {"teamRecordSkips", QVariantMap{{"nhl:2026020594", 1800000000000LL}}}};
         {
             Profile profile(dir.path());
@@ -325,7 +327,7 @@ class ProfileTests : public QObject {
                 QVERIFY(!profile.save({{"teamRecordings", QVariantMap{{id, rule}}}}));
             auto invalid = rule;
             for (const auto &[key, value] : QVariantMap{{"durationMinutes", 481}, {"preRollSeconds", 30},
-                    {"postRollSeconds", -60}, {"allowUsual", 1}, {"extra", true}}.asKeyValueRange()) {
+                    {"postRollSeconds", -60}, {"allowUsual", 1}, {"autoExtend", 1}, {"extra", true}}.asKeyValueRange()) {
                 invalid = rule;
                 invalid[key] = value;
                 QVERIFY(!profile.save({{"teamRecordings", QVariantMap{{"nhl:29", invalid}}}}));

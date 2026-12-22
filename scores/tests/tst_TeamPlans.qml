@@ -47,13 +47,14 @@ TestCase {
         const g = raw()
         g.radio = {home:["93.3 The Bus"], away:["TSN 690"]}
         const s = state(g)
-        s.rules["nhl:8"] = Object.assign({}, rule, {durationMinutes:240, postRollSeconds:3600})
+        s.rules["nhl:8"] = Object.assign({}, rule, {durationMinutes:240, postRollSeconds:3600, autoExtend:true})
         s.favorites = ["nhl:8"]
         const row = booking(s)
         compare(row.id, "team-nhl-2026020594")
         compare(row.stationId, "tsn-690")
         compare(row.teamIds, ["nhl:8","nhl:29"])
         compare(row.endTime, "03:15")
+        verify(row.autoExtend)
         compare(Plans.captureTime(row).until, start + 5*3600000)
         s.schedules = [row]
         s.now = start - 301000

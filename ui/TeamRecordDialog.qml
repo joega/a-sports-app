@@ -39,6 +39,7 @@ SportsDialog {
         early.text = String((rule?.preRollSeconds ?? 300) / 60);
         extra.text = String((rule?.postRollSeconds ?? 1800) / 60);
         usual.checked = !!rule?.allowUsual;
+        overtime.checked = !!rule?.autoExtend;
     }
     Component.onCompleted: {
         const plan = service.plans.find(p => p.key === app.dvr.teamGameId);
@@ -149,17 +150,37 @@ SportsDialog {
                         width: duration.width
                     }
                 }
-                ActionKey {
-                    id: usual
-                    objectName: "teamUsual"
-                    checkable: true
-                    framed: true
-                    ink: checked ? app.mint : "white"
-                    px: 19
-                    text: checked ? "Allow usual station   ·   On" : "Allow usual station   ·   Off"
-                    Accessible.role: Accessible.CheckBox
-                    Accessible.checked: checked
-                    hint: "Allow the team’s usual station when no broadcast is confirmed"
+                Flow {
+                    width: parent.width
+                    spacing: 8
+                    ActionKey {
+                        id: overtime
+                        objectName: "teamOvertime"
+                        checkable: true
+                        framed: true
+                        ink: checked ? app.mint : "white"
+                        px: 18
+                        text: checked ? qsTr("Auto overtime · On") : qsTr("Auto overtime · Off")
+                        Accessible.role: Accessible.CheckBox
+                        Accessible.checked: checked
+                        hint: qsTr("Follow live game status, then record the extra time after the final")
+                    }
+                    ActionKey {
+                        id: usual
+                        objectName: "teamUsual"
+                        checkable: true
+                        framed: true
+                        ink: checked ? app.mint : "white"
+                        px: 19
+                        text: checked ? "Allow usual station   ·   On" : "Allow usual station   ·   Off"
+                        Accessible.role: Accessible.CheckBox
+                        Accessible.checked: checked
+                        hint: "Allow the team’s usual station when no broadcast is confirmed"
+                    }
+                }
+                Note {
+                    visible: overtime.checked
+                    text: qsTr("Keep the app open. Live games can run up to 2 hours longer. Extra time starts at the confirmed final.")
                 }
                 Note {
                     text: usual.checked ? "Without a published listing or saved choice, the usual station may air a different show."
@@ -190,7 +211,7 @@ SportsDialog {
                                 durationMinutes: Number(duration.text),
                                 preRollSeconds: Number(early.text) * 60,
                                 postRollSeconds: Number(extra.text) * 60,
-                                allowUsual: usual.checked
+                                allowUsual: usual.checked, autoExtend: overtime.checked
                             });
                         }
                     }

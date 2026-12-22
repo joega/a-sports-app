@@ -61,13 +61,14 @@ function draft(game, teamIds, rules, stationId, label, now) {
         date:start.slice(0,10), startTime:start.slice(11,16), endTime:end.slice(11,16),
         // If a rule was added close to kickoff, preserve as much lead time as possible.
         preRollSeconds:Math.min(max("preRollSeconds"), Math.max(0, Math.floor((game.start - now - 10000) / 60000) * 60)),
-        postRollSeconds:max("postRollSeconds")
+        postRollSeconds:max("postRollSeconds"),
+        autoExtend:teamIds.some(team => rules[team].autoExtend === true)
     };
 }
 
 function same(a, b) {
     return a && Object.keys(b).every(key => key === "teamIds"
-        ? Array.from(a.teamIds).join() === b.teamIds.join() : (a[key] ?? 0) === b[key]);
+        ? Array.from(a.teamIds).join() === b.teamIds.join() : key === "autoExtend" ? !!a[key] === b[key] : (a[key] ?? 0) === b[key]);
 }
 
 function choose(game, owners, state, gamesById) {

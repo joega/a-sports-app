@@ -13,11 +13,13 @@ SportsDialog {
     property bool weekly: draft.mode === "weekly" || (!!draft.id && !draft.mode)
     property bool armed: draft.enabled ?? true
     property bool protect: true
+    property bool overtime: !!draft.autoExtend
+    readonly property bool gameSchedule: !!draft.gameId && !manual && !weekly
     property var selectedDays: Array.from(draft.weekdays || [])
     property string stationId: draft.stationId || ""
     readonly property var station: app.session.catalog.stations[stationId]
     property double acknowledgedStart: draft.originalStartMs || 0
-    readonly property double changed: draft.gameId
+    readonly property double changed: draft.gameId && (!draft.id || acknowledgedStart)
         ? dvr.changedStart({gameId: draft.gameId, originalStartMs: acknowledgedStart}) : 0
     property double now: Date.now()
     property string pending: ""
@@ -32,7 +34,7 @@ SportsDialog {
         preRollSeconds: early.text, postRollSeconds: late.text
     })
     readonly property string problem: Forms.validate(row, minutes.text)
-    readonly property string signature: JSON.stringify([row, changed])
+    readonly property string signature: JSON.stringify([row, changed, gameSchedule && overtime])
     readonly property bool reviewed: !!review && submitted === signature
     readonly property string warning: reviewed && review.preflight ? Forms.warning(review.preflight) : ""
     readonly property bool expired: reviewed && armed && !review.schedule.nextCaptureEnd
@@ -64,6 +66,10 @@ SportsDialog {
         const schedule = manual ? {stationId, label: row.label} : Object.assign({}, row, {
             preRollSeconds: Number(early.text), postRollSeconds: Number(late.text)
         });
+        if (gameSchedule && overtime) {
+            schedule.gameId = draft.gameId;
+            schedule.autoExtend = true;
+        }
         const fields = {schedule};
         if (manual)
             fields.durationMinutes = Number(minutes.text);
@@ -266,11 +272,26 @@ SportsDialog {
             PaddingChoices { field: early }
             PaddingChoices { field: late }
         }
-        Choice {
+        Flow {
+            width: parent.width
+            spacing: 8
             visible: !!form.draft.gameId
-            text: "Protect game from spoilers"
-            selected: form.protect
-            onClicked: form.protect = !form.protect
+            Choice {
+                visible: form.gameSchedule
+                objectName: "gameOvertime"
+                text: form.overtime ? qsTr("Auto overtime · On") : qsTr("Auto overtime · Off")
+                selected: form.overtime
+                onClicked: form.overtime = !form.overtime
+            }
+            Choice {
+                text: "Protect game from spoilers"
+                selected: form.protect
+                onClicked: form.protect = !form.protect
+            }
+        }
+        Note {
+            visible: form.gameSchedule && form.overtime
+            text: qsTr("Keep the app open. Fresh game updates can add up to 2 hours. A confirmed final starts the padding, even if the game ends early.")
         }
         Note {
             visible: !form.manual && !form.reviewed && !form.problem && !form.changed

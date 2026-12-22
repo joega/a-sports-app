@@ -188,6 +188,14 @@ Flickable {
             color: "#ffccaa"
             wrapMode: Text.Wrap
         }
+        LabelText {
+            width: parent.width
+            visible: detail.active && !!text
+            text: detail.dvr.masked ? "" : detail.row.extensionStatus || (detail.row.autoExtend ? qsTr("Auto overtime on · Keep the app open") : "")
+            wrapMode: Text.Wrap
+            color: "#c4d5e2"
+            px: 18
+        }
         ShowPlayback {
             library: detail.library
             width: parent.width
@@ -211,6 +219,17 @@ Flickable {
                 dot: true
                 framed: true
                 onClicked: detail.send("stopRecord")
+            }
+            Repeater {
+                model: detail.active ? [15, 30] : []
+                Button {
+                    required property int modelData
+                    objectName: "extendRecord" + modelData
+                    text: qsTr("+%1 min").arg(modelData)
+                    hint: qsTr("Extend this recording by %1 minutes").arg(modelData)
+                    framed: true
+                    onClicked: detail.send("extendRecord", {durationMinutes: modelData})
+                }
             }
             Button {
                 objectName: "playSaved"

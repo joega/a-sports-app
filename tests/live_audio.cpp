@@ -156,6 +156,14 @@ class LiveAudioTests : public QObject {
         QVERIFY(audio.playing());
         QVERIFY(audio.durationMs() >= 38000);
         QTRY_VERIFY(label("libraryStatus").contains("Recording"));
+        click("extendRecord15");
+        QTRY_COMPARE(first("recordings")["extensionMinutes"].toInt(), 15);
+        click("extendRecord30");
+        QTRY_COMPARE(first("recordings")["extensionMinutes"].toInt(), 45);
+        click("libraryReliability");
+        QTRY_VERIFY(item("libraryReliability") && !item("stopRecord"));
+        capture("reliability");
+        click("libraryReliability");
         click("shows-active");
         QTRY_VERIFY(item("stopRecord"));
         capture("recording");
@@ -1523,11 +1531,13 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(item("saveTeamRule"));
         QVERIFY(jobs().isEmpty());
         QCOMPARE(label("teamDuration"), "180");
+        click("teamOvertime");
         click("saveTeamRule");
         QTRY_VERIFY2_WITH_TIMEOUT(!jobs().isEmpty(), qPrintable(label("teamRecordSummary") + warnings.join(' ')), 5000);
         QCOMPARE(jobs().size(), 1);
         QCOMPARE(first()["stationId"].toString(), "wbz-fm");
         QCOMPARE(first()["teamGame"].toString(), "nhl:2026020123");
+        QVERIFY(first()["autoExtend"].toBool());
         QCOMPARE(first()["preRollSeconds"].toInt(), 300);
         QCOMPARE(first()["postRollSeconds"].toInt(), 1800);
         QCOMPARE(first()["timezone"].toString(), "UTC");

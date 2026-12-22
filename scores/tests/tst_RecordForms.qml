@@ -103,10 +103,14 @@ TestCase {
         verify(form);
         compare(form.row.stationId, "b");
         compare(form.row.label, "The game");
+        verify(!form.overtime);
+        findChild(form, "gameOvertime").clicked();
         compare(form.problem, "");
         form.submit();
         compare(dvr.action, "preflight");
         compare(dvr.fields.schedule.postRollSeconds, 3600);
+        verify(dvr.fields.schedule.autoExtend);
+        compare(dvr.fields.schedule.gameId, "g");
         dvr.completed("preflight", true);
         verify(form.reviewed);
         verify(form.warning.includes("Overlap") && form.warning.includes("Insufficient"));

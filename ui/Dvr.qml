@@ -1,4 +1,5 @@
 import QtQuick
+import "Overtime.js" as Overtime
 import "ListeningProgress.js" as Progress
 import "GameIdentity.js" as Identity
 
@@ -22,6 +23,30 @@ QtObject {
     readonly property var schedulePlan: Progress.schedules(Array.from(state.schedules ?? []))
     readonly property var schedules: schedulePlan.all
     readonly property var nextSchedule: schedulePlan.next
+    // An unchanged provider snapshot needs only one command. Keep polling
+    // independent of which screen is loaded and serialize with user commands.
+    property var observations: ({})
+    property string overtimeError: ""
+    readonly property Timer overtimeCheck: Timer {
+        interval: 5000
+        repeat: true
+        running: dvr.available && dvr.recordings.some(r => r.autoExtend && !r.gameFinal && r.status === "recording")
+        onRunningChanged: if (!running) dvr.observations = ({})
+        onTriggered: dvr.checkOvertime()
+    }
+    function checkOvertime() {
+        if (busy || !available)
+            return;
+        const now = Date.now();
+        for (const row of recordings) {
+            const update = Overtime.observation(row, owner.session.catalog.source, now);
+            if (!update || observations[row.id] === update.observedAt)
+                continue;
+            if (send("gameStatus", update))
+                observations[row.id] = update.observedAt;
+            return;
+        }
+    }
     readonly property var clips: Array.from(state.clips ?? [])
     readonly property int activeCount: state.activeCount ?? 0
     readonly property bool available: !!service?.ready && !!state.available
@@ -41,7 +66,7 @@ QtObject {
     property string pending: ""
     property string protection: ""
     property string problem: ""
-    readonly property string error: problem || state.error || ""
+    readonly property string error: problem || state.error || (activeCount ? overtimeError : "")
     property string tab: "Recordings"
     property var draft: ({})
     property var preview: ({})
@@ -152,7 +177,7 @@ QtObject {
                 streamUrl: station.custom ? owner.stationStore.url(id) : ""});
         }
         delete request.protectGame;
-        problem = "";
+        if (action !== "gameStatus") problem = "";
         if (!service?.libraryCommand(action, request)) {
             problem = "Could not reach the recorder. Try again.";
             return false;
@@ -168,6 +193,10 @@ QtObject {
             if (!result.error && protection)
                 owner.session.radio.protect(protection);
             protection = "";
+        }
+        if (action === "gameStatus") {
+            overtimeError = result.error ? qsTr("Could not update the recording deadline. Check the end time in Library.") : "";
+            return;
         }
         if (action === "teamSchedule" || action === "teamCancel") {
             teams.finish(result.error || "");

@@ -137,7 +137,9 @@ bool valid(const QJsonObject &data) {
                 }
                 const auto rule = entry.value().toObject();
                 const int minutes = rule["durationMinutes"].toInt(-1);
-                if (rule.size() != 4 || !rule["allowUsual"].isBool() || minutes < 30 || minutes > 480)
+                if (rule.size() != (rule.contains("autoExtend") ? 5 : 4)
+                    || (rule.contains("autoExtend") && !rule["autoExtend"].isBool())
+                    || !rule["allowUsual"].isBool() || minutes < 30 || minutes > 480)
                     return false;
                 for (const auto name : {"preRollSeconds", "postRollSeconds"}) {
                     const int seconds = rule[name].toInt(-1);
