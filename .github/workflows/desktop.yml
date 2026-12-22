@@ -88,8 +88,10 @@ jobs:
           interpreter=python3
           if [[ "$RUNNER_OS" = Windows ]]; then interpreter=python; fi
           "$interpreter" bin/package-native build build/verified-package
-      - name: Upload the verified desktop package and SHA-256 checksum
-        if: runner.os != 'Linux' || matrix.qt == '6.12.1'
+      # Repository readers can download workflow artifacts. Keep the review
+      # builds private until the distribution gates in docs/phase11e are met.
+      - name: Retain the verified candidate in private repositories
+        if: github.event.repository.private == true && (runner.os != 'Linux' || matrix.qt == '6.12.1')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: a-sports-app-${{ runner.os }}-${{ runner.arch }}-qt-${{ matrix.qt }}

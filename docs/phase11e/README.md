@@ -1,6 +1,6 @@
 # Desktop release candidates
 
-These are local and CI test packages. Keep the previous installation and a private backup until the new one has passed its daily-use checks. Version 0.1.0 comes from the CMake project. CI identifies the source revision and Qt kit for each build.
+These are private local and CI test packages. See the [distribution review and manual update policy](distribution.md). Keep the previous installation and a private backup until the new one has passed its daily-use checks. Version 0.1.0 comes from the CMake project. CI identifies the source revision and Qt kit for each build.
 
 ## Linux x86-64
 
@@ -33,7 +33,7 @@ The [desktop workflow](../../.github/workflows/desktop.yml) builds two Windows x
 
 - Windows ZIPs contain a versioned folder. Extract it intact and launch `bin/a-sports-app.exe --mode live`. The checker examines both x64 binaries and the app's version resource.
 - Mac ZIPs contain `a-sports-app.app`. The packager signs the helper and bundle ad hoc, preserves framework links with ditto and checks both signatures, CPU architecture, icon, bundle identity and speaker permission declarations after extraction. These are test signatures. Developer ID signing and notarization remain open.
-- All native ZIPs undergo the installed-app checks from an extracted path containing spaces and accented characters. The workflow uploads each passing candidate and its checksum as a build artifact. The Linux compatibility job also tests the older Qt kit. No job publishes a public release.
+- All native ZIPs undergo the installed-app checks from an extracted path containing spaces and accented characters. In private repositories the workflow retains each passing candidate and its checksum as a build artifact. The Linux compatibility job also tests the older Qt kit. No job publishes a public release.
 
 ## Upgrade and rollback
 

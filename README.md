@@ -10,6 +10,8 @@ views. Neither original app needs to be installed.
 
 [Roadmap](ROADMAP.md) · [Before and after](docs/phase9b/README.md) · [Scores](docs/phase9b/scores-after.png) · [Game details](docs/phase9a/details.png) · [Paired hockey](docs/phase9a/nhl-protected.png) · [Boston radio](docs/phase9a/mlb-radio.png) · [Compact player](docs/phase9b/compact-after.png) · [Local audio](docs/sample.png)
 
+**Private test builds.** Read the [distribution review and update policy](docs/phase11e/distribution.md) before sharing packages or publishing the source tree.
+
 ## Try it
 
 ```sh
