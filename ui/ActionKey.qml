@@ -1,5 +1,4 @@
 import QtQuick
-// Attached ToolTip loads through the Controls plugin, even with Basic selected.
 import QtQuick.Controls
 
 AbstractButton {
@@ -18,9 +17,10 @@ AbstractButton {
     implicitHeight: 48
     hoverEnabled: true
     Accessible.name: hint
-    ToolTip.visible: hovered && hint && hint !== text
-    ToolTip.text: hint
-    ToolTip.delay: 700
+    HoverTip {
+        active: key.hovered && key.hint !== "" && key.hint !== key.text
+        label: key.hint
+    }
     background: Rectangle {
         antialiasing: true
         border.pixelAligned: false

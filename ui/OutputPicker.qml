@@ -82,9 +82,11 @@ Rectangle {
                     app.outputs.select(deviceId);
             }
         }
-        ToolTip.visible: hovered && nameLabel.truncated
-        ToolTip.delay: 600
-        ToolTip.text: "<span>" + deviceName.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</span>"
+        HoverTip {
+            active: choice.hovered && nameLabel.truncated
+            delay: 600
+            label: "<span>" + choice.deviceName.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</span>"
+        }
         contentItem: Item {
             Glyph {
                 visible: choice.saved || choice.prefix !== ""
