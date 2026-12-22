@@ -7,6 +7,8 @@ SportsDialog {
     panelHeight: options.implicitHeight + 126
     readonly property var prefs: app.profile?.settings ?? {}
     readonly property string startPage: prefs.startPage ?? "following"
+    readonly property string launchMode: app.profile?.launchMode ?? "full"
+    readonly property bool onTop: app.profile?.compactOnTop ?? false
     readonly property string density: prefs.scoreDensity ?? "standard"
     readonly property bool favoritesFirst: prefs.favoriteOrder ?? false
 
@@ -34,6 +36,7 @@ SportsDialog {
         required property string setting
         required property string selected
         required property var values
+        signal chosen(string value)
         width: parent.width
         spacing: 10
         Repeater {
@@ -51,7 +54,7 @@ SportsDialog {
                 fill: current ? app.mint : "transparent"
                 Accessible.role: Accessible.RadioButton
                 Accessible.checked: current
-                onClicked: if (!current) app.session.save({[choices.setting]: modelData[0]})
+                onClicked: if (!current) choices.chosen(modelData[0])
             }
         }
     }
@@ -62,10 +65,11 @@ SportsDialog {
         spacing: 18
         Section {
             caption: qsTr("Launch screen")
-            description: qsTr("Choose where to start the next time you open the app.")
+            description: qsTr("Choose which page opens in the full window.")
             Choices {
                 setting: "startPage"
                 selected: panel.startPage
+                onChosen: value => app.session.save({startPage: value})
                 values: [["following", qsTr("Following")], ["scores", qsTr("Scores")],
                          ["standings", qsTr("Standings")], ["radio", qsTr("Radio")], ["library", qsTr("Library")]]
             }
@@ -77,6 +81,7 @@ SportsDialog {
             Choices {
                 setting: "scoreDensity"
                 selected: panel.density
+                onChosen: value => app.session.save({scoreDensity: value})
                 values: [["compact", qsTr("Compact")], ["standard", qsTr("Standard")],
                          ["comfortable", qsTr("Comfortable")]]
             }
@@ -112,6 +117,31 @@ SportsDialog {
             }
         }
         Rectangle { width: parent.width; height: 1; color: app.divider }
+        Section {
+            caption: qsTr("Window at launch")
+            description: qsTr("Last view remembers whether you used the full or compact player.")
+            Choices {
+                setting: "launchMode"
+                selected: panel.launchMode
+                onChosen: value => app.saveWindowPreferences(value, panel.onTop)
+                values: [["full", qsTr("Full")], ["compact", qsTr("Compact")], ["last", qsTr("Last view")]]
+            }
+            ActionKey {
+                objectName: "compactOnTop"
+                framed: true
+                width: parent.width
+                px: 20
+                enabled: app.canStayOnTop
+                text: !enabled ? qsTr("Stay on top in compact mode · Managed by Wayland")
+                    : panel.onTop ? qsTr("Stay on top in compact mode · On") : qsTr("Stay on top in compact mode · Off")
+                Accessible.role: Accessible.CheckBox
+                Accessible.checked: enabled && panel.onTop
+                ink: !enabled ? "#c4d5e2" : panel.onTop ? app.mint : "white"
+                fill: enabled && panel.onTop ? app.accentFill(0x32, "#323fcfbd") : "transparent"
+                onClicked: app.saveWindowPreferences(panel.launchMode, !panel.onTop)
+            }
+        }
+        Rectangle { width: parent.width; height: 1; color: app.divider }
         Row {
             width: parent.width
             spacing: 18
@@ -130,8 +160,12 @@ SportsDialog {
                 framed: true
                 width: 222
                 enabled: panel.startPage !== "following" || panel.density !== "standard" || panel.favoritesFirst
+                    || panel.launchMode !== "full" || panel.onTop
                 opacity: enabled ? 1 : 0.5
-                onClicked: app.session.save({startPage: "following", scoreDensity: "standard", favoriteOrder: false})
+                onClicked: {
+                    if (app.session.save({startPage: "following", scoreDensity: "standard", favoriteOrder: false}))
+                        app.saveWindowPreferences("full", false);
+                }
             }
         }
     }

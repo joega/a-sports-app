@@ -5,6 +5,39 @@
 class ProfileTests : public QObject {
     Q_OBJECT
   private slots:
+    void windowPreferences() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        {
+            Profile owner(dir.path());
+            QCOMPARE(owner.launchMode(), "full");
+            QVERIFY(!owner.startsCompact() && !owner.compactOnTop());
+            QVERIFY(!owner.saveWindowPreferences("other", true, true));
+            QVERIFY(owner.saveWindowPreferences("compact", true, false));
+            QVERIFY(owner.startsCompact());
+            QVERIFY(!Profile(dir.path()).saveWindowPreferences("full", false, false));
+        }
+        {
+            Profile next(dir.path());
+            QVERIFY(next.startsCompact() && next.compactOnTop());
+            QVERIFY(next.saveWindowPreferences("last", false, false));
+            QVERIFY(!next.startsCompact());
+            QVERIFY(next.saveWindowPreferences("last", false, true));
+            QVERIFY(!QFile::exists(dir.filePath("profile.json")));
+        }
+        QVERIFY(Profile(dir.path()).startsCompact());
+        QFile file(dir.filePath("window.json"));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({"launchMode":"last","lastCompact":"true","compactOnTop":true})");
+        file.close();
+        Profile fallback(dir.path());
+        QVERIFY(fallback.isOpen() && !fallback.startsCompact() && !fallback.compactOnTop());
+        QVERIFY(file.remove());
+        QVERIFY(QDir().mkdir(file.fileName()));
+        QVERIFY(!fallback.saveWindowPreferences("compact", true, false));
+        QCOMPARE(fallback.launchMode(), "full");
+    }
+
     void compactWindowSize() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());

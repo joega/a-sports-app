@@ -11,6 +11,8 @@
 class Profile final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
+    Q_PROPERTY(QString launchMode READ launchMode NOTIFY windowPreferencesChanged)
+    Q_PROPERTY(bool compactOnTop READ compactOnTop NOTIFY windowPreferencesChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
   public:
     static constexpr int maxFileBytes = 64 * 1024;
@@ -20,6 +22,10 @@ class Profile final : public QObject {
     bool isOpen() const { return opened; }
     QString error() const { return errorText; }
     QVariantMap settings() const { return preferences; }
+    QString launchMode() const { return mode; }
+    bool compactOnTop() const { return onTop; }
+    bool startsCompact() const { return mode == "compact" || (mode == "last" && lastCompact); }
+    Q_INVOKABLE bool saveWindowPreferences(const QString &launch, bool top, bool compact);
     Q_INVOKABLE QSize compactSize() const;
     Q_INVOKABLE bool saveCompactSize(QSize size);
     Q_INVOKABLE QString readScheduleCache() const;
@@ -28,6 +34,7 @@ class Profile final : public QObject {
 
   signals:
     void settingsChanged();
+    void windowPreferencesChanged();
     void errorChanged();
 
   private:
@@ -37,5 +44,8 @@ class Profile final : public QObject {
     bool opened = false;
     QByteArray savedBytes;
     QVariantMap preferences;
+    QString mode = "full";
+    bool onTop = false;
+    bool lastCompact = false;
     QString errorText;
 };

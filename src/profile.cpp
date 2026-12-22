@@ -227,6 +227,10 @@ bool Profile::validSettings(const QVariantMap &settings) {
            QJsonDocument(QJsonObject{{"version", version}, {"settings", data}}).toJson().size() <= maxFileBytes;
 }
 
+static bool validLaunchMode(const QString &mode) {
+    return mode == "full" || mode == "compact" || mode == "last";
+}
+
 Profile::Profile(const QString &directory)
     : path(QDir(directory).filePath("profile.json")), lock(path + ".lock") {
     lock.setStaleLockTime(0);
@@ -256,6 +260,40 @@ Profile::Profile(const QString &directory)
         preferences = doc["settings"].toObject().toVariantMap();
     }
     opened = true;
+
+    // Window preferences are local, like compact-size.json. A broken sidecar
+    // must never prevent the recorder or the main app from opening a profile.
+    QByteArray bytes;
+    if (readProfile(QDir(directory).filePath("window.json"), bytes) && !bytes.isEmpty()) {
+        const auto data = QJsonDocument::fromJson(bytes).object();
+        if (data.size() == 3 && validLaunchMode(data["launchMode"].toString())
+            && data["compactOnTop"].isBool() && data["lastCompact"].isBool()) {
+            mode = data["launchMode"].toString();
+            onTop = data["compactOnTop"].toBool();
+            lastCompact = data["lastCompact"].toBool();
+        }
+    }
+}
+
+bool Profile::saveWindowPreferences(const QString &launch, bool top, bool compact) {
+    if (!opened || !validLaunchMode(launch))
+        return false;
+    const bool rememberCompact = launch == "last" && compact;
+    if (mode == launch && onTop == top && lastCompact == rememberCompact)
+        return true;
+    const QFileInfo info(QDir(directory()).filePath("window.json"));
+    if (info.isSymLink() || (info.exists() && !info.isFile()))
+        return false;
+    QSaveFile file(info.filePath());
+    const auto bytes = QJsonDocument(QJsonObject{{"launchMode", launch}, {"compactOnTop", top},
+                                                 {"lastCompact", rememberCompact}}).toJson();
+    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
+        return false;
+    mode = launch;
+    onTop = top;
+    lastCompact = rememberCompact;
+    emit windowPreferencesChanged();
+    return true;
 }
 
 bool Profile::setError(const QString &message) {

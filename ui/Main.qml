@@ -64,7 +64,8 @@ ApplicationWindow {
             onMessage: text => app.notify(text)
         }
     }
-    property bool compact: initialView === "compact"
+    property bool initialCompact: initialView === "compact"
+    property bool compact: initialCompact
     property int page: Math.max(0, ["following", "scores", "standings", "radio", "library"].indexOf(initialView))
     readonly property Session session: Session {
         initialView: app.initialView
@@ -314,7 +315,7 @@ ApplicationWindow {
             if (!visible || visibility === Window.Minimized)
                 restoreMain();
             if (compact)
-                switchSize();
+                switchSize(false);
             overlay = "Quit";
             return;
         }
@@ -326,7 +327,10 @@ ApplicationWindow {
     visible: true
     // Changing the decoration mode on Wayland makes Qt renegotiate the
     // frame with the compositor, adding its margins on every restore.
-    flags: compact && !Qt.platform.pluginName.startsWith("wayland") ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
+    readonly property bool canStayOnTop: !Qt.platform.pluginName.startsWith("wayland")
+    flags: compact && canStayOnTop
+        ? Qt.Window | Qt.FramelessWindowHint | (liveMode && profile?.compactOnTop ? Qt.WindowStaysOnTopHint : 0)
+        : Qt.Window
     function notify(message, gameId = "", day = "", type = "") {
         noticeType = type;
         noticeGame = gameId;
@@ -453,7 +457,11 @@ ApplicationWindow {
         session.feature(id);
         navigate(0);
     }
-    function switchSize() {
+    function saveWindowPreferences(mode, onTop) {
+        if (profile && !profile.saveWindowPreferences(mode, onTop, compact))
+            notify(qsTr("Could not save the window preferences."));
+    }
+    function switchSize(remember = true) {
         if (compact)
             rememberSize();
         else if ((compactPlacement || visibility !== Window.Maximized) && visibility !== Window.FullScreen)
@@ -467,6 +475,8 @@ ApplicationWindow {
         height = s.height;
         show();
         compactPlacement?.place(compact, s);
+        if (remember && liveMode && profile?.launchMode === "last")
+            saveWindowPreferences("last", profile.compactOnTop);
     }
     function clock(seconds) {
         return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");

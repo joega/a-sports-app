@@ -175,8 +175,10 @@ static int runWindow(QApplication &app, ImportService &migration) {
                     if (!profile->isOpen())
                         return report(profile->error());
                 }
-                if (!options.isSet("view"))
+                if (!options.isSet("view")) {
                     view = profile->settings().value("startPage", view).toString();
+                    properties.insert("initialCompact", profile->startsCompact());
+                }
                 properties.insert("migration", QVariant::fromValue(&migration));
                 desktop = std::make_unique<Desktop>();
                 desktop->listenForActivation(path);

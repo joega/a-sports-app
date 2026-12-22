@@ -50,6 +50,7 @@ class LiveScoreTests : public QObject {
         });
         loadSportsWindow(engine, "following",
                       {{"liveMode", true},
+                       {"initialCompact", profile.startsCompact()},
                        {"scorePolling", false},
                        {"desktopService", QVariant::fromValue(desktop)},
                        {"audioService", QVariant::fromValue(&audio)},
@@ -57,7 +58,8 @@ class LiveScoreTests : public QObject {
         QVERIFY(!engine.rootObjects().isEmpty());
         window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
         QVERIFY(window);
-        window->resize(1120, 896);
+        if (!profile.startsCompact())
+            window->resize(1120, 896);
         QVERIFY(QTest::qWaitForWindowExposed(window));
         auto *source = window->findChild<QObject *>("scoreSource");
         QVERIFY(source);
@@ -1772,6 +1774,51 @@ class LiveScoreTests : public QObject {
                 QCOMPARE(profile.compactSize(), QSize(480, 320));
             } else if (pass == 1) {
                 window->resize(420, 430);
+            }
+            window->close();
+            QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        }
+    }
+
+    void compactPreferences() {
+        QTemporaryDir tmp;
+        for (int pass = 0; pass < 2; ++pass) {
+            Profile profile(tmp.path());
+            Audio audio(tmp.filePath("missing"), {"--live"});
+            QQmlApplicationEngine engine;
+            openUi(engine, audio, profile);
+            QVERIFY(!QTest::currentTestFailed());
+            const bool supported = !QGuiApplication::platformName().startsWith("wayland");
+            if (pass == 0) {
+                click("settings");
+                click("settingsPersonalization");
+                click("launchMode-compact");
+                QVERIFY(profile.startsCompact());
+                click("launchMode-last");
+                QVERIFY(!profile.startsCompact());
+                QVERIFY(item("compactOnTop"));
+                QCOMPARE(item("compactOnTop")->isEnabled(), supported);
+                if (supported)
+                    click("compactOnTop");
+                QVERIFY(!window->flags().testFlag(Qt::WindowStaysOnTopHint));
+                click("closeSports");
+                click("compactButton");
+                QVERIFY(profile.startsCompact());
+            } else {
+                QVERIFY(item("restore"));
+                QCOMPARE(profile.launchMode(), "last");
+            }
+            QCOMPARE(window->flags().testFlag(Qt::WindowStaysOnTopHint), supported);
+            if (pass == 1) {
+                click("restore");
+                window->resize(1120, 896);
+                QVERIFY(!profile.startsCompact());
+                QVERIFY(!window->flags().testFlag(Qt::WindowStaysOnTopHint));
+                click("settings");
+                click("settingsPersonalization");
+                click("resetPersonalization");
+                QCOMPARE(profile.launchMode(), "full");
+                QVERIFY(!profile.compactOnTop());
             }
             window->close();
             QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
