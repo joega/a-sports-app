@@ -381,9 +381,8 @@ is a clear winner. Protected games hide those cues and disable Live only.
   successful time stays visible. Closing Details clears the report. The
   event lists show up to 50 scoring events and 80 plays, newest first.
   MLB Stats provides at-bat summaries. NHL times are elapsed in the period.
-- **Standings** covers the six non-college
-  leagues. Choose a team here, in **Teams** or in Details to browse its
-  schedule. Protected leagues are excluded from standings and agendas.
+- **Standings** covers the six non-college leagues. Choose a row for that
+  team’s page. Protected leagues are excluded from standings and agendas.
 - **Provider status** on Scores and Standings
   shows the last success, next check, failures, shared pauses and MLB
   fallback. While browsing another date, switch between that day and
@@ -392,6 +391,31 @@ is a clear winner. Protected games hide those cues and disable Live only.
   windows. Each has its own date and filters. Selecting a matchup opens it
   in the main window. All windows share the player, provider queue, watches
   and spoiler settings.
+
+### Team pages
+
+Select either team logo in Following or choose **Team page** from a
+filtered team, **Teams** or **Details**. Switch between **Upcoming** and
+**Results**, or choose a specific date. When available, **Standings** opens
+the team’s group and highlights its row. **Record by team** opens the
+recording form with that team selected.
+
+**Radio** distinguishes today’s listings from the team’s usual station and
+your saved preference. **Set preferred station** saves your choice without
+playing audio. **Listen** starts the station. To link playback and score
+protection to one matchup, listen from that game instead.
+
+### Personalization
+
+In **Settings → Personalization**, choose which of the five screens opens
+on the next live launch. Following is the default. An explicit `--view`
+takes precedence. **Compact**, **Standard** and **Comfortable** change row
+spacing immediately in Following, Scores and separate scores windows.
+
+**Reorder favorites** sets the team priority used by Following. Turn on
+**Favorites first in Scores** to apply that priority to the full slate as
+well. **Reset to defaults** restores Following, Standard spacing and the
+usual Scores order. It keeps your teams and their saved priority.
 
 ## Radio
 
@@ -514,6 +538,17 @@ default. It works independently of the widget and preserves **Soft dusk**
 or your chosen background treatment.
 
 ## Listen alongside a game
+
+Choose **Game day** from Following or the matchup’s **Details** to keep
+one game open. The view starts with play-by-play when available. Switch to
+scoring, team stats or the box score without leaving the player. Before
+kickoff, **Next station** cycles through available broadcasts without
+tuning. **Listen** starts the displayed station. **Record game** opens a
+draft so you can review the station and times before saving.
+
+Pausing or rewinding a linked broadcast hides the score and all four
+report tabs. Resume or go live when ready. Only **Reveal score** brings
+the result and reports back.
 
 1. Feature a matchup from Following or Scores. **Listen** starts the station
    immediately if there's one match. With multiple matches, pick a feed by
