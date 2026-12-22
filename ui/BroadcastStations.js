@@ -58,6 +58,10 @@ const aliases = {
     TALKSPORT: "talksport", TALKSPORT2: "talksport-2", OFFTHEBALL: "off-the-ball"
 };
 
+function usualStation(team) {
+    return teams[team] || "";
+}
+
 function listedStations(labels, available) {
     const matches = [];
     for (const label of labels || []) {
@@ -233,14 +237,17 @@ function choices(game, slate, schedule, available, favorites, prefs, override) {
 function restriction(game, station) {
     if (!game)
         return "";
-    const matchup = [game.a, game.b];
-    if (station === "koa-am" && matchup.includes("nfl:7"))
+    return teamRestriction(game.a, station) || teamRestriction(game.b, station);
+}
+
+function teamRestriction(team, station) {
+    if (station === "koa-am" && team === "nfl:7")
         return "Broncos streams on iHeartRadio are limited to 100 miles from Empower Field at Mile High.";
-    if (station === "weei-fm" && matchup.includes("mlb:2"))
+    if (station === "weei-fm" && team === "mlb:2")
         return "Red Sox streams are limited to New England except Fairfield County, CT.";
-    if (station === "wfan" && matchup.includes("mlb:10"))
+    if (station === "wfan" && team === "mlb:10")
         return "Yankees streams are regional. Coverage varies by state and county.";
-    if (station === "wscr" && matchup.includes("mlb:16"))
+    if (station === "wscr" && team === "mlb:16")
         return "Cubs streams are limited to parts of Illinois, Indiana and Iowa.";
     return "";
 }

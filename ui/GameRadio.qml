@@ -280,6 +280,56 @@ QtObject {
             delete copy[key];
         return copy;
     }
+    // Collect only station IDs from today's team-side assignments. Include
+    // every game regardless of status so a protected final changes nothing.
+    function listedForTeam(team) {
+        const today = Object.values(liveGames);
+        const clubs = catalog.source.clubs;
+        const listings = clubs.matches(today);
+        const stations = [];
+        for (const game of today) {
+            if (game.a !== team && game.b !== team)
+                continue;
+            const side = game.a === team ? "away" : "home";
+            const baseball = catalog.source.radioCache[game.gameDay]?.rows ?? [];
+            const listing = Broadcasts.assignments(game, listings.concat(baseball), Object.keys(clubs.pages))[side];
+            if (listing) {
+                const labels = Broadcasts.stationLabels(game, side, listing);
+                for (const id of Broadcasts.listedStations(labels, catalog.stationIds))
+                    if (!stations.includes(id))
+                        stations.push(id);
+            }
+        }
+        return stations;
+    }
+    function saveTeamStation(team, station) {
+        if (!catalog.teams[team] || !catalog.stationIds.includes(station))
+            return false;
+        const copy = Object.assign({}, teamStations, {[team]: station});
+        if (!owner.save({teamStations: copy}))
+            return false;
+        teamStations = copy;
+        return true;
+    }
+    function listenToStation(station) {
+        if (!owner.liveMode || !catalog.stationIds.includes(station))
+            return;
+        if (canReuse(station)) {
+            if (owner.player.state === "paused")
+                owner.player.togglePlayback();
+            return;
+        }
+        if (!owner.save({stationId: station}))
+            return;
+        linkedKey = "";
+        owner.stationId = station;
+        owner.player.tune(station);
+    }
+    function canReuse(station) {
+        return owner.player.ready && !owner.player.service.savedId && !owner.player.service.previewing
+            && owner.player.stationId === station
+            && !["idle", "error"].includes(owner.player.state);
+    }
     function clearStationPreference(key, forTeam) {
         if (forTeam) {
             const copy = Object.assign({}, teamStations);
@@ -303,9 +353,7 @@ QtObject {
             nextGames[key] = station;
         else if (scope !== "once")
             nextTeams[scope] = station;
-        const reuse = owner.player.ready && !owner.player.service.savedId && !owner.player.service.previewing
-            && owner.player.stationId === station
-            && !["idle", "error"].includes(owner.player.state);
+        const reuse = canReuse(station);
         const hide = fromStart || app.outputs.delayMs > 0 || (reuse && (owner.player.state === "paused" || owner.player.delay > 0));
         const nextProtected = hide && !protectedGames.includes(key) ? protectedGames.concat(key) : protectedGames;
         // Do not tune if the preference and protection cannot be saved together.
