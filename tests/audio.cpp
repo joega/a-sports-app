@@ -104,6 +104,17 @@ static int fakeHelper(QString mode) {
                 if (mode == "live-failure")
                     reply["stationUnavailable"] = true;
                 reply["playing"] = false;
+            } else if (mode == "live-retry") {
+                if (op == "retryStream" && (request["generation"].toInt() != generation ||
+                        request.contains("streamUrl") || request.contains("stationId")))
+                    return 11;
+                if (op == "tune" || op == "pause") {
+                    reply["state"] = op == "pause" ? "paused" : "interrupted";
+                    reply["playing"] = false;
+                    reply["retryLimit"] = 8;
+                    reply["retryAttempt"] = op == "pause" ? 0 : 3;
+                    reply["stationUnavailable"] = op == "pause";
+                }
             } else if (mode == "live-stall") {
                 reply["state"] = "interrupted";
                 reply["playing"] = false;
@@ -442,6 +453,25 @@ class AudioTests : public QObject {
         QTRY_COMPARE(audio.rewindMinutes(), 0);
         audio.stop();
         QTRY_VERIFY(audio.metadata().isEmpty());
+    }
+    void retryInterruptedStream() {
+        Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "live-retry", "--live"});
+        audio.retry();
+        QTRY_VERIFY(audio.ready());
+        audio.tune("weei-fm");
+        QTRY_COMPARE(audio.retryAttempt(), 3);
+        QCOMPARE(audio.retryLimit(), 8);
+        QVERIFY(!audio.stationUnavailable());
+        audio.pause();
+        QTRY_VERIFY(audio.stationUnavailable());
+        QCOMPARE(audio.state(), "paused");
+        QCOMPARE(audio.retryAttempt(), 0);
+        QVERIFY(audio.error().isEmpty());
+        audio.retryStream();
+        QTRY_VERIFY(audio.playing());
+        QCOMPARE(audio.stationId(), "weei-fm");
+        QCOMPARE(audio.retryLimit(), 0);
+        QVERIFY(!audio.stationUnavailable());
     }
     void retune() {
         Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "live", "--live"});

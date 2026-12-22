@@ -181,6 +181,7 @@ void Audio::fail(const QString &message) {
     catalog.clear();
     emit libraryChanged();
     streamError.clear();
+    streamAttempt = streamLimit = 0;
     unavailable = false;
     transport = "idle";
     position = duration = 0;
@@ -275,6 +276,11 @@ void Audio::finishCheck(const QString &status) {
     emit stationChecked(id, status);
 }
 
+void Audio::retryStream() {
+    if (live && connected && streamLimit && !station.isEmpty() && saved.isEmpty())
+        enqueue({{"op", "retryStream"}, {"generation", generation}});
+}
+
 void Audio::startTune(const QString &id, const QString &url) {
     if (!live || !connected)
         return;
@@ -289,6 +295,7 @@ void Audio::startTune(const QString &id, const QString &url) {
     position = duration = 0;
     waveform.clear();
     streamError.clear();
+    streamAttempt = streamLimit = 0;
     unavailable = false;
     QJsonObject command{{"op", "tune"}, {"stationId", id}, {"generation", generation}};
     if (!url.isEmpty())
@@ -593,7 +600,7 @@ void Audio::accept(const QJsonObject &frame) {
     // transport and library bindings that only change on actual transitions.
     const auto state = [this] {
         return std::tuple{transport, station, title, minutes, saved, kind, playbackRate,
-                          auditionMs, audition, active, waitingForDelay, unavailable};
+                          auditionMs, audition, active, waitingForDelay, unavailable, streamAttempt, streamLimit};
     };
     const auto previous = state();
     const bool moved = cursor != position || end != duration;
@@ -624,7 +631,13 @@ void Audio::accept(const QJsonObject &frame) {
             return fail(tr("Invalid radio state."));
         streamError = transport == "error"
             ? frame["error"].toString(tr("Station unavailable.")) : QString();
-        unavailable = transport == "error" && saved.isEmpty() && frame["stationUnavailable"].toBool();
+        streamAttempt = frame["retryAttempt"].toInt();
+        streamLimit = frame["retryLimit"].toInt();
+        if (streamLimit < 0 || streamLimit > 32 || streamAttempt < 0 || streamAttempt > streamLimit ||
+            (streamLimit && (station.isEmpty() || !saved.isEmpty())))
+            return fail(tr("Invalid station retry state."));
+        unavailable = saved.isEmpty() && frame["stationUnavailable"].toBool() &&
+                      (transport == "error" || (streamLimit && !streamAttempt));
     }
     if (id > 0)
         pending = 0;

@@ -16,6 +16,8 @@ import (
 var errStationUnavailable = errors.New("Station unavailable. Try again.")
 
 type LiveFields struct {
+	RetryAttempt       int    `json:"retryAttempt,omitempty"`
+	RetryLimit         int    `json:"retryLimit,omitempty"`
 	StationUnavailable bool   `json:"stationUnavailable,omitempty"`
 	Syncing            bool   `json:"syncing,omitempty"`
 	Metadata           string `json:"metadata"`
@@ -160,6 +162,19 @@ func (r *radio) apply(c request) error {
 			if r.history != nil {
 				r.history.configureRewind(r.rewind)
 			}
+		}
+		return nil
+	case "retryStream":
+		// Ignore a click superseded by Stop, a retune or a successful read.
+		if h := r.history; h != nil && c.Generation == r.generation {
+			h.mu.Lock()
+			if h.interrupted && !h.failed {
+				select {
+				case h.retry <- struct{}{}:
+				default:
+				}
+			}
+			h.mu.Unlock()
 		}
 		return nil
 	case "tune":
@@ -307,6 +322,10 @@ func (r *radio) snapshot(id uint64, err error) reply {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	s.Metadata = h.title
+	if h.interrupted && !h.failed {
+		s.RetryAttempt, s.RetryLimit = h.retryAttempt, h.retryLimit
+		s.StationUnavailable = h.retryLimit > 0 && h.retryAttempt == 0
+	}
 	if !h.liveOnly {
 		s.Position = int((h.cursor - h.first()) * 1000 / Rate)
 		s.Duration = int((h.end - h.first()) * 1000 / Rate)

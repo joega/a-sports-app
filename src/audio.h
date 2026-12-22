@@ -13,6 +13,8 @@ class Audio final : public QObject {
     Q_PROPERTY(bool ready READ ready NOTIFY readyChanged)
     Q_PROPERTY(QString state READ state NOTIFY stateChanged)
     Q_PROPERTY(QString stationId READ stationId NOTIFY stateChanged)
+    Q_PROPERTY(int retryAttempt READ retryAttempt NOTIFY stateChanged)
+    Q_PROPERTY(int retryLimit READ retryLimit NOTIFY stateChanged)
     Q_PROPERTY(bool stationUnavailable READ stationUnavailable NOTIFY stateChanged)
     Q_PROPERTY(QString metadata READ metadata NOTIFY stateChanged)
     Q_PROPERTY(int rewindMinutes READ rewindMinutes NOTIFY stateChanged)
@@ -43,6 +45,8 @@ class Audio final : public QObject {
     bool ready() const { return connected; }
     QString state() const { return transport; }
     QString stationId() const { return station; }
+    int retryAttempt() const { return streamAttempt; }
+    int retryLimit() const { return streamLimit; }
     bool stationUnavailable() const { return unavailable; }
     QString metadata() const { return title; }
     int rewindMinutes() const { return minutes; }
@@ -77,6 +81,7 @@ class Audio final : public QObject {
     Q_INVOKABLE void pairAirplay(const QString &id, const QString &pin);
     Q_INVOKABLE void selectOutput(const QString &id);
     Q_INVOKABLE void retry();
+    Q_INVOKABLE void retryStream();
     Q_INVOKABLE void tune(const QString &id);
     Q_INVOKABLE void tuneCustom(const QString &id, const QString &url);
     Q_INVOKABLE bool checkStation(const QString &id, const QString &url = {});
@@ -153,6 +158,8 @@ class Audio final : public QObject {
     QString title;
     int minutes = 30;
     QString streamError;
+    int streamAttempt = 0;
+    int streamLimit = 0;
     bool unavailable = false;
     bool connected = false;
     bool active = false;

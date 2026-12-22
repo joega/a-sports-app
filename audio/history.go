@@ -69,6 +69,8 @@ type Player struct {
 	end, cursor, played                    int64
 	syncDelay, syncApplied                 int64
 	paused, connected, interrupted, failed bool
+	retry                                  chan struct{}
+	retryAttempt, retryLimit               int
 	floor                                  int64
 	volume                                 float64
 	title                                  string
@@ -79,7 +81,7 @@ func newHistoryPlayer(seconds int) (*Player, error) {
 	if seconds < 1 || seconds > Seconds {
 		return nil, errors.New("invalid history duration")
 	}
-	p := &Player{capacity: int64(seconds) * Rate, volume: 1, packets: newHistory(seconds*50 + preroll + 2)}
+	p := &Player{retry: make(chan struct{}, 1), capacity: int64(seconds) * Rate, volume: 1, packets: newHistory(seconds*50 + preroll + 2)}
 	var rc, delay C.int
 	p.encoder = C.opus_encoder_create(Rate, 2, C.OPUS_APPLICATION_AUDIO, &rc)
 	if rc != 0 {

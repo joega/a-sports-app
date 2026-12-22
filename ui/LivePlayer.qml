@@ -26,6 +26,10 @@ QtObject {
     readonly property bool canSeek: ready && durationMs > 0 && state !== "error"
     readonly property bool canToggle: ready && (playing || state === "paused" || state === "idle")
     readonly property bool canStop: ready && state !== "idle"
+    readonly property bool retrying: service.retryAttempt > 0
+    readonly property bool retryNeeded: service.retryLimit > 0 && service.stationUnavailable
+    readonly property string retryStatus: retryNeeded ? qsTr("Offline · Retry")
+        : retrying ? qsTr("Retry %1 of %2").arg(service.retryAttempt).arg(service.retryLimit) : ""
     readonly property string status: {
         if (error)
             return "Unavailable";
@@ -35,7 +39,7 @@ QtObject {
         case "idle": return "Press play to listen";
         case "connecting": return "Connecting…";
         case "buffering": return service.syncing ? "Syncing…" : "Buffering…";
-        case "interrupted": return "Reconnecting…";
+        case "interrupted": return retryStatus || qsTr("Reconnecting…");
         case "recovering": return "Reopening audio…";
         case "paused": return "Paused";
         default: return silent ? "Silent output" : "Playing";
@@ -92,7 +96,9 @@ QtObject {
         }
     }
     function goLive() {
-        if (service.savedId)
+        if (service.savedId && app.dvr.chasing && app.dvr.returnStation)
+            app.session.tune(app.dvr.playingRow.stationId);
+        else if (service.savedId)
             tune(selectedId);
         else if (canSeek)
             service.goLive();
@@ -104,6 +110,9 @@ QtObject {
             service.stop();
     }
     function retry() {
-        tune(selectedId);
+        if (retrying || retryNeeded)
+            service.retryStream();
+        else
+            tune(selectedId);
     }
 }

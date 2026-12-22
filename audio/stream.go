@@ -307,6 +307,13 @@ type playlistCursor struct {
 
 type receiver func(context.Context, sampleSink) error
 
+const (
+	startupAttempts   = 4
+	reconnectAttempts = 8
+)
+
+var errRetryStream = errors.New("retry stream now")
+
 // A socket can keep delivering metadata or playlist updates without yielding
 // audio. Watch decoded frames independently of the HTTP read deadline.
 func (p *Player) attempt(ctx context.Context, receive receiver, timeout time.Duration) (err error) {
@@ -333,6 +340,18 @@ func (p *Player) attempt(ctx context.Context, receive receiver, timeout time.Dur
 			return err
 		case <-ctx.Done():
 			err = ctx.Err()
+		case <-p.retry:
+			// A page may have arrived between the button press and dequeue.
+			p.mu.Lock()
+			interrupted := p.interrupted
+			if interrupted {
+				p.retryAttempt = 1
+			}
+			p.mu.Unlock()
+			if !interrupted {
+				continue
+			}
+			err = errRetryStream
 		case <-tick.C:
 			end, _, _ := p.Stats()
 			if end != last {
@@ -348,18 +367,12 @@ func (p *Player) attempt(ctx context.Context, receive receiver, timeout time.Dur
 		// Join the old producer before touching the HLS cursor or history again.
 		cancel()
 		<-done
-		// Cancellation already closes this request. Retuning must not evict
-		// unrelated idle connections used by simultaneous HLS captures.
-		if ctx.Err() == nil {
-			client.CloseIdleConnections()
-		}
 		return err
 	}
 }
 
-// Like Yakker, reconnect established stations indefinitely, without adding
-// silence to history. Only a tune that never decodes enough audio to start
-// needs an explicit Retry after four failed connection attempts.
+// Keep one HLS cursor and one history across reconnects. An exhausted
+// established stream parks until Retry or cancellation, leaving rewind usable.
 func (p *Player) stream(ctx context.Context, addr string, initial time.Duration) {
 	h := playlistCursor{title: func(title string) {
 		runes := []rune(title)
@@ -372,29 +385,51 @@ func (p *Player) stream(ctx context.Context, addr string, initial time.Duration)
 	failures := 0
 	for ctx.Err() == nil {
 		before, _, _ := p.Stats()
-		p.attempt(ctx, receive, 25*time.Second)
+		err := p.attempt(ctx, receive, 25*time.Second)
 		if ctx.Err() != nil {
 			return
 		}
+		if errors.Is(err, errRetryStream) {
+			delay, failures = initial, 0
+			continue
+		}
 		p.mu.Lock()
-		if p.end-before >= 5*Rate {
-			delay = initial
-			failures = 0
+		established := p.end >= startupFrames
+		if p.end-before >= 5*Rate || (before < startupFrames && established) {
+			delay, failures = initial, 0
 		} else {
 			failures++
 		}
 		p.interrupted = true
 		p.title = ""
-		p.failed = failures >= 4 && p.end < startupFrames
+		p.retryLimit = startupAttempts
+		if established {
+			p.retryLimit = reconnectAttempts
+		}
+		p.failed = !established && failures >= startupAttempts
 		failed := p.failed
+		exhausted := failures >= p.retryLimit
+		p.retryAttempt = failures + 1
+		if exhausted {
+			p.retryAttempt = 0
+		}
 		p.mu.Unlock()
 		if failed {
 			return
 		}
+		var wake <-chan time.Time
+		if !exhausted {
+			wake = time.After(delay)
+		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(delay):
+		case <-p.retry:
+			delay, failures = initial, 0
+			p.mu.Lock()
+			p.retryAttempt = 1
+			p.mu.Unlock()
+		case <-wake:
 			delay = min(8*initial, delay*2)
 		}
 	}

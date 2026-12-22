@@ -9,6 +9,7 @@ GlassCard {
     readonly property string savedTime: saved ? app.clock(Math.floor(source.positionMs / 1000)) + " / " + app.clock(source.buffered) : ""
     readonly property bool radio: app.liveMode
     readonly property bool failed: (sample || radio) && source.error !== ""
+    readonly property bool reconnect: radio && !saved && (source.retrying || source.retryNeeded)
     readonly property bool showWave: app.session.ready && (!radio || source.canSeek)
     readonly property string elapsedLabel: sample ? app.clock(Math.floor(source.positionMs / 1000)) : ""
     readonly property bool strip: mode === "strip"
@@ -20,9 +21,9 @@ GlassCard {
     readonly property bool recordingOnly: strip && !source.hasSession && app.dvr.activeCount > 0
     readonly property var job: app.dvr.activeCount ? app.dvr.recordings.find(row => row.status === "recording") : null
     readonly property string recordingStation: app.session.catalog.stations[job?.stationId]?.shortName || job?.stationName || ""
-    readonly property string targetStation: app.session.station?.shortName || app.session.station?.name || ""
+    readonly property string targetStation: app.dvr.returnStation?.shortName || app.dvr.returnStation?.name || app.session.station.name
     readonly property bool savedClip: saved && app.dvr.service.savedType === "clip"
-    readonly property string savedKind: savedClip ? "Saved clip" : "Saved recording"
+    readonly property string savedKind: app.dvr.chasing ? qsTr("Listening behind live") : savedClip ? "Saved clip" : "Saved recording"
     function abbreviated(name, limit) {
         return name.length > limit ? name.slice(0, limit - 1) + "…" : name;
     }
@@ -62,7 +63,7 @@ GlassCard {
                 text: {
                     if (player.saved) {
                         if (player.strip && player.titleWidth < 254)
-                            return (player.savedClip ? "Clip" : "Saved") + "  ·  " + app.clock(Math.floor(player.source.positionMs / 1000));
+                            return (app.dvr.chasing ? qsTr("Behind live") : player.savedClip ? "Clip" : "Saved") + "  ·  " + app.clock(Math.floor(player.source.positionMs / 1000));
                         return player.savedKind + "  ·  " + player.savedTime;
                     }
                     if (player.recordingOnly)
@@ -94,10 +95,10 @@ GlassCard {
     Waveform {
         id: wave
         objectName: "waveform"
-        visible: player.showWave
+        visible: player.showWave && !(player.strip && alternatives.visible)
         x: player.strip ? transport.x + transport.width + (player.narrow ? 12 : 36) : 34
         y: player.strip ? (parent.height - height) / 2 : 28
-        width: player.strip ? Math.max(1, (live.visible ? live.x : volumeRow.x) - (player.narrow ? 10 : 22) - x) : parent.width - 2 * x
+        width: player.strip ? Math.max(1, (live.visible ? live.x : volumeRow.x) - (player.narrow ? 10 : 22) - x) : parent.width - 2 * x - (alternatives.visible && player.showWave ? alternatives.width + 14 : 0)
         height: player.strip ? 54 : Math.max(26, parent.height * 0.41 - y)
     }
     ActionKey {
@@ -121,11 +122,11 @@ GlassCard {
     ActionKey {
         id: alternatives
         objectName: "playerAlternatives"
-        visible: player.radio && player.failed && !player.saved && !player.showWave && player.source.service.stationUnavailable
+        visible: player.radio && !player.saved && (player.failed || player.source.retryNeeded) && player.source.service.stationUnavailable
             && !!app.session.radio.alternativeGame(app.session.stationId)
-        text: player.full ? qsTr("Station unavailable · Other feeds") : qsTr("Other feeds")
+        text: player.full && !player.showWave ? qsTr("Station unavailable · Other feeds") : qsTr("Other feeds")
         hint: qsTr("Choose another broadcast of this game")
-        x: wave.x + (wave.width - width) / 2
+        x: player.full && player.showWave ? wave.x + wave.width + 14 : wave.x + (wave.width - width) / 2
         y: wave.y + (wave.height - height) / 2
         height: 40
         framed: true
@@ -167,9 +168,9 @@ GlassCard {
     }
     ActionKey {
         id: live
-        visible: player.failed || (player.radio ? player.showWave : !player.sample || (player.strip && app.session.ready))
-        hint: player.saved ? "Go live on " + player.targetStation : player.failed ? (player.radio ? "Retry station" : "Retry audio helper") : player.sample ? "Stop sample" : "Return to live"
-        objectName: player.failed ? "retryAudio" : player.sample ? (player.strip ? "stop" : "") : "liveButton"
+        visible: player.failed || player.reconnect || (player.radio ? player.showWave : !player.sample || (player.strip && app.session.ready))
+        hint: player.saved ? "Go live on " + player.targetStation : player.reconnect ? qsTr("Retry this station now") : player.failed ? (player.radio ? "Retry station" : "Retry audio helper") : player.sample ? "Stop sample" : "Return to live"
+        objectName: player.failed || player.reconnect ? "retryAudio" : player.sample ? (player.strip ? "stop" : "") : "liveButton"
         text: {
             if (player.saved)
                 return "Go live on " + player.abbreviated(player.targetStation, player.strip ? 8 : 28);
@@ -177,6 +178,8 @@ GlassCard {
                 return "Retry";
             if (player.sample)
                 return "Stop";
+            if (player.reconnect)
+                return player.showWave ? player.source.retryStatus : qsTr("Retry now");
             if (player.radio && player.source.state === "recovering" && app.audioService?.outputError)
                 return "Output";
             if (player.radio && player.source.state === "recovering")
@@ -199,6 +202,8 @@ GlassCard {
         onClicked: {
             if (player.saved)
                 player.source.goLive();
+            else if (player.reconnect)
+                player.source.retry();
             else if (player.radio && player.source.state === "recovering" && app.audioService?.outputError) {
                 app.outputOrigin = this;
                 app.overlay = "Outputs";
