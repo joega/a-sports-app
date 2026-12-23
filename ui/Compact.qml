@@ -4,6 +4,7 @@ Item {
     id: compact
     property string tab: "Listen"
     readonly property bool tall: app.tallRadio
+    readonly property real reminderY: listening ? 52 + inset : 52
     readonly property bool listening: tab === "Listen"
     // Keep the station and transport together even in a full-height tile.
     readonly property real listenWidth: Math.min(width, 560)
@@ -86,7 +87,7 @@ Item {
 
     Item {
         id: identity
-        visible: compact.listening
+        visible: compact.listening && !app.compactReminder
         anchors.horizontalCenter: parent.horizontalCenter
         width: compact.listenWidth - 44
         readonly property real space: player.y - compact.inset - 52 - (presets.visible ? presets.height + 6 : 0)
@@ -98,10 +99,10 @@ Item {
             width: heart.visible ? actions.x - 8 : parent.width
             height: parent.height
             enabled: !app.sampleMode
-            hint: compact.saved ? qsTr("Browse saved audio") : qsTr("Change station")
+            hint: compact.saved ? qsTr("Open this item in the full Library") : qsTr("Change station")
             onClicked: {
                 if (compact.saved)
-                    compact.tab = "Library";
+                    app.dvr.showLibrary(app.dvr.service.savedType === "clip" ? "Clips" : "Recordings", app.dvr.savedId);
                 else if (compact.demo)
                     app.session.stepStation(1);
                 else
@@ -163,7 +164,7 @@ Item {
                     spacing: 6
                     LabelText {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: compact.saved ? qsTr("Library") : app.sampleMode ? qsTr("Sample playback")
+                        text: compact.saved ? qsTr("Open in Library") : app.sampleMode ? qsTr("Sample playback")
                             : compact.demo ? qsTr("Next station") : qsTr("Change station")
                         px: 15
                         color: app.mint
@@ -172,7 +173,7 @@ Item {
                     }
                     Glyph {
                         visible: !app.sampleMode
-                        name: "down"
+                        name: compact.saved ? "expand" : "down"
                         width: 14
                         height: width
                         ink: app.mint

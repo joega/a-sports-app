@@ -5,6 +5,8 @@ GlassCard {
     readonly property bool tall: app.tallRadio
     readonly property var source: app.session.player
     readonly property bool saved: app.dvr.saved
+    readonly property bool editable: saved && !app.dvr.chasing && !!app.dvr.playingRow?.playable
+    readonly property bool isClip: saved && app.dvr.service.savedType === "clip"
     readonly property bool failed: !!source.error
     readonly property bool reconnect: app.liveMode && !saved && (source.retrying || source.retryNeeded)
     readonly property string targetStation: app.dvr.returnStation?.shortName || app.dvr.returnStation?.name || app.session.station.name
@@ -116,7 +118,50 @@ GlassCard {
     Row {
         anchors.horizontalCenter: parent.horizontalCenter
         y: deck.tall ? 148 : 98
-        spacing: deck.tall ? 30 : 22
+        spacing: deck.saved ? 8 : deck.tall ? 30 : 22
+        Control {
+            objectName: "compactSpeed"
+            visible: deck.saved
+            enabled: !app.dvr.busy
+            readonly property var rates: [0.75, 1, 1.25, 1.5, 1.75, 2]
+            readonly property real nextRate: rates[(rates.indexOf(app.dvr.speed) + 1) % rates.length]
+            text: app.dvr.speed + "×"
+            width: 62
+            ink: app.mint
+            hint: qsTr("Playback speed %1× · Switch to %2×").arg(app.dvr.speed).arg(nextRate)
+            onClicked: app.dvr.send("speed", {speed: nextRate})
+        }
+        Control {
+            objectName: "compactBookmark"
+            visible: deck.editable && !deck.isClip
+            enabled: !app.dvr.busy
+            width: 98
+            text: marked.running ? qsTr("Saved") : qsTr("Bookmark")
+            ink: marked.running ? app.mint : "white"
+            hint: qsTr("Save the current position in Library")
+            onClicked: {
+                if (!app.dvr.send("bookmark", {kind: "recording", id: app.dvr.savedId}))
+                    app.notify(app.dvr.error);
+            }
+            Timer { id: marked; interval: 1600 }
+            Connections {
+                target: app.dvr
+                function onCompleted(action, success) {
+                    if (action === "bookmark" && success)
+                        marked.restart();
+                }
+                function onSavedIdChanged() { marked.stop(); }
+            }
+        }
+        Control {
+            objectName: "compactClip"
+            visible: deck.editable
+            enabled: !app.dvr.busy
+            glyph: "clip"
+            text: deck.isClip ? qsTr("Trim a copy") : qsTr("Clip")
+            hint: qsTr("Open the full clip editor at this position")
+            onClicked: app.dvr.openClip(app.dvr.service.savedType, app.dvr.savedId)
+        }
         Control {
             visible: !app.sampleMode && !deck.saved
             objectName: deck.recording ? "recordingStatus" : "recordRadio"

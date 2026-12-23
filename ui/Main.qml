@@ -173,6 +173,7 @@ ApplicationWindow {
     readonly property int alertGeneration: session.radio.alertGeneration
     property string noticeDay: ""
     property string noticeType: ""
+    readonly property bool compactReminder: compact && reminder.visible
     function dismissNotice() {
         dismiss.stop();
         noticeGame = "";
@@ -647,8 +648,9 @@ ApplicationWindow {
             onClicked: app.session.catalog.undoLast()
         }
         ReminderBanner {
+            id: reminder
             anchors.horizontalCenter: parent.horizontalCenter
-            y: app.compact ? 52 : 84
+            y: app.compact ? (pageLoader.item?.reminderY ?? 52) : 84
         }
         Rectangle {
             visible: app.session.radio.protectionUnsaved || (app.notice !== "" && app.noticeType !== "pregame-reminder"

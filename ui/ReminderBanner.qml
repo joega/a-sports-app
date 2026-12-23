@@ -12,8 +12,9 @@ Rectangle {
         app.gameAlerts.activate(app.noticeGame, app.noticeDay, action);
     }
     visible: current
-    width: Math.min(parent.width - 24, Math.max(actions.implicitWidth, title.implicitWidth + 64) + (small ? 32 : 48))
-    height: actions.y + actions.height + (small ? 9 : 18)
+    width: small ? Math.min(parent.width, 560) - 26
+        : Math.min(parent.width - 24, Math.max(actions.implicitWidth, title.implicitWidth + 64) + 48)
+    height: actions.y + actions.height + (small ? 6 : 18)
     radius: small ? 16 : 22
     color: "#fc11283d"
     border.color: "#6688b0cb"
@@ -22,7 +23,7 @@ Rectangle {
     LabelText {
         id: title
         x: banner.small ? 38 : 48
-        y: banner.small ? 9 : 16
+        y: banner.small ? 5 : 16
         width: parent.width - x * 2
         text: banner.current ? app.notice : ""
         horizontalAlignment: Text.AlignHCenter
@@ -44,10 +45,31 @@ Rectangle {
         ink: "#c4d5e2"
         onClicked: app.dismissNotice()
     }
+    LabelText {
+        objectName: "reminderStation"
+        visible: banner.small
+        width: parent.width - 76
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: title.y + title.height
+        height: 19
+        horizontalAlignment: Text.AlignHCenter
+        px: 14
+        color: app.mint
+        text: {
+            if (!visible)
+                return "";
+            if (app.dvr.saved) {
+                const row = app.dvr.playingRow;
+                const name = app.dvr.title(row);
+                return [qsTr("Saved"), row?.stationName, name !== row?.stationName ? name : ""].filter(Boolean).join("  ·  ");
+            }
+            return qsTr("Current station · %1").arg(app.session.station.name);
+        }
+    }
     Row {
         id: actions
         anchors.horizontalCenter: parent.horizontalCenter
-        y: title.y + title.height + (banner.small ? 6 : 14)
+        y: title.y + title.height + (banner.small ? 23 : 14)
         spacing: banner.small ? 7 : 12
         ActionKey {
             objectName: "reminderListen"
