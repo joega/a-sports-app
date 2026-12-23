@@ -7,7 +7,9 @@ TestCase {
     readonly property var catalog: ["espn-new-york", "kiro-am", "kfan", "tsn-690", "wbns-fm",
                                     "wxyt-fm", "wwj-am", "wkrk-fm", "wzgc-fm", "wbz-fm", "talksport-2",
                                     "wjfk-fm", "koa-am", "wtam-am", "wlw-am", "wcky-am", "kjr-am",
-                                    "kjr-fm", "kabc-am", "wcsx-fm"]
+                                    "kjr-fm", "kabc-am", "wcsx-fm", "kbme-am", "kprc-am", "ktrh-am",
+                                    "knbr-am", "kall-am", "wdve-fm", "wxdx-fm", "wbgg-fm", "winz-am",
+                                    "waxq-fm", "wdae-fm", "wxtb-fm", "webn-fm", "wmms-fm"]
 
     function feeds(game, others = []) {
         return Radio.choices(game, [game].concat(others), [], catalog, [], {}, "")
@@ -15,6 +17,20 @@ TestCase {
 
     function test_usualStation_data() {
         return [
+            {tag:"Astros", team:"mlb:18", station:"kbme-am"},
+            {tag:"Rockets", team:"nba:10", station:"kbme-am"},
+            {tag:"Houston football", team:"college-football:248", station:"kprc-am"},
+            {tag:"Houston basketball", team:"mens-college-basketball:248", station:"kprc-am"},
+            {tag:"Utah football", team:"college-football:254", station:"kall-am"},
+            {tag:"Utah basketball", team:"mens-college-basketball:254", station:"kall-am"},
+            {tag:"Giants baseball", team:"mlb:26", station:"knbr-am"},
+            {tag:"49ers", team:"nfl:25", station:"knbr-am"},
+            {tag:"Rays", team:"mlb:30", station:"wdae-fm"},
+            {tag:"Buccaneers", team:"nfl:27", station:"wxtb-fm"},
+            {tag:"Dolphins", team:"nfl:15", station:"wbgg-fm"},
+            {tag:"Jets", team:"nfl:20", station:"waxq-fm"},
+            {tag:"Steelers", team:"nfl:23", station:"wdve-fm"},
+            {tag:"Penguins", team:"nhl:5", station:"wxdx-fm"},
             {tag:"Michigan football", team:"college-football:130", station:"wcsx-fm"},
             {tag:"Michigan basketball", team:"mens-college-basketball:130", station:"wcsx-fm"},
             {tag:"UCLA football", team:"college-football:26", station:"kabc-am"},
@@ -46,6 +62,27 @@ TestCase {
         compare(feeds(game), [{station:data.station, side:"away", reason:"Team radio"}])
         game.radio = {away:["Unknown alternate"]}
         compare(feeds(game), [])
+    }
+
+    function test_flagshipLabels() {
+        compare(Radio.listedStations(["KBME 790 AM/94.5 FM HD-2", "KNBR 680", "WDAE 95.7 FM",
+            "WXTB 97.9 FM (98ROCK)", "WAXQ-FM", "WDVE 102.5 FM", "105.9 The X",
+            "950 AM KPRC", "ESPN 700/92.1 KALL"], catalog),
+            ["kbme-am", "knbr-am", "wdae-fm", "wxtb-fm", "waxq-fm", "wdve-fm", "wxdx-fm",
+             "kprc-am", "kall-am"])
+        compare(Radio.listedStations(["KPRC", "KPRC-TV", "KPRC-FM", "WBGG", "WBGG-AM",
+            "105.9", "104.3 FM", "98 Rock", "The X", "950 AM", "KNBR 1050"], catalog), [])
+    }
+
+    function test_listedAlternates() {
+        for (const [team, labels, ids] of [
+                ["mlb:5", ["WTAM", "WMMS", "WMMS 100.7"], ["wtam-am", "wmms-fm"]],
+                ["college-football:2132", ["102.7 WEBN (FM)"], ["webn-fm"]],
+                ["nfl:15", ["BIG 105.9 FM (WBGG)", "WINZ 940 – AM"], ["wbgg-fm", "winz-am"]],
+                ["mlb:18", ["KTRH 740"], ["ktrh-am"]]]) {
+            const game = {id:"listed", a:team, b:"other", radio:{away:labels}}
+            compare(feeds(game).map(row => row.station), ids)
+        }
     }
 
     function test_mlbListing() {

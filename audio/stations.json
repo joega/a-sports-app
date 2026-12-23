@@ -77,6 +77,19 @@
     "category": "sports"
   },
   {
+    "id": "webn-fm",
+    "name": "102.7 WEBN",
+    "subtitle": "WEBN-FM · Cincinnati",
+    "city": "Cincinnati",
+    "country": "US",
+    "streamUrl": "https://stream.revma.ihrhls.com/zc1701",
+    "websiteUrl": "https://webn.iheart.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#5c2f48",
+    "category": "sports"
+  },
+  {
     "id": "wkrk-fm",
     "name": "92.3 The Fan",
     "subtitle": "WKRK-FM · Cleveland",
@@ -87,6 +100,19 @@
     "icon": "󰐹",
     "artwork": "assets/wkrk-fm.webp",
     "artworkBackground": "#171b23",
+    "category": "sports"
+  },
+  {
+    "id": "wmms-fm",
+    "name": "100.7 WMMS",
+    "subtitle": "WMMS-FM · Cleveland",
+    "city": "Cleveland",
+    "country": "US",
+    "streamUrl": "https://stream.revma.ihrhls.com/zc1741",
+    "websiteUrl": "https://wmms.iheart.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#843c24",
     "category": "sports"
   },
   {
@@ -166,6 +192,19 @@
     "category": "sports"
   },
   {
+    "id": "kbme-am",
+    "name": "SportsTalk 790",
+    "subtitle": "KBME-AM · Houston",
+    "city": "Houston",
+    "country": "US",
+    "streamUrl": "https://stream.revma.ihrhls.com/zc2257",
+    "websiteUrl": "https://sportstalk790.iheart.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#88401f",
+    "category": "sports"
+  },
+  {
     "id": "klac",
     "name": "AM 570 LA Sports",
     "city": "Los Angeles",
@@ -176,6 +215,32 @@
     "icon": "󰐹",
     "artwork": "assets/klac.png",
     "artworkBackground": "#ffffff",
+    "category": "sports"
+  },
+  {
+    "id": "wbgg-fm",
+    "name": "BIG 105.9",
+    "subtitle": "WBGG-FM · Miami",
+    "city": "Miami",
+    "country": "US",
+    "streamUrl": "https://stream.revma.ihrhls.com/zc557",
+    "websiteUrl": "https://big1059.iheart.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#1b676e",
+    "category": "sports"
+  },
+  {
+    "id": "winz-am",
+    "name": "Fox Sports 940",
+    "subtitle": "WINZ-AM · Miami",
+    "city": "Miami",
+    "country": "US",
+    "streamUrl": "https://stream.revma.ihrhls.com/zc565",
+    "websiteUrl": "https://foxsports940.iheart.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#893446",
     "category": "sports"
   },
   {
@@ -231,6 +296,19 @@
     "category": "sports"
   },
   {
+    "id": "waxq-fm",
+    "name": "Q104.3",
+    "subtitle": "WAXQ-FM · New York",
+    "city": "New York",
+    "country": "US",
+    "streamUrl": "https://stream.revma.ihrhls.com/zc1465",
+    "websiteUrl": "https://q1043.iheart.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#603a6a",
+    "category": "sports"
+  },
+  {
     "id": "wip-fm",
     "name": "SportsRadio 94WIP",
     "subtitle": "WIP-FM · Philadelphia",
@@ -270,6 +348,45 @@
     "category": "sports"
   },
   {
+    "id": "wdve-fm",
+    "name": "102.5 DVE",
+    "subtitle": "WDVE-FM · Pittsburgh",
+    "city": "Pittsburgh",
+    "country": "US",
+    "streamUrl": "https://stream.revma.ihrhls.com/zc2017",
+    "websiteUrl": "https://dve.iheart.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#745117",
+    "category": "sports"
+  },
+  {
+    "id": "wxdx-fm",
+    "name": "105.9 The X",
+    "subtitle": "WXDX-FM · Pittsburgh",
+    "city": "Pittsburgh",
+    "country": "US",
+    "streamUrl": "https://stream.revma.ihrhls.com/zc2033",
+    "websiteUrl": "https://1059thex.iheart.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#454972",
+    "category": "sports"
+  },
+  {
+    "id": "kall-am",
+    "name": "ESPN 700 & 92.1",
+    "subtitle": "KALL-AM · Salt Lake City",
+    "city": "Salt Lake City",
+    "country": "US",
+    "streamUrl": "https://ais-sa1.streamon.fm/7349_48k.aac",
+    "websiteUrl": "https://espn700sports.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#8c2833",
+    "category": "sports"
+  },
+  {
     "id": "kwfn-fm",
     "name": "97.3 The Fan",
     "subtitle": "KWFN-FM · San Diego",
@@ -293,6 +410,19 @@
     "icon": "󰐹",
     "artwork": "assets/kgb-am.png",
     "artworkBackground": "#ffffff",
+    "category": "sports"
+  },
+  {
+    "id": "knbr-am",
+    "name": "KNBR 680 & 104.5",
+    "subtitle": "KNBR-AM · San Francisco",
+    "city": "San Francisco",
+    "country": "US",
+    "streamUrl": "https://playerservices.streamtheworld.com/api/livestream-redirect/KNBRAM.mp3",
+    "websiteUrl": "https://www.knbr.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#91411c",
     "category": "sports"
   },
   {
@@ -331,6 +461,32 @@
     "icon": "󰐹",
     "artwork": "assets/radio.svg",
     "artworkBackground": "#12645e",
+    "category": "sports"
+  },
+  {
+    "id": "wdae-fm",
+    "name": "95.7 WDAE & AM 620",
+    "subtitle": "WDAE-FM · Tampa",
+    "city": "Tampa",
+    "country": "US",
+    "streamUrl": "https://stream.revma.ihrhls.com/zc673",
+    "websiteUrl": "https://957wdae.iheart.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#1d4d7b",
+    "category": "sports"
+  },
+  {
+    "id": "wxtb-fm",
+    "name": "98ROCK Tampa Bay",
+    "subtitle": "WXTB-FM · Tampa",
+    "city": "Tampa",
+    "country": "US",
+    "streamUrl": "https://stream.revma.ihrhls.com/zc697",
+    "websiteUrl": "https://98rock.iheart.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#793243",
     "category": "sports"
   },
   {
@@ -613,6 +769,32 @@
     "icon": "󰐹",
     "artwork": "assets/koa-am.png",
     "artworkBackground": "#ffffff"
+  },
+  {
+    "id": "kprc-am",
+    "name": "950 KPRC",
+    "subtitle": "KPRC-AM · Houston",
+    "city": "Houston",
+    "country": "US",
+    "streamUrl": "https://stream.revma.ihrhls.com/zc2277",
+    "websiteUrl": "https://kprcradio.iheart.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#345677",
+    "category": "news"
+  },
+  {
+    "id": "ktrh-am",
+    "name": "NewsRadio 740 KTRH",
+    "subtitle": "KTRH-AM · Houston",
+    "city": "Houston",
+    "country": "US",
+    "streamUrl": "https://stream.revma.ihrhls.com/zc2285",
+    "websiteUrl": "https://ktrh.iheart.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#244965",
+    "category": "news"
   },
   {
     "id": "know",

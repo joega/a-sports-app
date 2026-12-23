@@ -119,3 +119,17 @@ Checked December 22, 2026. The same identification-only terms apply.
 - [SportsRadio 950 KJR](https://www.iheart.com/live/sportsradio-950-kjr-2565/) in Seattle
 - [94.7 WCSX](https://wcsx.com/) in Detroit
 - [TalkRadio 790 KABC](https://www.kabc.com/station-information/) in Los Angeles
+- [102.7 WEBN](https://webn.iheart.com/) in Cincinnati
+- [100.7 WMMS](https://wmms.iheart.com/) in Cleveland
+- [SportsTalk 790](https://sportstalk790.iheart.com/) in Houston
+- [BIG 105.9](https://big1059.iheart.com/) in Miami
+- [Fox Sports 940](https://foxsports940.iheart.com/) in Miami
+- [Q104.3](https://q1043.iheart.com/) in New York
+- [102.5 DVE](https://dve.iheart.com/) in Pittsburgh
+- [105.9 The X](https://1059thex.iheart.com/) in Pittsburgh
+- [ESPN 700 & 92.1](https://espn700sports.com/) in Salt Lake City
+- [KNBR 680 & 104.5](https://www.knbr.com/) in San Francisco
+- [95.7 WDAE & AM 620](https://957wdae.iheart.com/) in Tampa
+- [98ROCK Tampa Bay](https://98rock.iheart.com/) in Tampa
+- [950 KPRC](https://kprcradio.iheart.com/) in Houston
+- [NewsRadio 740 KTRH](https://ktrh.iheart.com/) in Houston

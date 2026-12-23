@@ -137,9 +137,8 @@ Available views are `following`, `hockey`, `radio`, `compact`, `scores`,
 Each scene uses a single still image with a horizon-aware crop, a softened
 copy sampled under each glass panel and a separate layer of native controls.
 Radio and Library show local skylines
-for all 51 bundled stations across 21 markets. Six more skylines cover
-games and custom stations in San Francisco, Miami, Houston, Phoenix,
-Tampa and Salt Lake City.
+for all 65 bundled stations across 26 markets. The Phoenix skyline also
+covers games and custom stations in that market.
 For a custom station, include the region when a city name is ambiguous.
 Examples include `London, UK`, `Columbus, OH`, `Cleveland, OH` and `Dublin, Ireland`.
 Other markets keep the gradient. You can listen to a station from another

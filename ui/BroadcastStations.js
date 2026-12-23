@@ -3,6 +3,11 @@
 
 // Team IDs are canonical score IDs. Flagship matches cannot guarantee carriage.
 const teams = {
+    "mlb:18": "kbme-am", "mlb:26": "knbr-am", "mlb:30": "wdae-fm",
+    "nfl:15": "wbgg-fm", "nfl:20": "waxq-fm", "nfl:23": "wdve-fm", "nfl:25": "knbr-am", "nfl:27": "wxtb-fm",
+    "nba:10": "kbme-am", "nhl:5": "wxdx-fm",
+    "college-football:248": "kprc-am", "mens-college-basketball:248": "kprc-am",
+    "college-football:254": "kall-am", "mens-college-basketball:254": "kall-am",
     "mlb:2": "weei-fm", "mlb:4": "wmvp-am", "mlb:5": "wtam-am", "mlb:6": "wxyt-fm", "mlb:10": "wfan", "mlb:12": "kiro-am",
     "mlb:13": "krld-fm", "mlb:14": "sportsnet-590", "mlb:16": "wscr", "mlb:17": "wlw-am", "mlb:19": "klac", "mlb:20": "wjfk-fm",
     "mlb:21": "espn-new-york", "mlb:22": "wip-fm", "mlb:23": "kdka-fm", "mlb:25": "kwfn-fm", "mlb:27": "koa-am",
@@ -26,6 +31,20 @@ const teams = {
 // Match whole call signs and known provider spellings. Never use a city,
 // a bare frequency, a TV label or a generic brand like "The Fan".
 const aliases = {
+    KBME: "kbme-am", KBMEAM: "kbme-am", KBME790: "kbme-am", KBME790AM945FMHD2: "kbme-am",
+    KTRH: "ktrh-am", KTRHAM: "ktrh-am", KTRH740: "ktrh-am", "740KTRH": "ktrh-am",
+    KPRCAM: "kprc-am", KPRCAM950: "kprc-am", "950AMKPRC": "kprc-am", "950KPRC": "kprc-am",
+    KNBR: "knbr-am", KNBRAM: "knbr-am", KNBR680: "knbr-am", KNBR680AM: "knbr-am",
+    WDAE: "wdae-fm", WDAE957FM: "wdae-fm", WDAE620AM: "wdae-fm", "957WDAE": "wdae-fm",
+    WBGGFM: "wbgg-fm", BIG1059FMWBGG: "wbgg-fm", WBGG1059FM: "wbgg-fm",
+    WINZ: "winz-am", WINZAM: "winz-am", WINZ940AM: "winz-am", "940WINZ": "winz-am",
+    WXTB: "wxtb-fm", WXTBFM: "wxtb-fm", WXTB979FM: "wxtb-fm", WXTB979FM98ROCK: "wxtb-fm",
+    WAXQ: "waxq-fm", WAXQFM: "waxq-fm", WAXQFM1043: "waxq-fm", Q1043: "waxq-fm",
+    WDVE: "wdve-fm", WDVEFM: "wdve-fm", WDVE1025FM: "wdve-fm", "1025WDVE": "wdve-fm",
+    WXDX: "wxdx-fm", WXDXFM: "wxdx-fm", "1059THEX": "wxdx-fm",
+    WMMS: "wmms-fm", WMMSFM: "wmms-fm", WMMS1007: "wmms-fm", "1007WMMS": "wmms-fm",
+    WEBN: "webn-fm", WEBNFM: "webn-fm", "1027WEBN": "webn-fm", "1027WEBNFM": "webn-fm",
+    KALL: "kall-am", KALLAM: "kall-am", ESPN700921: "kall-am", ESPN700921KALL: "kall-am",
     WTAM: "wtam-am", WTAMAM: "wtam-am", WTAM1100: "wtam-am", WTAM1100AM: "wtam-am",
     WLW: "wlw-am", WLWAM: "wlw-am", WLW700: "wlw-am", WLW700AM: "wlw-am", "700WLW": "wlw-am",
     WCKY: "wcky-am", WCKYAM: "wcky-am", "1530WCKY": "wcky-am", ESPN1530: "wcky-am", IHEARTMEDIAESPN1530: "wcky-am",
