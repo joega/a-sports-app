@@ -207,7 +207,7 @@ SportsDialog {
                     text: watching ? qsTr("Watching") : qsTr("Watch game")
                     hint: watching ? qsTr("Stop watching this game") : text
                     ink: watching ? app.mint : "white"
-                    glyph: watching ? "heart" : "plus"
+                    glyph: watching ? "watched" : "watch"
                     iconSize: 20
                     px: 20
                     onClicked: detail.catalog.watch(detail.gameId)

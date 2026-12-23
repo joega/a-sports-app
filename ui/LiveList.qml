@@ -5,6 +5,16 @@ import "../scores/model/ScoreChangePresentation.js" as Changes
 
 GlassCard {
     id: panel
+    // Keep the player shortcut from taking Space away from focused buttons.
+    component ScoreAction: ActionKey {
+        Keys.onShortcutOverride: event => {
+            if (event.key === Qt.Key_Space)
+                event.accepted = true;
+        }
+        Keys.onReturnPressed: clicked()
+        Keys.onEnterPressed: clicked()
+    }
+
     property bool allGames: false
     readonly property var dataSource: app.session.catalog
     readonly property string density: app.profile?.settings.scoreDensity ?? "standard"
@@ -176,12 +186,12 @@ GlassCard {
             px: 18
             onClicked: app.overlay = "Providers"
         }
-        ActionKey {
+        ScoreAction {
             visible: panel.allGames && !panel.board
             objectName: "newScoreWindow"
             text: panel.narrow ? "" : "New window"
             hint: enabled ? "New scores window  ·  Ctrl+N" : "Close a scores window to open another"
-            glyph: "plus"
+            glyph: "window"
             px: 18
             enabled: app.scoreWindows.length < 3
             opacity: enabled ? 1 : 0.55
@@ -357,6 +367,11 @@ GlassCard {
             required property string modelData
             required property int index
             readonly property var game: panel.rows[modelData] || panel.dataSource.empty
+            readonly property string matchup: panel.dataSource.leagueName(game.league) + ", "
+                + (panel.dataSource.teams[game.a]?.name || "") + " at " + (panel.dataSource.teams[game.b]?.name || "")
+            // As in Sportray's GameRow, never read a result or clock into a protected label.
+            readonly property string announcement: game.masked ? qsTr("Score protected")
+                : [game.state, game.score].filter(Boolean).join(", ")
             function focusKey() { select.forceActiveFocus(Qt.TabFocusReason); }
             readonly property bool inView: visible && y + height > games.contentY
                 && y < games.contentY + games.height && (panel.board ? panel.board.visible : app.visible && !app.overlay)
@@ -391,7 +406,7 @@ GlassCard {
             }
             width: games.width - 12
             height: panel.rowHeight
-            ActionKey {
+            ScoreAction {
                 id: select
                 Keys.onPressed: event => {
                     switch (event.key) {
@@ -401,7 +416,7 @@ GlassCard {
                     case Qt.Key_End: panel.focusRow(games.count - 1); break;
                     case Qt.Key_PageDown: panel.focusRow(row.index + Math.max(1, Math.floor(games.height / row.height))); break;
                     case Qt.Key_PageUp: panel.focusRow(row.index - Math.max(1, Math.floor(games.height / row.height))); break;
-                    case Qt.Key_Return: case Qt.Key_Enter: panel.open(row.modelData, true); break;
+                    case Qt.Key_D: details.clicked(); break;
                     case Qt.Key_W: if (watch.visible) watch.clicked(); break;
                     case Qt.Key_Left: panel.moveDay(-1); break;
                     case Qt.Key_Right: panel.moveDay(1); break;
@@ -411,7 +426,9 @@ GlassCard {
                 }
                 onActiveFocusChanged: if (activeFocus) games.currentIndex = row.index
                 objectName: "game-" + row.modelData
-                hint: "Feature " + (panel.dataSource.teams[row.game.a]?.name || "") + " at " + (panel.dataSource.teams[row.game.b]?.name || "")
+                hint: !app.liveMode && !row.game.score ? qsTr("Preview %1").arg(row.matchup) : qsTr("Feature %1").arg(row.matchup)
+                Accessible.name: hint + ". " + row.announcement
+                Accessible.description: qsTr("D for game details.") + (watch.visible ? " " + qsTr("W to toggle Watch.") : "")
                 readonly property real leagueWidth: panel.narrow ? 77 : 98
                 readonly property real scoreWidth: panel.narrow ? 102 : 136
                 readonly property real statusWidth: Math.min(200, width * 0.19)
@@ -500,7 +517,7 @@ GlassCard {
                     text: row.game.state || ""
                 }
             }
-            ActionKey {
+            ScoreAction {
                 anchors.right: parent.right
                 id: details
                 anchors.rightMargin: watch.visible ? watch.width + 4 : 0
@@ -508,12 +525,14 @@ GlassCard {
                 objectName: "details-" + row.modelData
                 text: panel.narrow ? "" : "Details"
                 glyph: panel.narrow ? "right" : ""
-                hint: "Game details"
+                hint: qsTr("Game details (D)")
+                Accessible.name: qsTr("Game details for %1").arg(row.matchup)
+                Accessible.description: row.announcement
                 px: 20
                 width: panel.narrow ? 42 : 84
                 onClicked: panel.open(row.modelData, true)
             }
-            ActionKey {
+            ScoreAction {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 id: watch
@@ -524,9 +543,10 @@ GlassCard {
                 readonly property bool watched: !!panel.dataSource.watches[row.modelData]
                 ink: watched ? app.mint : "#deeaf8"
                 text: panel.narrow ? "" : watched ? "Watching" : "Watch"
-                hint: watched ? "Stop watching this game" : "Watch game"
+                hint: watched ? qsTr("Stop watching this game (W)") : qsTr("Watch game (W)")
+                Accessible.name: watched ? qsTr("Stop watching %1").arg(row.matchup) : qsTr("Watch %1").arg(row.matchup)
                 px: 20
-                glyph: watched ? "heart" : "plus"
+                glyph: watched ? "watched" : "watch"
                 iconSize: 19
                 onClicked: panel.dataSource.watch(row.modelData, row.game)
             }

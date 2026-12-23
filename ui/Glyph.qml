@@ -67,6 +67,16 @@ Canvas {
             ring(2, 20, 6, -Math.PI / 2, 0);
             ring(3, 19, 1.5, 0, 2 * Math.PI, true);
             break;
+        case "window":
+            c.strokeRect(2, 4, 20, 16);
+            line([2, 9, 22, 9]);
+            line([5, 6.5, 6, 6.5]);
+            break;
+        case "watch":
+        case "watched":
+            line([12, 2, 15.2, 8.5, 22.5, 9.5, 17.2, 14.6, 18.5, 22,
+                  12, 18.5, 5.5, 22, 6.8, 14.6, 1.5, 9.5, 8.8, 8.5, 12, 2], name === "watched");
+            break;
         case "panel":
             c.strokeRect(2, 4, 20, 16);
             line([9, 4, 9, 20]);
