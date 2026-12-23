@@ -1500,7 +1500,12 @@ class LiveAudioTests : public QObject {
         down = false;
         click("stationHealth");
         QTRY_VERIFY(item("healthCheck-wbz-fm"));
-        click("healthCheck-wbz-fm");
+        click("healthFilter-issues");
+        QTRY_COMPARE(item("healthList")->property("count").toInt(), 1);
+        click("checkBundled");
+        QTRY_VERIFY(engine.evaluate("!win.stationHealth.busy").toBool());
+        QTRY_COMPARE(item("healthList")->property("count").toInt(), 0);
+        click("healthFilter-all");
         QTRY_COMPARE(label("healthStatus-wbz-fm"), "Audio detected");
         QVERIFY(audio.playing());
         QCOMPARE(audio.stationId(), "weei-fm");

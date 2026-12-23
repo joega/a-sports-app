@@ -61,6 +61,8 @@ QtObject {
     function label(id) {
         if (id && id === current)
             return qsTr("Checking…");
+        if (results[id]?.inconclusive)
+            return qsTr("Recheck failed");
         return ({ok: qsTr("Audio detected"), unavailable: qsTr("Unreachable"),
             timeout: qsTr("Timed out"), restricted: qsTr("Access denied"),
             unsupported: qsTr("No playable audio"), invalid: qsTr("Invalid stream"),
@@ -132,7 +134,12 @@ QtObject {
             return;
         current = "";
         background = false;
-        remember(id, status, Date.now());
+        // A failed probe process tells us nothing about the stream. Keep
+        // any existing failure (and its original expiry) for Other feeds.
+        if (status === "error" && failed(id))
+            results = Object.assign({}, results, {[id]: Object.assign({}, results[id], {inconclusive: true})});
+        else
+            remember(id, status, Date.now());
         if (queue.length)
             next.restart();
         else
@@ -155,12 +162,15 @@ QtObject {
             stop();
         begin(id, false);
     }
-    function checkAll() {
-        if (!ready || !bundled.length)
+    function checkAll(ids = bundled) {
+        // Freeze the selection before restored streams disappear from
+        // Issues. A bulk check never contacts a custom station.
+        const eligible = [...new Set(ids)].filter(id => bundled.includes(id));
+        if (!ready || !eligible.length)
             return;
         if (busy)
             stop();
-        queue = bundled.slice();
+        queue = eligible;
         total = queue.length;
         advance();
     }

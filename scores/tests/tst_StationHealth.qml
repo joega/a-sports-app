@@ -114,6 +114,39 @@ TestCase {
         audio.stationChecked("a", "ok");
         verify(!h.failed("a"));
     }
+    function test_scopedRetry() {
+        const host = make(), h = host.health, audio = host.audioService;
+        const first = Date.now() - 60000;
+        h.remember("b", "timeout", first);
+        h.remember("custom-test", "restricted", first);
+        h.checkAll(["custom-test", "b", "b", "missing"]);
+        compare(h.total, 1);
+        compare(audio.calls, [["b", ""]]);
+        audio.stationChecked("b", "error");
+        verify(h.failed("b"));
+        compare(h.results.b.at, first);
+        compare(h.label("b"), "Recheck failed");
+        h.checkAll(h.issues);
+        audio.stationChecked("b", "ok");
+        compare(h.issues, ["custom-test"]);
+        compare(h.label("b"), "Audio detected");
+        h.checkAll(h.issues);
+        verify(!h.busy);
+        compare(audio.calls, [["b", ""], ["b", ""]]);
+    }
+    function test_issueQueueSurvivesRecovery() {
+        const host = make(), h = host.health, audio = host.audioService;
+        h.remember("b", "restricted", Date.now());
+        h.remember("a", "timeout", Date.now());
+        h.checkAll(h.issues);
+        audio.stationChecked("b", "ok");
+        compare(h.issues, ["a"]);
+        tryCompare(h, "current", "a");
+        audio.stationChecked("a", "ok");
+        verify(!h.busy);
+        compare(h.issues, []);
+        compare(audio.calls, [["b", ""], ["a", ""]]);
+    }
     function test_playbackAndFailure() {
         const host = make(), h = host.health, audio = host.audioService;
         audio.stationId = "b";

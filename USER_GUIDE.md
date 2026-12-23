@@ -479,9 +479,12 @@ notes for setup and test details.
 ### Station health
 
 Open **Radio → Station health** or **Settings → Audio → Station health**.
-Choose **Check** beside a station, or check all bundled stations one at a
-time. Stop the scan with **Stop** or by closing the panel. Select **Issues**
-to review recent failures. Custom stations are excluded from the scan.
+Choose **Check** beside a station, or use the scan button for the current
+filter. **Favorites** checks just your bundled favorites. **Issues → Retry
+bundled** rechecks recent failures, removing recovered stations from the
+list. A failed recheck keeps the previous warning until it expires.
+Stop the scan with **Stop** or by closing the panel. Custom streams are
+contacted only when you check them individually.
 
 - A check connects to the broadcaster and decodes a short sample silently.
   It uses up to seven seconds and 12 MiB per station. **Audio detected** means

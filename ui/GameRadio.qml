@@ -236,7 +236,7 @@ QtObject {
         if (pairedId && owner.stationId === station) {
             const today = !!liveGames[pairedId];
             const row = today ? liveRows[pairedId] : rows[pairedId];
-            return (row.masked || row.live || row.status === "scheduled")
+            return row && (row.masked || row.live || row.status === "scheduled")
                 && hasAlternative(today ? resolveToday(pairedId) : resolve(pairedId), station) ? pairedId : "";
         }
         const viewed = owner.gameId;

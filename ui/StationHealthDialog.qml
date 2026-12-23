@@ -10,6 +10,7 @@ SportsDialog {
     readonly property var catalog: app.session.catalog
     readonly property string selected: app.session.stationId
     property string filter: "all"
+    readonly property var scanIds: ids.filter(id => health.bundled.includes(id))
     readonly property var ids: {
         const favorites = app.session.favorites;
         const rows = catalog.stationIds.filter(id => filter === "favorites" ? favorites.includes(id)
@@ -94,10 +95,13 @@ SportsDialog {
             ink: dialog.health.busy ? "white" : app.mint
             glyph: dialog.health.busy ? "stop" : "pulse"
             text: dialog.health.scanning ? qsTr("Stop · %1 / %2").arg(dialog.health.total - dialog.health.queue.length).arg(dialog.health.total)
-                : dialog.health.busy ? qsTr("Stop check") : qsTr("Check all %1 bundled").arg(dialog.health.bundled.length)
-            enabled: dialog.health.ready
+                : dialog.health.busy ? qsTr("Stop check")
+                : dialog.filter === "issues" ? qsTr("Retry bundled · %1").arg(dialog.scanIds.length)
+                : dialog.filter === "favorites" ? qsTr("Check bundled · %1").arg(dialog.scanIds.length)
+                : qsTr("Check all %1 bundled").arg(dialog.scanIds.length)
+            enabled: dialog.health.ready && (dialog.health.busy || dialog.scanIds.length > 0)
             opacity: enabled ? 1 : 0.45
-            onClicked: dialog.health.busy ? dialog.health.stop() : dialog.health.checkAll()
+            onClicked: dialog.health.busy ? dialog.health.stop() : dialog.health.checkAll(dialog.scanIds)
         }
     }
     ListView {
