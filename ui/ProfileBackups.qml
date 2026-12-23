@@ -14,8 +14,11 @@ SportsDialog {
         return Qt.formatDateTime(new Date(row.time), "MMM d, yyyy · HH:mm:ss")
     }
     function counts(row) {
-        return qsTr("%1 teams · %2 favorite stations · %3 custom stations")
-            .arg(row.teams).arg(row.favorites).arg(row.custom)
+        return [
+            row.teams === 1 ? qsTr("1 team") : qsTr("%1 teams").arg(row.teams),
+            row.favorites === 1 ? qsTr("1 favorite station") : qsTr("%1 favorite stations").arg(row.favorites),
+            row.custom === 1 ? qsTr("1 custom station") : qsTr("%1 custom stations").arg(row.custom)
+        ].join(" · ")
     }
     function recover() {
         app.session.flushVolume()
@@ -86,6 +89,9 @@ SportsDialog {
                     Column {
                         width: parent.width - preview.width
                         LabelText {
+                            width: parent.width
+                            fontSizeMode: Text.HorizontalFit
+                            minimumPixelSize: 18
                             text: form.date(row.modelData) + (row.modelData.current ? qsTr("  ·  Matches current profile") : "")
                             color: row.modelData.current ? app.mint : "white"
                             px: 21
@@ -96,7 +102,9 @@ SportsDialog {
                         id: preview
                         objectName: "profileBackupPreview" + row.index
                         text: qsTr("Preview")
-                        hint: qsTr("Preview backup from %1").arg(form.date(row.modelData))
+                        hint: qsTr("Preview backup %1 from %2").arg(row.index + 1).arg(form.date(row.modelData))
+                              + " · " + form.counts(row.modelData)
+                              + (row.modelData.current ? qsTr(" · Matches current profile") : "")
                         onClicked: {
                             app.session.flushVolume()
                             if (app.profile.previewBackup(row.modelData.id)) {

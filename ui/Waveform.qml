@@ -24,8 +24,9 @@ Item {
         onTriggered: wave.samplePause()
     }
     // Materialize the Qt sequence once per update, not once per bar.
-    readonly property var values: paused && frozen ? frozen.levels
-        : presenting && decoded && !app.dvr.saved ? Array.from(app.session.player.peaks) : []
+    readonly property var peaks: paused && frozen ? frozen.levels
+        : presenting && decoded && !app.dvr.saved ? app.session.player.peaks : []
+    readonly property var values: Array.from(peaks)
     readonly property real scalePeaks: 0.94 / Math.max(0.01, Math.max.apply(null, values))
     readonly property real head: paused && frozen ? frozen.cursor : presenting ? app.session.player.progress : 0
     Timer {
