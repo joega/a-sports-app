@@ -12,6 +12,11 @@
 #include <QUuid>
 
 namespace {
+// Match the recorder's UTF-8 station name budget. Keep city length in Qt
+// units so previously valid multi-byte cities still load without data loss.
+constexpr int maxNameBytes = 256;
+constexpr int maxCityLength = 128;
+
 QUrl endpoint(QUrl url) {
     if ((url.scheme() == "https" && url.port() == 443) || (url.scheme() == "http" && url.port() == 80))
         url.setPort(-1);
@@ -51,8 +56,8 @@ bool Stations::validEntry(const QVariantMap &item) {
     const auto name = item.value("name").toString();
     const auto address = item.value("url").toString();
     return id.match(item.value("id").toString()).hasMatch()
-        && !name.trimmed().isEmpty() && name.size() <= 70
-        && item.contains("city") && item.value("city").toString().size() <= 60
+        && !name.trimmed().isEmpty() && name.toUtf8().size() <= maxNameBytes
+        && item.contains("city") && item.value("city").toString().size() <= maxCityLength
         && item.value("country").toString().toUtf8().size() <= 128
         && Audio::validStreamUrl(address) && validWebsite(item.value("website").toString(), address);
 }
@@ -127,7 +132,21 @@ bool Stations::write(const QVariantList &next) {
 QString Stations::store(const QString &id, QString name, QString city, QString address,
                         QString country, QString website) {
     const auto key = id.isEmpty() ? "custom-" + QUuid::createUuid().toString(QUuid::WithoutBraces) : id;
+    name = name.trimmed();
+    city = city.trimmed();
     address = address.trimmed();
+    if (name.toUtf8().size() > maxNameBytes) {
+        fail(tr("Use up to 256 bytes for the station name."));
+        return {};
+    }
+    if (city.size() > maxCityLength) {
+        fail(tr("Use up to 128 characters for the city."));
+        return {};
+    }
+    if (address.toUtf8().size() > Audio::maxStreamBytes) {
+        fail(tr("Use up to 4,096 bytes for the stream address."));
+        return {};
+    }
     country = country.trimmed();
     website = website.trimmed();
     if (country.toUtf8().size() > 128) {
@@ -138,7 +157,7 @@ QString Stations::store(const QString &id, QString name, QString city, QString a
         fail(tr("Enter a separate HTTP or HTTPS website without credentials, up to 4,096 bytes."));
         return {};
     }
-    QVariantMap station{{"id", key}, {"name", name.trimmed()}, {"city", city.trimmed()}, {"url", address}};
+    QVariantMap station{{"id", key}, {"name", name}, {"city", city}, {"url", address}};
     if (!country.isEmpty())
         station.insert("country", country);
     if (!website.isEmpty())

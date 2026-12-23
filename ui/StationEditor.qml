@@ -37,7 +37,6 @@ SportsDialog {
             objectName: "customName"
             text: editor.current?.name || ""
             placeholderText: "Local radio"
-            maximumLength: 70
         }
         Row {
             width: parent.width
@@ -50,7 +49,6 @@ SportsDialog {
                     id: city
                     objectName: "customCity"
                     text: editor.current?.city || ""
-                    maximumLength: 60
                 }
             }
             Column {

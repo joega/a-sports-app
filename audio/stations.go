@@ -34,7 +34,7 @@ var stations = func() map[string]string {
 }()
 
 func validStreamURL(addr string) bool {
-	if len(addr) > 2048 || strings.ContainsAny(addr, "#\\") || strings.IndexFunc(addr, unicode.IsSpace) >= 0 {
+	if len(addr) > 4096 || strings.ContainsAny(addr, "#\\") || strings.IndexFunc(addr, unicode.IsSpace) >= 0 {
 		return false
 	}
 	u, err := url.Parse(addr)

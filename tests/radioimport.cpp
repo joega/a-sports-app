@@ -9,6 +9,7 @@ class RadioImportTests : public QObject {
     void desktop();
     void widget();
     void oversizedCity();
+    void yakkerLimits();
     void invalid();
     void customDirectory();
 };
@@ -96,6 +97,36 @@ void RadioImportTests::widget() {
     QCOMPARE(stations["stations"].toList().value(0).toMap()["id"], id);
 }
 
+void RadioImportTests::yakkerLimits() {
+    const auto name = QString(128, QChar(0x00e9));
+    const auto city = QString(128, 'C');
+    const auto url = QStringLiteral("https://example.org/station/").leftJustified(4096, 'x');
+    const QJsonObject station{{"ID", "custom-a"}, {"Name", name}, {"StreamURL", url}};
+    const QJsonObject details{{"custom-a", QJsonObject{{"City", city}}}};
+    const QJsonObject source{{"Custom", QJsonArray{station}}, {"Details", details}};
+    QString error;
+    QStringList warnings;
+    const auto result = RadioImport::convert(QJsonDocument(source).toJson(), false, warnings, error);
+    QVERIFY(error.isEmpty());
+    QVERIFY(warnings.isEmpty());
+    const auto row = result["stations"].toList().value(0).toMap();
+    QCOMPARE(row["name"], name);
+    QCOMPARE(row["city"], city);
+    QCOMPARE(row["url"], url);
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Stations store(dir.path());
+    const auto id = store.store({}, name, city, url);
+    QVERIFY(!id.isEmpty());
+    QVERIFY(store.store(id, name + 'x', city, url).isEmpty());
+    QVERIFY(store.store(id, name, city + 'x', url).isEmpty());
+    QVERIFY(store.store(id, name, city, url + 'x').isEmpty());
+    Stations reopened(dir.path());
+    QCOMPARE(reopened.url(id), url);
+    QCOMPARE(reopened.entries().last().toMap()["name"], name);
+    QVERIFY(!reopened.entries().last().toMap().contains("url"));
+}
+
 void RadioImportTests::oversizedCity() {
     for (bool widget : {false, true}) {
         QByteArray input = widget
@@ -104,7 +135,7 @@ void RadioImportTests::oversizedCity() {
                  "Details":{"custom-x":{"City":"CITY","Country":"US"}},"Favorites":{"custom-x":true}})";
         QString error;
         QStringList warnings;
-        const auto result = RadioImport::convert(input.replace("CITY", QByteArray(61, 'x')), widget, warnings, error);
+        const auto result = RadioImport::convert(input.replace("CITY", QByteArray(129, 'x')), widget, warnings, error);
         QVERIFY(error.isEmpty());
         QCOMPARE(warnings, QStringList{"Ignored an invalid custom station city."});
         const auto rows = result["stations"].toList();

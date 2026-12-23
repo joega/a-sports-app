@@ -194,8 +194,10 @@ void Audio::fail(const QString &message) {
 }
 
 bool Audio::validStreamUrl(const QString &url) {
+    if (url.size() > maxStreamBytes || !url.isValidUtf16() || url.toUtf8().size() > maxStreamBytes)
+        return false;
     const QUrl parsed(url, QUrl::StrictMode);
-    return url.toUtf8().size() <= 2048 && parsed.isValid() &&
+    return parsed.isValid() &&
            (parsed.scheme() == "http" || parsed.scheme() == "https") &&
            !parsed.host().isEmpty() && !parsed.authority().contains('@') &&
            !parsed.hasFragment() && parsed.port(1) > 0;
@@ -229,7 +231,7 @@ bool Audio::checkStation(const QString &id, const QString &url) {
         return false;
     QJsonObject request{{"stationId", id}};
     if (customStationId(id)) {
-        if (url.size() > 2048 || !url.isValidUtf16() || !validStreamUrl(url))
+        if (!validStreamUrl(url))
             return false;
         request.insert("streamUrl", url);
     } else if (!url.isEmpty() || !bundledStationId(id)) {

@@ -525,7 +525,10 @@ class AudioTests : public QObject {
         QVERIFY(!audio.checkStation("custom-"));
         QVERIFY(!audio.checkStation("custom-ok"));
         QVERIFY(!audio.checkStation("custom-ok", "file:///music"));
-        QVERIFY(!audio.checkStation("custom-ok", url + QString(2048, 'x')));
+        const auto longest = url.leftJustified(4096, 'x');
+        QVERIFY(Audio::validStreamUrl(longest));
+        QVERIFY(!audio.checkStation("custom-ok", longest + 'x'));
+        QVERIFY(!Audio::validStreamUrl(longest.left(4095) + QString::fromUtf8("é")));
         QVERIFY(!audio.checkStation("custom-a b", url));
         QVERIFY(audio.checkStation("weei-fm"));
         QVERIFY(!audio.checkStation("custom-ok", url));

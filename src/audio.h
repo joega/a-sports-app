@@ -86,6 +86,7 @@ class Audio final : public QObject {
     Q_INVOKABLE void tuneCustom(const QString &id, const QString &url);
     Q_INVOKABLE bool checkStation(const QString &id, const QString &url = {});
     Q_INVOKABLE void cancelStationCheck();
+    static constexpr int maxStreamBytes = 4096;
     Q_INVOKABLE static bool validStreamUrl(const QString &url);
     Q_INVOKABLE void setRewindMinutes(int value);
     Q_INVOKABLE void goLive() { enqueue({{"op", "live"}}); }

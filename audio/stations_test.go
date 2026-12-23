@@ -20,7 +20,7 @@ func TestStationCatalog(t *testing.T) {
 			t.Fatal(id, err)
 		}
 	}
-	for _, addr := range []string{"", "file:///etc/passwd", "https://x:123456", "http://x:0", "https://x:", "https://user:pwd@example.org/", "https://foo/a b", "http://test/#x", "http://a/" + strings.Repeat("b", 2048)} {
+	for _, addr := range []string{"", "file:///etc/passwd", "https://x:123456", "http://x:0", "https://x:", "https://user:pwd@example.org/", "https://foo/a b", "http://test/#x", "http://a/" + strings.Repeat("b", 4097-len("http://a/"))} {
 		if _, err := stationURL("custom-1", addr); err == nil {
 			t.Errorf("accepted %q", addr)
 		}
@@ -29,6 +29,17 @@ func TestStationCatalog(t *testing.T) {
 		if _, err := stationURL(id, "https://example.org/feed"); err == nil {
 			t.Errorf("accepted %q", id)
 		}
+	}
+}
+
+func TestYakkerStreamLength(t *testing.T) {
+	const prefix = "https://example.org/live?station="
+	addr := prefix + strings.Repeat("x", 4096-len(prefix))
+	if got, err := stationURL("custom-a", addr); err != nil || got != addr {
+		t.Fatal("rejected a valid 4096-byte address")
+	}
+	if validStreamURL(addr[:4095] + "é") {
+		t.Fatal("accepted a 4097-byte address")
 	}
 }
 
