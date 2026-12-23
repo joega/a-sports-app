@@ -15,11 +15,27 @@ function isAdmittedGame(game, favorites, watches, now) {
         || favorites.includes(game.homeTeam.id);
 }
 
+// Send one reminder at the earliest requested time. A watch contributes
+// the default lead independently of either team's preference. Keep the
+// ordinary deadline for muted games so deduplication still consumes them.
+function reminderLead(game, favorites, watches, daily, now) {
+    const fallback = daily.reminderMinutes;
+    const enabled = daily.reminders ?? true;
+    let lead = enabled && watches[game.id] > now ? fallback : 0;
+    for (const id of [game.awayTeam.id, game.homeTeam.id]) {
+        if (!favorites.includes(id))
+            continue;
+        const options = daily.prefs.teamAlerts?.[id];
+        if (options?.reminders ?? enabled)
+            lead = Math.max(lead, options?.reminderMinutes ?? fallback);
+    }
+    return lead || fallback;
+}
+
 function gameEventEnabled(type, game, favorites, watches, daily, now) {
     const key = EVENT_PREFERENCES[type];
     if (!key || !daily.alerts || daily.prefs.snoozedUntilMs > now || daily.quietAt(now))
         return false;
-    // Team reminders share the lead time but can be enabled independently.
     if (key === "reminders" && !daily.reminderMinutes)
         return false;
     const enabled = key === "reminders" ? (daily.reminders ?? true) : (daily[key] ?? daily.prefs[key]) === true;
