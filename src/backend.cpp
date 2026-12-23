@@ -92,6 +92,24 @@ QString markName(const QString &key) {
     return originals.value(key, key);
 }
 
+// Sample the rendered mark once on image load. Sparse wordmarks like Washington's
+// need a light edge on dark glass even though most of the image is transparent.
+bool needsLightEdge(const QImage &mark) {
+    int solid = 0;
+    int dark = 0;
+    for (int y = 4; y < mark.height(); y += 8) {
+        const auto *line = reinterpret_cast<const QRgb *>(mark.constScanLine(y));
+        for (int x = 4; x < mark.width(); x += 8) {
+            if (qAlpha(line[x]) < 192)
+                continue;
+            ++solid;
+            if (qGray(qUnpremultiply(line[x])) < 130)
+                ++dark;
+        }
+    }
+    return solid && dark * 100 >= solid * 85;
+}
+
 class Badges : public QQuickImageProvider {
   public:
     Badges() : QQuickImageProvider(QQuickImageProvider::Image) {}
@@ -126,7 +144,7 @@ class Badges : public QQuickImageProvider {
         }
         p.end();
         // Add a fine light keyline to the dark marks so they work on all scenes.
-        if (id == "nyy" || id == "tor" || id == "bos" || id == "bru") {
+        if (vector || id == "tor" || id == "bru" || needsLightEdge(logo)) {
             QImage ink = logo;
             QPainter mask(&ink);
             mask.setCompositionMode(QPainter::CompositionMode_SourceIn);

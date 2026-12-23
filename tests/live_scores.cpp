@@ -4,6 +4,7 @@
 #include "backend.h"
 #include "profile.h"
 #include "stations.h"
+#include <QAccessible>
 #include <QSet>
 #include <QQmlIncubationController>
 #include <QQuickImageProvider>
@@ -228,6 +229,23 @@ class LiveScoreTests : public QObject {
             return provider->requestImage(key, nullptr, QSize(64, 64));
         };
         QVERIFY(logo("nfl-3") != logo("nba-4"));
+        // Washington's dark wordmark should keep a light edge at list size.
+        auto lightPixels = [](const QImage &mark) {
+            int count = 0;
+            for (int y = 0; y < mark.height(); ++y)
+                for (int x = 0; x < mark.width(); ++x) {
+                    const auto pixel = mark.pixelColor(x, y);
+                    if (pixel.alpha() > 128 && qGray(pixel.rgb()) > 200)
+                        ++count;
+                }
+            return count;
+        };
+        QVERIFY(lightPixels(logo("nhl-15")) > 100);
+        // Bright marks keep their original margins. The white Dodgers mark
+        // has a two-pixel gap at the top at this size.
+        const auto dodgers = logo("mlb-19");
+        for (int x = 0; x < dodgers.width(); ++x)
+            QVERIFY(qAlpha(dodgers.pixel(x, 1)) < 64);
         QCOMPARE(logo("college-football-2016").size(), QSize(64, 64));
         QCOMPARE(logo("college-football-2016"), logo("mens-college-basketball-2016"));
         QCOMPARE(logo("college-football-9999999").width(), 1);
@@ -270,6 +288,14 @@ class LiveScoreTests : public QObject {
         QVERIFY(!item("favoriteStations") && !item("playerStrip"));
         QVERIFY(item("listenGame")->property("hint").toString().contains("unconfirmed"));
         capture("following-focus");
+        if (!qEnvironmentVariableIsEmpty("SPORTS_TEST_CAPTURES")) {
+            window->resize(760, 560);
+            capture("following-760");
+            click("tab1");
+            capture("scores-760");
+            click("tab0");
+            window->resize(944, 1030);
+        }
         click("openDailyAgenda");
         QTRY_VERIFY(item("dailyAgendaList"));
         QCOMPARE(item("dailyAgendaList")->property("count").toInt(), 0);
@@ -1128,6 +1154,63 @@ class LiveScoreTests : public QObject {
         }
     }
 
+    void scoreRowActions() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        window->resize(760, 560);
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        evaluate(engine, "hockey.isValid=true; hockeyUpdate();");
+        click("tab1");
+        click("filter-nhl");
+        QTRY_VERIFY(item("watch-nhl:123") && item("newScoreWindow"));
+        QCOMPARE(label("newScoreWindow"), "");
+        QCOMPARE(item("newScoreWindow")->property("glyph").toString(), "window");
+        QCOMPARE(label("watch-nhl:123"), "");
+        QCOMPARE(item("watch-nhl:123")->property("glyph").toString(), "watch");
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_VERIFY(item("game-nhl:123")->hasActiveFocus());
+        auto *row = QAccessible::queryAccessibleInterface(item("game-nhl:123"));
+        QVERIFY(row);
+        QCOMPARE(row->role(), QAccessible::Button);
+        const auto name = row->text(QAccessible::Name);
+        QVERIFY2(name.startsWith("Feature NHL") && name.contains("Bruins") && name.contains("06:48")
+                 && name.contains("1 – 2"), qPrintable(name));
+        QTest::keyClick(window, Qt::Key_W);
+        QTRY_COMPARE(item("watch-nhl:123")->property("glyph").toString(), "watched");
+        QTest::keyClick(window, Qt::Key_Tab);
+        QTRY_VERIFY(item("details-nhl:123")->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(item("detailScore"));
+        click("closeSports");
+        evaluate(engine, "win.session.radio.toggleSpoilerMode()");
+        QVERIFY(!item("watch-nhl:123"));
+        QTRY_VERIFY(item("game-nhl:123"));
+        row = QAccessible::queryAccessibleInterface(item("game-nhl:123"));
+        QVERIFY(row);
+        QCOMPARE(row->text(QAccessible::Name), name.section(". ", 0, 0) + ". Score protected");
+        QVERIFY(!row->text(QAccessible::Description).contains("Watch"));
+        auto *details = QAccessible::queryAccessibleInterface(item("details-nhl:123"));
+        QVERIFY(details);
+        QCOMPARE(details->text(QAccessible::Description), "Score protected");
+        QVERIFY(row->actionInterface());
+        row->actionInterface()->doAction(QAccessibleActionInterface::pressAction());
+        QTRY_COMPARE(window->property("page").toInt(), 0);
+        QCOMPARE(engine.evaluate("win.session.gameId").toString(), "nhl:123");
+        for (auto key : {Qt::Key_Return, Qt::Key_Enter, Qt::Key_Space}) {
+            click("tab1");
+            QTRY_VERIFY(item("game-nhl:123"));
+            item("game-nhl:123")->forceActiveFocus(Qt::TabFocusReason);
+            QTest::keyClick(window, key);
+            QTRY_COMPARE(window->property("page").toInt(), 0);
+            QCOMPARE(engine.evaluate("win.session.gameId").toString(), "nhl:123");
+        }
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void browseScores() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());
@@ -1154,7 +1237,7 @@ class LiveScoreTests : public QObject {
         QTRY_VERIFY(item("game-nhl:123")->hasActiveFocus());
         QTest::keyClick(window, Qt::Key_W);
         QTRY_VERIFY(profile.settings()["watchedGames"].toMap().contains("nhl:123"));
-        QTest::keyClick(window, Qt::Key_Return);
+        QTest::keyClick(window, Qt::Key_D);
         QTRY_VERIFY(item("detailScore"));
         click("closeSports");
         click("clearScoreSearch");

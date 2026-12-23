@@ -27,7 +27,7 @@ Item {
     }
     component GameAction: ActionKey {
         framed: true
-        fill: "#80102134"
+        fill: "#a0102134"
         px: following.width < 1100 ? 18 : 21
     }
     Column {
@@ -137,6 +137,19 @@ Item {
         }
         readonly property real markSize: Math.min(width < 1000 ? 128 : 178, height * 0.405)
         readonly property real markBottom: height * 0.575
+        // Shade the busy skyline behind the small type without dimming the sky.
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: stage.width
+            y: venueRow.y - 0.20 * matchup.height
+            height: matchup.height - y
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#00081324" }
+                GradientStop { position: 0.34; color: "#78081324" }
+                GradientStop { position: 0.75; color: "#64081324" }
+                GradientStop { position: 1; color: "#00081324" }
+            }
+        }
         GameAction {
             id: agendaButton
             objectName: "openDailyAgenda"
@@ -298,7 +311,7 @@ Item {
             GameAction {
                 visible: app.liveMode && !app.session.hiddenScore && app.session.catalog.canWatch(app.session.gameId)
                 text: app.liveMode && app.session.catalog.watches[app.session.gameId] ? "Watching" : "Watch game"
-                glyph: app.liveMode && app.session.catalog.watches[app.session.gameId] ? "heart" : "plus"
+                glyph: app.liveMode && app.session.catalog.watches[app.session.gameId] ? "watched" : "watch"
                 objectName: "watchGame"
                 onClicked: app.session.catalog.watch(app.session.gameId)
             }
