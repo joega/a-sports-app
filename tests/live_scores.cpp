@@ -1606,6 +1606,68 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void weeklyAgenda() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        window->resize(944, 1030);
+        fixtures(engine, QDate::currentDate().startOfDay().addSecs(12 * 3600).toMSecsSinceEpoch());
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        evaluate(engine, R"JS(
+            var catalog = win.session.catalog;
+            function start(day, hour, minute = 0) {
+                const when = new Date(fixtureTime);
+                when.setDate(when.getDate() + day);
+                when.setHours(hour, minute, 0, 0);
+                return when.toISOString();
+            }
+            function future(id, home, day) {
+                const row = game("nhl:" + id, 6, home, "Arena", "scheduled", null, null);
+                row.startTime = start(day, 19);
+                return row;
+            }
+            feed.scheduleFixtures = {"nhl:6": [hockey, future(901, 8, 1), future(902, 3, 6), future(903, 4, 7)],
+                                     "mlb:2": [baseball]};
+            // Populate the in-memory view before opening it. No recorder is running.
+            win.dvr.schedules.push({id:"book", teamGame:"nhl:901", enabled:true,
+                nextCaptureStart:start(1, 18, 45), stationName:"98.5 The Sports Hub"},
+                {id:"show", label:"Afternoon sports", stationName:"WEEI", enabled:true, nextStart:start(3, 14)});
+            win.dvr.recordings.push({id:"saved", label:"Morning show", status:"complete", endedAt:start(0, 10)});
+        )JS");
+        click("openDailyAgenda");
+        QTRY_COMPARE(item("dailyAgendaList")->property("count").toInt(), 3);
+        QVERIFY(engine.evaluate("Object.keys(feed.schedule.cache).length === 0").toBool());
+        click("agendaRange");
+        QTRY_COMPARE(item("dailyAgendaList")->property("count").toInt(), 6);
+        QTRY_VERIFY(item("agenda-game-nhl:901"));
+        const auto hint = [this] { return item("agenda-game-nhl:901")->property("hint").toString(); };
+        QVERIFY(hint().contains("NESN"));
+        QVERIFY(hint().contains("Booked"));
+        QVERIFY(hint().contains("98.5 The Sports Hub"));
+        QVERIFY(item("agenda-schedule-show"));
+        QVERIFY(!item("agenda-game-nhl:903"));
+        capture("weekly-agenda");
+        click("agenda-game-nhl:901");
+        QTRY_VERIFY(label("agendaDetailSource").contains("Schedule only"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(label("agendaRange"), "Today");
+        evaluate(engine, "catalog.selectDate('20300418')");
+        QTRY_COMPARE(item("dailyAgendaList")->property("count").toInt(), 6);
+        window->resize(760, 560);
+        capture("weekly-agenda-narrow");
+        evaluate(engine, "win.session.radio.toggleSpoilerMode()");
+        QTRY_COMPARE(item("dailyAgendaList")->property("count").toInt(), 5);
+        QVERIFY(label("agendaCaption").contains("protect scores"));
+        QVERIFY(!item("agenda-game-nhl:901"));
+        click("agendaRange");
+        QTRY_COMPARE(item("dailyAgendaList")->property("count").toInt(), 3);
+        QCOMPARE(engine.evaluate("catalog.dateKey").toString(), "20300418");
+        click("closeDailyAgenda");
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void followingFiltersAndEmptyDay() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());

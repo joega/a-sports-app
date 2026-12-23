@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import "DailyAgenda.js" as Agenda
+import "GameIdentity.js" as Identity
+import "../scores/model/DateModel.js" as Dates
 
 Item {
     id: agenda
@@ -10,8 +12,50 @@ Item {
     readonly property var dvr: app.dvr
     readonly property double now: catalog.source.nowMs
     readonly property bool narrow: width < 920
-    readonly property var entries: Agenda.timeline(radio.liveRows, catalog.favoriteTeams,
-        catalog.watches, dvr.schedules, dvr.recordings, now)
+    property bool weekly: false
+    readonly property var service: catalog.source.schedule
+    readonly property string today: service?.today ?? Dates.localDateKey(now)
+    readonly property var favorites: weekly ? catalog.favoriteTeams.filter(id =>
+        catalog.enabledLeagues.includes(id.split(":")[0]) && catalog.source.teamCatalog.some(t => t.id === id)) : []
+    readonly property var allowed: favorites.filter(id => !radio.standingsHidden(id.split(":")[0]))
+    readonly property var scope: allowed.slice(0, service?.favoriteLimit ?? 0)
+    readonly property var table: scope.length ? service.table(scope) : null
+    readonly property var scheduled: (table?.games ?? []).filter(g =>
+        g.dateKey >= today && g.dateKey < Dates.addDays(today, 7)).map(g => {
+            const date = Dates.providerDateKey(g.dateKey);
+            const row = catalog.row(g, false, {date, state: table.stale ? "stale" : "fresh"});
+            return Object.assign(row, {sourceGame: g, day: g.dateKey, start: g.timeKnown ? row.start : 0});
+        })
+    readonly property var games: weekly ? Agenda.weekGames(radio.liveRows, scheduled, today) : radio.liveRows
+    readonly property var entries: Agenda.timeline(games, catalog.favoriteTeams,
+        catalog.watches, dvr.schedules, dvr.recordings, now, weekly)
+    // Share the foreground schedule service with Calendar and Team Schedule.
+    // Only cancel the batch started by this view, never a successor's load.
+    property var batch: null
+    function release() {
+        if (batch && service?.run === batch)
+            service.cancel();
+        batch = null;
+    }
+    function load() {
+        if (!scope.length || app.overlay || !visible) {
+            release();
+            return;
+        }
+        service.load(scope);
+        batch = service.run;
+    }
+    onScopeChanged: Qt.callLater(load)
+    onTodayChanged: if (weekly) Qt.callLater(load)
+    onVisibleChanged: if (weekly) Qt.callLater(load)
+    Component.onDestruction: release()
+    Connections {
+        target: app
+        function onOverlayChanged() {
+            if (agenda.weekly && app.overlay !== "AgendaDetails")
+                Qt.callLater(agenda.load);
+        }
+    }
     readonly property var byId: new Map(entries.map(entry => [entry.id, entry]))
     // Keep list delegates and scroll position through clock and score ticks.
     readonly property string keys: JSON.stringify(entries.map(entry => entry.id))
@@ -21,6 +65,11 @@ Item {
         return qsTr("%1 at %2").arg(catalog.teams[game.a]?.name || game.a).arg(catalog.teams[game.b]?.name || game.b);
     }
     function openGame(game) {
+        if (game.sourceGame) {
+            app.showAgendaDetails(game.sourceGame, {overlay: "", date: game.gameDay},
+                {stale: table.stale, partial: table.partial, updated: table.lastSuccessAt});
+            return;
+        }
         if (catalog.dateKey)
             app.openLiveGame(game.id, "", true);
         else
@@ -29,15 +78,25 @@ Item {
     function broadcast(game) {
         if (!game || game.masked || !(game.live || game.status === "scheduled"))
             return "";
-        const feeds = radio.resolveToday(game.id).feeds;
+        let report;
+        if (game.sourceGame) {
+            const slate = Object.values(games).filter(row => !row.masked && row.gameDay === game.gameDay);
+            const key = Identity.matchingKeys(game.id, games, Object.keys(radio.overrides))[0];
+            report = radio.resolveOn(game, slate, catalog.source.clubs.matches(slate), radio.overrides[key]);
+        } else {
+            report = radio.resolveToday(game.id);
+        }
+        const feeds = report.feeds;
         const station = feeds.find(row => !radio.failed(row.station));
+        if (station && game.sourceGame && station.reason === "Team radio")
+            return qsTr("Usual radio · %1 (unconfirmed)").arg(catalog.stations[station.station]?.name || station.station);
         return station ? qsTr("Radio option · %1").arg(catalog.stations[station.station]?.name || station.station)
             : feeds.length ? qsTr("Radio unavailable") : qsTr("No radio listed");
     }
     function description(game) {
         if (game.masked)
             return qsTr("Score protected");
-        const reminder = radio.spoilerMode ? 0 : Agenda.reminder(game, catalog, app.daily, now);
+        const reminder = radio.spoilerMode || game.sourceGame ? 0 : Agenda.reminder(game, catalog, app.daily, now);
         return [catalog.leagueName(game.league), game.stale ? qsTr("Stale") : "", catalog.watches[game.id] > now ? qsTr("Watching") : "",
             broadcast(game), game.tv ? "TV · " + game.tv : "", reminder ? qsTr("Reminder %1").arg(time(reminder)) : ""]
             .filter(Boolean).join("   ·   ");
@@ -56,6 +115,16 @@ Item {
         anchors.right: parent.right
         spacing: 8
         Button {
+            objectName: "agendaRange"
+            text: agenda.weekly ? qsTr("Today") : qsTr("7 days")
+            onClicked: {
+                agenda.weekly = !agenda.weekly;
+                list.currentIndex = 0;
+                list.positionViewAtBeginning();
+            }
+            Keys.onDownPressed: if (list.count) list.forceActiveFocus(Qt.TabFocusReason)
+        }
+        Button {
             objectName: "dailyAgendaAlerts"
             text: qsTr("Alerts")
             onClicked: app.overlay = "Daily"
@@ -67,7 +136,7 @@ Item {
         }
         Button {
             objectName: "closeDailyAgenda"
-            text: qsTr("Back to Following")
+            text: agenda.narrow ? qsTr("Back") : qsTr("Back to Following")
             ink: app.mint
             onClicked: agenda.closed()
             Component.onCompleted: forceActiveFocus(Qt.TabFocusReason)
@@ -75,7 +144,7 @@ Item {
         }
     }
     LabelText {
-        text: qsTr("Daily agenda")
+        text: agenda.weekly ? qsTr("Weekly agenda") : qsTr("Daily agenda")
         width: tools.x - 12
         height: tools.height
         bold: true
@@ -88,7 +157,13 @@ Item {
         px: agenda.narrow ? 16 : 19
         color: "#c4d5e2"
         wrapMode: Text.Wrap
-        text: qsTr("Today’s favorites, watched games and bookings  ·  Recordings from the last 24 hours")
+        objectName: "agendaCaption"
+        text: !agenda.weekly ? qsTr("Today’s favorites, watched games and bookings  ·  Recordings from the last 24 hours")
+            : [qsTr("%1 – %2").arg(Dates.shortDateLabel(agenda.today)).arg(Dates.shortDateLabel(Dates.addDays(agenda.today, 6))),
+                qsTr("Favorites and next bookings"),
+                agenda.allowed.length < agenda.favorites.length ? qsTr("Some schedules hidden to protect scores") : "",
+                agenda.allowed.length > agenda.scope.length ? qsTr("First %1 teams").arg(agenda.scope.length) : "",
+                agenda.table?.message].filter(Boolean).join("  ·  ")
     }
     LabelText {
         visible: !list.count
@@ -97,7 +172,8 @@ Item {
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
         px: 21
-        text: agenda.catalog.unavailable ? qsTr("Scores unavailable. Check the feeds in Scores.")
+        text: agenda.weekly ? (agenda.table?.loading ? qsTr("Loading schedule…") : qsTr("No games or bookings to show this week."))
+            : agenda.catalog.unavailable ? qsTr("Scores unavailable. Check the feeds in Scores.")
             : agenda.catalog.waiting ? qsTr("Checking scores…") : qsTr("Nothing on the agenda. Follow a team or schedule a recording.")
     }
     ListView {
@@ -147,12 +223,15 @@ Item {
                 px: agenda.narrow ? 17 : 20
                 bold: true
                 color: app.mint
-                text: item.game?.masked ? qsTr("Protected") : item.game?.stale ? qsTr("Stale")
+                readonly property bool yesterday: !item.game && !!item.recording && item.recording.status !== "recording"
+                    && item.entry.time > 0 && Dates.localDateKey(item.entry.time) < agenda.today
+                readonly property string day: yesterday ? qsTr("Yesterday") : agenda.weekly && item.entry?.day
+                    ? (item.entry.day === agenda.today ? qsTr("Today") : Qt.formatDate(Dates.parseDateKey(item.entry.day), "ddd d")) : ""
+                readonly property string status: item.game?.masked ? qsTr("Protected") : item.game?.stale ? qsTr("Stale")
                     : item.game?.live ? qsTr("Live") : item.game?.finished ? qsTr("Final")
-                    : item.game ? item.game.detail
-                    : !item.game && item.recording?.status === "recording" ? qsTr("Now")
-                    : !item.game && item.entry?.time && new Date(item.entry.time).toDateString() !== new Date(agenda.now).toDateString()
-                        ? qsTr("Yesterday") + "\n" + agenda.time(item.entry.time) : agenda.time(item.entry?.time)
+                    : item.game ? item.game.detail || agenda.time(item.game.start)
+                    : item.recording?.status === "recording" ? qsTr("Now") : agenda.time(item.entry?.time)
+                text: day ? day + "\n" + status : status
             }
             Column {
                 id: labels
@@ -185,7 +264,7 @@ Item {
                 height: parent.height
                 px: agenda.narrow ? 16 : 19
                 color: app.mint
-                text: item.game ? qsTr("Game ›") : item.recording ? qsTr("Library ›") : qsTr("Schedules ›")
+                text: item.game?.sourceGame ? qsTr("Details ›") : item.game ? qsTr("Game ›") : item.recording ? qsTr("Library ›") : qsTr("Schedules ›")
             }
         }
     }

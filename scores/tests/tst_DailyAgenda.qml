@@ -59,6 +59,27 @@ TestCase {
         compare(result.map(row => row.id), ["game-live", "recording-a", "schedule-radio", "game-mlb:9", "recording-b"]);
         compare(result[3].schedule.id, "booked");
     }
+    function test_week() {
+        const today = "2030-04-20";
+        const slot = (id, day, minute) => Object.assign({}, game, {id, day, league:"MLB",
+            start: minute ? now + minute * 60000 : 0});
+        const live = {"mlb:9": game};
+        const rows = Agenda.weekGames(live, [slot("mlb:100", today, 60),
+            slot("mlb:2", "2030-04-21", 0), slot("mlb:3", "2030-04-21", 1500),
+            slot("mlb:4", "2030-04-26", 8650), slot("mlb:5", "2030-04-27", 10100)], today);
+        const bookings = [{id:"a", enabled:true, teamGame:"mlb:100", nextCaptureStart:stamp(40)},
+            {id:"b", enabled:true, teamGame:"mlb:3", nextStart:stamp(1500)},
+            {id:"c", enabled:true, nextStart:stamp(1400)},
+            {id:"d", enabled:true, nextStart:new Date(2030, 3, 27).toISOString()}];
+        const result = Agenda.timeline(rows, ["a","b"], {}, bookings, [], now, true);
+        compare(result.map(r => r.id), ["game-mlb:9","schedule-c","game-mlb:3","game-mlb:2","game-mlb:4"]);
+        compare(result[0].schedule.id, "a");
+        compare(result[2].schedule.id, "b");
+        compare(result[1].day, "2030-04-21");
+        verify(!game.scheduleId);
+        const split = Agenda.weekGames(live, [slot("mlb:7", today, 60), slot("mlb:8", today, 60)], today);
+        verify(!split[game.id].scheduleId);
+    }
     function test_reminder() {
         compare(Agenda.reminder(game, catalog, daily, now), now + 45 * 60000);
         const muted = Object.assign({}, daily, {quietAt: ms => ms > now});

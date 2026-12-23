@@ -1,10 +1,36 @@
 .pragma library
+.import "../scores/model/DateModel.js" as Dates
 .import "ListeningProgress.js" as Progress
 .import "../scores/model/NotificationModel.js" as Notifications
 
 // Use the spoiler-safe live projection, independently of the date or league
 // currently selected in Following. A favorite on both sides is still one game.
-function timeline(games, favorites, watches, schedules, recordings, now) {
+// The schedule may use a different MLB ID from the scoreboard. Prefer a
+// known ID, then a unique matchup at the exact same start time. Keep the
+// schedule ID as an alias for team bookings even when the live row wins.
+function weekGames(live, scheduled, today) {
+    const result = Object.assign({}, live)
+    const end = Dates.addDays(today, 7)
+    const slate = Object.values(live)
+    for (const game of scheduled) {
+        if (game.day < today || game.day >= end)
+            continue
+        let match = live[game.id] || slate.find(row => row.providerId === game.id)
+        if (!match && game.league === "MLB" && game.start) {
+            const same = row => row.a === game.a && row.b === game.b && row.start === game.start
+            const candidates = slate.filter(same)
+            if (candidates.length === 1 && scheduled.filter(same).length === 1)
+                match = candidates[0]
+        }
+        if (match)
+            result[match.id] = Object.assign({}, match, {scheduleId: game.id})
+        else if (["scheduled", "postponed", "live", "intermission"].includes(game.status))
+            result[game.id] = game
+    }
+    return result
+}
+
+function timeline(games, favorites, watches, schedules, recordings, now, weekly = false) {
     const rows = [], byGame = new Map()
     for (const game of Object.values(games)) {
         if (!favorites.includes(game.a) && !favorites.includes(game.b) && !(watches[game.id] > now))
@@ -13,14 +39,16 @@ function timeline(games, favorites, watches, schedules, recordings, now) {
         const entry = {game, rank, time: game.start || 0, id: "game-" + game.id}
         rows.push(entry)
         byGame.set(game.id, entry)
+        if (game.scheduleId)
+            byGame.set(game.scheduleId, entry)
         if (game.providerId)
             byGame.set(game.providerId, entry)
     }
-    const tomorrow = new Date(now)
-    tomorrow.setHours(24, 0, 0, 0)
+    const today = Dates.localDateKey(now)
+    const end = Dates.parseDateKey(Dates.addDays(today, weekly ? 7 : 1)).getTime()
     for (const rule of Progress.schedules(schedules, now).upcoming) {
         const time = Date.parse(rule.nextCaptureStart || rule.nextStart)
-        if (time >= tomorrow.getTime())
+        if (time >= end)
             break
         const game = byGame.get(rule.gameId || rule.teamGame)
         if (game && !game.schedule) {
@@ -45,19 +73,29 @@ function timeline(games, favorites, watches, schedules, recordings, now) {
             rows.push({recording, time: time || 0, rank: active ? 0 : 3, id: "recording-" + recording.id})
         }
     }
-    return rows.sort((a, b) => a.rank - b.rank || (a.rank === 3 ? b.time - a.time : a.time - b.time))
+    // Keep today's live-first order and recent recordings together. Later
+    // days are chronological, with unknown start times last on each day.
+    if (weekly) {
+        for (const row of rows)
+            row.day = row.game?.day || (row.schedule && !row.game ? Dates.localDateKey(row.time) : today)
+    }
+    return rows.sort((a, b) => weekly && a.day !== b.day ? a.day.localeCompare(b.day)
+        : weekly && a.day > today ? (a.time || Infinity) - (b.time || Infinity)
+        : a.rank - b.rank || (a.rank === 3 ? b.time - a.time : a.time - b.time))
 }
 
 // Evaluate quiet hours and team overrides at the reminder time, not now.
 function reminder(game, catalog, daily, now) {
     if (!game || game.masked || game.stale || game.status !== "scheduled" || !game.start)
         return 0
-    const at = game.start - daily.reminderMinutes * 60000
+    const raw = catalog.source.liveGames.find(row => row.id === game.id)
+    if (!raw || raw.timeKnown === false)
+        return 0
+    const at = game.start - Notifications.reminderLead(raw, catalog.favoriteTeams, catalog.watches, daily, now) * 60000
     if (at <= now)
         return 0
-    const raw = catalog.source.liveGames.find(row => row.id === game.id)
-    const status = raw && catalog.source.liveStatusByLeague[raw.league]
-    return raw && raw.timeKnown !== false && status?.state === "fresh" && !status.errorCode
+    const status = catalog.source.liveStatusByLeague[raw.league]
+    return status?.state === "fresh" && !status.errorCode
         && Notifications.gameEventEnabled("pregame-reminder", raw, catalog.favoriteTeams,
             catalog.watches, daily, at) ? at : 0
 }
