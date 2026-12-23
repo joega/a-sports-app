@@ -2398,7 +2398,19 @@ class LiveAudioTests : public QObject {
                 click("play");
                 QTRY_COMPARE(audio.state(), "paused");
                 const int position = audio.positionMs();
-                QTRY_VERIFY_WITH_TIMEOUT(audio.durationMs() > length, 10000);
+                // Extend the very file being read. The writer must keep advancing
+                // after the new deadline is acknowledged, without moving the reader.
+                const auto planned = row()["plannedEnd"].toString();
+                const auto end = QDateTime::fromString(row()["captureEnd"].toString(), Qt::ISODate);
+                QVERIFY(end.isValid());
+                click("extendRecord15");
+                QTRY_COMPARE(row()["extensionMinutes"].toInt(), 15);
+                QCOMPARE(QDateTime::fromString(row()["captureEnd"].toString(), Qt::ISODate), end.addSecs(15 * 60));
+                QCOMPARE(row()["plannedEnd"].toString(), planned);
+                const int extendedLength = audio.durationMs();
+                QTRY_VERIFY_WITH_TIMEOUT(audio.durationMs() > extendedLength, 10000);
+                QCOMPARE(audio.state(), "paused");
+                QCOMPARE(audio.savedId(), id);
                 QCOMPARE(audio.positionMs(), position);
                 QCOMPARE(row()["status"].toString(), "recording");
                 capture("chase");
@@ -2427,8 +2439,22 @@ class LiveAudioTests : public QObject {
                 QTRY_VERIFY_WITH_TIMEOUT(row()["playable"].toBool(), 10000);
                 QCOMPARE(audio.savedId(), id);
                 QVERIFY(audio.durationMs() >= length);
+                QCOMPARE(audio.library()["activeCount"].toInt(), 0);
+                QCOMPARE(row()["extensionMinutes"].toInt(), 15);
                 click("stop");
-                QTRY_VERIFY(audio.savedId().isEmpty());
+                QTRY_VERIFY(audio.savedId().isEmpty() && item("playSaved"));
+                click("playSaved");
+                QTRY_VERIFY(audio.playing() && audio.savedId() == id && audio.positionMs() > 0);
+                QVERIFY(audio.durationMs() >= extendedLength);
+                QCOMPARE(wbz, 2);
+                click("liveButton");
+                QTRY_VERIFY(audio.savedId().isEmpty() && audio.playing() && audio.stationId() == "wbz-fm");
+                QCOMPARE(wbz, 3);
+                QCOMPARE(weei, 0);
+                QCOMPARE(row()["id"].toString(), id);
+                QCOMPARE(audio.library()["activeCount"].toInt(), 0);
+                click("stop");
+                QTRY_COMPARE(audio.state(), "idle");
             } else if (league == "presets") {
                 click("filter");
                 QTRY_VERIFY(item("presetDown-weei-fm"));
