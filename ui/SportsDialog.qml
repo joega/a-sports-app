@@ -6,6 +6,8 @@ Rectangle {
     required property string title
     property int panelWidth: 960
     property int panelHeight: 810
+    // A filtered dialog can shrink below its heading without moving the field.
+    property int reservedHeight: panelHeight
     property bool compactHeader: false
     property Component customHeading: null
     readonly property bool agendaBack: app.overlay === "AgendaDetails"
@@ -25,11 +27,13 @@ Rectangle {
         Rectangle {
             id: surface
             anchors.centerIn: parent
+            anchors.verticalCenterOffset: (height - Math.min(Math.max(dialog.reservedHeight, dialog.panelHeight), availableHeight)) * scale / 2
             width: dialog.panelWidth
             // Fit wide two-column forms horizontally. On short screens let
             // the body scroll, keeping the heading and dismiss action fixed.
             scale: Math.min(1, Math.max(1, parent.width - 24) / width)
-            height: Math.min(Math.max(1, parent.height - 16) / scale, dialog.panelHeight)
+            readonly property real availableHeight: Math.max(1, parent.height - 16) / scale
+            height: Math.min(availableHeight, dialog.panelHeight)
             readonly property int header: dialog.compactHeader ? 48 : 76
             radius: 24
             color: app.dialogSurface

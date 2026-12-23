@@ -7,7 +7,7 @@ SportsDialog {
     // Wrapped text and font metrics can push the last team toggle past
     // the viewport. Include the whole column in the dialog's scroll range.
     panelHeight: Math.max(page === 3 ? 442 : page === 4 ? 760 : 682, settingsColumn.implicitHeight + 126)
-    property int page: 0
+    property int page: app.fromSettings ? app.dailyStartPage : 0
     readonly property var catalog: app.session.catalog
     readonly property var favorites: catalog.favoriteTeams
     property int index: 0

@@ -193,7 +193,13 @@ ApplicationWindow {
     property string overlay: ""
     // The same panels are also opened from the player and Library.
     property bool fromSettings: false
-    function openSetting(panel) {
+    // Preserve the search and selection across panel loaders until dismissal.
+    property string settingsQuery: ""
+    property string settingsOrigin: ""
+    property int dailyStartPage: 0
+    function openSetting(panel, origin, page) {
+        settingsOrigin = origin;
+        dailyStartPage = page;
         fromSettings = true;
         overlay = panel;
     }
@@ -213,6 +219,11 @@ ApplicationWindow {
             stationHealth.stop();
         if (overlay !== "AgendaDetails")
             agendaDetail = null;
+        if (!overlay || overlay === "Quit") {
+            settingsQuery = "";
+            settingsOrigin = "";
+            dailyStartPage = 0;
+        }
         if (!overlay || overlay === "Settings" || overlay === "Quit")
             fromSettings = false;
         if (outputOrigin && overlay !== "Outputs") {
@@ -541,7 +552,9 @@ ApplicationWindow {
     Shortcut {
         sequence: "Escape"
         onActivated: {
-            if (app.overlay)
+            if (app.overlay === "Settings" && app.settingsQuery)
+                app.settingsQuery = "";
+            else if (app.overlay)
                 app.backFromPanel();
             else if (app.compact)
                 app.switchSize();

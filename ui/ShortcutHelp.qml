@@ -41,7 +41,7 @@ SportsDialog {
             ["1–9 / 0", "Select preset 1–9 / 10"],
             ["L", "Last station"],
             ["Alt+↑ / ↓", "Reorder in Favorites"],
-            ["Ctrl+F", "Search scores, stations or saved items"],
+            ["Ctrl+F", "Search settings, scores, stations or saved items"],
             ["↓ then ↑ / ↓", "Browse results"],
             ["Enter", "Choose station or play selection"],
             ["F", "Favorite station"],

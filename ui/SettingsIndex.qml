@@ -1,175 +1,379 @@
+pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls.Basic
 
 SportsDialog {
-    title: "Settings"
+    id: settings
+    title: qsTr("Settings")
     panelWidth: 906
-    panelHeight: 701
+    reservedHeight: 680
+    panelHeight: words.length ? Math.max(245, columns.implicitHeight + 118) : reservedHeight
+    readonly property var words: app.settingsQuery.toLowerCase().split(/[\s&.,/–-]+/).filter(Boolean)
+    readonly property var results: leftColumn.entries.concat(rightColumn.entries)
+    property TextField search
 
+    function focusSearch() {
+        search.forceActiveFocus(Qt.ShortcutFocusReason);
+        search.selectAll();
+    }
+    function move(current, step) {
+        const target = results[results.indexOf(current) + step];
+        if (target)
+            target.forceActiveFocus(Qt.TabFocusReason);
+        else
+            focusSearch();
+    }
+
+    Component.onCompleted: Qt.callLater(function () {
+        const origin = results.find(entry => entry.objectName === app.settingsOrigin);
+        if (origin)
+            origin.forceActiveFocus(Qt.TabFocusReason);
+        else
+            focusSearch();
+    })
+
+    Shortcut {
+        sequence: "Ctrl+F"
+        onActivated: settings.focusSearch()
+    }
+
+    customHeading: Item {
+        LabelText {
+            text: settings.title
+            bold: true
+            px: 31
+            height: parent.height
+        }
+        TextField {
+            id: field
+            objectName: "searchSettings"
+            anchors.right: parent.right
+            anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            width: 512
+            height: 46
+            leftPadding: 44
+            rightPadding: 52
+            color: "white"
+            font.family: app.typeface
+            font.pixelSize: 20
+            placeholderText: qsTr("Search settings")
+            placeholderTextColor: "#c4d5e2"
+            Accessible.name: placeholderText
+            selectByMouse: true
+            text: app.settingsQuery
+            onTextEdited: app.settingsQuery = text
+            Component.onCompleted: settings.search = field
+            Keys.onDownPressed: settings.move(null, 1)
+            onAccepted: {
+                const first = settings.results[0];
+                if (first && settings.words.length && first.link)
+                    first.clicked();
+                else
+                    settings.move(null, 1);
+            }
+            background: Rectangle {
+                radius: 12
+                color: "#32172232"
+                border.width: field.activeFocus ? 2 : 1
+                border.color: field.activeFocus ? app.mint : "#6cffffff"
+            }
+            Glyph {
+                name: "search"
+                ink: "#c4d5e2"
+                width: 22
+                height: width
+                x: 13
+                anchors.verticalCenter: parent.verticalCenter
+            }
+            ActionKey {
+                objectName: "clearSettingsSearch"
+                visible: !!field.text
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                height: 42
+                glyph: "close"
+                iconSize: 19
+                hint: qsTr("Clear search")
+                onClicked: {
+                    app.settingsQuery = "";
+                    settings.focusSearch();
+                }
+            }
+        }
+    }
+
+    component SectionColumn: Column {
+        readonly property var entries: Array.from(children).reduce((items, group) => items.concat(group.entries), [])
+        visible: entries.length > 0
+        width: leftColumn.entries.length && rightColumn.entries.length ? (columns.width - columns.spacing) / 2 : columns.width
+        spacing: 8
+    }
     component Group: Column {
         required property string heading
+        readonly property var entries: Array.from(children).filter(child => child instanceof Entry && child.matches)
+        visible: entries.length > 0
         width: parent.width
-        spacing: 4
+        spacing: 1
         LabelText {
             x: 8
-            height: 40
+            height: 30
             text: parent.heading
             color: app.mint
             bold: true
-            px: 21
+            px: 20
         }
         Rectangle { width: parent.width; height: 1; color: app.divider }
     }
     component Entry: ActionKey {
         id: entry
         required property string caption
+        required property string keywords
         property string value: ""
-        property bool link: true
-        height: 48
+        property string summary: ""
+        property string panel: ""
+        property int page: 0
+        property bool available: true
+        readonly property bool link: !!panel
+        readonly property bool matches: {
+            if (!available)
+                return false;
+            const terms = [parent.heading, caption, keywords, summary, value].join(" ").toLowerCase();
+            return settings.words.every(word => terms.includes(word));
+        }
+        visible: matches
+        readonly property bool expanded: settings.words.length > 0 && !!summary
+        height: expanded ? 66 : 40
+        fill: settings.search?.activeFocus && settings.words.length && settings.results[0] === entry
+              ? app.accentFill(0x25, "#253fcfbd") : "transparent"
         width: parent.width
         hint: caption + (value ? " · " + value : "")
+        Keys.onUpPressed: settings.move(entry, -1)
+        Keys.onDownPressed: settings.move(entry, 1)
+        Keys.onReturnPressed: clicked()
+        Keys.onEnterPressed: clicked()
+        onClicked: {
+            if (panel === "Recorder")
+                app.dvr.problem = "";
+            if (link)
+                app.openSetting(panel, objectName, page);
+        }
         LabelText {
             x: 8
-            height: parent.height
+            height: entry.expanded ? 36 : parent.height
             width: detail.x - 16
             text: entry.caption
-            px: 21
+            px: 20
+        }
+        LabelText {
+            visible: entry.expanded
+            x: 8
+            y: 34
+            width: entry.width - 16
+            height: 26
+            text: entry.summary
+            color: "#c4d5e2"
+            px: 17
         }
         LabelText {
             id: detail
             anchors.right: parent.right
             anchors.rightMargin: 10
-            height: parent.height
+            height: entry.expanded ? 36 : parent.height
             text: entry.value + (entry.link ? "   ›" : "")
-            color: entry.link || entry.value === "Off" ? "#c4d5e2" : app.mint
-            px: 20
+            color: entry.link || entry.value === qsTr("Off") ? "#c4d5e2" : app.mint
+            px: 19
         }
     }
 
+    LabelText {
+        objectName: "noSettingsResults"
+        visible: !settings.results.length
+        width: parent.width
+        height: 112
+        horizontalAlignment: Text.AlignHCenter
+        text: qsTr("No settings found. Try “timer”, “ticker” or “backup”.")
+        px: 21
+    }
     Row {
+        id: columns
         width: parent.width
         spacing: 42
-        Column {
-            width: (parent.width - parent.spacing) / 2
-            spacing: 21
+        SectionColumn {
+            id: leftColumn
             Group {
-                heading: "Appearance"
+                heading: qsTr("Appearance")
                 Entry {
                     objectName: "backgroundSettings"
-                    caption: "Background"
+                    caption: qsTr("Background")
+                    summary: qsTr("Scene colors and treatments")
+                    keywords: "display scenery scenes artwork wallpaper cities color treatment dusk sepia"
                     value: app.session.treatmentLabel
-                    onClicked: app.openSetting("Background")
+                    panel: "Background"
                 }
                 Entry {
                     objectName: "settingsPersonalization"
                     caption: qsTr("Personalization")
-                    onClicked: app.openSetting("Personalization")
+                    summary: qsTr("Launch screen, density and compact mode")
+                    keywords: "display startup launch home screen page window compact stay on top density spacing score rows favorites order reset defaults"
+                    panel: "Personalization"
                 }
                 Entry {
                     objectName: "option0"
-                    caption: "High contrast"
-                    link: false
-                    value: app.highContrast ? "On" : "Off"
+                    caption: qsTr("High contrast")
+                    keywords: "display accessibility readability"
+                    value: app.highContrast ? qsTr("On") : qsTr("Off")
                     onClicked: app.session.toggleContrast()
                 }
                 Entry {
                     objectName: "option1"
-                    caption: "Motion"
-                    link: false
-                    value: app.motion ? "On" : "Off"
+                    caption: qsTr("Motion")
+                    keywords: "display accessibility animation reduce movement"
+                    value: app.motion ? qsTr("On") : qsTr("Off")
                     onClicked: app.session.toggleMotion()
                 }
                 Entry {
                     objectName: "omarchyAccent"
-                    visible: !!app.desktopAccent
+                    available: !!app.desktopAccent
                     readonly property bool following: !!app.profile?.settings.omarchyAccent
                     caption: qsTr("Omarchy accent")
-                    link: false
+                    keywords: "desktop theme colors colours"
                     value: !following ? qsTr("Off") : app.desktopAccent?.available ? qsTr("On") : qsTr("Waiting for theme")
                     onClicked: app.session.save({omarchyAccent: !following})
                 }
             }
             Group {
-                heading: "Scores & alerts"
-                Entry {
-                    objectName: "spoilerMode"
-                    caption: "Hide all scores"
-                    link: false
-                    value: app.session.radio.spoilerMode ? "On" : "Off"
-                    onClicked: app.session.radio.toggleSpoilerMode()
-                }
+                heading: qsTr("Scores & following")
                 Entry {
                     objectName: "settingsTeams"
-                    caption: "Teams & leagues"
-                    onClicked: app.openSetting("Following")
+                    caption: qsTr("Teams & leagues")
+                    summary: qsTr("Choose sports and reorder favorites")
+                    keywords: "sports favorite favorites favourite favourites clubs order reorder manage"
+                    panel: "Following"
                 }
+                Entry {
+                    objectName: "spoilerMode"
+                    caption: qsTr("Hide all scores")
+                    keywords: "spoilers protect privacy mask results"
+                    value: app.session.radio.spoilerMode ? qsTr("On") : qsTr("Off")
+                    onClicked: app.session.radio.toggleSpoilerMode()
+                }
+            }
+            Group {
+                heading: qsTr("Game alerts")
                 Entry {
                     objectName: "dailySettings"
-                    caption: "Alerts, ticker & desktop"
-                    value: app.daily.snoozed ? "Snoozed" : app.daily.alerts ? "Alerts on" : "Alerts off"
-                    onClicked: app.openSetting("Daily")
+                    caption: qsTr("Alerts & reminders")
+                    summary: qsTr("Game events, quiet hours and snooze")
+                    keywords: "notifications quiet hours snooze do not disturb mute desktop pregame starts scores close finals test"
+                    value: app.daily.snoozed ? qsTr("Snoozed") : app.daily.alerts ? qsTr("Alerts on") : qsTr("Alerts off")
+                    panel: "Daily"
                 }
                 Entry {
-                    visible: app.liveMode
+                    objectName: "settingsTeamAlerts"
+                    caption: qsTr("Team alerts")
+                    summary: qsTr("Customize events for each favorite")
+                    keywords: "notifications customize favorite overrides pregame reminders scores starts close finals"
+                    panel: "Daily"
+                    page: 1
+                }
+                Entry {
                     objectName: "openNotifications"
                     caption: qsTr("Notification center")
+                    summary: qsTr("Review recent game alerts")
+                    keywords: "notifications history notices inbox missed"
                     value: String(app.gameAlerts.notices.rows.length)
-                    onClicked: app.openSetting("Notifications")
+                    panel: "Notifications"
                 }
             }
         }
-        Column {
-            width: (parent.width - parent.spacing) / 2
-            spacing: 21
+        SectionColumn {
+            id: rightColumn
             Group {
-                heading: "Audio"
-                Entry {
-                    objectName: "settingsHealth"
-                    caption: qsTr("Station health")
-                    value: app.stationHealth.automatic ? qsTr("Auto") : qsTr("Manual")
-                    onClicked: app.openSetting("Health")
-                }
+                heading: qsTr("Audio")
                 Entry {
                     objectName: "settingsPlayback"
-                    caption: "Rewind & sleep timer"
-                    onClicked: app.openSetting("Playback")
+                    caption: qsTr("Rewind & sleep timer")
+                    summary: qsTr("Radio buffer and listening duration")
+                    keywords: "listening playback history buffer live radio pause minutes"
+                    panel: "Playback"
                 }
                 Entry {
                     objectName: "settingsOutputs"
-                    caption: "Output & delay"
+                    caption: qsTr("Output & delay")
+                    summary: qsTr("Connect speakers and sync radio audio")
+                    keywords: "listening speakers headphones devices bluetooth cast chromecast sonos airplay pair sync latency reconnect saved radio"
                     value: (app.outputs.delayMs / 1000).toFixed(1) + " s"
-                    onClicked: app.openSetting("Outputs")
+                    panel: "Outputs"
+                }
+                Entry {
+                    objectName: "settingsHealth"
+                    caption: qsTr("Station health")
+                    summary: qsTr("Test streams and review failures")
+                    keywords: "stations radio streams test check failures issues feeds automatic"
+                    value: app.stationHealth.automatic ? qsTr("Auto") : qsTr("Manual")
+                    panel: "Health"
                 }
             }
             Group {
-                heading: "Recording"
+                heading: qsTr("Recording")
                 Entry {
                     objectName: "settingsRecorder"
-                    caption: "Recorder, storage & backup"
-                    onClicked: {
-                        app.dvr.problem = "";
-                        app.openSetting("Recorder");
-                    }
+                    caption: qsTr("Recorder, storage & backup")
+                    summary: qsTr("Login, storage limits and recording alerts")
+                    keywords: "dvr library scheduled capture duration folder disk space cap limit reserve metadata back up restore login background service sleep protection notifications alerts"
+                    panel: "Recorder"
                 }
             }
             Group {
-                heading: "Data & support"
+                heading: qsTr("Desktop")
                 Entry {
-                    visible: !!app.migration
+                    objectName: "settingsTicker"
+                    caption: qsTr("Score ticker")
+                    summary: qsTr("Screen edge, scroll speed and pause")
+                    keywords: "scroll speed pause edge position top bottom display games"
+                    panel: "Daily"
+                    page: 2
+                }
+                Entry {
+                    objectName: "settingsDesktop"
+                    caption: qsTr("Tray & closing behavior")
+                    summary: qsTr("Keep the app running or exit on close")
+                    keywords: "system tray close quit exit background keep if busy window behaviour"
+                    panel: "Daily"
+                    page: 3
+                }
+            }
+            Group {
+                heading: qsTr("Data & support")
+                Entry {
+                    available: !!app.migration
                     objectName: "importData"
-                    caption: "Import from Sportray & Yakker"
-                    onClicked: app.openSetting("Import")
+                    caption: qsTr("Import from Sportray & Yakker")
+                    keywords: "migration transfer"
+                    panel: "Import"
+                }
+                Entry {
+                    available: !!app.migration
+                    objectName: "settingsSportray"
+                    caption: qsTr("Review Sportray settings")
+                    keywords: "earlier imports unclaimed preferences"
+                    panel: "Daily"
+                    page: 4
                 }
                 Entry {
                     objectName: "openShortcuts"
-                    caption: "Keyboard shortcuts"
+                    caption: qsTr("Keyboard shortcuts")
+                    keywords: "keys hotkeys bindings controls help"
                     value: "F1"
-                    onClicked: app.openSetting("Shortcuts")
+                    panel: "Shortcuts"
                 }
                 Entry {
-                    visible: !!app.desktopService
+                    available: !!app.desktopService
                     objectName: "openDiagnostics"
-                    caption: "Diagnostics"
-                    onClicked: app.openSetting("Diagnostics")
+                    caption: qsTr("Diagnostics")
+                    keywords: "status report export troubleshooting help"
+                    panel: "Diagnostics"
                 }
             }
         }
