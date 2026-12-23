@@ -8,6 +8,10 @@ Column {
     property alias placeholder: input.placeholderText
     property alias fieldName: input.objectName
     property alias maximumLength: input.maximumLength
+    function focusInput() {
+        input.forceActiveFocus(Qt.TabFocusReason);
+        input.selectAll();
+    }
     spacing: 5
     LabelText {
         text: field.caption

@@ -57,13 +57,34 @@ function warning(check) {
     if (check.conflict) {
         const time = Qt.formatDateTime(new Date(check.conflict.at), "MMM d, HH:mm t")
         // Show titles can include spoilers. The conflict time and limit are safe to display.
-        warnings.push("Overlap on " + time + " exceeds the recording limit.")
+        warnings.push("Overlap on " + time + ". " + (check.concurrency === 1 ? "The only recording slot is"
+            : "All " + check.concurrency + " recording slots are") + " in use. Move this recording or shorten its window.")
     }
-    if (check.libraryBytes < check.estimatedBytes || (check.diskChecked && check.diskBytes < check.estimatedBytes))
-        warnings.push("Insufficient space for the estimated recording.")
-    else if (check.estimatedBytes && !check.diskChecked)
-        warnings.push("Free disk space could not be verified.")
+    if (check.libraryBytes < check.estimatedBytes)
+        warnings.push("Library cap short by " + Math.ceil((check.estimatedBytes - check.libraryBytes) / MiB)
+            + " MiB. Shorten the recording or raise the cap in Storage.")
+    if (check.diskChecked && check.diskBytes < check.estimatedBytes)
+        warnings.push("Free another " + Math.ceil((check.estimatedBytes - check.diskBytes) / MiB)
+            + " MiB to keep the disk reserve, or choose another folder in Storage.")
+    if (check.estimatedBytes && !check.diskChecked)
+        warnings.push("Free space unknown. Check the recording drive and folder in Storage.")
     return warnings.join(" ")
+}
+
+// Only suggest a shorter wall-clock window. The helper checks the actual
+// capture again, including timezone transitions and both padding fields.
+function shorterWindow(row, check) {
+    if (!check?.diskChecked || !check.estimatedBytes)
+        return null
+    const available = Math.min(check.libraryBytes, check.diskBytes)
+    if (available >= check.estimatedBytes)
+        return null
+    const minutes = Math.floor((available / 3000 - Number(row.preRollSeconds) - Number(row.postRollSeconds)) / 60)
+    const start = clock(row.startTime)
+    if (minutes < 1 || minutes >= (clock(row.endTime) - start + 1440) % 1440)
+        return null
+    const end = (start + minutes) % 1440
+    return {minutes, end: String(Math.floor(end / 60)).padStart(2, "0") + ":" + String(end % 60).padStart(2, "0")}
 }
 
 function ruleText(row) {

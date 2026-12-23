@@ -515,6 +515,11 @@ to review your recovery options. Your library may still contain recordings.
   **Use new game time** moves the window and keeps the edited duration.
   **Keep my times** leaves it in place. Review the padded window before saving.
   Saved schedules use the times you confirmed. Check for later postponements.
+- If broadcast options change during review, check the selected station.
+  **Use listed station** switches only the recording draft. You can keep
+  your own choice and continue listening without interruption. Review
+  again before saving. In **Schedules**, a game-linked booking can also
+  show a different listed station when the matchup is available.
 - **Record by team** in **Library → Schedules** opens your favorites and saved
   rules. You can also start from a matchup in **Details**. Select a team,
   review the timing and press **Record this team**. Each rule starts with
@@ -548,6 +553,16 @@ to review your recovery options. Your library may still contain recordings.
   tab lists upcoming times and missed runs. A missed run links to storage,
   the recorder, the matching schedule or its recording details. Saved schedules retain the stream
   address they were given. Edit a schedule to pick up a changed custom URL.
+- If every recording slot is booked, choose **Edit times** to move the
+  window or **Remove padding** to drop both the early start and extra time.
+  Review again to see whether the overlap remains. These changes affect
+  only the draft. **Save despite warning** leaves other bookings in place
+  and the recorder may miss the show.
+- A space warning shows how much more room the recording needs under the
+  library cap or on disk after the free space reserve. When a shorter
+  recording could fit, **Try … min** adjusts the end time and keeps the
+  padding. Review the new estimate, or check [Storage](#storage) to change
+  the folder or limits. Actual file sizes vary.
 - **Start early** gives the station time to connect. Try 10 seconds for a
   weekly show and increase it if that station takes longer. A **Partial**
   label can mean some of that extra time was lost. Library tells you whether

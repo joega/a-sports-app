@@ -34,11 +34,23 @@ SportsDialog {
         preRollSeconds: early.text, postRollSeconds: late.text
     })
     readonly property string problem: Forms.validate(row, minutes.text)
-    readonly property string signature: JSON.stringify([row, changed, gameSchedule && overtime])
+    readonly property var listings: gameSchedule ? dvr.listedStations(draft.gameId) : []
+    readonly property string alternative: listings.includes(stationId) ? "" : listings[0] || ""
+    property string initialListings
+    Component.onCompleted: initialListings = JSON.stringify(listings)
+    readonly property bool listingChanged: gameSchedule && initialListings !== JSON.stringify(listings)
+    readonly property string signature: JSON.stringify([row, changed, listings, gameSchedule && overtime])
     readonly property bool reviewed: !!review && submitted === signature
     readonly property string warning: reviewed && review.preflight ? Forms.warning(review.preflight) : ""
     readonly property bool expired: reviewed && armed && !review.schedule.nextCaptureEnd
+    readonly property var shorter: reviewed && !expired ? Forms.shorterWindow(row, review.preflight) : null
     onSignatureChanged: review = null
+
+    function chooseStation(id) {
+        if (showTitle.text === station?.name)
+            showTitle.text = "";
+        stationId = id;
+    }
 
     function useNewTime() {
         // A matchup starts at an instant. Return to the recorder's local zone
@@ -147,13 +159,31 @@ SportsDialog {
         StationList {
             objectName: "recordStationList"
             width: parent.width
-            height: parent.height - 170
+            height: parent.height - 170 - (broadcast.visible ? broadcast.height + parent.spacing : 0)
             pairing: true
             selected: form.stationId
-            onChosen: id => {
-                if (showTitle.text === form.station?.name)
-                    showTitle.text = "";
-                form.stationId = id;
+            onChosen: id => form.chooseStation(id)
+        }
+        Column {
+            id: broadcast
+            width: parent.width
+            spacing: 8
+            visible: !!form.alternative || form.listingChanged
+            Note {
+                objectName: "recordBroadcastNotice"
+                color: "#ffccaa"
+                text: (form.listingChanged ? qsTr("Broadcast options changed. ") : "")
+                    + (form.alternative ? qsTr("Also listed for this game: %1. Keep your selection or switch below.")
+                        .arg(app.session.catalog.stations[form.alternative]?.name ?? "")
+                        : qsTr("Check the selected station before saving."))
+            }
+            ActionKey {
+                objectName: "useListedStation"
+                text: qsTr("Use listed station")
+                visible: !!form.alternative
+                framed: true
+                px: 18
+                onClicked: form.chooseStation(form.alternative)
             }
         }
         Note {
@@ -337,6 +367,38 @@ SportsDialog {
             color: "#ffccaa"
             visible: !!text
             text: form.problem || form.dvr.error || (form.expired ? "No upcoming recording. Check the date and times." : form.warning)
+        }
+        Flow {
+            width: parent.width
+            spacing: 8
+            visible: !!form.warning && !form.expired
+            enabled: !form.pending && !form.dvr.busy
+            ActionKey {
+                objectName: "reviewNoPadding"
+                text: qsTr("Remove padding")
+                visible: Number(early.text) > 0 || Number(late.text) > 0
+                framed: true
+                px: 18
+                onClicked: {
+                    early.text = "0";
+                    late.text = "0";
+                }
+            }
+            ActionKey {
+                objectName: "reviewShorter"
+                visible: !!form.shorter
+                text: qsTr("Try %1 min").arg(form.shorter?.minutes ?? 0)
+                framed: true
+                px: 18
+                onClicked: end.text = form.shorter.end
+            }
+            ActionKey {
+                objectName: "reviewTimes"
+                text: qsTr("Edit times")
+                framed: true
+                px: 18
+                onClicked: start.focusInput()
+            }
         }
         ActionKey {
             objectName: "submitRecording"

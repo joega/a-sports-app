@@ -515,6 +515,46 @@ class LiveAudioTests : public QObject {
         click(compactRule);
         QTRY_VERIFY(item("recordStationList") && !window->property("compact").toBool());
         click("closeSports");
+        // Force both limits on a second draft. Alternatives must never update
+        // the existing booking, or commit the draft without another review.
+        click("openRecorder");
+        click("recorderStorage");
+        const auto previousCap = label("storageCap");
+        enter("storageCap", "1");
+        click("storageSlots-1");
+        click("saveStorage");
+        QTRY_COMPARE(audio.library()["settings"].toMap()["concurrency"].toInt(), 1);
+        QTRY_VERIFY(window->property("overlay").toString().isEmpty());
+        QVERIFY(!engine.evaluate(R"JS(
+            rootWindow.dvr.editSchedule(Object.assign({}, rootWindow.dvr.schedules[0],
+                {id:"", postRollSeconds:60, label:"Second draft"}))
+        )JS").isError());
+        QTRY_VERIFY(item("scheduleLate"));
+        click("submitRecording");
+        QTRY_COMPARE(label("submitRecording"), "Save despite warning");
+        QVERIFY(label("recordWarning").contains("Overlap"));
+        QVERIFY(label("recordWarning").contains("Library cap"));
+        QVERIFY(!label("recordWarning").contains(rule["label"].toString()));
+        QTRY_VERIFY(item("reviewNoPadding"));
+        item("reviewNoPadding")->forceActiveFocus(Qt::TabFocusReason);
+        click("reviewNoPadding");
+        QCOMPARE(label("scheduleLate"), "0");
+        QCOMPARE(label("submitRecording"), "Review recording");
+        click("submitRecording");
+        QTRY_VERIFY(item("reviewShorter"));
+        item("reviewShorter")->forceActiveFocus(Qt::TabFocusReason);
+        click("reviewShorter");
+        QCOMPARE(label("submitRecording"), "Review recording");
+        QVERIFY(label("scheduleEnd") != rule["endTime"].toString());
+        click("submitRecording");
+        QTRY_COMPARE(label("submitRecording"), "Save despite warning");
+        QVERIFY(label("recordWarning").contains("Overlap"));
+        QVERIFY(!label("recordWarning").contains("Library cap"));
+        click("closeSports");
+        QCOMPARE(rows("schedules").size(), 1);
+        QCOMPARE(first("schedules")["id"], rule["id"]);
+        QCOMPARE(first("schedules")["endTime"], rule["endTime"]);
+        click("librarySchedules");
         const auto remove = "removeSchedule-" + rule["id"].toString();
         QTRY_VERIFY(item(remove));
         click(remove);
@@ -522,6 +562,7 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(rows("schedules").isEmpty());
         click("openRecorder");
         click("recorderStorage");
+        enter("storageCap", previousCap);
         capture("storage");
         click("storageSlots-2");
         click("saveStorage");
@@ -545,6 +586,18 @@ class LiveAudioTests : public QObject {
         click("recordGame");
         QTRY_VERIFY(label("recordTitle").contains(" at "));
         QCOMPARE(label("scheduleLate"), "1800");
+        click("submitRecording");
+        QTRY_COMPARE(label("submitRecording"), "Save schedule");
+        // An updated listing invalidates a reviewed draft without retuning.
+        const auto playingStation = audio.stationId();
+        QVERIFY(!engine.evaluate("game.radio = {home:['WBZ-FM']}; publishGame()").isError());
+        QTRY_VERIFY(item("useListedStation"));
+        QCOMPARE(label("submitRecording"), "Review recording");
+        QVERIFY(label("recordBroadcastNotice").contains("changed"));
+        click("useListedStation");
+        QTRY_VERIFY(!item("useListedStation"));
+        QCOMPARE(audio.stationId(), playingStation);
+        QVERIFY(rows("schedules").isEmpty());
         click("submitRecording");
         QTRY_COMPARE(label("submitRecording"), "Save schedule");
         const auto update = engine.evaluate("game.startTime=new Date(Date.now()+10800000).toISOString(); publishGame()");
@@ -572,6 +625,7 @@ class LiveAudioTests : public QObject {
         QCOMPARE(first("schedules")["kind"].toString(), "once");
         QTRY_VERIFY(!profile.settings()["protectedGames"].toStringList().isEmpty());
         const auto schedule = first("schedules");
+        QCOMPARE(schedule["stationId"].toString(), "wbz-fm");
         const auto edit = "editSchedule-" + schedule["id"].toString();
         QTRY_VERIFY(item(edit));
         click(edit);
@@ -2899,6 +2953,7 @@ class LiveAudioTests : public QObject {
                 property string overlay: ""
                 property string reason: "library storage cap reached"
                 property bool hasRule: true
+                property string teamGame: ""
                 property bool pending: false
                 property QtObject dvr: QtObject {
                     property bool managed: false
@@ -2907,11 +2962,11 @@ class LiveAudioTests : public QObject {
                     property bool available: true
                     property bool busy: app.pending
                     property string problem: ""
-                    property var schedules: app.hasRule ? [{id: "rule", kind: "once", date: "2026-01-02",
+                    property var schedules: app.hasRule ? [{id: "rule", teamGame: app.teamGame, kind: "once", date: "2026-01-02",
                         stationName: "Test", startTime: "01:00", endTime: "02:00", timezone: "UTC"}] : []
                     property var recordings: [{id: "miss", scheduleId: "rule", label: "Private title",
                         stationName: "Test", plannedStart: "2026-01-02T01:00:00Z", status: "missed", reason: app.reason}]
-                    function editSchedule(rule) { app.overlay = "Edit " + rule.id }
+                    function editSchedule(rule) { app.overlay = rule.teamGame || "Edit " + rule.id }
                     function showLibrary(tab, id) { app.overlay = tab + " " + id }
                 }
                 Schedules { anchors.fill: parent }
@@ -2935,6 +2990,8 @@ class LiveAudioTests : public QObject {
         check("scheduled interval elapsed while app was unavailable", "Recorder", "Recorder");
         check("simultaneous recording limit reached", "Edit schedule", "Edit rule");
         check("start time does not exist because of a timezone transition", "Edit schedule", "Edit rule");
+        window->setProperty("teamGame", "mlb:321");
+        check("simultaneous recording limit reached", "Team recording", "mlb:321");
         window->setProperty("hasRule", false);
         check("simultaneous recording limit reached", "Details", "Recordings miss");
         check("unknown failure", "Details", "Recordings miss");

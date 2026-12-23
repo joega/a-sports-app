@@ -18,7 +18,7 @@ Item {
         case "cannot inspect recording free space":
             return ["Check the recording drive and folder.", "Storage"];
         case "simultaneous recording limit reached":
-            return ["Check for overlapping shows.", "Edit schedule"];
+            return ["Move the start, reduce padding or review simultaneous recording slots in Storage.", "Edit schedule"];
         case "start time does not exist because of a timezone transition":
         case "end time does not exist or is not after start":
             return ["Check the time zone and clock change.", "Edit schedule"];
@@ -39,7 +39,7 @@ Item {
             return;
         }
         const rule = app.dvr.schedules.find(s => s.id === row.scheduleId);
-        if (action === "Edit schedule" && rule && !rule.teamGame)
+        if (action === "Edit schedule" && rule)
             app.dvr.editSchedule(rule);
         else
             app.dvr.showLibrary("Recordings", id);
@@ -75,7 +75,10 @@ Item {
             readonly property var row: modelData
             readonly property bool missed: row.status === "missed"
             readonly property var help: missed ? page.guidance(row) : []
-            readonly property bool hasRule: missed && app.dvr.schedules.some(s => s.id === row.scheduleId && !s.teamGame)
+            readonly property var rule: missed ? app.dvr.schedules.find(s => s.id === row.scheduleId) : null
+            readonly property var listings: !missed && row.enabled && row.nextCaptureStart && (row.gameId || row.teamGame)
+                ? app.dvr.listedStations(row.gameId || row.teamGame) : []
+            readonly property bool differentStation: listings.length > 0 && !listings.includes(row.stationId)
             readonly property bool confirming: page.confirming === row.id
             width: list.width - 20
             height: Math.max(112, details.height + 24)
@@ -121,6 +124,16 @@ Item {
                     }
                 }
                 LabelText {
+                    visible: line.differentStation
+                    objectName: "scheduleBroadcast-" + line.row.id
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    px: 18
+                    color: "#ffccaa"
+                    text: !visible ? "" : qsTr("Another station is listed for this game (%1). Review the station or keep this schedule.")
+                        .arg(app.session.catalog.stations[line.listings[0]]?.name ?? "")
+                }
+                LabelText {
                     width: parent.width
                     wrapMode: Text.Wrap
                     px: 18
@@ -145,7 +158,8 @@ Item {
                     visible: line.missed
                     framed: true
                     px: 18
-                    text: !line.missed ? "" : line.help[1] === "Edit schedule" && !line.hasRule ? "Details" : line.help[1]
+                    text: !line.missed ? "" : line.help[1] !== "Edit schedule" ? line.help[1]
+                        : !line.rule ? "Details" : line.rule.teamGame ? "Team recording" : "Edit schedule"
                     onClicked: page.recover(line.row.id)
                 }
                 ActionKey {

@@ -2,6 +2,7 @@ import QtQuick
 import "Overtime.js" as Overtime
 import "ListeningProgress.js" as Progress
 import "GameIdentity.js" as Identity
+import "BroadcastStations.js" as Broadcasts
 
 // One recorder per session, independent of the currently loaded page and player.
 QtObject {
@@ -148,6 +149,21 @@ QtObject {
     function changedStart(original) {
         const start = owner.session.catalog.games[original.gameId]?.start;
         return start && start !== original.originalStartMs ? start : 0;
+    }
+    // Only suggest stations from explicit listings already available for this
+    // matchup. A saved pairing or the usual flagship is not a new listing.
+    function listedStations(id) {
+        const radio = owner.session.radio;
+        const game = radio.games[id];
+        if (!game)
+            return [];
+        const source = owner.session.catalog.source;
+        const report = Broadcasts.resolve(game, radio.slate,
+            radio.clubListings.concat(source.radioCache[game.gameDay]?.rows ?? []),
+            owner.session.catalog.stationIds, owner.session.catalog.favoriteTeams,
+            {}, "", Object.keys(source.clubs.pages));
+        return report.feeds.filter(feed => !["Team radio", "UK radio slot"].includes(feed.reason)
+            && !report.shared.includes(feed.station) && !radio.failed(feed.station)).map(feed => feed.station);
     }
     function editSchedule(row) {
         if (row.teamGame) {
