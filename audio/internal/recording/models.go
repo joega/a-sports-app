@@ -108,21 +108,22 @@ func (r Recording) captureEnd() time.Time {
 }
 
 type Snapshot struct {
-	SleepProtection    string          `json:"sleepProtection"`
-	Notifications      string          `json:"notifications"`
-	Options            RecorderOptions `json:"options"`
-	Metadata           MetadataStatus  `json:"metadata"`
-	SchedulerReadiness string          `json:"schedulerReadiness"`
-	LocalTimezone      string          `json:"localTimezone"`
-	Revision           int64           `json:"revision"`
-	Settings           Settings        `json:"settings"`
-	Schedules          []Schedule      `json:"schedules"`
-	Recordings         []Recording     `json:"recordings"`
-	Clips              []Clip          `json:"clips,omitempty"`
-	Available          bool            `json:"available"`
-	Error              string          `json:"error"`
-	UsedBytes          int64           `json:"usedBytes"`
-	ActiveCount        int             `json:"activeCount"`
+	LoginUpdateAvailable bool            `json:"loginUpdateAvailable,omitempty"`
+	SleepProtection      string          `json:"sleepProtection"`
+	Notifications        string          `json:"notifications"`
+	Options              RecorderOptions `json:"options"`
+	Metadata             MetadataStatus  `json:"metadata"`
+	SchedulerReadiness   string          `json:"schedulerReadiness"`
+	LocalTimezone        string          `json:"localTimezone"`
+	Revision             int64           `json:"revision"`
+	Settings             Settings        `json:"settings"`
+	Schedules            []Schedule      `json:"schedules"`
+	Recordings           []Recording     `json:"recordings"`
+	Clips                []Clip          `json:"clips,omitempty"`
+	Available            bool            `json:"available"`
+	Error                string          `json:"error"`
+	UsedBytes            int64           `json:"usedBytes"`
+	ActiveCount          int             `json:"activeCount"`
 }
 
 type Config struct {

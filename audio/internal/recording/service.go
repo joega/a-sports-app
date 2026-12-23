@@ -42,13 +42,14 @@ type serviceRequest struct {
 }
 
 type serviceReply struct {
-	Version   int
-	Error     string
-	Snapshot  *Snapshot
-	Preflight *SchedulePreflight
-	Recording *Recording
-	Path      string
-	Clip      *Clip
+	ServiceDigest string `json:",omitempty"`
+	Version       int
+	Error         string
+	Snapshot      *Snapshot
+	Preflight     *SchedulePreflight
+	Recording     *Recording
+	Path          string
+	Clip          *Clip
 }
 
 func readServiceMessage(r io.Reader, limit int, value any) error {
@@ -90,6 +91,7 @@ func dispatch(m *Manager, q serviceRequest, r *serviceReply) error {
 	case "snapshot":
 		state := m.Snapshot()
 		r.Snapshot = &state
+		r.ServiceDigest = serviceDigest()
 		return nil
 	case "preflight":
 		if q.Schedule != nil {

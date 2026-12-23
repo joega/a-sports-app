@@ -39,6 +39,32 @@ func unitArgument(path string) string {
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "%", "%%").Replace(path) + `"`
 }
 
+func stageRecorder(home string) (string, error) {
+	src, err := os.Open("/proc/self/exe")
+	if err != nil {
+		return "", err
+	}
+	defer src.Close()
+	dest, err := os.CreateTemp(home, ".helper-*")
+	if err != nil {
+		return "", err
+	}
+	if _, err = io.Copy(dest, src); err == nil {
+		err = dest.Chmod(0700)
+	}
+	if err == nil {
+		err = dest.Sync()
+	}
+	if e := dest.Close(); err == nil {
+		err = e
+	}
+	if err != nil {
+		_ = os.Remove(dest.Name())
+		return "", err
+	}
+	return dest.Name(), nil
+}
+
 func installRecorder(dir string) (string, error) {
 	if strings.ContainsAny(dir, "\n\r\t") {
 		return "", errors.New("Invalid recorder location.")
@@ -50,30 +76,13 @@ func installRecorder(dir string) (string, error) {
 	if err := ownedDirectory(home, 0077); err != nil {
 		return "", err
 	}
-	src, err := os.Open("/proc/self/exe")
+	stage, err := stageRecorder(home)
 	if err != nil {
 		return "", err
 	}
-	defer src.Close()
-	dest, err := os.CreateTemp(home, ".helper-*")
-	if err != nil {
-		return "", err
-	}
-	defer os.Remove(dest.Name())
-	if _, err = io.Copy(dest, src); err == nil {
-		err = dest.Chmod(0700)
-	}
-	if err == nil {
-		err = dest.Sync()
-	}
-	if e := dest.Close(); err == nil {
-		err = e
-	}
-	if err != nil {
-		return "", err
-	}
+	defer os.Remove(stage)
 	binary := filepath.Join(home, "a-sports-audio")
-	if err = os.Rename(dest.Name(), binary); err != nil {
+	if err = os.Rename(stage, binary); err != nil {
 		return "", err
 	}
 	unit := filepath.Join(home, loginName(dir))
@@ -99,13 +108,16 @@ WantedBy=default.target
 	return unit, replaceIndexFile(unit, []byte(text))
 }
 
-func waitLogin(ctx context.Context, dir string) error {
+func waitLogin(ctx context.Context, dir, desired string) error {
 	t := time.NewTicker(150 * time.Millisecond)
 	defer t.Stop()
 	wait := time.NewTimer(7 * time.Second)
 	defer wait.Stop()
 	for {
-		if _, err := (remoteStore{dir}).call(serviceRequest{Action: "snapshot"}); err == nil {
+		if reply, err := (remoteStore{dir}).call(serviceRequest{Action: "snapshot"}); err == nil && reply.Snapshot != nil {
+			if desired != "" && (reply.ServiceDigest != desired || !reply.Snapshot.Available) {
+				return errors.New("The updated recorder could not be verified.")
+			}
 			return nil
 		}
 		select {
@@ -169,7 +181,12 @@ func SetLogin(ctx context.Context, dir string, local *Manager, action string) er
 		if err = userUnit(ctx, "start", unit); err != nil {
 			return err
 		}
-		return waitLogin(ctx, dir)
+		return waitLogin(ctx, dir, "")
+	case "updateLogin":
+		if !enabled {
+			return errors.New("Login recording is off.")
+		}
+		return updateLogin(ctx, dir)
 	case "retryLogin":
 		if !enabled {
 			return errors.New("Login recording is off.")
@@ -191,7 +208,7 @@ func SetLogin(ctx context.Context, dir string, local *Manager, action string) er
 		if err = userUnit(ctx, "enable", "--now", file); err != nil {
 			return err
 		}
-		return waitLogin(ctx, dir)
+		return waitLogin(ctx, dir, "")
 	case "disableLogin":
 		if !enabled {
 			return errors.New("Login recording is already off.")

@@ -288,7 +288,7 @@ func (d *dvrSession) command(c libraryRequest) error {
 	switch c.Action {
 	case "refresh":
 		return nil
-	case "enableLogin", "disableLogin", "retryLogin":
+	case "enableLogin", "disableLogin", "retryLogin", "updateLogin":
 		return d.login(c.Action)
 	case "recorderOptions":
 		if c.Options == nil {

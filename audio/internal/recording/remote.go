@@ -189,6 +189,8 @@ func (c remoteStore) Snapshot() Snapshot {
 	if r.Snapshot == nil {
 		return Snapshot{Error: ErrServiceProtocol.Error()}
 	}
+	// A pre-update recorder has no digest. It still supports stopIdle.
+	r.Snapshot.LoginUpdateAvailable = serviceDigest() != "" && r.ServiceDigest != serviceDigest()
 	return *r.Snapshot
 }
 func (c remoteStore) SetOptions(opts RecorderOptions) {

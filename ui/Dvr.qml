@@ -87,7 +87,7 @@ QtObject {
     readonly property bool previewing: !!service?.previewing
     readonly property bool busy: !!pending
     readonly property bool managed: state.loginEnabled ?? false
-    readonly property bool committing: ["enableLogin", "disableLogin", "retryLogin", "metadataBackup",
+    readonly property bool committing: ["enableLogin", "disableLogin", "updateLogin", "retryLogin", "metadataBackup",
         "metadataRestore", "metadataExport", "teamSchedule", "teamCancel"].includes(pending)
     readonly property bool working: committing || (!managed && activeCount > 0) || ["record", "export"].includes(pending)
     readonly property bool needsWindow: working || (!managed && (pending === "schedule"
@@ -236,6 +236,8 @@ QtObject {
             problem = result.error;
             if (owner.page !== 4 && !owner.overlay)
                 owner.notify(problem);
+        } else if (action === "updateLogin") {
+            owner.notify("Login recorder updated.");
         } else if (result.preview) {
             preview = result.preview;
         } else if (result.cut) {

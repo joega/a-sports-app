@@ -7,6 +7,7 @@ import filecmp
 import json
 import os
 import shlex
+import shutil
 import socketserver
 import subprocess
 import sys
@@ -47,6 +48,7 @@ class Units:
         assert args[:2] == ["--user", "--no-ask-password"], args
         action, *options = args[2:]
         if action == self.reject:
+            self.reject = None
             return False
         if action == "enable":
             self.unit = Path(options[-1])
@@ -137,7 +139,16 @@ def exercise(executable, library, units, url, connections, after_quit, previous)
     notices = library.parent / "notices"
     lock = library.parent / "sleep-lock"
     installed = library / "login-recorder/a-sports-audio"
-    with helper(previous or executable, library) as first:
+    # A harmless trailing ELF payload gives the ordinary offline test two
+    # distinct running helpers. Package checks also exercise a real release.
+    original_helper = previous
+    if not previous or filecmp.cmp(previous, executable, shallow=False):
+        original_helper = library.parent / "older-helper"
+        shutil.copyfile(executable, original_helper)
+        with original_helper.open("ab") as out:
+            out.write(b"test build")
+        original_helper.chmod(0o700)
+    with helper(original_helper, library) as first:
         assert first.library["available"] and not first.library.get("loginEnabled")
         assert units.unit is None
         first.dvr("settings", settings=dict(first.library["settings"], freeSpaceReserveBytes=0))
@@ -178,7 +189,7 @@ def exercise(executable, library, units, url, connections, after_quit, previous)
                 stationId="custom-login", stationName="Loopback", streamUrl=url,
                 label="Weekday trial"))
             weekly, = first.library["schedules"]
-            assert weekly["nextStart"] and filecmp.cmp(previous, installed, shallow=False)
+            assert weekly["nextStart"] and filecmp.cmp(original_helper, installed, shallow=False)
         if after_quit:
             now = (now + dt.timedelta(seconds=6, minutes=1)).replace(second=0, microsecond=0)
         end = now + dt.timedelta(minutes=4)
@@ -213,11 +224,18 @@ def exercise(executable, library, units, url, connections, after_quit, previous)
             assert "still active" in error.detail, error
         else:
             raise AssertionError("active owner allowed disable")
+        assert second.library["loginUpdateAvailable"]
+        try:
+            second.dvr("updateLogin")
+        except CommandError as error:
+            assert "still active" in error.detail, error
+        else:
+            raise AssertionError("active owner allowed update")
         assert units.service.poll() is None
         second.dvr("retryLogin")
         assert units.starts == 2
         if previous:
-            assert filecmp.cmp(previous, installed, shallow=False)
+            assert filecmp.cmp(original_helper, installed, shallow=False)
             assert weekly in second.library["schedules"]
         second.dvr("stopRecord", id=active["id"])
         second.wait(lambda reply: reply.get("library", {}).get("activeCount") == 0)
@@ -227,13 +245,24 @@ def exercise(executable, library, units, url, connections, after_quit, previous)
         assert len(messages.splitlines()) == 2 and "Partial recording saved" in messages
         assert all(private not in messages for private in ("Loopback", "Login test", url))
         assert connections == ["/radio.mp3"]
+        unit = units.unit
+        units.reject = "start"
+        try:
+            second.dvr("updateLogin")
+        except CommandError as error:
+            assert "previous recorder is running again" in error.detail, error
+        else:
+            raise AssertionError("unexpected update success")
+        assert units.starts == 3 and filecmp.cmp(original_helper, installed, shallow=False)
+        assert second.library["loginUpdateAvailable"] and second.library["available"]
+        second.dvr("updateLogin")
+        assert not second.library.get("loginUpdateAvailable")
+        assert units.unit == unit and second.library["loginEnabled"]
+        assert units.starts == 4 and filecmp.cmp(executable, installed, shallow=False)
+        assert second.library["sleepProtection"] == "standby"
+        second.dvr("updateLogin")
+        assert units.starts == 4 and not list(installed.parent.glob(".helper-*"))
         if previous:
-            # Refresh an idle owner's private binary, then let the previous
-            # client verify the same schedule, options and recording.
-            second.dvr("disableLogin")
-            second.dvr("enableLogin")
-            assert units.starts == 3 and filecmp.cmp(executable, installed, shallow=False)
-            assert second.library["sleepProtection"] == "standby"
             assert weekly in second.library["schedules"]
     if previous:
         with helper(previous, library, strict=True) as old:
@@ -249,7 +278,7 @@ def exercise(executable, library, units, url, connections, after_quit, previous)
         assert third.library["error"]
         third.dvr("retryLogin")
         assert third.library["available"] and third.library["loginEnabled"]
-        assert units.starts == (4 if previous else 3)
+        assert units.starts == 5
         third.dvr("disableLogin")
         assert third.library["available"] and not third.library.get("loginEnabled")
         assert units.unit is None

@@ -11,7 +11,7 @@ SportsDialog {
     readonly property bool linux: Qt.platform.os === "linux"
     readonly property bool reachable: dvr.reachable
     readonly property bool idle: !dvr.busy && !dvr.activeCount && !dvr.saved && !dvr.previewing
-    readonly property bool changing: ["enableLogin", "disableLogin", "retryLogin"].includes(dvr.pending)
+    readonly property bool changing: ["enableLogin", "disableLogin", "updateLogin", "retryLogin"].includes(dvr.pending)
     property string confirm: ""
     readonly property string readiness: {
         if (dvr.loading)
@@ -38,6 +38,8 @@ SportsDialog {
         return statuses[snapshot.schedulerReadiness] || "Checking upcoming schedules…";
     }
     readonly property string advice: {
+        if (dvr.pending === "updateLogin")
+            return "Updating the login recorder. Keep the app open until this finishes."
         if (changing)
             return "Changing the recorder owner. Keep the app open until this finishes."
         if (dvr.problem || snapshot.error)
@@ -46,6 +48,8 @@ SportsDialog {
             return "Finish recording, saved playback or clip editing before switching recorders."
         if (!snapshot.loginSupported)
             return "Login recording requires a Linux systemd user session. Local recording works while the app runs."
+        if (snapshot.loginUpdateAvailable)
+            return "The login recorder differs from this app. Update it to use this version’s recording features."
         if (dvr.managed)
             return "Schedules continue after you quit. Stay signed in and keep the computer awake."
         return "Local schedules need the app running. Use Keep if busy in Desktop and alerts to stay in the tray."
@@ -92,7 +96,7 @@ SportsDialog {
             width: parent.width
             spacing: 16
             Column {
-                width: parent.width - retry.width - 16
+                width: parent.width - retry.width - 16 - (updateButton.visible ? updateButton.width + 16 : 0)
                 spacing: 6
                 LabelText {
                     text: (form.dvr.managed ? "Login recorder" : "Local recorder")
@@ -103,6 +107,18 @@ SportsDialog {
                     objectName: "recorderReadiness"
                     text: form.readiness
                     color: form.dvr.available && ["ready", "idle"].includes(form.snapshot.schedulerReadiness) ? app.mint : "#ffccaa"
+                }
+            }
+            Button {
+                id: updateButton
+                objectName: "updateLogin"
+                text: "Update Recorder…"
+                visible: form.dvr.managed && !!form.snapshot.loginUpdateAvailable
+                enabled: form.idle && form.snapshot.loginSupported && form.dvr.available
+                ink: app.mint
+                onClicked: {
+                    form.confirm = "updateLogin";
+                    cancel.forceActiveFocus(Qt.TabFocusReason);
                 }
             }
             Button {
@@ -193,9 +209,11 @@ SportsDialog {
             width: parent.width
             visible: !!form.confirm
             spacing: 18
-            LabelText { bold: true; text: form.confirm === "enableLogin" ? "Start at login?" : "Return to local recording?" }
+            LabelText { bold: true; text: form.confirm === "updateLogin" ? "Update the login recorder?" : form.confirm === "enableLogin" ? "Start at login?" : "Return to local recording?" }
             Note {
-                text: form.confirm === "enableLogin"
+                text: form.confirm === "updateLogin"
+                    ? "Restart the idle recorder with this app’s audio helper. Your recordings, schedules and login settings stay in place. If startup fails, the app will try to restore the previous recorder."
+                    : form.confirm === "enableLogin"
                     ? "Install a private copy of the audio helper and enable a systemd service for this user and library. It starts now and at login. Existing schedules keep their current settings. Turn off matching schedules in Yakker first."
                     : "Disable the login service and return this library to the app. Future schedules will need A Sports App running. This keeps your recordings and schedules."
             }
@@ -209,9 +227,10 @@ SportsDialog {
                 }
                 Button {
                     objectName: "confirmLogin"
-                    text: form.confirm === "enableLogin" ? "Enable login recorder" : "Use local recorder"
+                    text: form.confirm === "updateLogin" ? "Update Recorder" : form.confirm === "enableLogin" ? "Enable login recorder" : "Use local recorder"
                     ink: app.mint
-                    enabled: form.idle && (form.confirm === "disableLogin") === form.dvr.managed
+                    enabled: form.confirm === "updateLogin" ? updateButton.visible && updateButton.enabled
+                        : form.idle && (form.confirm === "disableLogin") === form.dvr.managed
                     onClicked: {
                         form.dvr.send(form.confirm);
                         form.confirm = "";
