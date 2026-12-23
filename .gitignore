@@ -97,6 +97,7 @@
 !/bin/package-appimage
 !/bin/package_review.py
 !/bin/check-package
+!/bin/check-stations
 !/bin/benchmark-artwork
 !/bin/setup-airplay
 !/bin/soak-dvr

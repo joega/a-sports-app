@@ -88,6 +88,14 @@ disappears between discovery and selection.
 
 ### Public feeds
 
+Run `python3 bin/check-stations build/a-sports-audio` to check the bundled
+directory, or append IDs such as `weei-fm wbz-fm` to check a subset. Build
+the helper from the same checkout first. This opt-in check decodes audio
+without opening a playback device or using a profile. It probes up to three
+stations at a time, prints IDs and statuses only, and exits nonzero if any
+probe fails. Success confirms audio at that moment. It cannot confirm the
+program, local game rights or long-term reliability.
+
 For an optional Linux check of WEEI and 98.5 through a muted
 native device, use a temporary test profile with the following command.
 

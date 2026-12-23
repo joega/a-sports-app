@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Opt-in network check of the bundled station directory. Never opens an audio device."""
+import argparse
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+RESULTS = {"ok", "timeout", "restricted", "unavailable", "unsupported", "invalid"}
+
+
+def check(helper, station):
+    # Only send bundled IDs. Do not print helper output, URLs or diagnostics.
+    env = os.environ.copy()
+    for key in ("A_SPORTS_APP_WEEI_URL", "A_SPORTS_APP_WBZ_URL"):
+        env.pop(key, None)
+    try:
+        result = subprocess.run([helper, "--check-station"],
+                                input=json.dumps({"stationId": station}).encode(),
+                                capture_output=True, check=True, timeout=10, env=env)
+        row = json.loads(result.stdout)
+        if (isinstance(row, dict) and row.get("stationId") == station
+                and isinstance(row.get("status"), str) and row["status"] in RESULTS):
+            return row["status"]
+    except subprocess.TimeoutExpired:
+        return "timeout"
+    except (ValueError, subprocess.CalledProcessError, OSError):
+        pass
+    return "helper-error"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("helper", type=Path, help="a-sports-audio built from this checkout")
+    parser.add_argument("ids", nargs="*", help="station IDs, default all bundled stations")
+    args = parser.parse_args()
+    helper = args.helper.resolve()
+    if not helper.is_file():
+        parser.error("Build the audio helper first")
+    catalog = json.loads((ROOT / "audio/stations.json").read_text(encoding="utf-8"))
+    known = [s["id"] for s in catalog]
+    if set(args.ids) - set(known):
+        parser.error("Only bundled station IDs are supported")
+    ids = list(dict.fromkeys(args.ids or known))
+    counts = Counter()
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        for station, status in zip(ids, pool.map(lambda key: check(helper, key), ids)):
+            counts[status] += 1
+            print(station, status, sep="\t", flush=True)
+    print(f"{len(ids)} stations checked", dict(counts), file=sys.stderr)
+    return int(counts["ok"] != len(ids))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
