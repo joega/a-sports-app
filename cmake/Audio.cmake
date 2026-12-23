@@ -1,6 +1,14 @@
 # The Qt process resolves its private helper relative to the executable. Build
 # for the same native host, including inside Contents/MacOS for a Mac bundle.
 find_program(SPORTS_GO_EXECUTABLE go REQUIRED)
+set(SPORTS_UPDATE_PUBLIC_KEY "" CACHE STRING "Pinned base64 Ed25519 public key for release verification")
+if(SPORTS_UPDATE_PUBLIC_KEY)
+    string(LENGTH "${SPORTS_UPDATE_PUBLIC_KEY}" pin_length)
+    if(NOT pin_length EQUAL 44 OR NOT SPORTS_UPDATE_PUBLIC_KEY MATCHES "^[A-Za-z0-9+/]+=$")
+        message(FATAL_ERROR "Expected a base64 Ed25519 update public key")
+    endif()
+    target_compile_definitions(a-sports-app PRIVATE SPORTS_UPDATES_CONFIGURED)
+endif()
 set(audio_name "a-sports-audio${CMAKE_EXECUTABLE_SUFFIX}")
 set(SPORTS_AUDIO_HELPER "$<TARGET_FILE_DIR:a-sports-app>/${audio_name}")
 set(audio_dir "${CMAKE_CURRENT_SOURCE_DIR}/audio")
@@ -13,7 +21,8 @@ set(go_command "${CMAKE_COMMAND}" -E env CGO_ENABLED=1 GOWORK=off
 # incremental cache. Rebuild a missing helper even if Qt needs no relink.
 add_custom_target(sports_audio
     COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:a-sports-app>"
-    COMMAND ${go_command} build -mod=readonly -trimpath -buildvcs=false -o "${SPORTS_AUDIO_HELPER}" .
+    COMMAND ${go_command} build -mod=readonly -trimpath -buildvcs=false
+        "-ldflags=-X main.desktopVersion=${PROJECT_VERSION} -X main.updatePublicKey=${SPORTS_UPDATE_PUBLIC_KEY}" -o "${SPORTS_AUDIO_HELPER}" .
     WORKING_DIRECTORY "${audio_dir}"
     COMMENT "Building the local audio helper"
     VERBATIM

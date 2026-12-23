@@ -196,6 +196,10 @@ func serve(p controller, in io.Reader, out io.Writer) error {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "--app-update" {
+		updateCommand(os.Args[2:])
+		return
+	}
 	silent := flag.Bool("null-output", false, "Use a silent audio output for testing")
 	live := flag.Bool("live", false, "Enable radio streaming")
 	library := flag.String("library", "", "Absolute directory for the live recorder and scheduler")
