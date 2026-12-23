@@ -1,5 +1,10 @@
-target_sources(sports_core PRIVATE src/profile.cpp src/profile.h src/audio.cpp src/audio.h)
+target_sources(sports_core PRIVATE src/appupdater.cpp src/appupdater.h src/profile.cpp src/profile.h src/audio.cpp src/audio.h)
 if(BUILD_TESTING)
+    add_executable(updater_tests tests/updater.cpp)
+    target_link_libraries(updater_tests PRIVATE sports_core Qt6::Test)
+    add_test(NAME updater COMMAND updater_tests)
+    set_tests_properties(updater PROPERTIES TIMEOUT 60)
+
     add_executable(profile_tests tests/profile.cpp)
     target_link_libraries(profile_tests PRIVATE sports_core Qt6::Test)
     add_test(NAME profile COMMAND profile_tests)

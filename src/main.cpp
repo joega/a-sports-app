@@ -1,4 +1,7 @@
 #include "audio.h"
+#include "appupdater.h"
+#include <QJsonDocument>
+#include <QJsonObject>
 #include "migration.h"
 #include "importservice.h"
 #include "backend.h"
@@ -6,6 +9,11 @@
 #include "desktop.h"
 #ifdef Q_OS_LINUX
 #include "compactplacement.h"
+#endif
+#ifdef Q_OS_LINUX
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #endif
 #include <QApplication>
 #include <QCommandLineParser>
@@ -104,7 +112,22 @@ void exerciseAudio(Audio &audio) {
 }
 } // namespace
 
-static int runWindow(QApplication &app, ImportService &migration) {
+struct PendingUpdate {
+    QString version;
+    QString library;
+};
+
+static QString updateWorker(const QString &operation, const PendingUpdate &pending = {}) {
+    QProcess worker;
+    worker.start(Audio::bundledPath(), {"--app-update", operation, pending.version, pending.library});
+    // The installer owns its timeout and may be restoring a selector.
+    // Never terminate it just because extraction or rollback is slow.
+    if (!worker.waitForFinished(-1) || worker.exitStatus() != QProcess::NormalExit || worker.exitCode())
+        return {};
+    return QJsonDocument::fromJson(worker.readAllStandardOutput()).object()["state"].toString();
+}
+
+static int runWindow(QApplication &app, ImportService &migration, PendingUpdate &pending) {
     app.setApplicationName("a-sports-app");
     app.setApplicationDisplayName("A Sports App");
     app.setDesktopFileName("a-sports-app");
@@ -146,6 +169,7 @@ static int runWindow(QApplication &app, ImportService &migration) {
     std::unique_ptr<Profile> original, profile;
     std::unique_ptr<Desktop> desktop;
     std::unique_ptr<Audio> audio;
+    std::unique_ptr<AppUpdater> updater;
     QVariantMap properties;
     if (capture && !sample && !live)
         properties.insert("demoCapture", true);
@@ -163,6 +187,27 @@ static int runWindow(QApplication &app, ImportService &migration) {
                 return report(profile->error());
             }
             if (live) {
+#ifdef SPORTS_UPDATES_CONFIGURED
+                constexpr bool configured = true;
+#else
+                constexpr bool configured = false;
+#endif
+#if defined(Q_OS_LINUX)
+                // The installer holds its lock during a deliberate handoff.
+                // Recover only after an interruption, before reading user data.
+                const auto root = QDir::homePath() + "/.local/opt/a-sports-app/";
+                if (configured && !qEnvironmentVariableIsSet("SPORTS_UPDATE_ACK")
+                    && QCoreApplication::applicationFilePath().startsWith(root)
+                    && QFileInfo::exists(root + ".update-pending.json")) {
+                    const auto result = updateWorker("recover");
+                    if (result == "recovered")
+                        return 76;
+                    if (result != "idle")
+                        return report("The interrupted update could not be recovered. Check your installation.");
+                }
+#endif
+                updater = std::make_unique<AppUpdater>(Audio::bundledPath(), path + "/updates.ini", configured);
+                properties.insert("appUpdater", QVariant::fromValue(updater.get()));
                 // The original lock and activation socket remain stable across
                 // switches. Only the selected profile owns settings and a DVR.
                 QString problem;
@@ -212,6 +257,25 @@ static int runWindow(QApplication &app, ImportService &migration) {
     if (engine.rootObjects().isEmpty())
         return 1;
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+    if (updater) {
+        QObject::connect(updater.get(), &AppUpdater::restartRequested, window, [&, window] {
+            // A show can start while the worker verifies the staged files.
+            // Recheck in the same GUI event as the quit request.
+            QVariant reason;
+            if (!QMetaObject::invokeMethod(window, "updateBlockReason", Q_RETURN_ARG(QVariant, reason))
+                || reason.metaType().id() != QMetaType::QString || !reason.toString().isEmpty()
+                || !migration.pendingAction().isEmpty() || !audio->ready()) {
+                updater->defer(reason.toString().isEmpty() ? QObject::tr("Cannot confirm a safe restart.") : reason.toString());
+                return;
+            }
+            if (!QMetaObject::invokeMethod(window, "quitApp", Q_ARG(QVariant, QVariant(true)))
+                || !window->property("quitting").toBool()) {
+                updater->defer(QObject::tr("Finish the current operation before restarting."));
+                return;
+            }
+            pending = {updater->availableVersion(), paths.dvr(selected)};
+        });
+    }
     const auto dimensions = options.value("size").split('x');
     if (options.isSet("size")) {
         if (dimensions.size() != 2 || dimensions[0].toInt() < 1 || dimensions[1].toInt() < 1)
@@ -229,6 +293,23 @@ static int runWindow(QApplication &app, ImportService &migration) {
             return report("Check WebP and SVG decoder deployment.");
         exerciseAudio(*audio);
     }
+#ifdef Q_OS_LINUX
+    if (live && profile && audio && qgetenv("SPORTS_UPDATE_ACK") == "3") {
+        qunsetenv("SPORTS_UPDATE_ACK");
+        auto *probe = new QTimer(window);
+        QObject::connect(probe, &QTimer::timeout, window, [probe, &audio, window] {
+            if (!window->isVisible() || !audio->ready() || !audio->library().value("available").toBool())
+                return;
+            probe->stop();
+            constexpr char reply[] = "ready " SPORTS_VERSION "\n";
+            const auto written = ::write(3, reply, sizeof(reply) - 1);
+            ::close(3);
+            if (written != sizeof(reply) - 1)
+                QCoreApplication::exit(1);
+        });
+        probe->start(250);
+    }
+#endif
     if (audio)
         audio->retry();
     if (capture) {
@@ -259,9 +340,38 @@ int main(int argc, char **argv) {
         command.setApplicationName("a-sports-app");
         return Migration::command(command.arguments());
     }
+#ifdef Q_OS_LINUX
+    // Only the upgrade child receives this private acknowledgement pipe.
+    // Do not pass it on to audio processes or profile restarts.
+    struct stat descriptor {};
+    if (qgetenv("SPORTS_UPDATE_ACK") == "3" && fstat(3, &descriptor) == 0 && S_ISFIFO(descriptor.st_mode))
+        fcntl(3, F_SETFD, FD_CLOEXEC);
+    else
+        qunsetenv("SPORTS_UPDATE_ACK");
+#endif
     QApplication app(argc, argv);
     ImportService migration;
-    int result = runWindow(app, migration);
+    PendingUpdate pending;
+    int result = runWindow(app, migration, pending);
+    // The window, audio helper and profile locks have all been released.
+    if (result == 76 && QProcess::startDetached(QDir::homePath() + "/.local/opt/a-sports-app/current/AppRun",
+                                                {"--mode", "live"}))
+        return 0;
+    if (result == 0 && !pending.version.isEmpty()) {
+        const auto outcome = updateWorker("apply", pending);
+        if (outcome == "started")
+            return 0;
+        if (outcome == "restored" || outcome == "deferred") {
+            const auto message = outcome == "deferred" ? "The recorder is busy. The update can wait."
+                                                       : "The update failed. The previous installation is still active.";
+            if (QProcess::startDetached(QDir::homePath() + "/.local/bin/a-sports-app", {"--mode", "live"})) {
+                QMessageBox::warning(nullptr, "Update postponed", message);
+                return 0;
+            }
+        }
+        QMessageBox::warning(nullptr, "Update incomplete", "Cannot confirm which installation is active. Check the installation before reopening.");
+        return 1;
+    }
     if (result != 0 || migration.pendingAction().isEmpty())
         return result;
     // QML, the live helper and both profile locks have been released.
