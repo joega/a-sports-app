@@ -58,13 +58,41 @@ timer**, **spoilers**, **recording folder** or **scroll speed**.
 | Audio | Rewind, sleep timer, output devices, delay and station health |
 | Recording | Recorder, storage limits, login recording and metadata backups |
 | Desktop | Score ticker, tray and what happens when you close the window |
-| Data & support | Import, review of earlier Sportray settings when available, shortcuts and diagnostics |
+| Data & support | Import, earlier Sportray settings when available, app updates, shortcuts and diagnostics |
 
 Use **Ctrl+F** to select the search text and **↑** or **↓** to move
 through results. From the search field, **Enter** opens the first matching
 panel. If the first result is a switch, Enter focuses it so you can decide
 whether to change it. Use **Back** or **Escape** in a panel to return to
 your search. Escape in Settings clears the query, then closes Settings.
+
+### App updates
+
+Open **Settings → App updates** in live mode to see your installed version.
+The default build has no trusted update channel. It makes no update requests.
+Use your original installation method until you have a build with a trusted
+release key. If the app directs you to a package manager, use that manager.
+
+On a build with updates enabled, choose **Check now** or turn on **Check
+daily while the app is open**. Daily checks are off by default. A mint dot
+on Settings signals an available or downloaded update. You decide when to
+download and install it. The app checks the signed release information and
+verifies the package and its inventory before offering it for installation.
+
+- **Managed Linux installation** · Choose **Restart and install**. Stop
+  playback first, including paused or delayed audio. Finish any clip edits
+  and wait for active recordings to finish. The app also waits if a capture
+  is due within ten minutes, including pre-roll, or it can't verify recorder
+  status. Return to this panel when ready and choose the action again.
+  A failed startup triggers rollback. You can also
+  [switch back manually](DEVELOPMENT.md#install-a-linux-build-for-your-account).
+- **Portable Linux, Windows and macOS** · Choose **Show download**. Keep the
+  package and its inventory together. Close the app, keep your previous copy
+  and install the complete package, including the matching audio helper.
+
+Your [Linux login recorder](#unattended-recording) can keep running across
+an app update. Use **Update Recorder** separately between shows, then
+confirm the next capture time.
 
 ## Offline modes
 

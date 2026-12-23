@@ -50,6 +50,10 @@ arguments for an offline preview, or add `--mode sample` to try playback
 with *Ballpark*, a 64-second instrumental loop. The [build guide](DEVELOPMENT.md#build)
 also covers a Qt-only demo, offline builds and Windows and macOS toolchains.
 
+In live mode, **Settings → App updates** shows the installed version.
+Default builds have no trusted release key and make no update requests.
+See [how updates work](USER_GUIDE.md#app-updates) for signed builds and rollback.
+
 <a id="team-pages"></a>
 <a id="personalization"></a>
 

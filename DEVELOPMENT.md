@@ -5,6 +5,7 @@
 - [Build requirements and CMake commands](#build)
 - [Playback, rendering and desktop tests](#test-playback-and-rendering)
 - [Linux installation and rollback](#install-a-linux-build-for-your-account)
+- [Signed desktop updates](#signed-desktop-updates)
 - [Package checks and upgrade tests](#check-an-installed-build)
 - [Linux test archive](#make-a-linux-test-archive)
 
@@ -169,6 +170,63 @@ current profile. Keep new recordings when restoring any older settings.
 
 For unattended recording, [refresh the private helper](USER_GUIDE.md#unattended-recording)
 while idle after upgrading or rolling back. Check the next recording time.
+
+## Signed desktop updates
+
+The default build has an empty `SPORTS_UPDATE_PUBLIC_KEY`. It does not poll
+for updates. The first trusted build needs to reach users through an
+independently verified installation. A key downloaded alongside a package
+cannot establish that trust.
+
+To test a reviewed host package offline, keep its `.inventory.json` beside
+it and run the following from the repository root. The tests use temporary
+keys and a private cache. They do not install the package or publish files.
+
+```sh
+cd audio
+SPORTS_TEST_UPDATE_ARCHIVE=/absolute/path/to/a-sports-app-0.1.0-linux-x86_64.AppImage \
+  go test -mod=readonly -count=1 ./cmd/sign-update ./internal/appupdate
+```
+
+For an authorized release, keep the Ed25519 seed on a protected offline
+signing machine outside the repository. Generate a key pair once. Never
+pass the private seed to CMake or CI. The signing tool requires new output
+files. These example commands run from the `audio` directory.
+
+```sh
+go run ./cmd/sign-update -generate -private /secure/update.key -public /secure/update.pub
+```
+
+Configure every integrated build with
+`-DSPORTS_UPDATE_PUBLIC_KEY=<base64 public key>` using the contents of the
+public file. Build and review the final packages, including any required
+platform signing, before signing the release manifest. Pass the archives
+for a single stable version as arguments. Each needs its own adjacent
+inventory from the packaging tools.
+
+```sh
+go run ./cmd/sign-update -private /secure/update.key -out /reviewed/update.json \
+  /reviewed/a-sports-app-0.1.0-linux-x86_64.AppImage \
+  /reviewed/a-sports-app-0.1.0-windows-x86_64.zip \
+  /reviewed/a-sports-app-0.1.0-macos-arm64.zip \
+  /reviewed/a-sports-app-0.1.0-macos-x86_64.zip
+```
+
+Only include targets that passed review. A stable GitHub release in
+`joega/a-sports-app` needs tag `vX.Y.Z`, the original archives, their
+`.inventory.json` files and `update.json`. The helper reads
+`releases/latest/download/update.json`, verifies its signature against the
+compiled key, then derives asset URLs from the signed tag and host target.
+It checks sizes and SHA-256 digests again before handoff. Changing any
+archive requires rebuilding its inventory and signing a new manifest.
+
+Only the per-user Linux x86-64 layout above supports in-place updates.
+The helper checks the installed tree, verifies the extracted files, records
+the previous selection and switches the launcher under the installer lock.
+The replacement must acknowledge the expected version through a private
+pipe after the window and recorder are ready. Failed startup restores the
+old selection. A pending journal triggers recovery on the next managed
+launch. Keep profile and recording backups separate from app rollback.
 
 ## AppImage launcher inputs
 
