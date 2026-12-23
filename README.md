@@ -127,8 +127,8 @@ new team games and follow overtime.
 
 ## Desktop and alerts
 
-Open **Settings → Alerts, ticker & desktop** to enable a live ticker,
-tray mode or game reminders. All three start off. Linux users can also
+Open **Settings** and [search](USER_GUIDE.md#find-a-setting) for **ticker**,
+**tray** or **reminders**. All three start off. Linux users can also
 control playback from the [optional Omarchy widget](integrations/omarchy/README.md).
 
 <a id="explore"></a>

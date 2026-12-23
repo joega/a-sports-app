@@ -41,10 +41,30 @@ respects provider limits. In offline modes the first two buttons open the
 scene chooser and switch sample slates.
 
 In Radio, switch between Favorites and All stations, search, or click a
-heart. The sliders button opens Settings.
-Use the back arrow or Escape to return from a settings panel. In a narrow
-desktop window the player keeps mute and output selection. Open Radio for
-the volume slider.
+heart. In a narrow desktop window the player keeps mute and output
+selection. Open Radio for the volume slider.
+
+### Find a setting
+
+Open the sliders button in the toolbar and start typing. Search matches
+words in any order, including alternate names. Try **Sonos**, **sleep
+timer**, **spoilers**, **recording folder** or **scroll speed**.
+
+| Settings group | What you can change or review |
+| --- | --- |
+| Appearance | Background, startup screen, compact preferences, row spacing, contrast, motion and optional Omarchy accent |
+| Scores & following | Teams, leagues and score protection |
+| Game alerts | Reminders, team overrides and notification history |
+| Audio | Rewind, sleep timer, output devices, delay and station health |
+| Recording | Recorder, storage limits, login recording and metadata backups |
+| Desktop | Score ticker, tray and what happens when you close the window |
+| Data & support | Import, review of earlier Sportray settings when available, shortcuts and diagnostics |
+
+Use **Ctrl+F** to select the search text and **↑** or **↓** to move
+through results. From the search field, **Enter** opens the first matching
+panel. If the first result is a switch, Enter focuses it so you can decide
+whether to change it. Use **Back** or **Escape** in a panel to return to
+your search. Escape in Settings clears the query, then closes Settings.
 
 ## Offline modes
 
@@ -68,7 +88,10 @@ teams outside the picker. All 269 picker entries have bundled logos. The
 college set also covers opponents outside the picker. A team without a local
 mark gets an abbreviation badge. The app makes no network requests for art.
 
-Following uses the game’s location. Local skylines cover 21 markets.
+Following uses the game’s location. Local skylines cover 27 markets.
+The Bay Area shares San Francisco artwork, including games in Santa Clara
+and San José. South Florida uses Miami, and games in St. Petersburg use
+Tampa. A game needs a recognized venue or location to select a city.
 For example, a Cowboys game in Arlington shows Dallas even if you’re listening
 to WEEI. Switch to the compact player and you’ll see Boston instead.
 Fenway Park, Yankee Stadium and the United Center
@@ -630,8 +653,9 @@ confirm **Clear all**. The list uses local references and applies the
 current spoiler settings whenever you open it. Clearing it leaves alert
 preferences and recordings intact.
 
-Open **Settings → Alerts, ticker & desktop** in live mode. The ticker, tray mode
-and alerts start off for a new profile.
+In live mode, **Settings → Game alerts** groups alerts and reminders.
+Under **Desktop**, open **Score ticker** or **Tray & closing behavior**.
+The ticker, tray mode and alerts start off for a new profile.
 
 - **Ticker** shows live games from Following even while you browse another day.
   Choose the top or bottom edge and scroll speed. Extra games scroll unless
@@ -763,7 +787,7 @@ Use these keyboard shortcuts in the full window unless a view is specified.
 | F1 | Show keyboard shortcuts in live mode |
 | Ctrl+K | Search stations from any main view |
 | Ctrl+N / Ctrl+W | Open a scores window from the main window / close the extra window |
-| Ctrl+F | Search Scores, Radio or the current Library list |
+| Ctrl+F | Search Settings, Scores, Radio or the current Library list |
 | Down | Move from the filter to the score list |
 | Up / Down, Page Up / Down, Home / End | Move between score rows |
 | Left / Right | Change day from a focused score row |

@@ -74,7 +74,7 @@ and a temporary profile.
 
 For a longer Linux check, run `python3 tests/scene_endurance.py build`.
 The test listens to one local stream and records a second while cycling
-through all 21 city scenes 32 times. It reports resident memory for Qt and the
+through all 27 city scenes 32 times. It reports resident memory for Qt and the
 audio helper, then exercises saved playback, bookmarks and clip export.
 Use `--cycles` to change the number of passes.
 
@@ -121,7 +121,9 @@ Available views are `following`, `hockey`, `radio`, `compact`, `scores`,
 Each scene uses a single still image with a horizon-aware crop, a softened
 copy sampled under each glass panel and a separate layer of native controls.
 Radio and Library show local skylines
-for all 51 bundled stations across 21 markets.
+for all 51 bundled stations across 21 markets. Six more skylines cover
+games and custom stations in San Francisco, Miami, Houston, Phoenix,
+Tampa and Salt Lake City.
 For a custom station, include the region when a city name is ambiguous.
 Examples include `London, UK`, `Columbus, OH`, `Cleveland, OH` and `Dublin, Ireland`.
 Other markets keep the gradient. You can listen to a station from another
