@@ -365,10 +365,10 @@ void Profile::enableBackups(Stations *stations) {
 
 QVariantList Profile::backups() const {
     bool overflow = false;
-    return verifiedBackups(overflow);
+    return verifiedBackups(overflow, true);
 }
 
-QVariantList Profile::verifiedBackups(bool &overflow) const {
+QVariantList Profile::verifiedBackups(bool &overflow, bool includePreview) const {
     QVariantList result;
     const auto root = backupRoot(directory());
     if (!backingUp || !opened || QFileInfo(root.path()).isSymLink())
@@ -386,13 +386,24 @@ QVariantList Profile::verifiedBackups(bool &overflow) const {
         names.append(it.fileName());
     }
     names.sort();
+    const auto current = includePreview ? QJsonObject::fromVariantMap(preferences) : QJsonObject{};
     for (auto it = names.crbegin(); it != names.crend(); ++it) {
         const auto &name = *it;
         Snapshot item;
         if (!item.load(root, name))
             continue;
+        if (!includePreview) {
+            const bool newest = result.isEmpty();
+            result.append(QVariantMap{{"id", name}, {"time", name.left(13).toLongLong()}});
+            // An unchanged launch only needs the newest verified copy.
+            // backupNow checks its digest before doing any rotation.
+            if (newest && item.profile == savedBytes
+                && (item.stations == stationBytes || (stationBytes.isEmpty() && item.stations == "[]")))
+                break;
+            continue;
+        }
         const auto data = item.settings();
-        const auto changes = differences(QJsonObject::fromVariantMap(preferences), data, stationBytes, item.stations);
+        const auto changes = differences(current, data, stationBytes, item.stations);
         result.append(QVariantMap{{"id", name}, {"time", name.left(13).toLongLong()},
             {"current", changes.isEmpty()}, {"changes", changes.join(", ")},
             {"teams", data["favoriteTeams"].toArray().size()},
@@ -420,7 +431,7 @@ bool Profile::backupNow() {
         return backupFailed(failure);
     backupProblem.clear();
     bool overflow = false;
-    const auto rows = verifiedBackups(overflow);
+    const auto rows = verifiedBackups(overflow, false);
     if (overflow)
         return backupFailed(tr("Too many entries in profile-backups. Check the folder before backing up."));
     qint64 time = QDateTime::currentMSecsSinceEpoch();

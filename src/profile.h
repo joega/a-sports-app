@@ -64,7 +64,7 @@ class Profile final : public QObject {
     bool lastCompact = false;
     QString errorText;
     bool backupFailed(const QString &message);
-    QVariantList verifiedBackups(bool &overflow) const;
+    QVariantList verifiedBackups(bool &overflow, bool includePreview) const;
     bool backingUp = false;
     bool restart = false;
     QString backupProblem, previewId;
