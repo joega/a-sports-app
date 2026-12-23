@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -27,6 +28,73 @@ func writeFixture(t *testing.T, path string, data []byte) {
 	t.Helper()
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Exercise the actual host archive produced by the packaging job. Only the
+// transport is substituted. The worker must recognize the target, stage the
+// pair, and verify it again after a new invocation with no network access.
+func TestPackagedUpdate(t *testing.T) {
+	archive := os.Getenv("SPORTS_TEST_UPDATE_ARCHIVE")
+	if archive == "" {
+		t.Skip("no host package supplied")
+	}
+	home := isolateHome(t)
+	pub, key, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest, err := releaseupdate.Sign(key, []string{archive})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(home, "update.json")
+	writeFixture(t, path, manifest)
+	cache, err := os.UserCacheDir()
+	if err != nil || !filepath.IsAbs(cache) {
+		t.Fatal("missing isolated cache", err)
+	}
+	w := worker{key: base64.StdEncoding.EncodeToString(pub), version: "0.0.0", target: releaseupdate.Target(),
+		root: filepath.Join(cache, "a-sports-app", "updates"), kind: "portable"}
+	w.check = func(_ context.Context, key, version, target string) (releaseupdate.Release, error) {
+		return releaseupdate.ReadStaged(path, key, version, target)
+	}
+	w.download = func(_ context.Context, r releaseupdate.Release, root string) (string, error) {
+		stage, err := os.MkdirTemp(root, ".update-download-")
+		if err != nil {
+			return "", err
+		}
+		writeFixture(t, filepath.Join(stage, "update.json"), manifest)
+		file := filepath.Join(stage, r.Archive)
+		for _, suffix := range []string{"", ".inventory.json"} {
+			src, err := os.Open(archive + suffix)
+			if err != nil {
+				return "", err
+			}
+			defer src.Close()
+			dest, err := os.Create(file + suffix)
+			if err != nil {
+				return "", err
+			}
+			_, err = io.Copy(dest, src)
+			if err = errors.Join(err, dest.Close()); err != nil {
+				return "", err
+			}
+		}
+		return file, nil
+	}
+	offer := w.run(t.Context(), "check", "", "")
+	if offer.State != "available" || offer.Version == "" {
+		t.Fatalf("missing offer for %s: %+v", w.target, offer)
+	}
+	staged := w.run(t.Context(), "download", offer.Version, "")
+	if staged.State != "staged" || staged.Version != offer.Version {
+		t.Fatalf("staging failed: %+v", staged)
+	}
+	for _, op := range []string{"status", "verify"} {
+		if got := Run(t.Context(), w.key, w.version, op, offer.Version, ""); got != staged {
+			t.Fatalf("%s did not recover the package: %+v", op, got)
+		}
 	}
 }
 

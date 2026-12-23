@@ -33,8 +33,8 @@ func TestUpgradeDoesNotTakeOwnership(t *testing.T) {
 	if !LocalStorageSupported() {
 		t.Skip("no local storage")
 	}
-	dir := t.TempDir()
-	if err := os.Chmod(dir, 0700); err != nil {
+	dir := filepath.Join(t.TempDir(), "private")
+	if err := preparePrivateDirectory(dir); err != nil {
 		t.Fatal(err)
 	}
 	if !UpgradeSafe(dir, time.Now()) {

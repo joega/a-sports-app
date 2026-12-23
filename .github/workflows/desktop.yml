@@ -154,6 +154,17 @@ jobs:
             args=(--previous build/previous-stage)
           fi
           "$interpreter" bin/package-native build build/verified-package "${args[@]}"
+      - name: Verify the packaged app and recorder with a disposable update key
+        if: runner.os != 'Linux' || matrix.qt == '6.12.1'
+        shell: bash
+        run: |
+          shopt -s nullglob
+          archives=("$PWD"/build/verified-package/*.AppImage "$PWD"/build/verified-package/*.zip)
+          test "${#archives[@]}" -eq 1
+          archive=${archives[0]}
+          if [[ "$RUNNER_OS" = Windows ]]; then archive=$(cygpath -m "$archive"); fi
+          cd audio
+          SPORTS_TEST_UPDATE_ARCHIVE="$archive" go test -mod=readonly -count=1 ./cmd/sign-update ./internal/appupdate
       # Repository readers can download workflow artifacts. Keep the review
       # builds private pending distribution clearance.
       - name: Retain the verified candidate in private repositories
