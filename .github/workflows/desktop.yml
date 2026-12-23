@@ -122,7 +122,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: a8415a0aaff763b5d81674b4f951185e887104c8
+          # Last 0.1.0 development snapshot before build identities and
+          # automatic profile backups. Keep the reference immutable.
+          ref: 28af3c111dc27fbd6346f95b0029fc4e95f696ef
           path: build/previous-src
       - name: Stage the earlier app and recorder in a separate installation
         id: previous

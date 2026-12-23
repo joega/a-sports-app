@@ -77,6 +77,9 @@ def check(root, previous=None, version=None):
             actual = subprocess.check_output([app, "--version"], cwd=work, env=env,
                                              timeout=15, text=True).strip()
             resources = root / ("a-sports-app.app/Contents/Resources" if mac else "share/a-sports-app")
+            notes = resources / "CHANGELOG.md"
+            if notes.is_symlink() or notes.read_bytes() != (Path(__file__).resolve().parents[1] / "CHANGELOG.md").read_bytes():
+                raise SystemExit("Installed release notes do not match this checkout")
             expected = (resources / "build.txt").read_text(encoding="utf-8").strip()
             pattern = rf"a-sports-app {re.escape(version)}(-dev)? \(revision ([0-9a-f]{{12}}|unknown)\)"
             match = re.fullmatch(pattern, actual)

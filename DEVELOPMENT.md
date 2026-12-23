@@ -42,6 +42,20 @@ cmake -S . -B build/demo -DCMAKE_BUILD_TYPE=Release -DSPORTS_BUILD_AUDIO=OFF
 cmake --build build/demo --config Release --parallel 4
 ```
 
+### Build identity
+
+Run `a-sports-app --version` to identify a build. A Release compiler
+configuration still produces a development snapshot by default. The
+display includes the first twelve characters of Git HEAD. Local edits
+are not reflected in that identifier. For an exported tree, supply the
+full Git object ID with `-DSPORTS_SOURCE_REVISION=<commit>` or expect
+`revision unknown`. Use a clean checkout when qualifying a candidate.
+
+To label a release, explicitly pass `-DSPORTS_RELEASE_VERSION=0.2.0`
+with the exact numeric project version and a known revision. This does
+not enable signing or publish anything. Each packaged build carries its
+identity and [release notes](CHANGELOG.md) alongside the app resources.
+
 ## Test playback and rendering
 
 Run `bin/test` to build and run the offscreen suites. Local HTTP servers
@@ -256,6 +270,17 @@ for each OS, including ad hoc signing on macOS. A manual run with
 `check_upgrades` enabled builds a pinned earlier revision in a separate
 directory on Windows x64 and both Mac architectures. It checks the extracted
 candidate against that installation using disposable profiles and recordings.
+The current baseline is the last 0.1.0 development build at `28af3c1`.
+
+On Linux, also test the managed launcher with two trusted local AppImages
+and their adjacent inventories. This runs both packages in a disposable
+home with silent sample playback, checks the previous selection and
+switches back and forward again. It executes both archives, so verify
+their provenance before running it.
+
+```sh
+python3 tests/managed_upgrade.py /path/to/previous.AppImage /path/to/candidate.AppImage
+```
 
 ```sh
 cmake -S . -B build/package -DCMAKE_BUILD_TYPE=Release -DSPORTS_DEPLOY_QT=ON
