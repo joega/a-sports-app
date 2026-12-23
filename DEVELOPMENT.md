@@ -1,0 +1,240 @@
+# Building and testing A Sports App
+
+[Quick start](README.md#try-it) · [User guide](USER_GUIDE.md) · [Source layout](#where-to-make-changes)
+
+- [Build requirements and CMake commands](#build)
+- [Playback, rendering and desktop tests](#test-playback-and-rendering)
+- [Linux installation and rollback](#install-a-linux-build-for-your-account)
+- [Package checks and upgrade tests](#check-an-installed-build)
+- [Linux test archive](#make-a-linux-test-archive)
+
+## Build
+
+Use a C++20 compiler, CMake 3.21 or newer and Qt 6 with Quick, Quick
+Controls, Widgets, Network, SVG, JPEG, WebP and a working TLS backend. Tests use Qt Test,
+Qt Quick Test and Python 3 for DVR and provider integration checks.
+The helper uses Go 1.24 or newer and a C compiler for cgo. Use Make on
+Linux and macOS. On Windows use the MSVC Qt kit, MinGW-w64 GCC for cgo
+and Ninja for Opus.
+
+The first audio build downloads Go modules and checksum-pinned Opus
+1.5.2 and libopusenc 0.2.1 archives. For an offline build with cached Go modules, pass
+`-DSPORTS_OPUS_ARCHIVE=/path/to/opus-1.5.2.tar.gz` and
+`-DSPORTS_OPUSENC_ARCHIVE=/path/to/libopusenc-0.2.1.tar.gz` to CMake.
+Both libraries are linked statically. Develop on current Qt. Linux checks cover Qt 6.12.1
+and 6.8.3. CMake still accepts 6.5, which hasn't been verified. Native
+Windows and macOS checks are pending.
+
+For a direct build with Qt on the CMake prefix path, run
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --parallel 4
+ctest --test-dir build -C Release --output-on-failure
+```
+
+The helper belongs beside the executable, including inside the macOS app.
+For a Qt-only demo without Go, use a separate build directory.
+
+```sh
+cmake -S . -B build/demo -DCMAKE_BUILD_TYPE=Release -DSPORTS_BUILD_AUDIO=OFF
+cmake --build build/demo --config Release --parallel 4
+```
+
+## Test playback and rendering
+
+Run `bin/test` to build and run the offscreen suites. Local HTTP servers
+need loopback access. The default suite uses score fixtures and silent
+playback, with no requests to public feeds. To test the native device
+at zero volume with the local MP3, run
+
+```sh
+./build/a-sports-app --mode sample --audio-smoke-test
+```
+
+### Linux desktop checks
+
+To check window placement on Linux, run
+`python3 -B tests/hyprland_windowing.py build/a-sports-app`.
+The test runs Hyprland inside a private virtual KWin display with a
+temporary profile, isolated session buses and silent audio. It needs
+`kwin_wayland`, Hyprland with Lua dispatchers, `hyprctl`, `dbus-daemon`
+and `wtype`. Set `KWIN_PREFIX` for a staged KWin installation.
+
+For desktop measurements, run
+`python3 tools/benchmark_desktop.py --sports /path/to/a-sports-app` with
+the extracted Wayland executable. The script uses Sway, `dbus-python` and
+`dbus-daemon` in a private session. Add `--yakker /path/to/yakker`,
+`--owner /path/to/yakker` (windowless) or `--sportray /path/to/sportray-desktop`
+to compare builds.
+
+The benchmark measures startup, idle use and playback with the window
+visible and on another workspace. It uses a local stream, silent output
+and a temporary profile.
+
+For a longer Linux check, run `python3 tests/scene_endurance.py build`.
+The test listens to one local stream and records a second while cycling
+through all 21 city scenes 32 times. It reports resident memory for Qt and the
+audio helper, then exercises saved playback, bookmarks and clip export.
+Use `--cycles` to change the number of passes.
+
+To check native output routing on Linux without physical speakers, run
+`python3 tests/output_linux.py build/a-sports-audio`. This opt-in test
+requires PipeWire, pipewire-pulse, WirePlumber with its policy profile,
+pactl and dbus-daemon. It uses a private audio server, two virtual outputs,
+a loopback station and the local MP3. It checks the destination of the
+actual playback stream, the paused cursor and recovery when a device
+disappears between discovery and selection.
+
+### Public feeds
+
+For an optional Linux check of WEEI and 98.5 through a muted
+native device, use a temporary test profile with the following command.
+
+```sh
+SPORTS_CHECK_STATIONS=1 SPORTS_TEST_HELPER="$PWD/build/a-sports-audio" \
+  QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QPA_PLATFORMTHEME= \
+  ./build/live_audio_tests publicStations
+```
+
+To check public scoreboards, standings, club radio listings and a Bruins schedule, run
+`QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software ./build/scores/score_tests -input scores/checks`.
+This uses the production request limits and may take several minutes.
+
+### Screenshot capture
+
+The game-night tests replay hockey and baseball in live mode with synthetic scores
+and local MP3 streams. Set `SPORTS_GAME_CAPTURES` to an existing absolute
+directory when running `bin/test -R '^live_audio$'` to save the pairing,
+protected matchup, radio and compact views for each sport. The radio test
+also captures both compact layouts, the minimum size and saved playback.
+
+Use the capture options to render a specific scene. Demo captures freeze the
+animated waveform. Live captures request scores and wait five seconds.
+
+```sh
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software ./build/a-sports-app --view radio --size 1400x1120 --capture /tmp/radio.png
+```
+
+Available views are `following`, `hockey`, `radio`, `compact`, `scores`,
+`standings` and `library`.
+Each scene uses a single still image with a horizon-aware crop, a softened
+copy sampled under each glass panel and a separate layer of native controls.
+Radio and Library show local skylines
+for all 51 bundled stations across 21 markets.
+For a custom station, include the region when a city name is ambiguous.
+Examples include `London, UK`, `Columbus, OH`, `Cleveland, OH` and `Dublin, Ireland`.
+Other markets keep the gradient. You can listen to a station from another
+city without changing the featured game’s background.
+A native build converts the PNG masters once with Qt. The resulting files
+stay in the build directory. The app embeds only the selected versions,
+loads scenes as needed and keeps all artwork available offline.
+See [artwork notes](assets/README.md) for sources and packing details.
+
+## Install a Linux build for your account
+
+Use a trusted AppImage generated by this project and keep its
+`.inventory.json` alongside it. The installer executes the AppImage to
+extract it. The inventory checks for damage and does not establish authorship.
+Close the app and back up your profile and recordings before upgrading.
+
+```sh
+python3 tools/install_linux.py --install /path/to/a-sports-app-0.1.0-linux-x86_64.AppImage
+```
+
+Open **A Sports App** from the desktop launcher or run
+`~/.local/bin/a-sports-app`. The installer verifies the extracted files
+under `~/.local/opt/a-sports-app` before switching versions. It leaves your
+data and login recorder alone and refuses to overwrite a different launcher.
+After installing a second build, use `python3 tools/install_linux.py --rollback`
+with the app closed to switch back. The older build must understand your
+current profile. Keep new recordings when restoring any older settings.
+
+For unattended recording, [refresh the private helper](USER_GUIDE.md#unattended-recording)
+while idle after upgrading or rolling back. Check the next recording time.
+
+## Check an installed build
+
+Use [package-appimage](bin/package-appimage) for Linux or [package-native](bin/package-native) on Windows and macOS. Run either with `--help` for staging and upgrade options.
+
+With a deployable Qt SDK, build and install into a fresh directory. The
+[desktop workflow](.github/workflows/desktop.yml) includes the native steps
+for each OS, including ad hoc signing on macOS. A manual run with
+`check_upgrades` enabled builds a pinned earlier revision in a separate
+directory on Windows x64 and both Mac architectures. It checks the extracted
+candidate against that installation using disposable profiles and recordings.
+
+```sh
+cmake -S . -B build/package -DCMAKE_BUILD_TYPE=Release -DSPORTS_DEPLOY_QT=ON
+cmake --build build/package --config Release --parallel 4
+cmake --install build/package --config Release --prefix "$PWD/build/stage"
+python3 bin/check-package "$PWD/build/stage"
+```
+
+The check compares installed notices with the checkout and verifies the
+application version. Each packaging script also inspects the extracted
+helper with Go and saves a file inventory
+beside the archive and checksum. Use the matching checkout for package tests.
+
+The check clears SDK search paths, starts the installed app from a temporary
+directory, decodes every background and its glass sample, captures three
+views and tests local playback on silent output. It also runs a loopback
+recording, restores a deliberately truncated test library, reconnects a moved
+file, verifies playback and rolls back the test profile. It requires Python
+with assertions enabled and uses only temporary data.
+
+For an upgrade rehearsal add `--previous /path/to/previous-install` to
+`bin/check-package`. Use a trusted, extracted package for the same OS and
+architecture. That installation creates and activates the fixture profile.
+The candidate then opens it, checks favorites, active rules, saved progress,
+alerts and speaker delays, recovers the library and rolls back. Linux also
+tests an older login recorder during a capture and updates its private helper
+while idle under an isolated service manager. Both installations remain in place.
+
+On Linux, measure startup and cycle the artwork using the same build’s
+test driver and the installed Qt libraries. Keep the matching SDK available
+for the driver's Qt Test library. The app package excludes test modules.
+Add `--motion` for crossfades.
+
+```sh
+bin/benchmark-artwork build/stage --tests build/package/live_score_tests
+```
+
+### Make a Linux test archive
+
+On Linux x86-64, use the Release build from the previous section. The
+[packaging script](bin/package-linux) stages into an empty directory,
+archives the tree with normalized timestamps and ownership, then extracts it
+under a path with spaces and accented characters. It runs the installed
+checks on that copy before saving the archive and SHA-256 file. Supply a new
+output directory for every run.
+
+```sh
+bin/package-linux build/package build/release-1
+(cd build/release-1 && sha256sum -c a-sports-app-linux-x86_64.tar.gz.sha256)
+```
+
+Add `--previous /path/to/previous-install` to rehearse an upgrade. The
+default archive timestamp is the Unix epoch. Set `SOURCE_DATE_EPOCH` for
+a fixed release timestamp. Repeat packaging from the same binaries with
+the same GNU tar, gzip and file modes to compare checksums. A checksum
+detects changes to a local copy. Public distribution still needs signing,
+license review and testing on other systems.
+
+## Where to make changes
+
+- [Window setup](src/backend.cpp) registers the QML types and installs
+  per-window image providers. The [UI build rules](ui/CMakeLists.txt) keep
+  the deployment scan focused on production views. The original demo and
+  local MP3 remain offline tests for layout and audio.
+- [Score fixtures](scores/tests) exercise providers, imported preferences
+  and dialogs. Keep their mock window properties in sync with
+  [Main.qml](ui/Main.qml). [QuickItems](tests/QuickItems.h) finds the visible
+  player when both the dock and Radio have controls with the same name.
+- [Recorder fixtures](tests/recorder_helper.py) share a bounded client for
+  the audio helper. Keep stream URLs, library contents and full protocol
+  replies out of failure logs. [Diagnostics](src/diagnostics.cpp) exports
+  only a reviewed list of status messages.
+- [Profile](src/profile.h) and [station](src/stations.h) limits apply to
+  both live writes and import checks. The legacy adapters handle source
+  formats separately. Run `bin/test` after changes to either path.

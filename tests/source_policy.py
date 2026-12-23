@@ -12,10 +12,14 @@ LOCAL = {
     "share/certificate.pfx", "scores/tests/fixtures/nhl/profile.json", "audio/internal/relay/secrets.go",
     "debug.log", "diagnostics.txt", "crash.dmp", "station-cache.sqlite", "Desktop.png",
     "ROADMAP.md", "docs/notes.md", "docs/screenshots/preview.jpg", "planning/release.md",
+    "media/live-profile.png", "media/private/following.png", "media/recording.opus",
     "build/release/app.AppImage", "build-debug/compile_commands.json", "tests/__pycache__/test.pyc",
     "src/session.local.cpp", "tests/private/results.py", "audio/ballpark-copy.mp3",
 }
 SOURCES = {
+    "README.md", "USER_GUIDE.md", "DEVELOPMENT.md",
+    "media/following.png", "media/game-day.png", "media/record-by-team.png",
+    "media/score-protection.png", "media/radio.png", "media/compact.png", "media/mini.png",
     ".github/workflows/desktop.yml", "LICENSE", "CMakeLists.txt", "src/main.cpp", "ui/Main.qml",
     "audio/ballpark.mp3", "audio/testdata/tone.aac", "audio/testdata/tone.ts", "audio/stations.json",
     "assets/scenes/boston.png", "assets/teams/bos.svg", "tools/media-review/team-sources.tsv",

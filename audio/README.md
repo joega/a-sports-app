@@ -470,7 +470,7 @@ or resume position. The store resolves the current verified path on open.
 
 ## Offline library import
 
-The app's [import workflow](../README.md#import-from-sportray-and-yakker)
+The app's [import workflow](../USER_GUIDE.md#import-from-sportray-and-yakker)
 starts the bundled helper with `--migration` for one JSON request on stdin.
 This path reads Yakker's split or combined indexes without opening an audio
 device, acquiring the legacy recorder lock or running the scheduler.

@@ -8,6 +8,18 @@
 !/CMakeLists.txt
 !/LICENSE
 !/README.md
+!/USER_GUIDE.md
+!/DEVELOPMENT.md
+
+# Only reviewed README captures with sample data.
+!/media/following.png
+!/media/game-day.png
+!/media/record-by-team.png
+!/media/score-protection.png
+!/media/radio.png
+!/media/compact.png
+!/media/mini.png
+
 !/cmake/*.cmake
 !/src/*.cpp
 !/src/*.h
