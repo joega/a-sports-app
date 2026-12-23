@@ -559,3 +559,50 @@ func TestMetadataRestoreAfterRelinkingRecordingAndClip(t *testing.T) {
 		t.Fatalf("restore changed the clip or its source: %+v", got)
 	}
 }
+
+func TestAutomaticBackupFlushesPendingProgressOnce(t *testing.T) {
+	m, now := metadataFixture(t)
+	before := m.Snapshot().Metadata.Backups[0]
+	*now = now.Add(time.Minute)
+	if err := m.SetPlaybackPosition("saved", 27); err != nil {
+		t.Fatal(err)
+	}
+	if m.Snapshot().Metadata.Backups[0] != before {
+		t.Fatal("resume checkpoints should coalesce")
+	}
+	if err := m.Close(); err != nil {
+		t.Fatal(err)
+	}
+	newest := m.Snapshot().Metadata.Backups[0]
+	if newest == before || newest.Reason != "Automatic" {
+		t.Fatal("shutdown did not preserve progress")
+	}
+	raw, err := readMetadataFile(filepath.Join(filepath.Dir(m.path), "metadata-backups", newest.ID), metadataLimit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, _, err := decodeMetadata(raw)
+	if err != nil || len(state.Recordings) != 1 || state.Recordings[0].ResumePosition != 27 {
+		t.Fatal("last progress missing from verified snapshot", err)
+	}
+}
+
+func TestAutomaticBackupClockRollbackAndCleanClose(t *testing.T) {
+	m, now := metadataFixture(t)
+	before := m.Snapshot().Metadata.Backups[0]
+	*now = now.Add(-time.Hour)
+	if err := m.SetPlaybackPosition("saved", 22); err != nil {
+		t.Fatal(err)
+	}
+	after := m.Snapshot().Metadata.Backups[0]
+	if before == after {
+		t.Fatal("clock adjustment prevented backup")
+	}
+	*now = now.Add(time.Minute)
+	if err := m.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if m.Snapshot().Metadata.Backups[0] != after {
+		t.Fatal("clean shutdown displaced a useful snapshot")
+	}
+}

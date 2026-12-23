@@ -87,7 +87,7 @@ SportsDialog {
 
     Note {
         id: description
-        text: "Backups include schedules, storage settings, recording details, clips and bookmarks. Keep them private because they contain file paths and stream addresses. Audio files are excluded."
+        text: "Changes to schedules, storage settings, recordings, clips and bookmarks are backed up automatically. Keep them private because they contain file paths and stream addresses. Audio files are excluded."
     }
     Row {
         id: columns

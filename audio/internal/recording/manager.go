@@ -49,6 +49,7 @@ type Manager struct {
 	metadata               MetadataStatus
 	corruptIndex           bool
 	lastMetadataBackup     time.Time
+	metadataPending        bool
 	restorePlan            *metadataRestorePlan
 	newestMetadataSnapshot string
 	newestMetadataOriginal string
@@ -201,6 +202,7 @@ func (m *Manager) commit(s diskState) error {
 		return m.persistenceFailed(s, err)
 	}
 	forceBackup := metadataChanged(m.state, s)
+	m.metadataPending = m.metadataPending || forceBackup
 	m.state = s
 	m.restorePlan, m.metadata.Preview = nil, nil
 	m.automaticMetadataLocked(forceBackup)
@@ -432,6 +434,7 @@ func (m *Manager) SetPlaybackProgress(id string, seconds float64, completed bool
 		if err := m.checkpointLocked(s); err != nil {
 			return err
 		}
+		m.metadataPending = true
 		m.automaticMetadataLocked(false)
 		m.notify()
 		return nil
@@ -617,6 +620,13 @@ func (m *Manager) Close() error {
 			pruneSeen(&s)
 			if err := m.commit(s); err != nil {
 				m.closeErr = err
+			} else if m.metadataPending {
+				// Closing suppresses ordinary backups while captures finish. Take
+				// one final snapshot for those results or throttled resume edits.
+				// A backup error must not undo a successfully written index.
+				if err := m.saveMetadataLocked("Automatic"); err != nil {
+					m.metadata.Error = err.Error()
+				}
 			}
 		}
 		m.notify()

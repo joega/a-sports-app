@@ -344,18 +344,21 @@ func (m *Manager) saveMetadataLocked(reason string) error {
 	defer root.Close()
 	name := "snapshot-" + metadataDigest(raw) + ".json"
 	if existing, e := readMetadataAt(root, name, metadataLimit); e == nil && bytes.Equal(existing, raw) {
+		m.metadataPending = false
 		return m.refreshMetadataLocked()
 	}
 	if err = writeManagedMetadata(root, name, raw); err != nil {
 		return err
 	}
 	m.newestMetadataSnapshot = name
+	m.metadataPending = false
 	m.lastMetadataBackup = m.config.Now()
 	return m.refreshMetadataLocked()
 }
 
 func (m *Manager) automaticMetadataLocked(force bool) {
-	if m.readOnly || m.closed || !force && m.config.Now().Sub(m.lastMetadataBackup) < 30*time.Minute {
+	elapsed := m.config.Now().Sub(m.lastMetadataBackup)
+	if m.readOnly || m.closed || !force && elapsed >= 0 && elapsed < 30*time.Minute {
 		return
 	}
 	if err := m.saveMetadataLocked("Automatic"); err != nil {
