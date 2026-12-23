@@ -63,4 +63,9 @@ if(BUILD_TESTING)
     # interaction still has its own much shorter Qt Test deadline.
     set_tests_properties(live_scores PROPERTIES TIMEOUT 120
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+    if(APPLE AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
+        # Intel hosted runners can spend over two minutes rendering this
+        # suite. Match live_audio without relaxing individual Qt waits.
+        set_tests_properties(live_scores PROPERTIES TIMEOUT 180)
+    endif()
 endif()
