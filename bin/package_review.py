@@ -31,7 +31,12 @@ def check_notices(prefix, mac=False, appimage=False):
     if (prefix / "lib/libicuuc.so.73.2").is_file():
         required.append(ROOT / "share/licenses/icu-73.2.txt")
     if appimage:
-        required.extend(RUNTIME.glob("*.txt"))
+        runtime_notices = list(RUNTIME.glob("*.txt"))
+        expected = {"AppImage", "libfuse", "squashfuse", "zlib", "zstd", "musl", "mimalloc"}
+        missing = expected - {source.stem for source in runtime_notices}
+        if missing:
+            raise SystemExit("Missing launcher notice sources: " + ", ".join(sorted(missing)))
+        required.extend(runtime_notices)
     for source in required:
         packaged = notices / source.name
         if packaged.is_symlink() or not packaged.is_file() or packaged.read_bytes() != source.read_bytes():

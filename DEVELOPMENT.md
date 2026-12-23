@@ -163,6 +163,24 @@ current profile. Keep new recordings when restoring any older settings.
 For unattended recording, [refresh the private helper](USER_GUIDE.md#unattended-recording)
 while idle after upgrading or rolling back. Check the next recording time.
 
+## AppImage launcher inputs
+
+The [runtime Makefile](https://github.com/AppImage/type2-runtime/blob/fedfad51acc2860b2916a1eef32ba4a500ff31ef/src/runtime/Makefile)
+links mimalloc in addition to the libraries listed in the launcher's help.
+Both the Docker and chroot builds use Alpine 3.21. Its [package recipes at
+the time of the launcher commit](https://github.com/alpinelinux/aports/tree/8f01bd5af18e4f66b7df105bdd7cab10de2ee1fa)
+point to musl 1.2.5, mimalloc 2.1.7, zlib 1.3.2 and zstd 1.5.6.
+The [notices](tools/runtime-review/) include the upstream
+[musl copyright](https://git.musl-libc.org/cgit/musl/plain/COPYRIGHT?h=v1.2.5)
+and [mimalloc license](https://github.com/microsoft/mimalloc/blob/v2.1.7/LICENSE).
+These versions are inferred from the build inputs. Confirm the original
+build environment, matching sources and static relinking materials before
+distributing binaries. Recheck the notice list whenever the runtime changes.
+
+For the per-station credit and SHA-256 report, run
+`python3 tools/media-review/inventory.py --stations-only`. The full media
+inventory also checks every bundled station against its credited artwork.
+
 ## Check an installed build
 
 Use [package-appimage](bin/package-appimage) for Linux or [package-native](bin/package-native) on Windows and macOS. Run either with `--help` for staging and upgrade options.

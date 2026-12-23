@@ -1,6 +1,8 @@
 """Offline checks for candidate evidence, independent of native signing tools."""
 
+import json
 import os
+import runpy
 from pathlib import Path
 import shutil
 import sys
@@ -38,6 +40,25 @@ class CandidateTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "miniaudio"):
             review.check_notices(self.root, mac=True)
 
+    def test_station_source_matches(self):
+        audit = runpy.run_path(str(ROOT / "tools/media-review/inventory.py"))["station_sources"]
+        stations = json.loads((ROOT / "audio/stations.json").read_bytes())
+        folder = ROOT / "assets/stations"
+        logos = {p.name for p in folder.iterdir() if p.suffix != ".md"}
+        credits = (folder / "SOURCES.md").read_text(encoding="utf-8")
+        rows = audit(stations, logos, credits)
+        self.assertEqual([row[0] for row in rows], sorted(s["id"] for s in stations))
+        with self.assertRaisesRegex(SystemExit, "Duplicate station ID"):
+            audit(stations + stations[:1], logos, credits)
+        with self.assertRaises(SystemExit):
+            audit(stations, logos, credits.replace("Same ESPN New York wordmark", "Unknown"))
+        with self.assertRaises(SystemExit):
+            audit(stations, logos, credits.replace("WCKY", "OTHER"))
+        # A simple filename inventory would still pass with swapped artwork.
+        stations[0]["artwork"], stations[1]["artwork"] = stations[1]["artwork"], stations[0]["artwork"]
+        with self.assertRaises(SystemExit):
+            audit(stations, logos, credits)
+
     def test_appimage_runtime_notices(self):
         notices = self.stage()
         self.assertEqual(review.check_notices(self.root), ("1.2.3", "6.12.1"))
@@ -46,6 +67,11 @@ class CandidateTests(unittest.TestCase):
         for path in review.RUNTIME.glob("*.txt"):
             shutil.copyfile(path, notices / path.name)
         review.check_notices(self.root, appimage=True)
+        for name in ("musl.txt", "mimalloc.txt"):
+            (notices / name).write_text("Incomplete", encoding="utf-8")
+            with self.assertRaisesRegex(SystemExit, name):
+                review.check_notices(self.root, appimage=True)
+            shutil.copyfile(review.RUNTIME / name, notices / name)
         (notices / "Qt.txt").write_text("A Sports App 1.2.3 uses Qt 6.12.1\n", encoding="utf-8")
         with self.assertRaisesRegex(SystemExit, "Modified Qt"):
             review.check_notices(self.root, appimage=True)
