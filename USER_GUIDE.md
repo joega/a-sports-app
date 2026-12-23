@@ -84,7 +84,11 @@ Scheduled game times use your system’s short time format.
 **Following → Daily agenda** brings together today’s favorite and watched
 games, available broadcasts, reminders and recording schedules, plus recent
 recordings from the last 24 hours. It stays on today when you browse
-another date. Choose **Back to Following** to return to the featured game.
+another date. Choose **7 days** to see today and the next six days. Each
+enabled schedule contributes its next booking. A booking linked to a game
+appears alongside that matchup. Open a future game for details, or choose
+**Today** to return to the daily view. The schedule can be partial while
+team data loads. **Back to Following** returns to the featured game.
 
 Open **Teams** to enable the NBA, NFL, NCAA football, NCAA men’s basketball,
 Premier League or MLS alongside the default NHL and MLB. The team picker
@@ -221,7 +225,8 @@ report tabs. Resume or go live when ready. Only **Reveal score** brings
 the result and reports back.
 
 1. Feature a matchup from Following or Scores. **Listen** starts the station
-   immediately if there's one match. With multiple matches, pick a feed by
+   immediately for a single match with no failure, conflict or local flag.
+   With multiple matches, pick a feed by
    team or station. Hover over **Listen** or open **Details** to see the
    station, side and reason for the match. If no station matches, the button
    stays hidden. Details flags any listed side missing from the player.
@@ -235,7 +240,14 @@ the result and reports back.
    97.1 The Fan to 93.3 The Bus. **Bundled team listing** identifies a
    saved NHL assignment when a fresh schedule is unavailable. If two games
    list the same station, the app flags the overlap. It skips a usual
-   station when another team may need it at the same time.
+   station when another team may need it at the same time. A shared station
+   or a saved choice that differs from a listing keeps other feeds visible.
+   In **Details** or the station picker, select **Wrong broadcast?** and
+   choose **Different program** or **Region blocked**. This marks that
+   station for this game on this device only. The app prefers another
+   available feed and leaves current playback and existing bookings alone.
+   Select **Clear flag** to undo it. Flags expire after seven days, and
+   the app keeps at most 64. No report is sent to the broadcaster.
    **Listen** tunes the current stream, even before kickoff. It leaves preferences
    and score visibility alone when starting at the live edge.
 3. For a manual choice, open **Details → Game radio settings** even when there's no match.
@@ -702,12 +714,14 @@ The ticker, tray mode and alerts start off for a new profile.
   restart. Enable alerts in only one app while testing alongside Sportray.
 - **Team alerts** lets each favorite override the five alert switches. Either team
   can trigger an alert. A watched game also uses the global switches.
-  All teams share the reminder time. Removing a favorite clears its overrides.
+  Choose **Default** to follow the global reminder time or pick 5, 15,
+  30 or 60 minutes for that team. If both teams or a game watch qualify,
+  the earliest enabled reminder wins. Removing a favorite clears its overrides.
 - Choose **Desktop** or **In app** and use **Send test** to check delivery,
   even with alerts off. Desktop delivery falls back to an in-app banner when
   unavailable. Select the alert to open the game. Linux D-Bus identifies each
   alert separately. Qt tray clicks identify only the most recent message.
-- **Pregame reminders** offer **Listen**, **Record** and **Game details**
+- **Pregame reminders** offer **Listen**, **Record**, **Game Day** and **Game details**
   in the app and on Linux desktops that support notification buttons. A
   regular click on the reminder opens game details. Choose **In app** for
   the full set of buttons on desktops that only show the message.
@@ -717,7 +731,8 @@ The ticker, tray mode and alerts start off for a new profile.
     station in the picker first.
   - **Record** opens a one-time recording for review. Check the station and
     timing before saving. An active team booking for the game suppresses
-    this shortcut. Without a matching station, only game details are offered.
+    this shortcut. Without a matching station, **Game Day** and game
+    details remain available.
   - Keep the app running before the reminder is due. It checks listings for
     eligible matchups while you browse other dates and checks again when you
     click. A reminder expires when the game starts or its time changes.

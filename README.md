@@ -63,7 +63,8 @@ League and MLS.
 Select the **Watch** star to add a game to **Following**. Click a matchup to
 feature it or **Auto-select** to let the app choose. Open **Game day**
 for play-by-play, scoring, team stats and box scores when available.
-**Standings** covers the six non-college leagues.
+Check **Following → Daily agenda → 7 days** for upcoming games, broadcasts
+and recording plans. **Standings** covers the six non-college leagues.
 
 [Schedules and team pages](USER_GUIDE.md#scores-and-standings) · [Personalization](USER_GUIDE.md#personalization)
 
@@ -73,6 +74,7 @@ Choose **Listen** on a matchup to pair its broadcast with the game. If
 there are several feeds, pick a side or station. If there's no match, use
 **Details → Game radio settings** to choose a station yourself. Online
 programming can differ from the local broadcast, and regional limits apply.
+Select **Wrong broadcast?** to flag a feed for one game on this device.
 
 **Pause or rewind a paired broadcast and the score stays hidden** until
 you choose **Reveal score**, even after you go live. To hide results before
