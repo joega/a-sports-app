@@ -39,6 +39,8 @@ class Units:
         self.unit = None
         self.service = None
         self.starts = 0
+        self.stopped = False
+        self.legacy = False
         self.reject = None
 
     def run(self, args):
@@ -52,10 +54,18 @@ class Units:
             if options == [str(self.unit)]:
                 return
             assert options == ["--now", str(self.unit)], args
-        elif action == "disable":
-            assert options == ["--now", self.unit.name], args
-            # The owner must have accepted an idle shutdown before disable.
+        elif action == "stop":
+            assert options == [self.unit.name], args
+            # Stop while systemd still has the link to the unit file.
             assert self.service.wait(timeout=3) == 0
+            self.stopped = True
+            return
+        elif action == "disable":
+            if self.legacy and options == ["--now", self.unit.name]:
+                assert self.service.wait(timeout=3) == 0
+            else:
+                assert self.stopped and options == [self.unit.name], args
+            self.stopped = False
             self.unit = None
             return
         else:
@@ -146,7 +156,9 @@ def exercise(executable, library, units, url, connections, after_quit, previous)
         units.reject = None
         first.dvr("retryLogin")
         assert first.library["loginEnabled"] and first.library["available"]
+        units.legacy = bool(previous)
         first.dvr("disableLogin")
+        units.legacy = False
         assert first.library["available"] and not first.library["loginEnabled"]
         first.dvr("enableLogin")
         assert first.library["loginEnabled"] and first.library["available"]

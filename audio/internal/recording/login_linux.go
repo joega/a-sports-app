@@ -206,7 +206,13 @@ func SetLogin(ctx context.Context, dir string, local *Manager, action string) er
 			return errors.New("Cannot confirm the recorder is idle. Wait for reconnection and retry.")
 		}
 		defer control.Close()
-		if err = userUnit(ctx, "disable", "--now", unit); err != nil {
+		// Our unit is linked from the library. disable --now can unlink it
+		// before trying to stop it, returning "unit not loaded" and leaving
+		// the login marker stranded. Keep the scheduler locked across both.
+		if err = userUnit(ctx, "stop", unit); err != nil {
+			return err
+		}
+		if err = userUnit(ctx, "disable", unit); err != nil {
 			return err
 		}
 		return os.Remove(marker)
