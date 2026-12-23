@@ -58,7 +58,7 @@ timer**, **spoilers**, **recording folder** or **scroll speed**.
 | Audio | Rewind, sleep timer, output devices, delay and station health |
 | Recording | Recorder, storage limits, login recording and metadata backups |
 | Desktop | Score ticker, tray and what happens when you close the window |
-| Data & support | Import, earlier Sportray settings when available, app updates, shortcuts and diagnostics |
+| Data & support | Profile backups, import, earlier Sportray settings when available, app updates, shortcuts and diagnostics |
 
 Use **Ctrl+F** to select the search text and **↑** or **↓** to move
 through results. From the search field, **Enter** opens the first matching
@@ -66,9 +66,35 @@ panel. If the first result is a switch, Enter focuses it so you can decide
 whether to change it. Use **Back** or **Escape** in a panel to return to
 your search. Escape in Settings clears the query, then closes Settings.
 
+### Profile backups
+
+In live mode, **Settings → Profile backups** lists up to eight verified
+copies of the active profile. Each includes favorites, preferences and
+custom stations, including their private stream addresses. Treat these
+files like the profile itself. Each profile has its own local history.
+
+The app checks for changes when you open the profile and saves copies
+after edits. Changing the volume or tuning a station does not create a
+new copy on every adjustment. Choose **Back up now** to save the current
+state. Identical copies are skipped.
+
+Choose **Preview** to see what would change. Stop playback and wait for
+any recording or clip edit to finish. **Restore and restart** saves a
+copy of the current profile before replacing preferences and custom
+stations. It keeps current team recording rules, skipped games and alert
+history. [Recording metadata](#back-up-the-recording-library) has its
+own recovery screen. Audio files are never copied into a profile backup.
+
+If damaged settings prevent startup, close the app and preserve the
+damaged files separately. In the affected profile's `profile-backups`
+folder, choose one known-good snapshot and copy its `profile.json` and
+`stations.json` together into the profile directory. Reopen and review
+your settings. This manual fallback replaces both files in full.
+
 ### App updates
 
-Open **Settings → App updates** in live mode to see your installed version.
+Open **Settings → App updates** in live mode to see your installed version
+and source revision. A `-dev` suffix identifies a development build.
 The default build has no trusted update channel. It makes no update requests.
 Use your original installation method until you have a build with a trusted
 release key. If the app directs you to a package manager, use that manager.
@@ -515,6 +541,12 @@ status. Refresh the preview or save the displayed report to a new local
 recording titles, logs and audio. The app sends nothing automatically.
 
 ## Record and replay
+
+The **Library** header shows which recorder is running and whether it is
+ready. Select **Last saved** to open the latest successful show, **Next**
+to review schedules (including any early start), or **Last issue** to
+investigate a missed or incomplete capture. **Storage used** opens
+storage settings. **Reliability** shows more of the recording history.
 
 In **Radio**, press **Record** and choose the station and duration. You can keep
 listening to WEEI while recording 98.5. The red dot
