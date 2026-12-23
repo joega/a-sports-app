@@ -326,6 +326,8 @@ static int runWindow(QApplication &app, ImportService &migration, PendingUpdate 
                              Qt::SingleShotConnection);
     }
     const int result = app.exec();
+    if (result == 0 && profile && profile->restored())
+        return 77;
     return qmlFailed ? report("QML warnings during diagnostic run.", 3) : result;
 }
 
@@ -373,13 +375,15 @@ int main(int argc, char **argv) {
         QMessageBox::warning(nullptr, "Update incomplete", "Cannot confirm which installation is active. Check the installation before reopening.");
         return 1;
     }
-    if (result != 0 || migration.pendingAction().isEmpty())
+    if (result != 77 && (result != 0 || migration.pendingAction().isEmpty()))
         return result;
     // QML, the live helper and both profile locks have been released.
-    const auto reply = Migration::run(Migration::Paths::discover(), migration.pendingAction(),
-                                      {}, {}, migration.pendingToken());
-    if (reply.contains("error"))
-        QMessageBox::warning(nullptr, "Profile unchanged", reply["error"].toString());
+    if (result != 77) {
+        const auto reply = Migration::run(Migration::Paths::discover(), migration.pendingAction(),
+                                          {}, {}, migration.pendingToken());
+        if (reply.contains("error"))
+            QMessageBox::warning(nullptr, "Profile unchanged", reply["error"].toString());
+    }
 #if defined(Q_OS_LINUX)
     // AppRun must keep its mount (or temporary extraction) alive across a
     // profile switch. A detached process could lose its plugins and helper.

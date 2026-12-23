@@ -13,6 +13,7 @@ class Stations final : public QObject {
     static constexpr int maxCustomStations = 64;
     explicit Stations(const QString &directory, QObject *parent = nullptr);
     static bool validEntry(const QVariantMap &item);
+    static bool validFile(const QByteArray &bytes);
     QVariantList entries() const { return catalog; }
     QString error() const { return problem; }
     Q_INVOKABLE QString store(const QString &id, QString name, QString city, QString url,
@@ -26,6 +27,7 @@ class Stations final : public QObject {
     bool fail(const QString &reason);
     bool write(const QVariantList &next);
     QString path, problem;
+    QByteArray savedBytes;
     QVariantList catalog, custom;
     bool writable = false;
 };

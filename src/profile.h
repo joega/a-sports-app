@@ -6,6 +6,8 @@
 #include <QSize>
 #include <QVariantMap>
 
+class Stations;
+
 // Owned for the lifetime of one non-demo session. The lock covers the audio
 // owner as well as the profile, including the interval between atomic writes.
 class Profile final : public QObject {
@@ -20,6 +22,13 @@ class Profile final : public QObject {
     static bool validSettings(const QVariantMap &settings);
     QString directory() const { return opened ? QFileInfo(path).absolutePath() : QString(); }
     bool isOpen() const { return opened; }
+    void enableBackups(Stations *stations);
+    Q_INVOKABLE QVariantList backups() const;
+    Q_INVOKABLE bool backupNow();
+    Q_INVOKABLE bool previewBackup(const QString &id);
+    Q_INVOKABLE bool restoreBackup(const QString &id);
+    Q_INVOKABLE QString backupError() const { return backupProblem; }
+    bool restored() const { return restart; }
     QString error() const { return errorText; }
     QVariantMap settings() const { return preferences; }
     QString launchMode() const { return mode; }
@@ -54,4 +63,10 @@ class Profile final : public QObject {
     bool onTop = false;
     bool lastCompact = false;
     QString errorText;
+    bool backupFailed(const QString &message);
+    QVariantList verifiedBackups(bool &overflow) const;
+    bool backingUp = false;
+    bool restart = false;
+    QString backupProblem, previewId;
+    QByteArray stationBytes, previewProfile, previewStations;
 };

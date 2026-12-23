@@ -216,6 +216,8 @@ void loadSportsWindow(QQmlApplicationEngine &engine, QString view, QVariantMap p
         }
 #endif
         auto *stations = new Stations(profile ? profile->directory() : QString(), &engine);
+        if (profile)
+            profile->enableBackups(stations);
         properties.insert("stationStore", QVariant::fromValue(stations));
     }
     properties.insert("initialView", view);

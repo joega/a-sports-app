@@ -5,6 +5,124 @@
 class ProfileTests : public QObject {
     Q_OBJECT
   private slots:
+    void rotatePrivateSnapshots() {
+        QTemporaryDir dir;
+        Profile p(dir.path());
+        Stations stations(dir.path());
+        p.enableBackups(&stations);
+        QVERIFY(p.backupNow());
+        QCOMPARE(p.backups().size(), 1);
+        for (int i = 1; i <= 12; ++i)
+            QVERIFY(p.save({{"favoriteTeams", QStringList{"nhl:" + QString::number(i)}}}));
+        const auto rows = p.backups();
+        QCOMPARE(rows.size(), 8);
+        QVERIFY(p.save({{"volume", .25}}));
+        QCOMPARE(p.backups().first().toMap()["id"], rows.first().toMap()["id"]);
+        QVERIFY(rows.first().toMap()["current"].toBool());
+        QCOMPARE(p.backups().first().toMap()["changes"].toString(), "Radio");
+        const QDir root(dir.filePath("profile-backups"));
+        QCOMPARE(root.entryList(QDir::Dirs | QDir::NoDotAndDotDot).size(), 8);
+        for (const auto &row : rows) {
+            const QDir copy(root.filePath(row.toMap()["id"].toString()));
+            QCOMPARE(copy.entryList(QDir::Files), QStringList({"profile.json", "stations.json"}));
+#ifndef Q_OS_WIN
+            for (const auto &file : {root.path(), copy.path(), copy.filePath("profile.json"), copy.filePath("stations.json")})
+                QVERIFY(!(QFile::permissions(file) & (QFile::ReadGroup | QFile::ReadOther | QFile::WriteGroup | QFile::WriteOther)));
+#endif
+        }
+    }
+
+    void restoreWithFreshConfirmation() {
+        QTemporaryDir dir;
+        QString custom;
+        {
+            Profile p(dir.path());
+            Stations stations(dir.path());
+            p.enableBackups(&stations);
+            custom = stations.store({}, "Private", "Home", "https://example.org/stream");
+            QVERIFY(!custom.isEmpty());
+            QVERIFY(p.save({{"favoriteStations", QStringList{custom}}, {"volume", .5}}));
+            const auto row = p.backups().first().toMap();
+            const auto id = row["id"].toString();
+            QCOMPARE(row["custom"].toInt(), 1);
+            QCOMPARE(row["favorites"].toInt(), 1);
+            QVERIFY(!row.values().contains("https://example.org/stream"));
+            QVERIFY(!p.restoreBackup(id));
+            QVERIFY(!p.previewBackup("../profile.json"));
+            QVERIFY(p.previewBackup(id));
+            QVERIFY(stations.remove(custom));
+            QCOMPARE(p.backups().at(1).toMap()["changes"].toString(), "Custom stations");
+            QVERIFY(!p.restoreBackup(id));
+            QVERIFY(p.previewBackup(id));
+            QVERIFY(p.save({{"volume", .8}}));
+            QVERIFY(!p.restoreBackup(id));
+            QVERIFY(p.previewBackup(id));
+            QVERIFY(p.restoreBackup(id));
+            QVERIFY(p.restored());
+            QVERIFY(!p.save({{"volume", .9}}));
+            const QDir saved(dir.filePath("profile-backups/" + p.backups().first().toMap()["id"].toString()));
+            QCOMPARE(Profile(saved.path()).settings()["volume"].toDouble(), .8);
+        }
+        Profile p(dir.path());
+        QCOMPARE(p.settings()["volume"].toDouble(), .5);
+        QCOMPARE(Stations(dir.path()).url(custom), "https://example.org/stream");
+    }
+
+    void rejectDamagedAndStaleSnapshots() {
+        QTemporaryDir dir;
+        Profile p(dir.path());
+        Stations stations(dir.path());
+        p.enableBackups(&stations);
+        const auto id = p.backups().first().toMap()["id"].toString();
+        QVERIFY(p.previewBackup(id));
+        QFile copy(dir.filePath("profile-backups/" + id + "/stations.json"));
+        QVERIFY(copy.open(QIODevice::WriteOnly));
+        copy.write("[ ]");
+        copy.close();
+        QVERIFY(!p.restoreBackup(id));
+        QVERIFY(p.backups().isEmpty());
+        QVERIFY(p.save({{"volume", .5}}));
+        QVERIFY(p.backupNow());
+        const auto next = p.backups().first().toMap()["id"].toString();
+        QVERIFY(p.previewBackup(next));
+        QFile newer(dir.filePath("stations.json"));
+        QVERIFY(newer.open(QIODevice::WriteOnly));
+        newer.write("[ ]");
+        newer.close();
+        QVERIFY(!p.restoreBackup(next));
+        QVERIFY(stations.store({}, "Stale", {}, "https://example.org/stream").isEmpty());
+        QVERIFY(newer.open(QIODevice::ReadOnly));
+        QCOMPARE(newer.readAll(), "[ ]");
+    }
+
+    void oversizedBackupDirectory() {
+        QTemporaryDir dir;
+        Profile p(dir.path());
+        Stations stations(dir.path());
+        p.enableBackups(&stations);
+        const QDir root(dir.filePath("profile-backups"));
+        for (int i = 0; i < 20; ++i)
+            QVERIFY(root.mkdir(QString::number(i)));
+        QVERIFY(!p.backupNow());
+        QVERIFY(!p.backupError().isEmpty());
+        QVERIFY(p.backups().isEmpty());
+        QCOMPARE(root.entryList(QDir::Dirs | QDir::NoDotAndDotDot).size(), 21);
+    }
+
+#ifndef Q_OS_WIN
+    void rejectLinkedBackupRoot() {
+        QTemporaryDir dir, other;
+        QVERIFY(QFile::link(other.path(), dir.filePath("profile-backups")));
+        Profile p(dir.path());
+        Stations stations(dir.path());
+        p.enableBackups(&stations);
+        QVERIFY(!p.backupNow());
+        QVERIFY(!p.backupError().isEmpty());
+        QVERIFY(p.save({{"motion", false}}));
+        QVERIFY(QDir(other.path()).isEmpty());
+    }
+#endif
+
     void privateBroadcastFlags() {
         QTemporaryDir dir;
         QVariantMap row{{"game","mlb:32"},{"station","weei-fm"},{"reason","region"},{"expires",1800000000000LL}};

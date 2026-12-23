@@ -5,6 +5,7 @@
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
@@ -43,6 +44,21 @@ QVariantList visibleEntries(const QVariantList &items) {
     }
     return result;
 }
+
+bool readStations(const QString &path, QByteArray &bytes) {
+    const QFileInfo info(path);
+    if (info.isSymLink())
+        return false;
+    if (!info.exists()) {
+        bytes.clear();
+        return true;
+    }
+    QFile file(path);
+    if (!info.isFile() || !file.open(QIODevice::ReadOnly))
+        return false;
+    bytes = file.read(Stations::maxFileBytes + 1);
+    return !bytes.isEmpty() && bytes.size() <= Stations::maxFileBytes && file.error() == QFile::NoError;
+}
 } // namespace
 
 bool Stations::validEntry(const QVariantMap &item) {
@@ -62,6 +78,22 @@ bool Stations::validEntry(const QVariantMap &item) {
         && Audio::validStreamUrl(address) && validWebsite(item.value("website").toString(), address);
 }
 
+bool Stations::validFile(const QByteArray &bytes) {
+    if (bytes.size() > maxFileBytes)
+        return false;
+    const auto data = QJsonDocument::fromJson(bytes);
+    if (!data.isArray() || data.array().size() > maxCustomStations)
+        return false;
+    QSet<QString> ids;
+    for (const auto entry : data.array()) {
+        const auto item = entry.toObject().toVariantMap();
+        if (!validEntry(item))
+            return false;
+        ids.insert(item.value("id").toString());
+    }
+    return ids.size() == data.array().size();
+}
+
 Stations::Stations(const QString &directory, QObject *parent) : QObject(parent) {
     QFile bundled(":/audio/stations.json");
     if (bundled.open(QIODevice::ReadOnly)) {
@@ -77,23 +109,12 @@ Stations::Stations(const QString &directory, QObject *parent) : QObject(parent) 
     if (directory.isEmpty())
         return;
     path = QDir(directory).filePath("stations.json");
-    QFile file(path);
-    if (file.exists()) {
-        const auto data = file.open(QIODevice::ReadOnly)
-                              ? QJsonDocument::fromJson(file.read(maxFileBytes))
-                              : QJsonDocument();
-        const auto entries = data.array().toVariantList();
-        QSet<QString> ids;
-        for (const auto &entry : entries) {
-            if (validEntry(entry.toMap()))
-                ids.insert(entry.toMap().value("id").toString());
-        }
-        if (!data.isArray() || !file.atEnd() || entries.size() > maxCustomStations ||
-            ids.size() != entries.size()) {
-            fail(tr("Custom station file is unreadable or invalid. It was left untouched."));
-            return;
-        }
-        custom = entries;
+    if (!readStations(path, savedBytes) || (!savedBytes.isEmpty() && !validFile(savedBytes))) {
+        fail(tr("Custom station file is unreadable or invalid. It was left untouched."));
+        return;
+    }
+    if (!savedBytes.isEmpty()) {
+        custom = QJsonDocument::fromJson(savedBytes).array().toVariantList();
         catalog += visibleEntries(custom);
     }
     writable = true;
@@ -110,6 +131,9 @@ bool Stations::write(const QVariantList &next) {
         return fail(problem.isEmpty() ? tr("A live profile is required.") : problem);
     if (next.size() > maxCustomStations)
         return fail(tr("Remove a custom station before adding another."));
+    QByteArray current;
+    if (!readStations(path, current) || current != savedBytes)
+        return fail(tr("Custom stations changed or became unreadable. Reopen before saving."));
     QSaveFile file(path);
     const auto bytes = QJsonDocument(QJsonArray::fromVariantList(next)).toJson();
     if (bytes.size() > maxFileBytes)
@@ -120,6 +144,7 @@ bool Stations::write(const QVariantList &next) {
 #endif
         || file.write(bytes) != bytes.size() || !file.commit())
         return fail(tr("Could not save custom stations."));
+    savedBytes = bytes;
     catalog.resize(catalog.size() - custom.size());
     custom = next;
     catalog += visibleEntries(custom);

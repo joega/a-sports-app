@@ -1,7 +1,13 @@
 #include "profile.h"
+#include "stations.h"
+#include <QCryptographicHash>
+#include <QDateTime>
+#include <QTemporaryDir>
+#include <utility>
 #include "scenetreatment.h"
 #include <QDate>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -16,7 +22,7 @@ constexpr int version = 1;
 
 // Empty bytes mean a fresh profile. An existing empty file is a failed read,
 // as are links (including dangling ones) and non-regular files such as FIFOs.
-bool readProfile(const QString &path, QByteArray &bytes) {
+bool readProfile(const QString &path, QByteArray &bytes, int limit = Profile::maxFileBytes) {
     const QFileInfo info(path);
     if (info.isSymLink())
         return false;
@@ -28,9 +34,9 @@ bool readProfile(const QString &path, QByteArray &bytes) {
     if (!info.isFile() || !file.open(QIODevice::ReadOnly))
         return false;
     const auto size = file.size();
-    if (size <= 0 || size > Profile::maxFileBytes)
+    if (size <= 0 || size > limit)
         return false;
-    bytes = file.read(Profile::maxFileBytes + 1);
+    bytes = file.read(limit + 1);
     return file.error() == QFile::NoError && bytes.size() == size;
 }
 
@@ -235,6 +241,262 @@ bool Profile::validSettings(const QVariantMap &settings) {
            QJsonDocument(QJsonObject{{"version", version}, {"settings", data}}).toJson().size() <= maxFileBytes;
 }
 
+namespace {
+constexpr int keepBackups = 8;
+
+bool writePrivate(const QString &path, const QByteArray &data) {
+    QSaveFile file(path);
+    file.setDirectWriteFallback(false);
+    return file.open(QIODevice::WriteOnly)
+#ifndef Q_OS_WIN
+        && file.setPermissions(QFile::ReadOwner | QFile::WriteOwner)
+#endif
+        && file.write(data) == data.size() && file.commit();
+}
+
+// Each directory is published with a single rename. Its name binds both files
+// and the timestamp so a changed snapshot cannot pass a previous preview.
+struct Snapshot {
+    QByteArray profile, stations;
+
+    QString id(qint64 time) const {
+        const auto prefix = QByteArray::number(time);
+        const auto sum = QCryptographicHash::hash(prefix + ':' + profile + '\0' + stations,
+                                                 QCryptographicHash::Sha256);
+        return QString::fromLatin1(prefix + '-' + sum.toHex());
+    }
+
+    QJsonObject settings() const {
+        return QJsonDocument::fromJson(profile).object()["settings"].toObject();
+    }
+
+    bool read(const QDir &dir) {
+        if (QFileInfo(dir.path()).isSymLink()
+            || !readProfile(dir.filePath("profile.json"), profile)
+            || !readProfile(dir.filePath("stations.json"), stations, Stations::maxFileBytes))
+            return false;
+        return validate();
+    }
+
+    bool validate() {
+        if (profile.isEmpty())
+            profile = R"({"version":1,"settings":{}})";
+        if (stations.isEmpty())
+            stations = "[]";
+        const auto doc = QJsonDocument::fromJson(profile).object();
+        return doc.size() == 2 && doc["version"].toInt(-1) == version && doc["settings"].isObject()
+            && valid(doc["settings"].toObject()) && Stations::validFile(stations);
+    }
+
+    bool load(const QDir &root, const QString &name) {
+        static const QRegularExpression pattern(R"(\A[0-9]{13}-[a-f0-9]{64}\z)");
+        return pattern.match(name).hasMatch() && !QFileInfo(root.path()).isSymLink()
+            && !QFileInfo(root.filePath(name)).isSymLink() && QFileInfo(root.filePath(name)).isDir()
+            && QFileInfo::exists(root.filePath(name + "/profile.json"))
+            && QFileInfo::exists(root.filePath(name + "/stations.json"))
+            && read(QDir(root.filePath(name))) && id(name.left(13).toLongLong()) == name;
+    }
+};
+
+QDir backupRoot(const QString &directory) {
+    return QDir(QDir(directory).filePath("profile-backups"));
+}
+
+// Give the viewer categories only. Never expose private URLs, station names
+// or individual preference values through the backup list.
+QStringList differences(QJsonObject current, QJsonObject saved, const QByteArray &stations,
+                        const QByteArray &custom) {
+    QStringList result;
+    auto group = [&](const QString &label, std::initializer_list<const char *> keys) {
+        bool changed = false;
+        for (const auto key : keys)
+            changed |= current.take(key) != saved.take(key);
+        if (changed)
+            result.append(label);
+    };
+    for (const auto key : {"teamRecordings", "teamRecordSkips", "alertHistory"}) {
+        current.remove(key);
+        saved.remove(key);
+    }
+    group(Profile::tr("Favorites"), {"favoriteTeams", "favoriteStations", "favoriteOrder", "followedLeagues"});
+    group(Profile::tr("Appearance"), {"motion", "highContrast", "sceneTreatment", "omarchyAccent", "startPage"});
+    group(Profile::tr("Scores"), {"enabledLeagues", "hideGameContext", "scoreDensity", "protectedGames", "gameId"});
+    group(Profile::tr("Radio"), {"volume", "unmuteVolume", "stationId", "gameStations", "teamStations",
+                                 "rememberedOutputs", "defaultDelayMs", "checkFavoriteStations"});
+    if (QJsonDocument::fromJson(stations).array() != QJsonDocument::fromJson(custom).array())
+        result.append(Profile::tr("Custom stations"));
+    if (current != saved)
+        result.append(Profile::tr("Other settings"));
+    return result;
+}
+} // namespace
+
+bool Profile::backupFailed(const QString &message) {
+    backupProblem = message;
+    return false;
+}
+
+void Profile::enableBackups(Stations *stations) {
+    if (!opened || backingUp || !stations)
+        return;
+    backingUp = true;
+    const auto captureStations = [this] {
+        if (!readProfile(QDir(directory()).filePath("stations.json"), stationBytes, Stations::maxFileBytes)) {
+            backupFailed(tr("Custom stations could not be read safely."));
+            return;
+        }
+        backupNow();
+    };
+    connect(stations, &Stations::changed, this, captureStations);
+    connect(this, &Profile::settingsChanged, this, [this, previous = preferences]() mutable {
+        // Frequent playback and alert updates must not evict favorite edits.
+        auto next = preferences;
+        for (const auto key : {"volume", "unmuteVolume", "stationId", "gameId", "alertHistory"}) {
+            next.remove(key);
+            previous.remove(key);
+        }
+        if (next != previous) {
+            previous = next;
+            backupNow();
+        }
+    });
+    captureStations();
+}
+
+QVariantList Profile::backups() const {
+    bool overflow = false;
+    return verifiedBackups(overflow);
+}
+
+QVariantList Profile::verifiedBackups(bool &overflow) const {
+    QVariantList result;
+    const auto root = backupRoot(directory());
+    if (!backingUp || !opened || QFileInfo(root.path()).isSymLink())
+        return result;
+    // Bound disk work even if the directory has been repurposed. Do not
+    // rotate anything until the full set of candidates is known.
+    QStringList names;
+    QDirIterator it(root.path(), QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+    while (it.hasNext()) {
+        if (names.size() >= 2 * keepBackups) {
+            overflow = true;
+            return {};
+        }
+        it.next();
+        names.append(it.fileName());
+    }
+    names.sort();
+    for (auto it = names.crbegin(); it != names.crend(); ++it) {
+        const auto &name = *it;
+        Snapshot item;
+        if (!item.load(root, name))
+            continue;
+        const auto data = item.settings();
+        const auto changes = differences(QJsonObject::fromVariantMap(preferences), data, stationBytes, item.stations);
+        result.append(QVariantMap{{"id", name}, {"time", name.left(13).toLongLong()},
+            {"current", changes.isEmpty()}, {"changes", changes.join(", ")},
+            {"teams", data["favoriteTeams"].toArray().size()},
+            {"favorites", data["favoriteStations"].toArray().size()},
+            {"custom", QJsonDocument::fromJson(item.stations).array().size()}});
+    }
+    return result;
+}
+
+bool Profile::backupNow() {
+    if (!opened || !backingUp || restart)
+        return false;
+    const auto root = backupRoot(directory());
+    Snapshot item;
+    if (!readProfile(path, item.profile) || item.profile != savedBytes
+        || !readProfile(QDir(directory()).filePath("stations.json"), item.stations, Stations::maxFileBytes)
+        || item.stations != stationBytes || !item.validate())
+        return backupFailed(tr("Profile or stations changed or are unreadable. Reopen before backing up."));
+    const auto failure = tr("Could not save a private profile backup. Check disk space and permissions.");
+    if (QFileInfo(root.path()).isSymLink() || !QDir().mkpath(root.path())
+#ifndef Q_OS_WIN
+        || !QFile::setPermissions(root.path(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner)
+#endif
+        )
+        return backupFailed(failure);
+    backupProblem.clear();
+    bool overflow = false;
+    const auto rows = verifiedBackups(overflow);
+    if (overflow)
+        return backupFailed(tr("Too many entries in profile-backups. Check the folder before backing up."));
+    qint64 time = QDateTime::currentMSecsSinceEpoch();
+    if (!rows.isEmpty()) {
+        const auto newest = rows.first().toMap();
+        const auto last = newest["time"].toLongLong();
+        if (item.id(last) == newest["id"].toString())
+            return true;
+        time = qMax(time, last + 1);
+    }
+    QTemporaryDir stage(root.filePath(".saving-XXXXXX"));
+    const auto name = item.id(time);
+    Snapshot verified;
+    if (!stage.isValid() || !writePrivate(stage.filePath("profile.json"), item.profile)
+        || !writePrivate(stage.filePath("stations.json"), item.stations)
+        || !verified.read(QDir(stage.path())) || verified.id(time) != name
+        || !QDir().rename(stage.path(), root.filePath(name)))
+        return backupFailed(failure);
+    stage.setAutoRemove(false);
+    // Remove only our known files, never unrelated contents or linked trees.
+    for (int i = keepBackups - 1; i < rows.size(); ++i) {
+        const auto old = rows.at(i).toMap()["id"].toString();
+        const QDir dir(root.filePath(old));
+        if (!verified.load(root, old) || !QFile::remove(dir.filePath("profile.json"))
+            || !QFile::remove(dir.filePath("stations.json")) || !QDir().rmdir(dir.path()))
+            return backupFailed(tr("Could not rotate an older profile backup."));
+    }
+    return true;
+}
+
+bool Profile::previewBackup(const QString &id) {
+    previewId.clear();
+    Snapshot item;
+    if (!opened || !backingUp || restart || !item.load(backupRoot(directory()), id))
+        return backupFailed(tr("Backup missing or damaged. Choose another copy."));
+    previewId = id;
+    previewProfile = savedBytes;
+    previewStations = stationBytes;
+    backupProblem.clear();
+    return true;
+}
+
+bool Profile::restoreBackup(const QString &id) {
+    Snapshot item;
+    if (id.isEmpty() || id != std::exchange(previewId, {}) || savedBytes != previewProfile
+        || stationBytes != previewStations || !item.load(backupRoot(directory()), id))
+        return backupFailed(tr("The backup or current profile changed. Preview it again."));
+    // Never reactivate an old recording rule or replay notifications.
+    auto data = item.settings();
+    for (const auto key : {"teamRecordings", "teamRecordSkips", "alertHistory"}) {
+        data.remove(key);
+        if (preferences.contains(key))
+            data.insert(key, QJsonValue::fromVariant(preferences.value(key)));
+    }
+    const auto next = QJsonDocument(QJsonObject{{"version", version}, {"settings", data}}).toJson(QJsonDocument::Compact);
+    if (next.size() > maxFileBytes || !valid(data))
+        return backupFailed(tr("Restored settings would exceed the profile limit."));
+    if (!backupNow())
+        return false;
+    const auto customPath = QDir(directory()).filePath("stations.json");
+    QByteArray current, stations;
+    if (!readProfile(path, current) || current != savedBytes
+        || !readProfile(customPath, stations, Stations::maxFileBytes) || stations != stationBytes)
+        return backupFailed(tr("Profile changed. Reopen before restoring."));
+    if (!writePrivate(customPath, item.stations))
+        return backupFailed(tr("Could not restore custom stations. No settings changed."));
+    if (!writePrivate(path, next)) {
+        if (!readProfile(customPath, stations, Stations::maxFileBytes) || stations != item.stations
+            || !(stationBytes.isEmpty() ? QFile::remove(customPath) : writePrivate(customPath, stationBytes)))
+            return backupFailed(tr("Station rollback failed. Reopen and restore your previous backup."));
+        return backupFailed(tr("Could not restore settings. Your previous profile is intact."));
+    }
+    restart = true;
+    return true;
+}
+
 // Recent listening is local to this profile. Never save station metadata,
 // stream URLs or timestamps, or change the portable profile's schema.
 static bool validRecents(const QStringList &ids) {
@@ -261,7 +523,7 @@ QStringList Profile::recentStations() const {
 }
 
 bool Profile::saveRecentStations(const QStringList &ids) const {
-    if (!opened || !validRecents(ids))
+    if (!opened || restart || !validRecents(ids))
         return false;
     const QFileInfo info(QDir(directory()).filePath("recent-stations.json"));
     if (info.isSymLink() || (info.exists() && !info.isFile()))
@@ -330,7 +592,7 @@ QVariantList Profile::broadcastFlags() const {
 bool Profile::saveBroadcastFlags(const QVariantList &flags) const {
     const auto data = QJsonArray::fromVariantList(flags);
     const QFileInfo info(QDir(directory()), "broadcast-flags.json");
-    if (!opened || !validBroadcastFlags(data) || info.isSymLink() || (info.exists() && !info.isFile()))
+    if (!opened || restart || !validBroadcastFlags(data) || info.isSymLink() || (info.exists() && !info.isFile()))
         return false;
     const auto bytes = QJsonDocument(data).toJson(QJsonDocument::Compact);
     QSaveFile file(info.filePath());
@@ -350,7 +612,7 @@ QVariantMap Profile::noticeHistory() const {
 bool Profile::saveNoticeHistory(const QVariantMap &history) const {
     const auto data = QJsonObject::fromVariantMap(history);
     const QFileInfo info(QDir(directory()), "notifications.json");
-    if (!opened || !validNotices(data) || info.isSymLink() || (info.exists() && !info.isFile()))
+    if (!opened || restart || !validNotices(data) || info.isSymLink() || (info.exists() && !info.isFile()))
         return false;
     const auto bytes = QJsonDocument(data).toJson(QJsonDocument::Compact);
     QSaveFile file(info.filePath());
@@ -408,7 +670,7 @@ Profile::Profile(const QString &directory)
 }
 
 bool Profile::saveWindowPreferences(const QString &launch, bool top, bool compact) {
-    if (!opened || !validLaunchMode(launch))
+    if (!opened || restart || !validLaunchMode(launch))
         return false;
     const bool rememberCompact = launch == "last" && compact;
     if (mode == launch && onTop == top && lastCompact == rememberCompact)
@@ -437,7 +699,7 @@ bool Profile::setError(const QString &message) {
 }
 
 bool Profile::save(const QVariantMap &changes) {
-    if (!opened)
+    if (!opened || restart)
         return false;
     auto next = QJsonObject::fromVariantMap(preferences);
     const auto patch = QJsonObject::fromVariantMap(changes);
@@ -501,7 +763,7 @@ QSize Profile::compactSize() const {
 }
 
 bool Profile::saveCompactSize(QSize size) {
-    if (!opened || !usableCompactSize(size))
+    if (!opened || restart || !usableCompactSize(size))
         return false;
     const auto path = QDir(directory()).filePath("compact-size.json");
     const QFileInfo info(path);
@@ -533,7 +795,7 @@ QString Profile::readScheduleCache() const {
 }
 
 bool Profile::writeScheduleCache(const QString &json) const {
-    if (!opened || json.isEmpty() || json.size() > cacheLimit)
+    if (!opened || restart || json.isEmpty() || json.size() > cacheLimit)
         return false;
     const QFileInfo info(QDir(directory()), "schedule-cache.json");
     const auto bytes = json.toUtf8();

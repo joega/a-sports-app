@@ -6,7 +6,7 @@ SportsDialog {
     id: settings
     title: qsTr("Settings")
     panelWidth: 906
-    reservedHeight: app.appUpdater ? 722 : 680
+    reservedHeight: (app.appUpdater ? 722 : 680) + (app.profile ? 42 : 0)
     panelHeight: words.length ? Math.max(245, columns.implicitHeight + 118) : reservedHeight
     readonly property var words: app.settingsQuery.toLowerCase().split(/[\s&.,/–-]+/).filter(Boolean)
     readonly property var results: leftColumn.entries.concat(rightColumn.entries)
@@ -346,6 +346,14 @@ SportsDialog {
             }
             Group {
                 heading: qsTr("Data & support")
+                Entry {
+                    available: !!app.profile
+                    objectName: "settingsProfileBackups"
+                    caption: qsTr("Profile backups")
+                    summary: qsTr("Restore favorites, stations and settings")
+                    keywords: "backup restore recover preferences favorites teams stations"
+                    panel: "ProfileBackups"
+                }
                 Entry {
                     available: !!app.migration
                     objectName: "importData"
