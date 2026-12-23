@@ -102,7 +102,18 @@ Item {
                 ToolKey {
                     glyph: "settings"
                     objectName: "settings"
-                    hint: "Settings"
+                    hint: app.updateNotice ? qsTr("Settings · App update available") : qsTr("Settings")
+                    Rectangle {
+                        objectName: "updateNotice"
+                        visible: app.updateNotice
+                        width: 11
+                        height: width
+                        radius: width / 2
+                        color: app.mint
+                        anchors.right: parent.right
+                        anchors.rightMargin: 5
+                        y: 4
+                    }
                     onClicked: app.overlay = "Settings"
                 }
                 ToolKey {

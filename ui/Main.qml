@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import "Scenes.js" as Scenes
+import "UpdateSafety.js" as UpdateSafety
 
 ApplicationWindow {
     id: app
@@ -18,6 +19,12 @@ ApplicationWindow {
             notify(outputError);
     }
     property var desktopService: null
+    property var appUpdater: null
+    readonly property bool updateNotice: liveMode && !!appUpdater?.configured
+        && ["available", "staged"].includes(appUpdater.state) && !!appUpdater.availableVersion
+    function updateBlockReason() {
+        return UpdateSafety.blockReason(app, Date.now());
+    }
     property var compactPlacement: null
     property var profile: null
     property var migration: null
@@ -637,7 +644,7 @@ ApplicationWindow {
         Loader {
             anchors.fill: parent
             active: app.overlay !== ""
-            source: ({"Notifications": "NotificationCenter.qml", "Settings": app.liveMode ? "SettingsIndex.qml" : "Overlay.qml", "Broadcasts": "GameBroadcasts.qml", "Background": "BackgroundPicker.qml", "Personalization": "Personalization.qml", "Providers": "ProviderStatus.qml", "Outputs": "OutputPicker.qml",
+            source: ({"Updates": "Updates.qml", "Notifications": "NotificationCenter.qml", "Settings": app.liveMode ? "SettingsIndex.qml" : "Overlay.qml", "Broadcasts": "GameBroadcasts.qml", "Background": "BackgroundPicker.qml", "Personalization": "Personalization.qml", "Providers": "ProviderStatus.qml", "Outputs": "OutputPicker.qml",
                       "Recorder": "RecorderDialog.qml", "Metadata": "MetadataDialog.qml", "TeamRecord": "TeamRecordDialog.qml", "Health": "StationHealthDialog.qml",
                       "Import": "ImportDialog.qml", "Record": "RecordDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",
                       "LibraryEdit": "LibraryEdit.qml", "Clip": "ClipDialog.qml", "Following": "Preferences.qml", "Details": "GameDetails.qml", "GameDay": "GameDay.qml",

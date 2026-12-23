@@ -6,7 +6,7 @@ SportsDialog {
     id: settings
     title: qsTr("Settings")
     panelWidth: 906
-    reservedHeight: 680
+    reservedHeight: app.appUpdater ? 722 : 680
     panelHeight: words.length ? Math.max(245, columns.implicitHeight + 118) : reservedHeight
     readonly property var words: app.settingsQuery.toLowerCase().split(/[\s&.,/–-]+/).filter(Boolean)
     readonly property var results: leftColumn.entries.concat(rightColumn.entries)
@@ -360,6 +360,16 @@ SportsDialog {
                     keywords: "earlier imports unclaimed preferences"
                     panel: "Daily"
                     page: 4
+                }
+                Entry {
+                    available: !!app.appUpdater
+                    objectName: "settingsUpdates"
+                    caption: qsTr("App updates")
+                    summary: qsTr("Version, daily checks and downloads")
+                    keywords: "about software install release upgrade automatic restart"
+                    value: app.appUpdater?.state === "staged" ? qsTr("Downloaded")
+                        : app.updateNotice ? qsTr("Available") : app.appUpdater?.version ?? ""
+                    panel: "Updates"
                 }
                 Entry {
                     objectName: "openShortcuts"

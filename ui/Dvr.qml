@@ -19,6 +19,9 @@ QtObject {
     }
     readonly property var service: owner.liveMode ? owner.audioService : null
     readonly property var state: service?.library ?? ({})
+    // The login recorder sends a snapshot every three seconds, even when
+    // its library revision is unchanged. Local snapshots are event-driven.
+    property double snapshotTime: 0
     readonly property var settings: state.settings ?? ({})
     readonly property var recordings: Array.from(state.recordings ?? [])
     readonly property var schedulePlan: Progress.schedules(Array.from(state.schedules ?? []))
@@ -282,6 +285,7 @@ QtObject {
     }
     readonly property Connections audioEvents: Connections {
         target: dvr.service
+        function onLibraryChanged() { dvr.snapshotTime = Date.now(); }
         function onLibraryResult(result) { dvr.finish(result); }
         function onReadyChanged() {
             if (!dvr.service?.ready && dvr.pending)
