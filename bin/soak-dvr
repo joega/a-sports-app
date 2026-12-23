@@ -4,9 +4,11 @@
 The default 10-second smoke run stops manually. Whole-minute runs must
 finish on their own. Use --disconnect to interrupt listening and recording
 in turn, then check both reconnect without a retune or a new job.
+Use --game for a short scheduled game with overtime and delayed listening.
 Linux /proc provides helper CPU and resident memory.
 """
 import argparse
+import datetime as dt
 import math
 import os
 from pathlib import Path
@@ -223,19 +225,81 @@ def exercise(s, server, seconds):
           f"status={item['status']} reopened through EOF", flush=True)
 
 
+def exercise_game(s, server):
+    """Follow a short game across overtime, a recorder drop and the final."""
+    def utc():
+        return dt.datetime.now(dt.timezone.utc)
+
+    def active():
+        return next((r for r in s.library["recordings"] if r["status"] == "recording"), {})
+
+    def observation(state):
+        seen = utc()
+        s.dvr("gameStatus", id=active()["id"], gameId="nhl:123", gameState=state,
+              observedAt=seen.isoformat())
+        return seen
+
+    s.dvr("settings", settings=dict(s.library["settings"], freeSpaceReserveBytes=0))
+    start = utc()
+    end = start + dt.timedelta(minutes=3)
+    s.dvr("schedule", schedule=dict(
+        kind="once", date=start.strftime("%Y-%m-%d"), timezone="UTC", enabled=True,
+        startTime=start.strftime("%H:%M"), endTime=end.strftime("%H:%M"),
+        stationId="custom-b", stationName="B", label="Game endurance",
+        streamUrl=f"http://127.0.0.1:{server.server_port}/b",
+        gameId="nhl:123", autoExtend=True, postRollSeconds=3))
+    s.wait(lambda _: active().get("growingFrames", 0) >= 48000)
+    first = active()
+    s.dvr("playGrowing", id=first["id"], kind="recording", positionMs=0)
+    s.wait(lambda r: r.get("savedId") == first["id"] and r["positionMs"] >= 300)
+    paused = s.send("pause")
+    observation("live")
+    extended = active()
+    require(extended.get("extensionMinutes") == 15 and
+            extended.get("originalCaptureEnd") == first["captureEnd"], "lost overtime")
+    later = s.wait(lambda r: r["durationMs"] > paused["durationMs"] + 500)
+    require(later["state"] == "paused" and later["positionMs"] == paused["positionMs"],
+            "overtime moved the paused cursor")
+    s.send("play")
+    s.wait(lambda r: r["playing"] and r["positionMs"] > paused["positionMs"])
+    s.wait(lambda _: active().get("parentId") == first["id"] and
+           active().get("growingFrames", 0) >= 48000, timeout=25)
+    retry = active()
+    require(retry["captureEnd"] == extended["captureEnd"] and
+            retry.get("extensionMinutes") == 15 and retry["showId"] == first["showId"],
+            "reconnection lost the extended game")
+    final = observation("final")
+    s.wait(lambda _: s.library["activeCount"] == 0, timeout=15)
+    rows = s.library["recordings"]
+    require(len(rows) == 2 and server.opens["/b"] == 2, "duplicate capture")
+    first, last = sorted(rows, key=lambda r: r["startedAt"])
+    deadline = dt.datetime.fromisoformat(last["captureEnd"].replace("Z", "+00:00"))
+    require(last.get("gameFinal") and deadline == final + dt.timedelta(seconds=3)
+            and last["durationSeconds"] >= 3, "lost final or padding")
+    for row in rows:
+        require(row["playable"], "unplayable game part")
+        check_pages(Path(row["folder"]) / row["filename"], row["durationSeconds"])
+    s.dvr("playSaved", kind="recording", id=first["id"], positionMs=0)
+    s.wait(lambda r: r.get("savedId") == first["id"] and r["playing"])
+    s.send("seek", positionMs=int(first["durationSeconds"] * 1000) - 500)
+    s.wait(lambda r: r.get("savedId") == last["id"] and r["positionMs"] >= 250)
+    print("Verified paused chase, overtime, linked retry, final padding and replay across both parts.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--helper", type=Path, default=ROOT / "build/a-sports-audio")
     parser.add_argument("--disconnect", action="store_true",
                         help="drop both streams in turn (at least 18 seconds)")
     group = parser.add_mutually_exclusive_group()
+    group.add_argument("--game", action="store_true", help="simulate overtime, chase playback and a recorder interruption")
     group.add_argument("--hours", type=float)
     group.add_argument("--seconds", type=int, default=10)
     args = parser.parse_args()
     seconds = args.seconds if args.hours is None else round(args.hours * 3600)
     if not 4 <= seconds <= 43200:
         parser.error("choose between four seconds and twelve hours")
-    if args.disconnect and seconds < 18:
+    if args.disconnect and not args.game and seconds < 18:
         parser.error("--disconnect needs at least 18 seconds")
     if os.name == "posix":
         # Convert termination into normal cleanup for interrupted unattended runs.
@@ -244,7 +308,7 @@ def main():
         signal.signal(signal.SIGTERM, terminate)
     with tempfile.TemporaryDirectory(prefix="sports-soak-") as folder, \
             LoopbackServer(Stream) as server:
-        server.disconnect = args.disconnect
+        server.disconnect = args.disconnect or args.game
         server.stop = threading.Event()
         server.opens = {"/a": 0, "/b": 0}
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -252,7 +316,10 @@ def main():
             # The recorder creates its library with a private Windows ACL.
             library = Path(folder).resolve() / "DVR library"
             with helper(args.helper.resolve(), library, strict=True) as session:
-                exercise(session, server, seconds)
+                if args.game:
+                    exercise_game(session, server)
+                else:
+                    exercise(session, server, seconds)
         finally:
             server.stop.set()
             server.shutdown()

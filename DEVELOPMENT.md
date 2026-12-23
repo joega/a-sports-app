@@ -72,6 +72,14 @@ The benchmark measures startup, idle use and playback with the window
 visible and on another workspace. It uses a local stream, silent output
 and a temporary profile.
 
+To rehearse game recording, run
+`python3 bin/soak-dvr --helper build/a-sports-audio --game`. The local test
+pauses playback of a growing file, extends the deadline for overtime, drops
+the stream, checks the reconnected part and confirms the final with three
+seconds of padding. It then plays across the break. For a longer test of
+independent playback and recording, replace `--game` with
+`--seconds 900 --disconnect`. Both use a disposable library and silent output.
+
 For a longer Linux check, run `python3 tests/scene_endurance.py build`.
 The test listens to one local stream and records a second while cycling
 through all 27 city scenes 32 times. It reports resident memory for Qt and the
