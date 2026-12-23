@@ -10,6 +10,10 @@ if(BUILD_TESTING)
     if(SPORTS_BUILD_AUDIO)
         find_package(Python3 COMPONENTS Interpreter)
         if(Python3_Interpreter_FOUND)
+            if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+                add_test(NAME install_linux COMMAND "${Python3_EXECUTABLE}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tests/install_linux.py")
+            endif()
             add_test(NAME native_archives COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/native_archives.py")
             add_test(NAME release_inventory COMMAND "${Python3_EXECUTABLE}"
