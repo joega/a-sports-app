@@ -76,6 +76,11 @@ your search. Escape in Settings clears the query, then closes Settings.
 
 ## Scores and standings
 
+Use **Live only** on Following to show current games within your team or
+league filter. **Show all** brings the schedule back if nothing is live.
+The filter clears when score protection would reveal hidden game status.
+Scheduled game times use your system’s short time format.
+
 **Following → Daily agenda** brings together today’s favorite and watched
 games, available broadcasts, reminders and recording schedules, plus recent
 recordings from the last 24 hours. It stays on today when you browse
@@ -332,7 +337,8 @@ or press **Ctrl+K** to find stations. Combine words in any order, such as
 Favorites appear first. Select **Favorites** to see only those stations, then
 narrow the list with **Sports**, **News** or **Custom**. **Add** saves
 a direct MP3, AAC or HLS address and favorites the new station. City,
-country and station website are optional. Search includes the website host
+country and station website are optional. Station names can use up to
+256 UTF-8 bytes and stream addresses up to 4,096 bytes. Search includes the website host
 and path. Stream addresses, website queries and fragments stay out of search.
 The arrow beside a station’s name on Radio opens its website in your browser.
 Custom addresses are stored in plain text in `live/stations.json`. Use
@@ -625,9 +631,13 @@ problem. All three Linux features below start off.
   Messages omit titles, stations and scores regardless of spoiler settings.
 
 Choose **Switch to local recording** while idle before switching profiles.
-To refresh the private helper after an update, switch to local and enable
-login recording again. Local recording and metadata recovery also work
-without systemd.
+If the installed recorder differs from the app’s version, **Update Recorder**
+appears. Confirm while idle between scheduled shows. The app keeps login
+recording enabled, checks the replacement and attempts to restore the previous
+recorder if startup fails. Check the next scheduled time after an update.
+If your filesystem cannot exchange the executables, switch to local while
+idle and enable login recording again. Local recording and metadata recovery
+also work without systemd.
 
 ### Back up the recording library
 
@@ -799,6 +809,7 @@ Use these keyboard shortcuts in the full window unless a view is specified.
 | Ctrl+E | Toggle between the full window and compact player |
 | Space | Play or pause when a focused control isn’t using Space |
 | 1–9 / 0 | Choose a favorite station by position in Radio, Library or compact mode |
+| Ctrl+Left / Ctrl+Right | Previous / next station in Radio, Library or compact mode. Unavailable during saved playback or clip previews. |
 | L | Return to the last station in Radio, Library or compact mode |
 | Alt+Up / Alt+Down | Move a station in the unfiltered Favorites list |
 | P / M | Play or pause / mute in Radio, Library and compact mode |
