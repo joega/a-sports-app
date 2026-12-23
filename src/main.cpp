@@ -1,3 +1,4 @@
+#include "sports_build.h"
 #include "audio.h"
 #include "appupdater.h"
 #include <QJsonDocument>
@@ -329,10 +330,10 @@ static int runWindow(QApplication &app, ImportService &migration, PendingUpdate 
 }
 
 int main(int argc, char **argv) {
-    QCoreApplication::setApplicationVersion(SPORTS_VERSION);
+    QCoreApplication::setApplicationVersion(SPORTS_DISPLAY_VERSION);
     // Package verification also runs without a display or GUI platform plugin.
     if (argc == 2 && (QByteArray(argv[1]) == "--version" || QByteArray(argv[1]) == "-v")) {
-        std::puts("a-sports-app " SPORTS_VERSION);
+        std::puts("a-sports-app " SPORTS_BUILD_ID);
         return 0;
     }
     if (argc > 1 && QByteArray(argv[1]) == "--migration") {
