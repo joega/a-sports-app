@@ -2318,6 +2318,19 @@ class LiveAudioTests : public QObject {
                 QTest::keyClick(window, Qt::Key_2);
                 click("compactStations");
                 QTRY_VERIFY(item("searchStations") && item("searchStations")->hasActiveFocus());
+                auto stationCount = [&] {
+                    const auto *list = item("stationsList");
+                    return list ? list->property("count").toInt() : -1;
+                };
+                // Check the pointer path before typing a query. A search should
+                // never change the saved history or trigger a station shortcut.
+                QTRY_VERIFY(item("filterRecent"));
+                click("filterRecent");
+                QTRY_VERIFY(item("filterRecent") && item("filterRecent")->property("selected").toBool());
+                QTRY_COMPARE(stationCount(), 2);
+                capture("recent-mini");
+                QVERIFY(item("searchStations"));
+                item("searchStations")->forceActiveFocus();
                 QTest::keyClick(window, Qt::Key_1);
                 QCOMPARE(item("searchStations")->property("text").toString(), "1");
                 QCOMPARE(session->property("stationId").toString(), "wbz-fm");
@@ -2333,14 +2346,17 @@ class LiveAudioTests : public QObject {
                 QTRY_VERIFY(audio.playing() && audio.stationId() == "wbz-fm");
                 QCOMPARE(weei, 2);
                 QCOMPARE(wbz, 2);
-                // Use the search shortcut after the last-station shortcut.
-                // The pointer path was already exercised above at minimum size.
+                QTRY_COMPARE(profile.recentStations(), QStringList({"wbz-fm", "weei-fm"}));
+                // Reopen with the keyboard and check that the previous search
+                // was discarded. Activate Recent using the keyboard this time.
                 QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
                 QTRY_VERIFY(item("searchStations") && item("searchStations")->hasActiveFocus());
+                QCOMPARE(label("searchStations"), QString());
                 QTRY_VERIFY(item("filterRecent"));
-                click("filterRecent");
-                QTRY_VERIFY(item("stationsList") && item("stationsList")->property("count").toInt() == 2);
-                capture("recent-mini");
+                item("filterRecent")->forceActiveFocus(Qt::TabFocusReason);
+                QTest::keyClick(window, Qt::Key_Space);
+                QTRY_VERIFY(item("filterRecent") && item("filterRecent")->property("selected").toBool());
+                QTRY_COMPARE(stationCount(), 2);
                 QTest::keyClick(window, Qt::Key_Escape);
                 QTRY_VERIFY(!item("closeStations"));
                 click("restore");
