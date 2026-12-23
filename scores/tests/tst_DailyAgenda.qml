@@ -82,6 +82,8 @@ TestCase {
     }
     function test_reminder() {
         compare(Agenda.reminder(game, catalog, daily, now), now + 45 * 60000);
+        const early = Object.assign({}, daily, {prefs: {teamAlerts: {a: {reminders:true, reminderMinutes:30}}}});
+        compare(Agenda.reminder(game, catalog, early, now), now + 30 * 60000);
         const muted = Object.assign({}, daily, {quietAt: ms => ms > now});
         compare(Agenda.reminder(game, catalog, muted, now), 0);
         compare(Agenda.reminder(Object.assign({}, game, {stale:true}), catalog, daily, now), 0);

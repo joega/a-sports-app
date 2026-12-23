@@ -70,12 +70,14 @@ Rectangle {
         id: actions
         anchors.horizontalCenter: parent.horizontalCenter
         y: title.y + title.height + (banner.small ? 23 : 14)
-        spacing: banner.small ? 7 : 12
+        spacing: banner.small ? 4 : 12
+        readonly property real compactWidth: Math.min(100, (banner.width - 24) / 4)
         ActionKey {
             objectName: "reminderListen"
             visible: !!banner.options.listen
             text: qsTr("Listen")
-            glyph: "play"
+            glyph: banner.small ? "" : "play"
+            width: banner.small ? actions.compactWidth : implicitWidth
             iconSize: px
             fill: app.mint
             ink: "#10263c"
@@ -90,16 +92,27 @@ Rectangle {
             enabled: !!banner.options.record
             text: banner.options.booked ? qsTr("Scheduled") : qsTr("Record")
             hint: enabled ? qsTr("Review a recording for this game") : qsTr("Already scheduled by team")
-            dot: enabled
+            dot: enabled && !banner.small
+            width: banner.small ? actions.compactWidth : implicitWidth
             framed: enabled
             ink: enabled ? "white" : app.mint
-            px: banner.small ? 15 : 20
+            px: banner.small ? (enabled ? 15 : 13) : 20
             height: banner.small ? 36 : 44
             onClicked: banner.activate("record")
         }
         ActionKey {
+            objectName: "reminderGameDay"
+            text: qsTr("Game Day")
+            width: banner.small ? actions.compactWidth : implicitWidth
+            framed: true
+            px: banner.small ? 14 : 20
+            height: banner.small ? 36 : 44
+            onClicked: banner.activate("gameDay")
+        }
+        ActionKey {
             objectName: "reminderDetails"
-            text: qsTr("Game details")
+            text: banner.small ? qsTr("Details") : qsTr("Game details")
+            width: banner.small ? actions.compactWidth : implicitWidth
             framed: true
             px: banner.small ? 15 : 20
             height: banner.small ? 36 : 44

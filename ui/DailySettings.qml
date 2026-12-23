@@ -292,7 +292,34 @@ SportsDialog {
                     enabled: !!settings.custom
                 }
             }
-            Note { visible: !!settings.team; text: "All teams share the reminder time, quiet hours and snooze." }
+            Row {
+                visible: !!settings.custom
+                spacing: 10
+                LabelText { width: 132; height: 48; px: 20; text: qsTr("Remind me") }
+                Repeater {
+                    model: [0, 5, 15, 30, 60]
+                    Choice {
+                        required property int modelData
+                        objectName: "teamReminder" + modelData
+                        text: modelData ? qsTr("%1 min").arg(modelData) : qsTr("Default (%1 min)").arg(app.daily.reminderMinutes)
+                        width: modelData ? 92 : 202
+                        px: 19
+                        selected: (settings.custom?.reminderMinutes ?? 0) === modelData
+                        onClicked: {
+                            const options = Object.assign({}, settings.custom);
+                            if (modelData)
+                                options.reminderMinutes = modelData;
+                            else
+                                delete options.reminderMinutes;
+                            settings.changeTeam(options);
+                        }
+                    }
+                }
+            }
+            Note {
+                visible: !!settings.team
+                text: qsTr("The earliest enabled reminder wins. Quiet hours and snooze apply to every team.")
+            }
         }
         Column {
             visible: settings.page === 2

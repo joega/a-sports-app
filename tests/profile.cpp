@@ -348,6 +348,28 @@ class ProfileTests : public QObject {
         }
         QCOMPARE(QJsonObject::fromVariantMap(Profile(dir.path()).settings()), QJsonObject::fromVariantMap(prefs));
     }
+    void teamReminderLead() {
+        QTemporaryDir dir;
+        QVariantMap options{{"startAlerts", true}, {"scoreAlerts", false}, {"closeAlerts", true},
+                            {"finalAlerts", false}, {"reminders", true}};
+        const auto prefs = [&] { return QVariantMap{{"teamAlerts", QVariantMap{{"nhl:6", options}}}}; };
+        {
+            Profile profile(dir.path());
+            for (int lead : {5, 15, 30, 60}) {
+                options["reminderMinutes"] = lead;
+                QVERIFY(profile.save(prefs()));
+            }
+            for (const auto &lead : QVariantList{0, 10, -5, 30.5, "60", true}) {
+                options["reminderMinutes"] = lead;
+                QVERIFY(!profile.save(prefs()));
+            }
+        }
+        options["reminderMinutes"] = 60;
+        Profile reopened(dir.path());
+        QCOMPARE(QJsonObject::fromVariantMap(reopened.settings()), QJsonObject::fromVariantMap(prefs()));
+        options.remove("reminderMinutes");
+        QVERIFY(reopened.save(prefs()));
+    }
     void teamRecordings() {
         QTemporaryDir dir;
         const QVariantMap rule{{"durationMinutes", 180}, {"preRollSeconds", 300},

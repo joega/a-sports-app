@@ -16,7 +16,8 @@ QtObject {
     readonly property var source: catalog?.source ?? null
     readonly property var favorites: catalog?.favoriteTeams ?? []
     readonly property var watches: catalog?.watches ?? ({})
-    readonly property int lead: owner.daily?.reminderMinutes ?? 0
+    readonly property string reminderPolicy: [owner.daily?.reminderMinutes, owner.daily?.reminders,
+        JSON.stringify(owner.daily?.prefs.teamAlerts)].join("/")
     property var previous: ({})
     property var history: Dedupe.createDefaults()
     property bool saveFailed: false
@@ -39,7 +40,7 @@ QtObject {
         ready = true;
         Qt.callLater(check);
     }
-    onLeadChanged: Qt.callLater(check)
+    onReminderPolicyChanged: Qt.callLater(check)
     onFavoritesChanged: Qt.callLater(check)
     onWatchesChanged: Qt.callLater(check)
     readonly property Connections updates: Connections {
@@ -65,7 +66,6 @@ QtObject {
         const now = source.nowMs;
         const rows = {};
         const events = [];
-        const pending = [];
         let deadline = Infinity;
         for (const game of source.liveGames) {
             const status = source.liveStatusByLeague[game.league];
@@ -81,6 +81,7 @@ QtObject {
                 continue;
             const prior = previous[game.id];
             const before = prior?.day === status.date ? prior.game : null;
+            const lead = Notifications.reminderLead(game, favorites, watches, owner.daily, now);
             rows[game.id] = {day: status.date, game: snapshot, lead, time: now};
             for (const event of Transitions.detect(before, snapshot)) {
                 if (event.type === "game-final" || event.type === "game-start" || (event.type === "score-change"
@@ -107,16 +108,12 @@ QtObject {
                     row.nearby = row.reminded = true;
                     deadline = Math.min(deadline, start);
                     if (prior.time < due)
-                        pending.push(game);
+                        events.push(...Reminders.eligibleEvents([game], lead, now, source.today));
                 }
             }
         }
         previous = rows;
         nextReminder = deadline;
-        // Filtering by favorites, watches, freshness and lead time happens above.
-        // Leave eligibility enabled even when quiet or muted to consume events.
-        if (pending.length)
-            events.push(...Reminders.eligibleEvents(pending, lead, now, source.today));
         if (events.length)
             deliver(events, now);
     }
@@ -182,8 +179,8 @@ QtObject {
             owner.notify(qsTr("Finish the open dialog before switching games."));
             return;
         }
-        if (action === "open" || action === "details") {
-            owner.openLiveGame(id, day, true);
+        if (action === "open" || action === "details" || action === "gameDay") {
+            owner.openLiveGame(id, day, action === "gameDay" ? "gameDay" : true);
             return;
         }
         const choices = options(id);
@@ -200,7 +197,7 @@ QtObject {
         owner.navigate(1);
         catalog.dateKey = "";
         const radio = owner.session.radio;
-        const feeds = radio.report(id).feeds;
+        const feeds = radio.reminderFeeds(id);
         if (catalog.games[id]?.gameDay !== day || !feeds.length) {
             owner.notify(qsTr("This broadcast is no longer available."));
             return;
@@ -224,6 +221,7 @@ QtObject {
             const row = previous[id];
             if (!row?.reminded || game?.status !== "scheduled" || game.timeKnown === false
                     || row.day !== day || row.game.startTime !== game.startTime
+                    || row.lead !== Notifications.reminderLead(game, favorites, watches, owner.daily, source.nowMs)
                     || row.game.awayTeam.id !== game.awayTeam.id || row.game.homeTeam.id !== game.homeTeam.id
                     || Date.parse(game.startTime) <= source.nowMs)
                 return false;

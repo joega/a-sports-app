@@ -75,6 +75,8 @@ class DesktopFixture final : public QGenericPlugin {
                             puts("Record");
                         else if (check("!catalog.dateKey && win.overlay === 'Details' && win.previewId === 'nhl:123'"))
                             puts("Game details");
+                        else if (check("!catalog.dateKey && win.overlay === 'GameDay' && win.previewId === 'nhl:123'"))
+                            puts("Game Day");
                         else
                             return;
                         fflush(stdout);

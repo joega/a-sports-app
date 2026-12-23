@@ -328,6 +328,62 @@ TestCase {
         verify(!eligible());
     }
 
+    function test_teamLeadsAndWatch() {
+        const host = make();
+        host.favorites = ["nhl:6", "nhl:10", "nhl:3"];
+        host.daily.prefs = {teamAlerts: {
+            "nhl:6": {reminders: true, reminderMinutes: 5},
+            "nhl:10": {reminders: true, reminderMinutes: 30}
+        }};
+        const first = game(null, "scheduled");
+        first.startTime = new Date(start + 31 * 60000).toISOString();
+        const second = Object.assign({}, first, {id:"nhl:913", providerGameId:"913",
+            awayTeam:{id:"nhl:4"}, homeTeam:{id:"nhl:3"}});
+        host.feed.applyFixture("nhl", [first, second], start);
+        wait(0);
+        compare(host.service.upcomingIds, [id1]);
+        host.feed.roll(start + 60000);
+        wait(0);
+        compare(host.messages.map(row => row.gameId), [id1]);
+        host.feed.roll(start + 16 * 60000);
+        wait(0);
+        compare(host.messages.map(row => row.gameId), [id1, second.id]);
+        host.feed.roll(start + 26 * 60000);
+        wait(0);
+        compare(host.messages.length, 2);
+
+        const watched = make();
+        watched.favorites = ["nhl:6", "nhl:10"];
+        watched.daily.prefs = {teamAlerts: {
+            "nhl:6": {reminders: true, reminderMinutes: 5},
+            "nhl:10": {reminders: false, reminderMinutes: 60}
+        }};
+        publish(watched, null, "scheduled");
+        compare(watched.service.previous[id1].lead, 5);
+        watched.watches = {[id1]: start + 3600000};
+        wait(0);
+        compare(watched.service.previous[id1].lead, 15);
+        watched.feed.roll(start + 60000);
+        wait(0);
+        compare(watched.messages.length, 1);
+    }
+
+    function test_editTeamLead() {
+        const host = make();
+        publish(host, null, "scheduled");
+        host.daily.prefs = {teamAlerts: {"nhl:6": {reminders: true, reminderMinutes: 5}}};
+        wait(0);
+        compare(host.service.upcomingIds, []);
+        host.feed.roll(start + 60000);
+        wait(0);
+        compare(host.messages.length, 0);
+        host.feed.roll(start + 11 * 60000);
+        wait(0);
+        compare(host.messages.length, 1);
+        host.daily.prefs = {};
+        verify(!host.service.canDeliver(id1, "pregame-reminder", "20260612"));
+    }
+
     function test_hourReminder() {
         const host = make();
         host.daily.reminderMinutes = 60;

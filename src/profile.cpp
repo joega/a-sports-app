@@ -155,8 +155,13 @@ bool valid(const QJsonObject &data) {
             for (auto team = teams.begin(); team != teams.end(); ++team) {
                 const auto options = team.value().toObject();
                 if (!identifier(team.key()) || team.key().count(':') != 1 || team.key().endsWith(':')
-                    || options.size() != 5)
+                    || options.size() != (options.contains("reminderMinutes") ? 6 : 5))
                     return false;
+                if (options.contains("reminderMinutes")) {
+                    const int lead = options["reminderMinutes"].toInt(-1);
+                    if (lead != 5 && lead != 15 && lead != 30 && lead != 60)
+                        return false;
+                }
                 for (const auto name : {"startAlerts", "scoreAlerts", "finalAlerts", "closeAlerts", "reminders"})
                     if (!options[name].isBool())
                         return false;

@@ -213,7 +213,7 @@ def notifications(app, home, env, bus, profile):
             (sender, title, body, actions), = service.receipts
             matchup = "TOR at ANA" if no_feed else "TOR at BOS"
             assert sender == title == "A Sports App" and matchup in body, service.receipts
-            labels = ["Open", "Game details"] if no_feed else ["Open", "Listen", "Record", "Game details"]
+            labels = ["Open", "Game details", "Game Day"] if no_feed else ["Open", "Listen", "Record", "Game details", "Game Day"]
             assert actions[1::2] == labels, actions
             assert actions[0] == "default" and all(actions[::2]) and len(set(actions[::2])) == len(labels)
             if not service.early_action:
@@ -222,10 +222,10 @@ def notifications(app, home, env, bus, profile):
 
     reminder("fallback")
     assert bus.request_name(NOTIFY) == dbus.bus.REQUEST_NAME_REPLY_PRIMARY_OWNER
-    for action in ("Listen", "Record", "Game details", "Open"):
+    for action in ("Listen", "Record", "Game Day", "Game details", "Open"):
         reminder(action)
     reminder("Game details", no_feed=True)
-    print("Verified pregame Listen, Record, Game details, default click, no-feed and daemon fallback.")
+    print("Verified pregame Listen, Record, Game Day, Game details, default click, no-feed and daemon fallback.")
 
 
 def exercise(app, home):

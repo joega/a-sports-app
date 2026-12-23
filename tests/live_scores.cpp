@@ -911,6 +911,39 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void teamReminderSettings() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"alerts", true}, {"reminders", true}, {"reminderMinutes", 15}}));
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        QVERIFY(!QTest::currentTestFailed());
+        click("settings");
+        click("dailySettings");
+        settingsTab("dailyTeams");
+        click("customTeam");
+        const auto team = [&] { return profile.settings()["teamAlerts"].toMap()["nhl:6"].toMap(); };
+        QTRY_VERIFY(item("teamReminder0") && item("teamReminder0")->property("selected").toBool());
+        QVERIFY(!team().contains("reminderMinutes"));
+        click("teamReminder30");
+        QTRY_COMPARE(team()["reminderMinutes"].toInt(), 30);
+        capture("team-reminders");
+        click("nextFavorite");
+        QTRY_VERIFY(!item("teamReminder30"));
+        click("previousFavorite");
+        QTRY_VERIFY(item("teamReminder30") && item("teamReminder30")->property("selected").toBool());
+        settingsTab("dailyAlerts");
+        click("reminder60");
+        settingsTab("dailyTeams");
+        QCOMPARE(team()["reminderMinutes"].toInt(), 30);
+        QVERIFY(label("teamReminder0").contains("60 min"));
+        click("teamReminder0");
+        QTRY_VERIFY(!team().contains("reminderMinutes"));
+        QVERIFY(team()["reminders"].toBool());
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void reviewLegacyOptions() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());

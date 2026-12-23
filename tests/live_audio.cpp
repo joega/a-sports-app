@@ -1647,7 +1647,7 @@ class LiveAudioTests : public QObject {
                     >= matchup->mapRectToScene(matchup->boundingRect()).bottom());
         QTRY_VERIFY(banner->mapRectToScene(banner->boundingRect()).bottom()
                     <= player->mapRectToScene(player->boundingRect()).top());
-        for (const auto *button : {"reminderListen", "reminderRecord", "reminderDetails"}) {
+        for (const auto *button : {"reminderListen", "reminderRecord", "reminderGameDay", "reminderDetails"}) {
             auto *key = item(button);
             QVERIFY(key);
             QTRY_VERIFY(QRectF(QPointF(), window->size()).contains(key->mapRectToScene(key->boundingRect())));
@@ -1665,6 +1665,12 @@ class LiveAudioTests : public QObject {
         emit desktop.reminderAction("nhl:123", day, "listen");
         QCOMPARE(window->property("overlay").toString(), "Record");
         QVERIFY(!server.hasPendingConnections());
+        click("closeSports");
+        replay();
+        click("reminderGameDay");
+        QTRY_COMPARE(window->property("overlay").toString(), "GameDay");
+        QCOMPARE(window->property("previewId").toString(), "nhl:123");
+        QCOMPARE(audio.state(), "idle");
         click("closeSports");
         replay();
         click("reminderDetails");

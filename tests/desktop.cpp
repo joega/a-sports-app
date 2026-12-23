@@ -315,10 +315,10 @@ class DesktopTests : public QObject {
                 result << actions.at(i);
             return result;
         };
-        QCOMPARE(labels(0), QStringList({"Open", "Listen", "Record", "Game details"}));
-        QCOMPARE(labels(1), QStringList({"Open", "Listen", "Game details"}));
-        QCOMPARE(labels(2), QStringList({"Open", "Record", "Game details"}));
-        QCOMPARE(labels(3), QStringList({"Open", "Game details"}));
+        QCOMPARE(labels(0), QStringList({"Open", "Listen", "Record", "Game details", "Game Day"}));
+        QCOMPARE(labels(1), QStringList({"Open", "Listen", "Game details", "Game Day"}));
+        QCOMPARE(labels(2), QStringList({"Open", "Record", "Game details", "Game Day"}));
+        QCOMPARE(labels(3), QStringList({"Open", "Game details", "Game Day"}));
         QCOMPARE(labels(5), QStringList({"Open", "Open game"}));
         emit daemon.ActionInvoked(1, "default");
         emit daemon.ActionInvoked(2, "record");
@@ -339,9 +339,9 @@ class DesktopTests : public QObject {
         remind("fresh", false, false);
         QTRY_COMPARE(daemon.buttons.size(), 7);
         emit daemon.ActionInvoked(5, daemon.buttons.at(4).at(4));
-        emit daemon.ActionInvoked(7, "default");
+        emit daemon.ActionInvoked(7, daemon.buttons.at(6).at(4));
         QTRY_COMPARE(reminders.size(), 5);
-        QCOMPARE(reminders.last(), QVariantList({"fresh", "20261219", "open"}));
+        QCOMPARE(reminders.last(), QVariantList({"fresh", "20261219", "gameDay"}));
     }
     void filePortal() {
         auto bus = QDBusConnection::sessionBus();

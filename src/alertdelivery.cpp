@@ -132,6 +132,7 @@ void AlertDelivery::drain() {
         if (alert.record)
             addAction("record", tr("Record"));
         addAction("details", tr("Game details"));
+        addAction("gameDay", tr("Game Day"));
     } else if (!alert.gameId.isEmpty()) {
         addAction("open", tr("Open game"));
     }
