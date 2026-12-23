@@ -54,6 +54,7 @@ TestCase {
         signal pathChosen(string purpose, string path)
         function send(a, f) { action = a; fields = f; return true; }
         function showLibrary(t) { tab = t; }
+        function listedStations(id) { return id === "g" ? ["b"] : []; }
         function changedStart(d) { return moved === d.originalStartMs ? 0 : moved; }
         function editSchedule(row) { draft = row; }
     }
@@ -74,7 +75,7 @@ TestCase {
         dvr.draft = {mode: "once", stationId: "b", date: "2028-02-29", label: "The game", startTime: "23:00",
             endTime: "01:00", timezone: "UTC", preRollSeconds: 30, postRollSeconds: 3600, gameId: "g", originalStartMs: Date.parse("2028-02-29T23:00:00Z")};
         dvr.preview = {revision: 27, schedule: {nextCaptureStart: "2028-02-29T22:59:30Z", nextCaptureEnd: "2028-03-01T02:00:00Z"},
-            preflight: {estimatedBytes: 12345, libraryBytes: 400, conflict: {at: "2028-02-29T23:10Z"}}};
+            preflight: {concurrency: 1, estimatedBytes: 12345, libraryBytes: 400, conflict: {at: "2028-02-29T23:10Z"}}};
     }
     function test_manual() {
         dvr.draft = {mode: "now", stationId: "a", label: "Radio A"};
@@ -98,6 +99,21 @@ TestCase {
         dvr.completed("record", true);
         compare(dvr.tab, "Recordings");
     }
+    function test_shorterOvernightWindow() {
+        const row = {startTime:"23:30", endTime:"01:30", preRollSeconds:300, postRollSeconds:600};
+        const check = {estimatedBytes:135 * 60 * 3000, diskChecked:true,
+            libraryBytes:80 * 60 * 3000, diskBytes:75 * 60 * 3000};
+        compare(Forms.shorterWindow(row, check), {minutes:60, end:"00:30"});
+        check.diskChecked = false;
+        compare(Forms.shorterWindow(row, check), null);
+        check.diskChecked = true;
+        check.diskBytes = 15 * 60 * 3000;
+        compare(Forms.shorterWindow(row, check), null);
+        check.libraryBytes = check.diskBytes = check.estimatedBytes;
+        compare(Forms.shorterWindow(row, check), null);
+        compare(row.endTime, "01:30");
+    }
+
     function test_scheduleReview() {
         const form = createTemporaryObject(recording, app);
         verify(form);
@@ -113,7 +129,8 @@ TestCase {
         compare(dvr.fields.schedule.gameId, "g");
         dvr.completed("preflight", true);
         verify(form.reviewed);
-        verify(form.warning.includes("Overlap") && form.warning.includes("Insufficient"));
+        verify(form.warning.includes("Overlap") && form.warning.includes("Library cap short by 1 MiB"));
+        verify(form.warning.includes("Free space unknown"));
         findChild(form, "scheduleEnd").text = "02:00";
         verify(!form.reviewed);
         form.submit();

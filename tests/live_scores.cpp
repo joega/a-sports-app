@@ -392,7 +392,7 @@ class LiveScoreTests : public QObject {
         };
         market("boston", "boston", {"weei-fm", "wbz-fm", "wbz-am", "wbur"})
             << QString("mlb") << QString("Fenway Park") << 10 << 2 << QString("fenway");
-        market("new-york", "manhattan", {"wfan", "espn-new-york", "wepn-am", "wins", "wnyc-fm"})
+        market("new-york", "manhattan", {"wfan", "espn-new-york", "wepn-am", "wins", "wnyc-fm", "waxq-fm"})
             << QString("mlb") << QString("Yankee Stadium") << 2 << 10 << QString("yankee");
         market("chicago-hockey", "chicago", {"wscr", "wbbm-am", "wmvp-am"})
             << QString("nhl") << QString("United Center") << 6 << 16 << QString("united-ice");
@@ -422,31 +422,31 @@ class LiveScoreTests : public QObject {
             << QString("mlb") << QString("Petco Park") << 19 << 25 << QString("san-diego");
         market("denver", "denver", {"kkfn-fm", "kcfr", "koa-am"})
             << QString("nba") << QString("Ball Arena") << 13 << 7 << QString("denver");
-        market("pittsburgh", "pittsburgh", {"kdka-fm"})
+        market("pittsburgh", "pittsburgh", {"kdka-fm", "wdve-fm", "wxdx-fm"})
             << QString("nfl") << QString("Acrisure Stadium") << 33 << 23 << QString("pittsburgh");
         market("columbus", "columbus", {"wbns-fm", "wodc-fm"})
             << QString("nhl") << QString("Nationwide Arena") << 17 << 29 << QString("columbus");
-        market("cleveland", "cleveland", {"wkrk-fm", "wtam-am"})
+        market("cleveland", "cleveland", {"wkrk-fm", "wtam-am", "wmms-fm"})
             << QString("mlb") << QString("Progressive Field") << 17 << 5 << QString("cleveland");
         // Synthetic college matchup for venue artwork only. No scheduled event is implied.
         market("dublin", "dublin", {"off-the-ball"})
             << QString("college-football") << QString("Aviva Stadium") << 103 << 87 << QString("dublin");
 
-        market("cincinnati", "cincinnati", {"wlw-am", "wcky-am"})
+        market("cincinnati", "cincinnati", {"wlw-am", "wcky-am", "webn-fm"})
             << QString("mlb") << QString("Great American Ball Park") << 16 << 17 << QString("cincinnati");
         market("washington", "washington", {"wjfk-fm"})
             << QString("nhl") << QString("Capital One Arena") << 6 << 15 << QString("washington");
-        market("san-francisco", "san-francisco", {})
+        market("san-francisco", "san-francisco", {"knbr-am"})
             << QString("mlb") << QString("Oracle Park") << 19 << 26 << QString("san-francisco");
-        market("miami", "miami", {})
+        market("miami", "miami", {"wbgg-fm", "winz-am"})
             << QString("nfl") << QString("Hard Rock Stadium") << 17 << 15 << QString("miami");
-        market("houston", "houston", {})
+        market("houston", "houston", {"kbme-am", "ktrh-am", "kprc-am"})
             << QString("mlb") << QString("Daikin Park") << 2 << 18 << QString("houston");
         market("phoenix", "phoenix", {})
             << QString("nba") << QString("Mortgage Matchup Center") << 2 << 21 << QString("phoenix");
-        market("tampa", "tampa", {})
+        market("tampa", "tampa", {"wdae-fm", "wxtb-fm"})
             << QString("nhl") << QString("Benchmark International Arena") << 6 << 14 << QString("tampa");
-        market("salt-lake-city", "salt-lake-city", {})
+        market("salt-lake-city", "salt-lake-city", {"kall-am"})
             << QString("usa.1") << QString("America First Field") << 191 << 4771 << QString("salt-lake-city");
 
         // Every bundled station must run through both Radio and Library.

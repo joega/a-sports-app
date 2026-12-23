@@ -115,7 +115,11 @@ TestCase {
         compare(host.radio.reminderFeeds("mlb:2")[0].station, "wbz-fm")
         compare(host.radio.report("mlb:2").feeds, [])
         host.radio.overrides = {"mlb:2": "wfan"}
-        compare(host.radio.reminderFeeds("mlb:2"), [{station:"wfan", side:"", reason:"Saved for this game"}])
+        const saved = host.radio.reminderFeeds("mlb:2")
+        compare(saved.length, 1)
+        compare(saved[0].station, "wfan")
+        compare(saved[0].reason, "Saved for this game")
+        verify(saved[0].note.includes("regional"))
         host.radio.overrides = {}
         host.catalog.dateKey = ""
         compare(host.radio.report("mlb:2").feeds[0].station, "wbz-fm")

@@ -75,7 +75,9 @@ TestCase {
         compare(host.player.tuned, "weei-fm")
         compare(host.saved.gameStations, {"mlb:1":"wbz-fm"})
         host.stationHealth.failures = []
-        compare(radio.report(host.gameId).feeds.map(f => f.station), ["wbz-fm"])
+        // A recovered stream still differs from the published listing.
+        compare(radio.report(host.gameId).feeds.map(f => f.station), ["wbz-fm", "wfan", "weei-fm"])
+        verify(radio.report(host.gameId).feeds[0].review)
         compare(radio.alternativeGame("wbz-fm"), "")
     }
 

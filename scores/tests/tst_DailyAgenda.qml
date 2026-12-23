@@ -24,7 +24,7 @@ TestCase {
         property var liveRows: ({x: app.game})
         property bool spoilerMode: false
         function failed(station) { return false; }
-        function resolveToday(id) { return {feeds: [{station: "s"}]}; }
+        function resolveToday(id) { return {feeds: [{station: "s"}], shared: [], conflicts: []}; }
     }
     property QtObject catalog: QtObject {
         function leagueName(id) { return id.toUpperCase(); }
