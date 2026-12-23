@@ -70,17 +70,18 @@ def main():
             (work / "qt.conf").write_text(f"[Paths]\nPrefix={root}\n", encoding="utf-8")
             env.update(LD_LIBRARY_PATH=str(root / "lib"), SPORTS_SCENE_CYCLES=str(args.cycles),
                        SPORTS_SCENE_ALL="1", SPORTS_SCENE_NO_MOTION=str(int(not args.motion)))
-            # Qt Test belongs to the driver alone. Allow that one dependency
-            # from the build kit when its version matches the packaged Core.
+            # The test driver also links Qt Quick Test. Allow only these test
+            # libraries from the kit and require the packaged Core version.
             core = (root / "lib/libQt6Core.so.6").resolve()
-            test_name = core.name.replace("Qt6Core", "Qt6Test")
+            kit_tests = {f"libQt6{module}.so.6": core.name.replace("Qt6Core", f"Qt6{module}")
+                         for module in ("Test", "QuickTest")}
             linked = subprocess.check_output(["ldd", binary], env=env, text=True, timeout=15)
             for line in linked.splitlines():
                 name, _, location = line.strip().partition(" => ")
                 if not name.startswith("libQt6"):
                     continue
                 library = Path(location.rsplit(" (", 1)[0]).resolve()
-                if name == "libQt6Test.so.6" and library.is_file() and library.name == test_name:
+                if library.name == kit_tests.get(name) and library.is_file():
                     continue
                 if root not in library.parents:
                     raise SystemExit(f"Test driver used a Qt library outside the package: {line}")

@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Linux desktop comparison on a private headless Sway and D-Bus session.
+
+Needs sway, dbus-python, and a Wayland-capable build of each selected app.
+Pass the extracted executable (not the AppImage). Each JSON line is one
+launch or one sampling window. CPU is percent of one logical processor.
+"""
+
+import argparse
+from contextlib import contextmanager, ExitStack
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import signal
+from statistics import median
+import subprocess
+import tempfile
+import threading
+import time
+
+import dbus
+
+ROOT = Path(__file__).resolve().parents[1]
+MPRIS = "org.mpris.MediaPlayer2"
+
+
+def emit(**fields):
+    print(json.dumps(fields), flush=True)
+
+
+def wait(check):
+    deadline = time.monotonic() + 12
+    while time.monotonic() < deadline:
+        value = check()
+        if value:
+            return value
+        time.sleep(.005)
+    raise TimeoutError(check)
+
+
+@contextmanager
+def process(args, env, **kwargs):
+    child = subprocess.Popen(args, cwd=env["HOME"], env=env, start_new_session=True, **kwargs)
+    try:
+        yield child
+    finally:
+        if child.poll() is None:
+            child.terminate()
+            try:
+                child.wait(timeout=4)
+            except subprocess.TimeoutExpired:
+                os.killpg(child.pid, signal.SIGKILL)
+                child.wait()
+
+
+def desktop(root, stack):
+    env = dict(PATH="/usr/bin:/bin", LANG="C.UTF-8", HOME=str(root), XDG_RUNTIME_DIR=str(root),
+               XDG_DATA_HOME=str(root / "data"), XDG_CONFIG_HOME=str(root / "config"),
+               XDG_STATE_HOME=str(root / "state"), XDG_CACHE_HOME=str(root / "cache"),
+               DBUS_SYSTEM_BUS_ADDRESS=f"unix:path={root}/no-system-bus",
+               XDG_CURRENT_DESKTOP="sway", XDG_SESSION_TYPE="wayland", GSETTINGS_BACKEND="memory",
+               WLR_BACKENDS="headless", WLR_RENDERER="pixman", LIBGL_ALWAYS_SOFTWARE="1",
+               QT_QPA_PLATFORM="wayland", QT_QUICK_BACKEND="software",
+               PULSE_SERVER=f"unix:{root}/no-pulse", ALSA_CONFIG_PATH="/dev/null")
+    daemon = stack.enter_context(process([
+        "dbus-daemon", "--nofork", "--print-address=1", f"--address=unix:path={root}/bus",
+        f"--config-file={ROOT}/tests/desktop-bus.conf"], env, stdout=subprocess.PIPE, text=True))
+    address = daemon.stdout.readline().strip()
+    if not address.startswith(f"unix:path={root}/bus,"):
+        raise RuntimeError("Private D-Bus unavailable")
+    env["DBUS_SESSION_BUS_ADDRESS"] = address
+    config = root / "sway.conf"
+    config.write_text("output * mode 1366x920\nxwayland disable\n")
+    sway = stack.enter_context(process(["sway", "-c", config], env))
+    ipc = root / f"sway-ipc.{os.getuid()}.{sway.pid}.sock"
+    env.update(SWAYSOCK=str(ipc), WAYLAND_DISPLAY=wait(
+        lambda: ipc.is_socket() and next((f.name for f in root.glob("wayland-*") if f.is_socket()), None)))
+
+    def msg(*args):
+        if sway.poll() is not None:
+            raise RuntimeError("Lost private Sway")
+        return json.loads(subprocess.check_output(["swaymsg", "-s", ipc, "-r", *args],
+                                                  cwd=root, env=env, timeout=4))
+
+    outputs = msg("-t", "get_outputs")
+    if len(outputs) != 1 or not outputs[0]["name"].startswith("HEADLESS-"):
+        raise RuntimeError("Expected one headless output")
+    return env, msg, dbus.bus.BusConnection(address)
+
+
+class Station(BaseHTTPRequestHandler):
+    # ballpark.mp3 is a constant 80 kbit/s. Pace both clients at the same rate.
+    audio = (ROOT / "audio/ballpark.mp3").read_bytes()
+
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "audio/mpeg")
+        self.end_headers()
+        self.server.requests += 1
+        deadline = time.monotonic()
+        try:
+            while True:
+                for offset in range(0, len(self.audio), 1000):
+                    chunk = self.audio[offset:offset + 1000]
+                    self.wfile.write(chunk)
+                    deadline += len(chunk) / 10000
+                    time.sleep(max(0, deadline - time.monotonic()))
+        except ConnectionError:
+            pass
+
+    def log_message(self, *args):
+        pass
+
+
+def tree(pid):
+    proc = Path("/proc") / str(pid)
+    yield proc
+    for task in proc.glob("task/*/children"):
+        try:
+            children = task.read_text().split()
+        except FileNotFoundError:
+            continue
+        for child in children:
+            yield from tree(child)
+
+
+def sample(proc):
+    # schedstat is per-thread. stat provides cumulative CPU including exited threads.
+    stat = (proc / "stat").read_text().rsplit(")", 1)[1].split()
+    memory = {line.split()[0]: int(line.split()[1]) for line in
+              (proc / "smaps_rollup").read_text().splitlines() if line.startswith(("Rss:", "Pss:"))}
+    return int(stat[11]) + int(stat[12]), memory["Rss:"] / 1024, memory["Pss:"] / 1024
+
+
+def measure(pid, name, phase, seconds):
+    procs = list(tree(pid))
+    if name == "sports" and not any(p.joinpath("exe").resolve().name == "a-sports-audio" for p in procs):
+        raise RuntimeError("Missing audio helper")
+    start = time.monotonic()
+    rows = []
+    for i in range(seconds * 4 + 1):
+        time.sleep(max(0, start + i / 4 - time.monotonic()))
+        rows.append([sample(proc) for proc in procs])
+    duration = time.monotonic() - start
+    if set(tree(pid)) != set(procs):
+        raise RuntimeError("Process tree changed during measurement")
+
+    def metrics(samples):
+        ticks, rss, pss = zip(*samples)
+        return dict(cpu=round((ticks[-1] - ticks[0]) * 100 / os.sysconf("SC_CLK_TCK") / duration, 3),
+                    rss_mib=round(median(rss), 2), pss_mib=round(median(pss), 2))
+
+    emit(app=name, phase=phase, seconds=round(duration, 3),
+         **metrics([list(map(sum, zip(*row))) for row in rows]),
+         processes=[dict(exe=(p / "exe").resolve().name, **metrics(samples))
+                    for p, samples in zip(procs, zip(*rows))])
+
+
+def windows(node):
+    if node.get("shell"):
+        yield node
+    for child in node["nodes"] + node["floating_nodes"]:
+        yield from windows(child)
+
+
+def exercise(name, exe, runs, seconds):
+    with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+        root = Path(tmp)
+        env, msg, bus = desktop(root, stack)
+        server = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Station))
+        server.requests = 0
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        stack.callback(server.shutdown)
+        url = f"http://127.0.0.1:{server.server_port}/fixture.mp3"
+        profile = root / "config/a-sports-app/live/profile.json"
+        profile.parent.mkdir(parents=True)
+        profile.write_text(json.dumps(dict(version=1, settings=dict(enabledLeagues=[], alerts=False))))
+        env.update(A_SPORTS_APP_WEEI_URL=url, A_SPORTS_APP_WBZ_URL=url)
+        args = {"sports": ["--mode", "live", "--null-output", "--view", "radio"],
+                "sportray": ["--profile", root / "fixture"],
+                "yakker": ["-null", "-expanded", "-stream", url],
+                "owner": ["-null", "-background", "-stream", url]}[name]
+        service = MPRIS + (".ASportsApp" if name == "sports" else ".Yakker")
+        for run in range(1 if name == "owner" else runs + 1):
+            start = time.monotonic()
+            with process([exe, *args], env) as app:
+                def mapped():
+                    if app.poll() is not None:
+                        raise RuntimeError(f"{name} exited before mapping")
+                    return next((w for w in windows(msg("-t", "get_tree"))
+                                 if w["visible"] and w["pid"] == app.pid), None)
+
+                if name == "owner":
+                    wait(lambda: bus.name_has_owner(service))
+                else:
+                    window = wait(mapped)
+                    emit(app=name, launch=run, map_ms=round(1000 * (time.monotonic() - start), 1),
+                         rect=window["window_rect"])
+                    if run < runs:
+                        msg(f'[con_id={window["id"]}] kill')
+                        app.wait(timeout=5)
+                        continue
+                time.sleep(7)  # Let Sportray finish its accelerated fixture replay.
+                measure(app.pid, name, "idle", seconds)
+                if name != "sportray":
+                    obj = bus.get_object(service, "/org/mpris/MediaPlayer2")
+                    player = dbus.Interface(obj, MPRIS + ".Player")
+                    props = dbus.Interface(obj, dbus.PROPERTIES_IFACE)
+
+                    def position():
+                        return int(props.Get(MPRIS + ".Player", "Position"))
+
+                    player.Play()
+                    wait(lambda: server.requests and position() > 0)
+                    time.sleep(2)
+                    before = position()
+                    measure(app.pid, name, "playing", seconds)
+                    after = position()
+                    if after - before < seconds * 800000:
+                        raise RuntimeError(f"Playback stalled: {before} -> {after}")
+                    emit(app=name, advanced_us=after - before, requests=server.requests)
+                if name != "owner":
+                    msg("workspace 2")
+                    time.sleep(1)
+                    if mapped():
+                        raise RuntimeError("Window still visible")
+                    measure(app.pid, name, "other_workspace", seconds)
+                    if name != "sportray" and position() - after < seconds * 800000:
+                        raise RuntimeError("Playback stalled on another workspace")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("sports", "sportray", "yakker", "owner"):
+        parser.add_argument("--" + name, type=Path, help="executable" if name != "owner"
+                            else "Yakker executable for a separate windowless run")
+    parser.add_argument("--runs", type=int, default=5, help="mapped launches after warm-up")
+    parser.add_argument("--seconds", type=int, default=10, help="seconds per sampling window")
+    args = parser.parse_args()
+    apps = {k: v for k, v in vars(args).items() if isinstance(v, Path)}
+    if not apps or args.runs < 1 or args.seconds < 1:
+        parser.error("Select at least one executable and positive sampling parameters.")
+    for name, path in apps.items():
+        exercise(name, path.resolve(strict=True), args.runs, args.seconds)
