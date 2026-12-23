@@ -133,7 +133,10 @@ QtObject {
         const end = new Date(start.getTime() + duration * 60000);
         const zone = state.localTimezone || "UTC";
         const stamp = date => zone === "UTC" ? date.toISOString().slice(11, 16) : Qt.formatTime(date, "HH:mm");
-        const station = stationId || owner.session.radio.recommendedStation(gameId) || owner.session.stationId;
+        const radio = owner.session.radio;
+        const proposed = stationId || radio.recommendedStation(gameId) || owner.session.stationId;
+        const station = game && radio.resolve(gameId).feeds.some(f => f.station === proposed && f.issue)
+            ? radio.recommendedStation(gameId) : proposed;
         if (owner.overlay === "Record")
             owner.overlay = "";
         problem = "";
@@ -162,7 +165,8 @@ QtObject {
             radio.clubListings.concat(source.radioCache[game.gameDay]?.rows ?? []),
             owner.session.catalog.stationIds, owner.session.catalog.favoriteTeams,
             {}, "", Object.keys(source.clubs.pages));
-        return report.feeds.filter(feed => !["Team radio", "UK radio slot"].includes(feed.reason)
+        const flagged = radio.resolve(id).feeds.filter(row => row.issue).map(row => row.station);
+        return report.feeds.filter(feed => !flagged.includes(feed.station) && !["Team radio", "UK radio slot"].includes(feed.reason)
             && !report.shared.includes(feed.station) && !radio.failed(feed.station)).map(feed => feed.station);
     }
     function editSchedule(row) {

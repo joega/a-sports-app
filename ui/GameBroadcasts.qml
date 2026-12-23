@@ -62,6 +62,11 @@ SportsDialog {
                         px: 18
                         color: "#f8dcb1"
                     }
+                    BroadcastFeedback {
+                        width: parent.width
+                        gameId: dialog.gameId
+                        feed: option.modelData
+                    }
                     ActionKey {
                         objectName: "check-broadcast-" + option.station
                         visible: option.modelData.failed

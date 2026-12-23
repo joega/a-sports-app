@@ -2601,6 +2601,25 @@ class LiveScoreTests : public QObject {
         QVERIFY(home.contains("Home") && home.contains("New England") && home.contains("Fairfield"));
         QVERIFY(away.contains("Away") && away.contains("regional"));
         capture("radio-listings");
+        click("broadcastNote-weei-fm");
+        capture("broadcast-feedback");
+        click("broadcastFlag-weei-fm-program");
+        QTRY_VERIFY(item("broadcast-weei-fm")->property("hint").toString().contains("Different program"));
+        QCOMPARE(profile.broadcastFlags().size(), 1);
+        QCOMPARE(window->property("overlay").toString(), "Broadcasts");
+        evaluate(engine, R"JS(
+            const radio = win.session.radio;
+            if (radio.recommendedStation(g.id) !== "wfan" || radio.report(g.id).feeds[0].station !== "wfan")
+                throw new Error("Flagged feed is still preferred");
+            if (radio.failed("weei-fm")) throw new Error("Flag leaked into station health");
+        )JS");
+        click("broadcastNote-weei-fm");
+        QCOMPARE(profile.broadcastFlags().size(), 0);
+        click("broadcastNote-wfan");
+        click("broadcastFlag-wfan-region");
+        QTRY_VERIFY(item("broadcast-wfan")->property("hint").toString().contains("Region blocked"));
+        capture("broadcast-flagged");
+        click("broadcastNote-wfan");
         window->resize(760, 560);
         capture("radio-listings-tiled");
         // A changed listing must also update a picker that is already open.

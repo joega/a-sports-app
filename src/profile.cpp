@@ -303,6 +303,42 @@ static bool validNotices(const QJsonObject &history) {
     return true;
 }
 
+// Short-lived listening feedback stays outside portable preferences. Never
+// persist stream URLs, program text, location or any free-form report.
+static bool validBroadcastFlags(const QJsonArray &flags) {
+    if (flags.size() > 64)
+        return false;
+    for (const auto value : flags) {
+        const auto row = value.toObject();
+        const auto reason = row["reason"].toString();
+        const auto expires = row["expires"].toInteger(-1);
+        if (row.size() != 4 || !identifier(row["game"].toString()) || !identifier(row["station"].toString())
+            || (reason != "program" && reason != "region") || expires <= 0 || expires > 8640000000000000LL)
+            return false;
+    }
+    return true;
+}
+
+QVariantList Profile::broadcastFlags() const {
+    QByteArray bytes;
+    if (!opened || !readProfile(QDir(directory()).filePath("broadcast-flags.json"), bytes))
+        return {};
+    const auto flags = QJsonDocument::fromJson(bytes).array();
+    return validBroadcastFlags(flags) ? flags.toVariantList() : QVariantList{};
+}
+
+bool Profile::saveBroadcastFlags(const QVariantList &flags) const {
+    const auto data = QJsonArray::fromVariantList(flags);
+    const QFileInfo info(QDir(directory()), "broadcast-flags.json");
+    if (!opened || !validBroadcastFlags(data) || info.isSymLink() || (info.exists() && !info.isFile()))
+        return false;
+    const auto bytes = QJsonDocument(data).toJson(QJsonDocument::Compact);
+    QSaveFile file(info.filePath());
+    return bytes.size() <= maxFileBytes && file.open(QIODevice::WriteOnly)
+        && file.setPermissions(QFile::ReadOwner | QFile::WriteOwner)
+        && file.write(bytes) == bytes.size() && file.commit();
+}
+
 QVariantMap Profile::noticeHistory() const {
     QByteArray bytes;
     if (!opened || !readProfile(QDir(directory()).filePath("notifications.json"), bytes))

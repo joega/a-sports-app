@@ -9,7 +9,7 @@ function listed(games, station, resolve) {
             continue
         const listing = resolve(game.id)
         const feed = listing.feeds.find(f => f.station === station)
-        if (!feed || !["MLB listing", "Club schedule", "Game listing", "Team listing"].includes(feed.reason))
+        if (!feed || feed.issue || !["MLB listing", "Club schedule", "Game listing", "Team listing"].includes(feed.reason))
             continue
         if (candidate || listing.shared.includes(station) || listing.conflicts.includes(station))
             return null

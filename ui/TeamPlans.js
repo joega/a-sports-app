@@ -77,16 +77,19 @@ function choose(game, owners, state, gamesById) {
         prefs[id] = state.teamStations[id];
     const override = Identity.matchingKeys(game.id, gamesById, Object.keys(state.overrides))[0];
     const saved = state.overrides[override] || state.overrides[game.key];
+    const flags = Identity.broadcastFlags(game, gamesById, state.flags, state.now);
     const report = Radio.resolve(game, state.slate || state.data.games, state.listings, state.stations, owners, prefs,
-        saved, state.currentClubs);
+        saved, state.currentClubs, station => !!flags[station]);
     const feed = report.feeds.find(row => {
-        if (report.shared.includes(row.station) || row.reason === "UK radio slot")
+        if (flags[row.station] || report.shared.includes(row.station) || row.reason === "UK radio slot")
             return false;
         if (row.reason !== "Team radio")
             return true;
         const team = row.side === "home" ? game.b : game.a;
         return !!state.rules[team]?.allowUsual;
     });
+    if (!feed && report.feeds.some(row => flags[row.station]))
+        return {review:true, status:"Flagged broadcast · review station"};
     if (!feed)
         return {unconfirmed:!report.shared.length && !report.missing.length, status:report.shared.length ? "Conflicting broadcasts" : report.missing.length
             ? "Listed station unavailable" : "Waiting for a listed station"};
@@ -165,8 +168,16 @@ function reconcile(state) {
             plan.status = row ? "Scheduled · checking station" : "Checking station";
             continue;
         }
+        // Feedback must not silently retune or remove a booking already
+        // approved by the listener. Surface it for review instead.
+        if (row && Identity.broadcastFlags(game, gamesById, state.flags, now)[row.stationId]) {
+            plan.status = "Scheduled · flagged broadcast, review station";
+            continue;
+        }
         const choice = choose(game, owners, state, gamesById);
         plan.status = choice.status;
+        if (choice.review)
+            continue;
         if (!choice.stationId) {
             // A failed club lookup is inconclusive. Keep an unchanged booking
             // unless the club explicitly replaces it or the start moves.

@@ -55,6 +55,21 @@ function matchingKeys(id, games, keys, protect = false) {
     return exact.length ? exact : fallback.length === 1 ? fallback : [];
 }
 
+// Use the same unambiguous matchup rules as a saved station. Flags are
+// local to a single game, never a verdict about the station itself.
+function broadcastFlags(game, games, rows, now) {
+    const result = {};
+    if (!game || !rows?.length)
+        return result;
+    const active = rows.filter(row => row.expires > now);
+    const keys = matchingKeys(game.id, games, [...new Set(active.map(row => row.game))]);
+    for (const row of active) {
+        if (keys.includes(row.game) || row.game === game.key)
+            result[row.station] = row.reason;
+    }
+    return result;
+}
+
 function afterReveal(id, games, keys) {
     const removed = matchingKeys(id, games, keys, true);
     const kept = keys.filter(saved => !removed.includes(saved));

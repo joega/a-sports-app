@@ -332,6 +332,7 @@ SportsDialog {
                     Repeater {
                         model: detail.report.feeds
                         Column {
+                            id: broadcast
                             required property var modelData
                             width: detail.report.feeds.length === 2 ? (stations.width - stations.spacing) / 2 : stations.width
                             spacing: 5
@@ -350,6 +351,12 @@ SportsDialog {
                                 wrapMode: Text.Wrap
                                 px: 18
                                 color: "#c4d5e2"
+                            }
+                            BroadcastFeedback {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: expanded ? parent.width : Math.min(parent.width, children[0].implicitWidth)
+                                gameId: detail.gameId
+                                feed: broadcast.modelData
                             }
                         }
                     }

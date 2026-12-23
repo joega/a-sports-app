@@ -22,6 +22,7 @@ QtObject {
         ? pairedId : ""
     property var teamStations: ({})
     property var overrides: ({})
+    property var flags: []
     property var protectedGames: []
     property bool spoilerMode: false
     property var revealed: []
@@ -39,6 +40,10 @@ QtObject {
     function restore(prefs) {
         teamStations = prefs.teamStations ?? {};
         overrides = prefs.gameStations ?? {};
+        const saved = Array.from(owner.profile.broadcastFlags());
+        flags = saved.filter(row => row.expires > Date.now());
+        if (flags.length !== saved.length)
+            owner.profile.saveBroadcastFlags(flags);
         protectedGames = Array.from(prefs.protectedGames ?? []);
         spoilerMode = prefs.spoilerMode ?? false;
     }
@@ -167,12 +172,40 @@ QtObject {
     function failed(station) {
         return !!app.stationHealth?.failed(station);
     }
+    function flag(id, station, reason) {
+        if (!games[id] || !["", "program", "region"].includes(reason)
+                || !resolve(id).feeds.some(row => row.station === station))
+            return;
+        const now = Date.now();
+        const keys = Identity.matchingKeys(id, games, [...new Set(flags.map(row => row.game))]);
+        const next = flags.filter(row => row.expires > now && !(row.station === station && keys.includes(row.game)));
+        if (reason)
+            next.push({game: Identity.key(id, games), station, reason, expires: now + 7 * 86400000});
+        const kept = next.slice(-64);
+        if (owner.profile.saveBroadcastFlags(kept))
+            flags = kept;
+        else
+            app.notify(qsTr("Could not save your broadcast note."));
+    }
     function resolveOn(game, dayGames, listings, override) {
         // The picker can open from a reminder before its own demand binding
         // settles. Reuse the exact day's cached rows in either view.
         const baseball = catalog.source.radioCache[game?.gameDay]?.rows;
-        return Broadcasts.resolve(game, dayGames, baseball ? listings.concat(baseball) : listings,
-            catalog.stationIds, catalog.favoriteTeams, teamStations, override, Object.keys(catalog.source.clubs.pages), failed);
+        const byId = {};
+        if (flags.length) {
+            for (const row of dayGames)
+                byId[row.id] = row;
+        }
+        const issues = Identity.broadcastFlags(game, byId, flags, Date.now());
+        const result = Broadcasts.resolve(game, dayGames, baseball ? listings.concat(baseball) : listings,
+            catalog.stationIds, catalog.favoriteTeams, teamStations, override, Object.keys(catalog.source.clubs.pages),
+            station => failed(station) || !!issues[station]);
+        if (Object.keys(issues).length) {
+            for (const row of result.feeds)
+                row.issue = issues[row.station] || "";
+            result.feeds = result.feeds.filter(row => !row.issue).concat(result.feeds.filter(row => row.issue));
+        }
+        return result;
     }
     function resolve(id) {
         return resolveOn(games[id], slate, clubListings, gameStations[id]);
@@ -188,12 +221,12 @@ QtObject {
         if (liveGames[id]?.status !== "scheduled")
             return [];
         const result = resolveToday(id);
-        return result.feeds.filter(row => !result.shared.includes(row.station) && !result.conflicts.includes(row.station))
+        return result.feeds.filter(row => !row.issue && !result.shared.includes(row.station) && !result.conflicts.includes(row.station))
             .map(row => Object.assign({}, row, {note: failed(row.station) || Broadcasts.restriction(liveGames[id], row.station)}));
     }
     function hasAlternative(result, station) {
         return result.feeds.some(row => row.station === station)
-            && result.feeds.some(row => row.station !== station && !failed(row.station)
+            && result.feeds.some(row => row.station !== station && !row.issue && !failed(row.station)
                 && !result.conflicts.includes(row.station) && !result.shared.includes(row.station));
     }
     function alternativeGame(station) {
@@ -238,10 +271,10 @@ QtObject {
         return true;
     }
     function recommendedStation(id) {
-        if (id && id === linkedId)
+        if (id && id === linkedId && !resolve(id).feeds.some(row => row.station === owner.player.stationId && row.issue))
             return owner.player.stationId;
         const result = resolve(id);
-        return result.feeds.find(row => !result.shared.includes(row.station)
+        return result.feeds.find(row => !row.issue && !result.shared.includes(row.station)
             && !result.conflicts.includes(row.station) && !failed(row.station))?.station ?? "";
     }
     function report(id) {
@@ -260,8 +293,10 @@ QtObject {
             row.name = catalog.stations[row.station]?.name ?? "";
             row.description = [sideNames[row.side], catalog.teams[team]?.name, reason].filter(Boolean).join("  ·  ");
             row.failed = failed(row.station);
-            row.review = result.shared.includes(row.station) || result.conflicts.includes(row.station);
-            row.note = [row.failed ? app.stationHealth.label(row.station) || qsTr("Unavailable") : "",
+            row.review = !!row.issue || result.shared.includes(row.station) || result.conflicts.includes(row.station);
+            row.note = [row.issue === "region" ? qsTr("Marked by you · Region blocked.")
+                        : row.issue === "program" ? qsTr("Marked by you · Different program.") : "",
+                        row.failed ? app.stationHealth.label(row.station) || qsTr("Unavailable") : "",
                         result.conflicts.includes(row.station) ? "Saved choice differs from the listing." : "",
                         result.shared.includes(row.station) ? "Also listed for an overlapping game." : "",
                         Broadcasts.restriction(game, row.station)].filter(Boolean).join(" ");

@@ -16,6 +16,20 @@ TestCase {
         return games
     }
 
+    function test_feedbackStaysWithOneGame() {
+        const first = game("mlb:101")
+        const second = game("mlb:102", first.start + 14400000)
+        const saved = Identity.key(first.id, slate(first, second))
+        const rows = [{game:saved, station:"wfan", reason:"region", expires:100}]
+        compare(Identity.broadcastFlags(first, slate(first, second), rows, 1), {wfan:"region"})
+        compare(Identity.broadcastFlags(second, slate(first, second), rows, 1), {})
+        compare(Identity.broadcastFlags(first, slate(first), rows, 100), {})
+        const replacement = game("mlb:201")
+        compare(Identity.broadcastFlags(replacement, slate(replacement), rows, 1), {})
+        rows[0].game = Identity.key(first.id, slate(first))
+        compare(Identity.broadcastFlags(replacement, slate(replacement), rows, 1), {wfan:"region"})
+    }
+
     function test_simpleKeys() {
         for (const id of ["nhl:1", "mlb-bos-nyy"]) {
             compare(Identity.key(id, {}), id)

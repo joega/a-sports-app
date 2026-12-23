@@ -30,6 +30,8 @@ class Profile final : public QObject {
     Q_INVOKABLE bool saveCompactSize(QSize size);
     Q_INVOKABLE QStringList recentStations() const;
     Q_INVOKABLE bool saveRecentStations(const QStringList &ids) const;
+    Q_INVOKABLE QVariantList broadcastFlags() const;
+    Q_INVOKABLE bool saveBroadcastFlags(const QVariantList &flags) const;
     Q_INVOKABLE QVariantMap noticeHistory() const;
     Q_INVOKABLE bool saveNoticeHistory(const QVariantMap &history) const;
     Q_INVOKABLE QString readScheduleCache() const;

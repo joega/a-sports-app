@@ -43,6 +43,26 @@ TestCase {
         compare(booking(s).stationId, "wbz-fm")
     }
 
+    function test_gameFlagsRespectExistingBookings() {
+        const game = raw()
+        game.radio = {home:["93.3 The Bus"], away:["TSN 690"]}
+        const s = state(game)
+        const first = booking(s)
+        compare(first.stationId, "wodc-fm")
+        s.flags = [{station:first.stationId, game:game.id, reason:"region", expires:s.now + 10000}]
+        compare(booking(s).stationId, "tsn-690")
+        s.schedules = [first]
+        const kept = Plans.reconcile(s)
+        compare(kept.actions.length, 0)
+        verify(kept.plans[0].status.includes("flagged"))
+        s.schedules = []
+        s.flags[0].game = "nhl:other"
+        compare(booking(s).stationId, first.stationId)
+        s.flags[0].game = game.id
+        s.flags[0].expires = s.now
+        compare(booking(s).stationId, first.stationId)
+    }
+
     function test_oneBookingAndNoClockDrift() {
         const g = raw()
         g.radio = {home:["93.3 The Bus"], away:["TSN 690"]}

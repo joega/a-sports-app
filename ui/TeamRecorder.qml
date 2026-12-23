@@ -125,7 +125,7 @@ QtObject {
         const result = Planner.reconcile({data, rules, skips, now, unavailable, checking, slate,
             schedules:owned, leagues:catalog.enabledLeagues, favorites:catalog.favoriteTeams,
             names:catalog.teams, stations:catalog.stationIds,
-            teamStations:radio.teamStations, overrides:radio.overrides,
+            teamStations:radio.teamStations, overrides:radio.overrides, flags:radio.flags,
             listings:data.radio.concat(clubs.matches(slate)), currentClubs:Object.keys(pages)});
         const errors = {};
         let next = null;

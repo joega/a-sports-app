@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import "DailyAgenda.js" as Agenda
+import "../scores/model/GameTime.js" as GameTime
 import "GameIdentity.js" as Identity
 import "../scores/model/DateModel.js" as Dates
 
@@ -60,7 +61,7 @@ Item {
     // Keep list delegates and scroll position through clock and score ticks.
     readonly property string keys: JSON.stringify(entries.map(entry => entry.id))
 
-    function time(ms) { return ms ? Qt.formatTime(new Date(ms), "h:mm AP") : qsTr("Time TBD"); }
+    function time(ms) { return GameTime.format(ms) || qsTr("Time TBD"); }
     function matchup(game) {
         return qsTr("%1 at %2").arg(catalog.teams[game.a]?.name || game.a).arg(catalog.teams[game.b]?.name || game.b);
     }
@@ -87,7 +88,7 @@ Item {
             report = radio.resolveToday(game.id);
         }
         const feeds = report.feeds;
-        const station = feeds.find(row => !radio.failed(row.station) && !report.shared.includes(row.station)
+        const station = feeds.find(row => !row.issue && !radio.failed(row.station) && !report.shared.includes(row.station)
             && !report.conflicts.includes(row.station));
         if (station && game.sourceGame && station.reason === "Team radio")
             return qsTr("Usual radio · %1 (unconfirmed)").arg(catalog.stations[station.station]?.name || station.station);

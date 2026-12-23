@@ -56,6 +56,16 @@ SportsDialog {
             onClicked: app.dvr.openRecord("once", page.station, page.gameId)
         }
         ActionKey {
+            objectName: "dayBroadcasts"
+            visible: page.linked && page.stations.feeds.length > 0
+            text: qsTr("Broadcasts")
+            px: 20
+            onClicked: {
+                page.radio.pairingId = page.gameId;
+                app.overlay = "Broadcasts";
+            }
+        }
+        ActionKey {
             objectName: "dayRadioSettings"
             visible: page.broadcastWindow
             text: qsTr("Game radio settings")

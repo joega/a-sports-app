@@ -5,6 +5,27 @@
 class ProfileTests : public QObject {
     Q_OBJECT
   private slots:
+    void privateBroadcastFlags() {
+        QTemporaryDir dir;
+        QVariantMap row{{"game","mlb:32"},{"station","weei-fm"},{"reason","region"},{"expires",1800000000000LL}};
+        {
+            Profile profile(dir.path());
+            QVERIFY(profile.saveBroadcastFlags({row}));
+            QVERIFY(profile.settings().isEmpty());
+            QVERIFY(!Profile(dir.path()).saveBroadcastFlags({}));
+            QVERIFY(!profile.saveBroadcastFlags(QVariantList(65, row)));
+            for (const auto key : {"game","station","reason","expires","extra"}) {
+                auto bad = row;
+                bad[key] = "https://example.invalid";
+                QVERIFY(!profile.saveBroadcastFlags({bad}));
+            }
+        }
+        Profile next(dir.path());
+        QCOMPARE(next.broadcastFlags(), QVariantList{row});
+        QVERIFY(next.saveBroadcastFlags({}));
+        QVERIFY(next.broadcastFlags().isEmpty());
+    }
+
     void noticeHistory() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
