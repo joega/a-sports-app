@@ -60,7 +60,7 @@ them, reorder favorites or follow a league. NHL and MLB start enabled.
 You can add the NBA, NFL, NCAA football, NCAA men's basketball, Premier
 League and MLS.
 
-Choose **Watch** to add one game to **Following**. Click a matchup to
+Select the **Watch** star to add a game to **Following**. Click a matchup to
 feature it or **Auto-select** to let the app choose. Open **Game day**
 for play-by-play, scoring, team stats and box scores when available.
 **Standings** covers the six non-college leagues.

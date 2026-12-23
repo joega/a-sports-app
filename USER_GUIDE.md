@@ -23,10 +23,13 @@ demo sessions leave both profiles alone. Legacy data is imported only on request
 Live mode checks scores on startup. The Bruins and Red Sox are the initial
 favorites. Open **Teams** to reorder them, pick other teams, follow a whole
 league or turn a league off. Browse dates with the arrows and click the
-date to return to today. **Watch** adds an individual game to Following.
-Click a matchup to feature it, then **Auto-select** to resume automatic
-selection. Following gives the full list area to games. Find favorite stations
-in **Radio**. The player docks below the other tabs when you start listening
+date to return to today. The **Watch** star adds an individual game to
+Following. A filled star means you’re already watching it.
+Click a matchup or press **Enter** or **Space** on its row to feature it.
+Press **D** for details or **W** to toggle Watch.
+Choose **Auto-select** to let the app pick the featured game again.
+
+Find favorite stations in **Radio**. The player docks below the other tabs when you start listening
 or recording. It stays visible during pauses and reconnection. When only a
 recording is active, click its status to open **Library**.
 
@@ -123,7 +126,7 @@ is a clear winner. Protected games hide those cues and disable Live only.
   shows the last success, next check, failures, shared pauses and MLB
   fallback. While browsing another date, switch between that day and
   **Live today** without refreshing the feed.
-- **New scores window** opens up to three extra
+- **New scores window** (the window icon in narrow views) opens up to three extra
   windows. Each has its own date and filters. Selecting a matchup opens it
   in the main window. All windows share the player, provider queue, watches
   and spoiler settings.
@@ -253,8 +256,17 @@ in the stream. The featured game and its score stay in the full window.
   **Sleep** sets or cancels the sleep timer.
 - **Library** opens recordings and clips. Choose a saved item to play it
   in the compact player. The dot on Library indicates an active recording.
-- **Schedules** lists recording rules. Choose a rule to edit it in the
-  full window. **Manage** opens the corresponding full Library section.
+  Click the playback rate to cycle through speeds. On a finished recording,
+  **Bookmark** saves your place and **Clip** opens the full editor at the
+  current position. For an existing clip, choose **Trim a copy**.
+- **Schedules** shows the next program in the schedule’s time zone.
+  **Capture** shows the actual recording window when it includes extra
+  time before or after the show. Overnight entries include both dates.
+  Choose a rule to edit it in the full window. **Manage** opens the
+  corresponding full Library section.
+
+When a game reminder appears on **Listen**, the banner identifies the
+current station or saved show. Playback controls stay available underneath.
 
 The compact player starts at 480 × 480. Drag the scene to move it and the
 bottom-right corner to resize it. Below 414 logical pixels in height it
@@ -437,6 +449,11 @@ listening to WEEI while recording 98.5. The red dot
 on **Library** means a recorder is active. Choose the named recording in the
 player to open that job in Library. **Stop playback** ends listening. Use
 **Stop recording** in Library to end a capture early.
+
+If **Library** says **Recorder unavailable**, check the message before
+starting a new recording. After fixing folder access, choose **Retry**.
+If the recorder reports an index problem, open **Recording settings**
+to review your recovery options. Your library may still contain recordings.
 
 - **Listen from beginning** opens an active recording once the first audio
   pages are ready. Pause, rewind or change speed while it keeps recording.
@@ -750,10 +767,11 @@ Use these keyboard shortcuts in the full window unless a view is specified.
 | Down | Move from the filter to the score list |
 | Up / Down, Page Up / Down, Home / End | Move between score rows |
 | Left / Right | Change day from a focused score row |
-| Enter / W | Open Details / toggle Watch from a focused score row |
+| Enter or Space | Feature the focused matchup |
+| D / W | Open Details / toggle Watch from a focused score row |
 | Ctrl+Z | Undo the last favorite or watch change outside text fields |
 | Ctrl+E | Toggle between the full window and compact player |
-| Space | Play or pause |
+| Space | Play or pause when a focused control isn’t using Space |
 | 1–9 / 0 | Choose a favorite station by position in Radio, Library or compact mode |
 | L | Return to the last station in Radio, Library or compact mode |
 | Alt+Up / Alt+Down | Move a station in the unfiltered Favorites list |

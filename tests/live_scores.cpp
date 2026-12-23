@@ -289,6 +289,8 @@ class LiveScoreTests : public QObject {
         QVERIFY(item("listenGame")->property("hint").toString().contains("unconfirmed"));
         capture("following-focus");
         if (!qEnvironmentVariableIsEmpty("SPORTS_TEST_CAPTURES")) {
+            window->resize(1400, 1120);
+            capture("following-1400");
             window->resize(760, 560);
             capture("following-760");
             click("tab1");
