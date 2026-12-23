@@ -2447,6 +2447,11 @@ class LiveAudioTests : public QObject {
                 QTRY_VERIFY(item("preset-weei-fm"));
                 click("preset-weei-fm");
                 QTRY_COMPARE(session->property("stationId").toString(), "weei-fm");
+                click("nextStation");
+                QTRY_COMPARE(session->property("stationId").toString(), "wbz-fm");
+                QTest::keyClick(window, Qt::Key_Left, Qt::ControlModifier);
+                QTRY_COMPARE(session->property("stationId").toString(), "weei-fm");
+                QCOMPARE(audio.state(), "idle");
                 QCOMPARE(weei + wbz, 0);
                 QVERIFY(profile.recentStations().isEmpty());
                 click("play");
@@ -2457,6 +2462,7 @@ class LiveAudioTests : public QObject {
                     window->resize(size);
                     QTRY_COMPARE(window->size(), size);
                     QTRY_VERIFY(item("preset-wbz-fm"));
+                    QVERIFY(QQuickTest::qWaitForPolish(window));
                     capture("presets-" + QString::number(size.height()));
                     auto box = [&](const char *id) {
                         auto *target = item(id);
@@ -2465,6 +2471,14 @@ class LiveAudioTests : public QObject {
                     QVERIFY(item("compactPlayer") && item("compactTitle"));
                     QVERIFY(!box("preset-wbz-fm").intersects(box("compactPlayer")));
                     QVERIFY(!box("preset-wbz-fm").intersects(box("compactTitle")));
+                    const auto deck = box("compactPlayer");
+                    auto right = deck.left();
+                    for (auto key : {"previousStation", "rewind", "play", "forward", "nextStation"}) {
+                        QVERIFY2(item(key), key);
+                        const auto button = box(key);
+                        QVERIFY2(deck.contains(button) && button.left() >= right, key);
+                        right = button.right();
+                    }
                 }
                 QCOMPARE(weei, 1);
                 QTest::keyClick(window, Qt::Key_2);
@@ -2486,6 +2500,7 @@ class LiveAudioTests : public QObject {
                 capture("recent-mini");
                 QVERIFY(item("searchStations"));
                 item("searchStations")->forceActiveFocus();
+                QTest::keyClick(window, Qt::Key_Left, Qt::ControlModifier);
                 QTest::keyClick(window, Qt::Key_1);
                 QCOMPARE(item("searchStations")->property("text").toString(), "1");
                 QCOMPARE(session->property("stationId").toString(), "wbz-fm");
@@ -2514,6 +2529,10 @@ class LiveAudioTests : public QObject {
                 QTRY_COMPARE(stationCount(), 2);
                 QTest::keyClick(window, Qt::Key_Escape);
                 QTRY_VERIFY(!item("closeStations"));
+                click("previousStation");
+                QTRY_VERIFY(audio.playing() && audio.stationId() == "weei-fm");
+                QTest::keyClick(window, Qt::Key_Right, Qt::ControlModifier);
+                QTRY_VERIFY(audio.playing() && audio.stationId() == "wbz-fm");
                 click("restore");
                 QTRY_VERIFY(item("filterRecent"));
                 click("filterRecent");
@@ -2550,6 +2569,8 @@ class LiveAudioTests : public QObject {
         QTest::keyClick(window, Qt::Key_F1);
         QTRY_VERIFY(item("shortcutHelp"));
         capture("compact-keys");
+        QTest::keyClick(window, Qt::Key_Right, Qt::ControlModifier);
+        QCOMPARE(session->property("stationId").toString(), "weei-fm");
         QTest::keyClick(window, Qt::Key_Escape);
         click("compactStations");
         QTRY_VERIFY(item("searchStations") && item("searchStations")->hasActiveFocus());
@@ -2640,6 +2661,8 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(audio.playing() && audio.savedId() == recordingId);
         QCOMPARE(profile.recentStations(), QStringList{"wbz-fm"});
         QTRY_VERIFY(item("compactTitle") && !item("recordRadio"));
+        QVERIFY(!item("previousStation") && !item("nextStation"));
+        QTest::keyClick(window, Qt::Key_Left, Qt::ControlModifier);
         QTest::keyClick(window, Qt::Key_1);
         QCOMPARE(session->property("stationId").toString(), "wbz-fm");
         QCOMPARE(audio.savedId(), recordingId);

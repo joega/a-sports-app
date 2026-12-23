@@ -6,14 +6,20 @@ Row {
     required property int skipSize
     property int skipWidth: skipSize + 8
     property bool stations: false
+    property int stationSize: 36
     enabled: app.session.ready
     opacity: enabled ? 1 : 0.5
-    ActionKey {
+    component StationKey: ActionKey {
         visible: controls.stations
+        enabled: !app.dvr.previewing && app.dvr.pending !== "freeze"
         anchors.verticalCenter: parent.verticalCenter
+        iconSize: controls.stationSize
+        width: 48
+    }
+    StationKey {
+        objectName: "previousStation"
         glyph: "prev"
-        iconSize: 36
-        hint: "Previous station"
+        hint: qsTr("Previous station")
         onClicked: app.session.stepStation(-1)
     }
     ActionKey {
@@ -54,12 +60,10 @@ Row {
         hint: "Forward 30 seconds"
         onClicked: app.session.player.skip(30)
     }
-    ActionKey {
-        visible: controls.stations
-        anchors.verticalCenter: parent.verticalCenter
+    StationKey {
+        objectName: "nextStation"
         glyph: "next"
-        iconSize: 36
-        hint: "Next station"
+        hint: qsTr("Next station")
         onClicked: app.session.stepStation(1)
     }
 }

@@ -11,6 +11,7 @@ Item {
     readonly property bool typing: app.activeFocusItem instanceof TextInput || app.activeFocusItem instanceof TextEdit
     readonly property bool available: app.liveMode && !app.overlay && !typing
     readonly property bool listening: available && (app.compact || app.page === 3 || app.page === 4)
+    readonly property bool canStep: listening && session.ready && !dvr.saved && !dvr.previewing && dvr.pending !== "freeze"
     readonly property bool canClip: listening && dvr.available && !dvr.busy && !dvr.chasing
         && (dvr.saved || (player.canSeek && player.positionMs >= 250))
 
@@ -51,6 +52,8 @@ Item {
         enabled: keys.listening && !keys.dvr.saved && ["error", "idle"].includes(keys.player.state)
         onActivated: keys.player.retry()
     }
+    Key { sequence: "Ctrl+Left"; enabled: keys.canStep; onActivated: keys.session.stepStation(-1) }
+    Key { sequence: "Ctrl+Right"; enabled: keys.canStep; onActivated: keys.session.stepStation(1) }
     Key { sequence: "["; autoRepeat: true; onActivated: keys.player.skip(-30) }
     Key { sequence: "]"; autoRepeat: true; onActivated: keys.player.skip(30) }
     Key {

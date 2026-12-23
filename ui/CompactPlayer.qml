@@ -103,10 +103,12 @@ GlassCard {
     }
     TransportRow {
         anchors.horizontalCenter: parent.horizontalCenter
+        stations: !deck.saved && !app.sampleMode
+        stationSize: deck.tall ? 28 : 25
         playSize: deck.tall ? 74 : 58
         skipSize: deck.tall ? 33 : 28
         skipWidth: playSize
-        spacing: deck.tall ? 30 : 25
+        spacing: stations ? 24 : deck.tall ? 30 : 25
         y: deck.tall ? 68 : 39
     }
     component Control: ActionKey {
