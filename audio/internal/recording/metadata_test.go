@@ -504,3 +504,58 @@ func TestMetadataOversizedFolderStopsRotation(t *testing.T) {
 		t.Fatal("unexpected folder changes", err)
 	}
 }
+
+func TestMetadataRestoreAfterRelinkingRecordingAndClip(t *testing.T) {
+	m, _ := metadataFixture(t)
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	folder := m.Snapshot().Settings.Folder
+	clip := filepath.Join(folder, "quote.opus")
+	check(os.WriteFile(clip, []byte("clip audio"), 0600))
+	check(m.AddClip(Clip{Title: "Quote", Path: clip, DurationSeconds: 4, SourceRecordingID: "saved", SourceStart: 16}))
+	check(m.AddBookmark("saved", Bookmark{Name: "Quote", Position: 16}))
+	original := m.Snapshot()
+	clipID := original.Clips[0].ID
+	export := filepath.Join(t.TempDir(), "original.json")
+	check(m.MetadataExport(export))
+
+	moved := t.TempDir()
+	recordingPath := filepath.Join(moved, "saved.opus")
+	clipPath := filepath.Join(moved, "moved quote.opus")
+	check(os.Rename(filepath.Join(folder, "saved.opus"), recordingPath))
+	check(os.Rename(clip, clipPath))
+	check(m.LocateRecording(m.Snapshot().Revision, "saved", recordingPath))
+	check(m.LocateClip(m.Snapshot().Revision, clipID, clipPath))
+	check(m.MetadataPreview(export, ""))
+	preview := m.Snapshot().Metadata.Preview
+	if preview == nil || preview.AvailableAudio != 2 || preview.Bookmarks != 1 {
+		t.Fatalf("preview lost relinked media or duplicated a bookmark: %+v", preview)
+	}
+
+	// A playback checkpoint leaves the editor revision unchanged but still
+	// makes the preview stale. Applying it would rewind the listener.
+	check(m.SetPlaybackPosition("saved", 27))
+	if err := m.MetadataRestore(preview.Token); err == nil {
+		t.Fatal("restore ignored playback since preview")
+	}
+	check(m.MetadataPreview(export, ""))
+	check(m.MetadataRestore(m.Snapshot().Metadata.Preview.Token))
+	check(m.Close())
+	reopened, err := Open(m.config)
+	check(err)
+	defer reopened.Close()
+	r, path, err := reopened.RecordingPath("saved")
+	check(err)
+	if path != recordingPath || r.ResumePosition != 27 || len(r.Bookmarks) != 1 || r.Bookmarks[0].ID != original.Recordings[0].Bookmarks[0].ID {
+		t.Fatalf("restore changed the recording, progress or bookmark: %s %+v", path, r)
+	}
+	got, err := reopened.ClipPath(clipID)
+	check(err)
+	if got.Path != clipPath || got.SourceRecordingID != r.ID || got.SourceStart != 16 {
+		t.Fatalf("restore changed the clip or its source: %+v", got)
+	}
+}
