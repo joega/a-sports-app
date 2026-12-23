@@ -745,6 +745,75 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void settingsSearch() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        TestDesktop desktop;
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile, &desktop);
+        window->resize(760, 560);
+        click("settings");
+        QTRY_COMPARE(window->activeFocusItem(), item("searchSettings"));
+        const auto search = [&](const QByteArray &query) {
+            QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+            QTRY_COMPARE(window->activeFocusItem(), item("searchSettings"));
+            for (const auto letter : query)
+                QTest::keyClick(window, letter);
+            QTRY_COMPARE(label("searchSettings"), QString::fromLatin1(query));
+        };
+        search("speed scroll");
+        QTRY_VERIFY(item("settingsTicker"));
+        QVERIFY(!item("settingsDesktop") && !item("settingsPlayback"));
+        capture("settings-search");
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(item("toggle-ticker"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(item("settingsTicker") && item("settingsTicker")->hasActiveFocus());
+        QCOMPARE(label("searchSettings"), "speed scroll");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(label("searchSettings").isEmpty() && item("settingsDesktop"));
+        search("keep busy");
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_VERIFY(item("settingsDesktop") && item("settingsDesktop")->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(item("toggle-background"));
+        click("panelBack");
+        QTRY_VERIFY(item("settingsDesktop") && item("settingsDesktop")->hasActiveFocus());
+        search("buffer");
+        QVERIFY(item("settingsPlayback"));
+        search("quiet hours");
+        QVERIFY(item("dailySettings"));
+        search("speaker");
+        QVERIFY(item("settingsOutputs"));
+        search("spoilers");
+        QVERIFY(item("spoilerMode"));
+        const auto before = profile.settings();
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(item("spoilerMode")->hasActiveFocus());
+        QCOMPARE(profile.settings(), before);
+        search("zzzzzz");
+        QVERIFY(item("noSettingsResults") && !item("spoilerMode"));
+        click("clearSettingsSearch");
+        QTRY_VERIFY(item("settingsTeams") && item("searchSettings")->hasActiveFocus());
+        search("backup");
+        QVERIFY(item("settingsRecorder") && !item("importData"));
+        click("closeSports");
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        evaluate(engine, "var reviews = 0; win.migration = {reviewSports: () => { ++reviews; return {}; }}");
+        click("settings");
+        QTRY_VERIFY(item("settingsTeams") && label("searchSettings").isEmpty());
+        QTRY_VERIFY(item("importData") && item("settingsSportray"));
+        capture("settings-all");
+        search("sportray");
+        QCOMPARE(engine.evaluate("reviews").toInt(), 0);
+        click("settingsSportray");
+        QTRY_COMPARE(engine.evaluate("reviews").toInt(), 1);
+        click("panelBack");
+        QTRY_VERIFY(item("settingsSportray") && item("settingsSportray")->hasActiveFocus());
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void dailyPreferences() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());
