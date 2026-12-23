@@ -1396,6 +1396,48 @@ class LiveAudioTests : public QObject {
         window->close();
     }
 
+    void profileBackupWorkflow() {
+        warnings.clear();
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"motion", false}, {"highContrast", true}}));
+        TestDesktop desktop;
+        Audio audio(qEnvironmentVariable("SPORTS_TEST_HELPER"),
+                    {"--live", "--null-output", "--library", tmp.filePath("DVR")});
+        QQmlApplicationEngine engine;
+        openGameWindow(engine, desktop, profile, audio);
+        QVERIFY(!QTest::currentTestFailed());
+        // Observe the restart request without quitting the entire test process.
+        disconnect(&engine, &QQmlEngine::quit, nullptr, nullptr);
+        QSignalSpy quit(&engine, &QQmlEngine::quit);
+        QVERIFY(profile.save({{"highContrast", false}}));
+        QVERIFY(profile.backups().size() >= 2);
+        click("settings");
+        QTRY_VERIFY(item("settingsProfileBackups"));
+        click("settingsProfileBackups");
+        QTRY_VERIFY(item("profileBackupPreview1"));
+        capture("profile-backups");
+        click("profileBackupPreview1");
+        QTRY_VERIFY(item("profileBackupRestore"));
+        window->resize(760, 560);
+        capture("profile-restore");
+        QVERIFY(window->setProperty("clipOpen", true));
+        click("profileBackupRestore");
+        QCOMPARE(quit.count(), 0);
+        QVERIFY(!profile.restored());
+        QVERIFY(window->setProperty("clipOpen", false));
+        QTRY_VERIFY(engine.evaluate("win.updateBlockReason() === ''").toBool());
+        click("profileBackupRestore");
+        QTRY_COMPARE(quit.count(), 1);
+        QVERIFY(profile.restored());
+        QFile saved(tmp.filePath("profile.json"));
+        QVERIFY(saved.open(QIODevice::ReadOnly));
+        QVERIFY(QJsonDocument::fromJson(saved.readAll()).object()["settings"].toObject()["highContrast"].toBool());
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        window->close();
+    }
+
     void stationHealth() {
         warnings.clear();
         QTemporaryDir tmp;
