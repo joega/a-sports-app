@@ -326,6 +326,46 @@ class LiveAudioTests : public QObject {
         QCOMPARE(label("liveButton"), "Go live on WEEI");
         QCOMPARE(audio.savedId(), id);
         capture("saved-radio");
+        const int pausedAt = audio.positionMs();
+        click("compactButton");
+        for (auto size : {QSize(480, 480), QSize(360, 240)}) {
+            window->resize(size);
+            QTRY_COMPARE(window->contentItem()->size(), QSizeF(size));
+            QVERIFY(QQuickTest::qWaitForPolish(window));
+            capture(size.width() == 480 ? "saved-tall" : "saved-min");
+            QRectF previous;
+            for (auto key : {"compactSpeed", "compactBookmark", "compactClip", "stop", "compactSleep"}) {
+                auto *control = item(key);
+                QVERIFY2(control && control->isEnabled(), key);
+                const auto rect = control->mapRectToScene(control->boundingRect());
+                QVERIFY2(QRectF(QPointF(), size).contains(rect), key);
+                QVERIFY(previous.right() <= rect.left());
+                previous = rect;
+            }
+        }
+        deliverReminder(engine);
+        QVERIFY(!QTest::currentTestFailed());
+        QVERIFY(label("reminderStation").contains(first("recordings")["stationName"].toString()));
+        QVERIFY(item("compactBookmark") && item("play"));
+        capture("reminder-saved");
+        click("dismissReminder");
+        QCOMPARE(audio.positionMs(), pausedAt);
+        click("compactSpeed");
+        QTRY_COMPARE(audio.speed(), 2.0);
+        QTRY_COMPARE(label("compactSpeed"), "2×");
+        click("compactBookmark");
+        QTRY_COMPARE(first("recordings")["bookmarks"].toList().size(), 3);
+        QTRY_COMPARE(label("compactBookmark"), "Saved");
+        click("compactStations");
+        QTRY_VERIFY(item("addBookmark"));
+        QCOMPARE(audio.savedId(), id);
+        QCOMPARE(audio.state(), "paused");
+        QCOMPARE(audio.positionMs(), pausedAt);
+        click("compactButton");
+        click("compactClip");
+        QTRY_VERIFY(item("clipRange"));
+        QCOMPARE(item("clipEditor")->property("cursorMs").toInt(), pausedAt);
+        click("closeSports");
         click("tab4");
         QTest::keyClick(window, Qt::Key_C);
         QTRY_VERIFY(item("clipRange"));
@@ -1174,6 +1214,26 @@ class LiveAudioTests : public QObject {
     }
 
   private:
+    void deliverReminder(QQmlApplicationEngine &engine) {
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        engine.globalObject().setProperty("feed", engine.newQObject(window->findChild<QObject *>("scoreSource")));
+        const auto seed = engine.evaluate(R"JS(
+            var start = new Date();
+            start.setDate(start.getDate() + 1);
+            start.setHours(19,0,0,0);
+            var when = start.getTime() - 15 * 60000;
+            var fixture = {id:"nhl:123", providerGameId:"123", league:"nhl", isValid:true,
+                status:"scheduled", startTime:start.toISOString(), awayScore:null, homeScore:null,
+                awayTeam:{id:"nhl:10", abbreviation:"TOR"}, homeTeam:{id:"nhl:6", abbreviation:"BOS"},
+                radio:{home:["WBZ-FM"]}, venue:"TD Garden"};
+            feed.applyFixture("nhl",[fixture],when-1000);
+        )JS");
+        QVERIFY2(!seed.isError(), qPrintable(seed.toString()));
+        QTRY_VERIFY(engine.evaluate("win.gameAlerts.upcomingIds.includes(fixture.id)").toBool());
+        engine.evaluate("feed.roll(when)");
+        QTRY_VERIFY(item("reminderListen") && item("reminderRecord") && item("reminderDetails"));
+    }
+
     void openGameWindow(QQmlApplicationEngine &engine, TestDesktop &desktop, Profile &profile, Audio &audio) {
         connect(&engine, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
             for (const auto &e : errors)
@@ -1199,6 +1259,87 @@ class LiveAudioTests : public QObject {
     }
 
   private slots:
+    void recorderAvailabilityAndSchedule() {
+        warnings.clear();
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"motion", false}}));
+        TestDesktop desktop;
+        QFile obstruction(tmp.filePath("blocked"));
+        QVERIFY(obstruction.open(QIODevice::WriteOnly));
+        obstruction.close();
+        Audio audio(qEnvironmentVariable("SPORTS_TEST_HELPER"),
+                    {"--live", "--null-output", "--library", tmp.filePath("blocked/library")});
+        QQmlApplicationEngine engine;
+        connect(&engine, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
+            for (const auto &e : errors)
+                warnings << e.toString();
+        });
+        loadSportsWindow(engine, "library",
+                         {{"liveMode", true}, {"scorePolling", false},
+                          {"desktopService", QVariant::fromValue(&desktop)},
+                          {"audioService", QVariant::fromValue(&audio)},
+                          {"profile", QVariant::fromValue(&profile)}});
+        QVERIFY(!engine.rootObjects().isEmpty());
+        window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(760, 560);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QTRY_COMPARE(label("libraryEmptyTitle"), "Loading library…");
+        QVERIFY(!item("libraryEmptyAction"));
+        capture("library-loading");
+        audio.retry();
+        QTRY_COMPARE(label("libraryEmptyTitle"), "Recorder unavailable");
+        QVERIFY(audio.ready());
+        QVERIFY(!label("libraryEmptyReason").isEmpty());
+        QVERIFY(item("recordNow") && !item("recordNow")->isEnabled());
+        QCOMPARE(label("libraryEmptyAction"), "Retry");
+        capture("library-unavailable");
+        click("librarySchedules");
+        QTRY_COMPARE(label("libraryEmptyTitle"), "Recorder unavailable");
+        QVERIFY(item("openTeamRecord") && !item("openTeamRecord")->isEnabled());
+        QVERIFY(obstruction.remove());
+        click("libraryEmptyAction");
+        QTRY_VERIFY(audio.library()["available"].toBool());
+        click("libraryRecordings");
+        QTRY_COMPARE(label("libraryEmptyTitle"), "No recordings yet");
+        QCOMPARE(label("libraryEmptyAction"), "Record now");
+        QVERIFY(item("libraryEmptyAction")->isEnabled());
+        capture("library-restored");
+
+        QVariantMap rule{{"kind", "once"}, {"stationId", "weei-fm"}, {"stationName", "WEEI"},
+                         {"date", QDate(QDate::currentDate().year() + 1, 12, 31).toString(Qt::ISODate)},
+                         {"label", "New Year's Eve overnight sports roundup and postgame interviews"},
+                         {"startTime", "23:55"}, {"endTime", "01:00"}, {"timezone", "America/Los_Angeles"},
+                         {"preRollSeconds", 150}, {"postRollSeconds", 305}, {"enabled", true}};
+        QVERIFY(audio.libraryCommand("schedule", {{"revision", audio.library()["revision"]}, {"schedule", rule}}));
+        QTRY_COMPARE(audio.library()["schedules"].toList().size(), 1);
+        const QString id = audio.library()["schedules"].toList().first().toMap()["id"].toString();
+        click("compactButton");
+        click("compactSchedules");
+        for (const auto size : {QSize(480, 480), QSize(360, 240)}) {
+            window->resize(size);
+            QTRY_COMPARE(label("compactProgram-" + id), "Program  Dec 31 23:55–Jan 1 01:00");
+            QCOMPARE(label("compactCapture-" + id), "Capture  Dec 31 23:52:30–Jan 1 01:05:05");
+            QCOMPARE(label("compactZone-" + id), "America/Los_Angeles");
+            QVERIFY(QQuickTest::qWaitForPolish(window));
+            for (const auto prefix : {"compactProgram-", "compactCapture-", "compactZone-"}) {
+                auto *line = item(prefix + id);
+                QVERIFY(!line->property("truncated").toBool());
+                QVERIFY(line->mapToScene({0, line->height()}).y() <= item("compactNow")->mapToScene({0, 0}).y());
+            }
+            capture("schedule-overnight-" + QString::number(size.width()));
+        }
+        rule["id"] = id;
+        rule["enabled"] = false;
+        QVERIFY(audio.libraryCommand("schedule", {{"revision", audio.library()["revision"]}, {"schedule", rule}}));
+        QTRY_VERIFY(item("compactItem-" + id) && item("compactItem-" + id)->property("hint").toString().contains("Paused"));
+        QVERIFY(!item("compactCapture-" + id));
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        window->close();
+    }
+
     void stationHealth() {
         warnings.clear();
         QTemporaryDir tmp;
@@ -1422,22 +1563,9 @@ class LiveAudioTests : public QObject {
         QQmlApplicationEngine engine;
         openGameWindow(engine, desktop, profile, audio);
         QVERIFY(!QTest::currentTestFailed());
-        const auto seed = engine.evaluate(R"JS(
-            var start = new Date();
-            start.setDate(start.getDate() + 1);
-            start.setHours(19,0,0,0);
-            var when = start.getTime() - 15 * 60000;
-            var fixture = {id:"nhl:123", providerGameId:"123", league:"nhl", isValid:true,
-                status:"scheduled", startTime:start.toISOString(), awayScore:null, homeScore:null,
-                awayTeam:{id:"nhl:10", abbreviation:"TOR"}, homeTeam:{id:"nhl:6", abbreviation:"BOS"},
-                radio:{home:["WBZ-FM"]}, venue:"TD Garden"};
-            win.navigate(0);
-            feed.applyFixture("nhl",[fixture],when-1000);
-        )JS");
-        QVERIFY2(!seed.isError(), qPrintable(seed.toString()));
-        QTRY_VERIFY(engine.evaluate("win.gameAlerts.upcomingIds.includes(fixture.id)").toBool());
-        engine.evaluate("feed.roll(when)");
-        QTRY_VERIFY(item("reminderListen") && item("reminderRecord") && item("reminderDetails"));
+        engine.evaluate("win.navigate(0)");
+        deliverReminder(engine);
+        QVERIFY(!QTest::currentTestFailed());
         const auto day = window->property("noticeDay").toString();
         const auto replay = [&] {
             emit desktop.fallback("nhl:123", day, "TOR at BOS   ·   7:00 PM", "pregame-reminder");
@@ -1445,10 +1573,15 @@ class LiveAudioTests : public QObject {
         capture("reminder");
         engine.evaluate("win.switchSize()");
         QTRY_COMPARE(window->size(), QSize(480, 480));
+        const auto station = engine.evaluate("win.session.station.name").toString();
+        QVERIFY(!station.isEmpty());
+        QTRY_VERIFY(label("reminderStation").contains(station));
+        QVERIFY(!item("compactStations") && item("play"));
         capture("reminder-compact");
         window->resize(360, 240);
         QTRY_COMPARE(window->size(), QSize(360, 240));
         QVERIFY(QQuickTest::qWaitForPolish(window));
+        QVERIFY(label("reminderStation").contains(station));
         capture("reminder-min");
         auto *banner = item("reminderBanner");
         auto *player = item("compactPlayer");
@@ -1465,6 +1598,7 @@ class LiveAudioTests : public QObject {
         }
         click("dismissReminder");
         QVERIFY(!item("reminderBanner"));
+        QVERIFY(item("compactStations") && !item("reminderStation"));
         replay();
         click("reminderRecord");
         QTRY_VERIFY(item("recordStationList"));
@@ -1496,6 +1630,22 @@ class LiveAudioTests : public QObject {
         replay();
         QVERIFY(!item("reminderListen"));
         QVERIFY(item("reminderRecord"));
+        // Pausing a linked game shields that game's own alerts. Verify an
+        // ordinary station session, as if tuned from the station picker.
+        engine.evaluate("win.dismissNotice(); win.session.radio.linkedKey = ''; win.switchSize()");
+        QTRY_VERIFY(item("compactStations"));
+        click("play");
+        QTRY_COMPARE(audio.state(), "paused");
+        const int paused = audio.positionMs();
+        QTRY_VERIFY(audio.durationMs() - paused > 1000);
+        replay();
+        const auto tuned = engine.evaluate("win.session.station.name").toString();
+        QVERIFY(tuned != station && !tuned.isEmpty());
+        QTRY_VERIFY(label("reminderStation").contains(tuned));
+        QVERIFY(label("liveButton").contains("Paused"));
+        capture("reminder-paused");
+        QCOMPARE(audio.positionMs(), paused);
+        QVERIFY(item("reminderListen") && item("reminderRecord"));
         engine.evaluate("win.session.radio.toggleSpoilerMode()");
         QVERIFY(!item("reminderRecord"));
         emit desktop.reminderAction("nhl:123", day, "record");
@@ -2189,6 +2339,8 @@ class LiveAudioTests : public QObject {
         QVERIFY(tmp.isValid());
         Profile profile(tmp.path());
         QVERIFY(profile.save({{"volume", 0.32}, {"stationId", "weei-fm"}}));
+        if (league == "dvr")
+            QVERIFY(profile.save({{"alerts", true}, {"desktopAlerts", false}}));
         if (league == "presets")
             QVERIFY(profile.save({{"favoriteStations", QStringList{
                 "weei-fm", "wbz-fm", "wscr", "wmvp-am", "wzgc-fm", "wbns-fm", "wkrk-fm"}}}));
@@ -2259,6 +2411,7 @@ class LiveAudioTests : public QObject {
                 capture("chase-mini");
                 click("compactItem-" + id);
                 QTRY_VERIFY(audio.playing() && audio.positionMs() >= position - 2);
+                QVERIFY(item("compactSpeed") && !item("compactBookmark") && !item("compactClip"));
                 click("liveButton");
                 QTRY_VERIFY(audio.savedId().isEmpty() && audio.playing() && audio.stationId() == "wbz-fm");
                 QCOMPARE(weei, 0);
