@@ -52,7 +52,8 @@ SportsDialog {
     }
     title: entry && !game.id ? qsTr("Schedule hidden to protect scores") : game.id ? catalog.leagueName(game.league) + "   ·   " + game.detail : "Game no longer on this slate"
     panelWidth: 1000
-    panelHeight: reports.eligible ? Math.min(900, Math.max(620, stage.height - 40)) : Math.min(900, content.height + 136)
+    // Keep the scroll range inside the active tab, including on short screens.
+    panelHeight: Math.min(Math.max(620, stage.height - 40), reports.eligible ? 900 : Math.min(900, content.height + 136))
     property string section: "overview"
     readonly property Scores.GameReport reports: Scores.GameReport {
         scores: detail.catalog.source
@@ -86,7 +87,18 @@ SportsDialog {
             }
         }
     }
+    function scrollPage(direction) {
+        const view = section === "overview" ? overview : reportView.item?.scrollView;
+        if (!view || view.contentHeight <= view.height)
+            return;
+        view.cancelFlick();
+        const end = view.originY + view.contentHeight - view.height;
+        view.contentY = Math.max(view.originY, Math.min(end, view.contentY + direction * view.height * 0.85));
+    }
+    Shortcut { sequence: "PgUp"; onActivated: detail.scrollPage(-1) }
+    Shortcut { sequence: "PgDown"; onActivated: detail.scrollPage(1) }
     Loader {
+        id: reportView
         anchors.fill: parent
         anchors.topMargin: tabs.height
         active: detail.reports.eligible && detail.section !== "overview"
@@ -97,6 +109,8 @@ SportsDialog {
         }
     }
     Flickable {
+        id: overview
+        objectName: "detailOverview"
         visible: detail.section === "overview"
         anchors.fill: parent
         anchors.topMargin: tabs.height

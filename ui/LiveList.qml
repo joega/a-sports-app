@@ -82,6 +82,23 @@ GlassCard {
             dataSource.moveDay(offset);
         }
     }
+    // Only the main Following and Scores lists own these keys. Radio uses G
+    // for Go live and a detached scoreboard must not navigate the main window.
+    readonly property bool sportsKeys: visible && enabled && !board && !app.overlay
+        && !picker.popup.visible && !picker.activeFocus
+        && !(app.activeFocusItem instanceof TextInput) && !(app.activeFocusItem instanceof TextEdit)
+    Shortcut {
+        sequence: "S"
+        enabled: panel.sportsKeys
+        autoRepeat: false
+        onActivated: app.navigate(2)
+    }
+    Shortcut {
+        sequence: "G"
+        enabled: panel.sportsKeys
+        autoRepeat: false
+        onActivated: app.overlay = "Calendar"
+    }
     Shortcut {
         sequence: "Ctrl+F"
         enabled: panel.allGames && panel.visible && (!!panel.board || !app.overlay)

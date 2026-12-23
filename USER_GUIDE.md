@@ -789,6 +789,8 @@ Use these keyboard shortcuts in the full window unless a view is specified.
 | Ctrl+N / Ctrl+W | Open a scores window from the main window / close the extra window |
 | Ctrl+F | Search Settings, Scores, Radio or the current Library list |
 | Down | Move from the filter to the score list |
+| S / G | Open Standings / Calendar from Following or Scores, outside search and dialogs |
+| Page Up / Down in game details | Scroll the overview or the current report |
 | Up / Down, Page Up / Down, Home / End | Move between score rows |
 | Left / Right | Change day from a focused score row |
 | Enter or Space | Feature the focused matchup |
@@ -801,7 +803,7 @@ Use these keyboard shortcuts in the full window unless a view is specified.
 | Alt+Up / Alt+Down | Move a station in the unfiltered Favorites list |
 | P / M | Play or pause / mute in Radio, Library and compact mode |
 | Left / Right, [ / ] | Adjust volume by 5% or skip 30 seconds in the player views |
-| G / R | Go live / start or retry a stopped or failed station |
+| G / R | Go live / start or retry a stopped or failed station in Radio, Library or compact mode |
 | Ctrl+R / Ctrl+B | Review a new recording / add a bookmark while playing a recording in full view |
 | C or Ctrl+Shift+C | Clip buffered radio or trim a playing recording or clip |
 | I / O | Set clip start / end at the cursor or preview playhead |

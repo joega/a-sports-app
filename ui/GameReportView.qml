@@ -6,6 +6,7 @@ Item {
     required property var report
     required property var game
     required property var teams
+    readonly property alias scrollView: list
     readonly property string section: report.section
     readonly property bool box: section === "players"
     readonly property bool stats: section === "stats"

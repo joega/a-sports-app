@@ -1308,6 +1308,55 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void sportsShortcuts() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        QVERIFY(!QTest::currentTestFailed());
+        window->resize(760, 560);
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        evaluate(engine, R"JS(
+            hockey.lines = {away:[{period:1, value:1}], home:[{period:1, value:2}]};
+            hockeyUpdate();
+        )JS");
+        QTest::keyClick(window, Qt::Key_G);
+        QTRY_COMPARE(window->property("overlay").toString(), "Calendar");
+        QTest::keyClick(window, Qt::Key_S);
+        QCOMPARE(window->property("page").toInt(), 0);
+        QCOMPARE(window->property("overlay").toString(), "Calendar");
+        click("closeSports");
+        click("heroDetails");
+        QTRY_VERIFY(item("detailOverview") && item("lineScore"));
+        auto *view = item("detailOverview");
+        QTRY_VERIFY(view->property("contentHeight").toReal() > view->height());
+        QTest::keyClick(window, Qt::Key_PageDown);
+        QTRY_VERIFY(view->property("contentY").toReal() > 0);
+        QTest::keyClick(window, Qt::Key_PageUp);
+        QTRY_COMPARE(view->property("contentY").toReal(), 0.0);
+        click("closeSports");
+        click("tab1");
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(item("searchScores")->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_S);
+        QTest::keyClick(window, Qt::Key_G);
+        QCOMPARE(label("searchScores").toLower(), "sg");
+        QCOMPARE(window->property("page").toInt(), 1);
+        QVERIFY(window->property("overlay").toString().isEmpty());
+        click("clearScoreSearch");
+        QTRY_VERIFY(item("game-nhl:123"));
+        item("game-nhl:123")->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(window, Qt::Key_S);
+        QTRY_COMPARE(window->property("page").toInt(), 2);
+        click("tab3");
+        QTest::keyClick(window, Qt::Key_S);
+        QTest::keyClick(window, Qt::Key_G);
+        QCOMPARE(window->property("page").toInt(), 3);
+        QVERIFY(window->property("overlay").toString().isEmpty());
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void browseScores() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());
@@ -1792,6 +1841,14 @@ class LiveScoreTests : public QObject {
         const auto count = [&] { return item("reportRows") ? item("reportRows")->property("count").toInt() : -1; };
         QTRY_COMPARE(count(), 8);
         capture("report-box");
+        window->resize(760, 560);
+        auto *rows = item("reportRows");
+        QTRY_VERIFY(rows->property("contentHeight").toReal() > rows->height());
+        QTest::keyClick(window, Qt::Key_PageDown);
+        QTRY_VERIFY(rows->property("contentY").toReal() > rows->property("originY").toReal());
+        QTest::keyClick(window, Qt::Key_PageUp);
+        QTRY_COMPARE(rows->property("contentY").toReal(), rows->property("originY").toReal());
+        window->resize(1120, 896);
         click("reportTeam-home");
         QTRY_COMPARE(count(), 5);
         click("reportTab-stats");

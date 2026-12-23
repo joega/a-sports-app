@@ -46,6 +46,8 @@ SportsDialog {
             ["Enter", "Choose station or play selection"],
             ["F", "Favorite station"],
             ["Scores"],
+            ["S / G", "Standings / Calendar from Following or Scores"],
+            ["Page Up / Down", "Scroll game details or the open report"],
             ["Ctrl+N", "Open a new scores window"],
             ["← / →", "Change day from a score row"],
             ["Enter / Space", "Feature the focused matchup"],
