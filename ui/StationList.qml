@@ -187,12 +187,9 @@ Item {
         height: parent.height - y
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        // A transient picker may close in the same frame as a selection.
-        // Avoid incubating extra rows beyond the lifetime of its loader.
-        Binding on cacheBuffer {
-            when: directory.pairing || directory.compact
-            value: 0
-        }
+        // Selecting a game can unload the entire Radio page this frame.
+        // Keep offscreen delegates from outliving the page or picker.
+        cacheBuffer: 0
         model: directory.matches
         activeFocusOnTab: true
         Keys.onDownPressed: event => {

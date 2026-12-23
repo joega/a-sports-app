@@ -23,6 +23,10 @@ if(BUILD_TESTING)
             add_test(NAME dvr_disconnect COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/bin/soak-dvr" --helper "${SPORTS_AUDIO_HELPER}" --seconds 18 --disconnect)
             set_tests_properties(recorder_recovery dvr_smoke dvr_disconnect PROPERTIES TIMEOUT 75)
+            if(WIN32)
+                # Avoid competing with the Go build for the loopback stream's clock.
+                set_tests_properties(dvr_smoke dvr_disconnect PROPERTIES RUN_SERIAL TRUE)
+            endif()
         endif()
 
         add_executable(sample_tests tests/sample.cpp)
@@ -39,11 +43,12 @@ if(BUILD_TESTING)
         target_link_libraries(live_audio_tests PRIVATE sports_core Qt6::Test Qt6::QuickTest Qt6::Network)
         add_dependencies(live_audio_tests a-sports-app audio_tests)
         add_test(NAME live_audio COMMAND live_audio_tests)
-        if(APPLE AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
+        if(WIN32 OR (APPLE AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64"))
             # The fixture pumps real-time radio alongside software-rendered UI.
             set_tests_properties(live_audio PROPERTIES RUN_SERIAL TRUE)
         endif()
-        set_tests_properties(live_audio PROPERTIES TIMEOUT 120
+        # The complete playback and DVR suite takes up to two minutes on Intel Macs.
+        set_tests_properties(live_audio PROPERTIES TIMEOUT 180
             ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;SPORTS_TEST_HELPER=${SPORTS_AUDIO_HELPER};SPORTS_TEST_APP=$<TARGET_FILE:a-sports-app>;SPORTS_FAKE_AUDIO=$<TARGET_FILE:audio_tests>")
     endif()
 

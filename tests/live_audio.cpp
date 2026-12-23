@@ -342,7 +342,12 @@ class LiveAudioTests : public QObject {
         )JS");
         QCOMPARE(masked.toString(), first("recordings")["stationName"].toString());
         QCOMPARE(desktop.station, "Saved audio");
+        // The protected fields can reflow onto extra lines with native fonts.
+        // Reveal the action in its scroll area before clicking its center.
+        QTRY_VERIFY(item("renameSaved") && item("renameSaved")->isEnabled());
+        item("renameSaved")->forceActiveFocus(Qt::TabFocusReason);
         click("renameSaved");
+        QTRY_VERIFY(item("libraryEditTitle"));
         QCOMPARE(label("libraryEditTitle"), QString());
         click("closeSports");
         QVERIFY(!engine.evaluate("rootWindow.session.radio.toggleSpoilerMode()").isError());
@@ -2524,6 +2529,7 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(audio.playing());
         emit desktop.command("show");
         QTRY_VERIFY(window->isVisible());
+        QVERIFY(QTest::qWaitForWindowExposed(window));
         QTRY_VERIFY(item("waveform") && item("waveform")->property("presenting").toBool());
         QCOMPARE(item("waveform")->property("peaks").toList(), audio.peaks());
         QCOMPARE(window->findChild<QObject *>("session"), session);
