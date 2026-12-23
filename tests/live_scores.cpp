@@ -111,6 +111,9 @@ class LiveScoreTests : public QObject {
             {"san-diego", "kpbs"}, {"denver", "kkfn-fm"}, {"pittsburgh", "kdka-fm"},
             {"columbus", "wbns-fm"}, {"cleveland", "wkrk-fm"}, {"cincinnati", "wlw-am"}, {"dublin", "off-the-ball"}, {"washington", "wjfk-fm"},
             {"boston", "weei-fm"}};
+        // These markets currently have game coverage and no bundled station.
+        for (const auto *id : {"san-francisco", "miami", "houston", "phoenix", "tampa", "salt-lake-city"})
+            route.append({id, QString()});
         // Exercise the other photographs directly, without synthesizing games.
         if (qEnvironmentVariableIntValue("SPORTS_SCENE_ALL"))
             for (const auto *id : {"fenway", "arena", "baseball", "football", "basketball",
@@ -433,6 +436,18 @@ class LiveScoreTests : public QObject {
             << QString("mlb") << QString("Great American Ball Park") << 16 << 17 << QString("cincinnati");
         market("washington", "washington", {"wjfk-fm"})
             << QString("nhl") << QString("Capital One Arena") << 6 << 15 << QString("washington");
+        market("san-francisco", "san-francisco", {})
+            << QString("mlb") << QString("Oracle Park") << 19 << 26 << QString("san-francisco");
+        market("miami", "miami", {})
+            << QString("nfl") << QString("Hard Rock Stadium") << 17 << 15 << QString("miami");
+        market("houston", "houston", {})
+            << QString("mlb") << QString("Daikin Park") << 2 << 18 << QString("houston");
+        market("phoenix", "phoenix", {})
+            << QString("nba") << QString("Mortgage Matchup Center") << 2 << 21 << QString("phoenix");
+        market("tampa", "tampa", {})
+            << QString("nhl") << QString("Benchmark International Arena") << 6 << 14 << QString("tampa");
+        market("salt-lake-city", "salt-lake-city", {})
+            << QString("usa.1") << QString("America First Field") << 191 << 4771 << QString("salt-lake-city");
 
         // Every bundled station must run through both Radio and Library.
         const Stations bundled(QString{});
@@ -452,6 +467,17 @@ class LiveScoreTests : public QObject {
         QFETCH(QString, scene);
         QTemporaryDir tmp;
         Profile profile(tmp.path());
+        if (stations.isEmpty()) {
+            // Exercise the custom directory rather than inventing bundled feeds.
+            auto words = city.split('-');
+            for (auto &word : words)
+                word[0] = word[0].toUpper();
+            Stations directory(tmp.path());
+            const auto station = directory.store({}, "Sample Sports Radio", words.join(' '),
+                                                 "https://radio.example/live", "US");
+            QVERIFY2(!station.isEmpty(), qPrintable(directory.error()));
+            stations.append(station);
+        }
         QVERIFY(profile.save({{"enabledLeagues", QStringList{league}}, {"followedLeagues", QStringList{league}},
                               {"stationId", stations.first()}, {"favoriteStations", stations},
                               {"favoriteTeams", QStringList{}}, {"motion", false}}));

@@ -35,7 +35,8 @@ Item {
     function crop(spec) {
         const w = Math.max(width, height * Math.max(compact ? 1.58 : 1.25, spec.aspect));
         const h = w / spec.aspect;
-        return Qt.rect((width - w) / 2, (height - h) * (compact ? spec.compactY : spec.fullY), w, h);
+        const anchorX = compact ? (spec.compactX ?? 0.5) : 0.5;
+        return Qt.rect((width - w) * anchorX, (height - h) * (compact ? spec.compactY : spec.fullY), w, h);
     }
 
     function select(key) {

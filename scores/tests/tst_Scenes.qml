@@ -200,8 +200,82 @@ TestCase {
         compare(Scenes.resolve(game, {}, 0, false), "baseball")
     }
 
+    function test_customStationSkylines() {
+        const game = {id: "1", league: "NHL", venue: "TD Garden"}
+        for (const [city, scene] of [
+            ["San Francisco Bay Area", "san-francisco"], ["Miami, FL", "miami"],
+            ["Houston, Texas", "houston"], ["Phoenix, Arizona", "phoenix"],
+            ["Tampa Bay", "tampa"], ["Salt Lake City, UT", "salt-lake-city"],
+            ["Miami, Oklahoma", "neutral"], ["Houston, PA", "neutral"],
+            ["Phoenix, OR", "neutral"], ["Glendale", "neutral"], ["Sandy", "neutral"]
+        ]) {
+            const station = {city, country: "US"}
+            compare(Scenes.resolve(game, station, 0, false), "boston")
+            compare(Scenes.resolve(game, station, 0, true), scene, city)
+            for (const page of [3, 4])
+                compare(Scenes.resolve(game, station, page, false), scene, city)
+            compare(Scenes.resolve(game, {city, country: "Canada"}, 3, false), "neutral")
+        }
+    }
+
+    function test_mlbVenueIds() {
+        for (const [id, name, city, state, scene] of [
+            ["2395", "Oracle Park", "San Francisco", "CA", "san-francisco"],
+            ["4169", "loanDepot park", "Miami", "FL", "miami"],
+            ["2392", "Daikin Park", "Houston", "TX", "houston"],
+            ["15", "Chase Field", "Phoenix", "AZ", "phoenix"],
+            ["12", "Tropicana Field", "St. Petersburg", "FL", "tampa"]
+        ]) {
+            const game = {league: "MLB", id: "mlb:" + id, venueProvider: "mlb-stats", venueId: id}
+            compare(Scenes.resolve(game, boston, 0, false), scene)
+            Object.assign(game, {venue: name, venueCity: city, venueState: state})
+            compare(Scenes.resolve(game, boston, 0, false), scene)
+            game.venueState = "OR"
+            compare(Scenes.resolve(game, boston, 0, false), "baseball")
+            compare(Scenes.resolve({league: "MLB", venueId: id, venueProvider: "espn"}, boston, 0, false), "baseball")
+            compare(Scenes.resolve({league: "MLB", venueId: id, venueProvider: "mlb-stats",
+                                   venue: "Fenway Park"}, boston, 0, false), "baseball")
+        }
+    }
+
     function test_gameMarkets_data() {
         return [
+            ["MLB", "Oracle Park", "san-francisco"],
+            ["NFL", "Levi’s Stadium, Santa Clara, CA", "san-francisco"],
+            ["NBA", "Chase Center", "san-francisco"],
+            ["NHL", "SAP Center at San José", "san-francisco"],
+            ["USA.1", "PayPal Park, San Jose, CA", "san-francisco"],
+            ["MENS-COLLEGE-BASKETBALL", "Haas Pavilion, Berkeley, CA", "san-francisco"],
+            ["MENS-COLLEGE-BASKETBALL", "Maples Pavilion", "san-francisco"],
+            ["MENS-COLLEGE-BASKETBALL", "Provident Credit Union Event Center", "san-francisco"],
+            ["NFL", "Hard Rock Stadium, Miami Gardens, FL", "miami"],
+            ["COLLEGE-FOOTBALL", "Hard Rock Stadium", "miami"],
+            ["MLB", "loanDepot park", "miami"],
+            ["NBA", "Kaseya Center", "miami"],
+            ["NHL", "Amerant Bank Arena, Sunrise, FL", "miami"],
+            ["USA.1", "Nu Stadium at Miami Freedom Park", "miami"],
+            ["USA.1", "Chase Stadium, Fort Lauderdale, FL", "miami"],
+            ["NFL", "Reliant Stadium", "houston"],
+            ["NFL", "NRG Stadium", "houston"],
+            ["MLB", "Minute Maid Park", "houston"],
+            ["NBA", "Toyota Center, Houston, TX", "houston"],
+            ["USA.1", "Shell Energy Stadium · Houston, Texas", "houston"],
+            ["NFL", "State Farm Stadium, Glendale, Arizona", "phoenix"],
+            ["MLB", "Chase Field, Phoenix, AZ", "phoenix"],
+            ["NBA", "Mortgage Matchup Center", "phoenix"],
+            ["MENS-COLLEGE-BASKETBALL", "Desert Financial Arena", "phoenix"],
+            ["NFL", "Raymond James Stadium", "tampa"],
+            ["MLB", "Tropicana Field, St. Petersburg, FL", "tampa"],
+            ["NHL", "Benchmark International Arena", "tampa"],
+            ["NHL", "Amalie Arena", "tampa"],
+            ["MENS-COLLEGE-BASKETBALL", "Yuengling Center", "tampa"],
+            ["NBA", "Delta Center", "salt-lake-city"],
+            ["NHL", "Delta Center, Salt Lake City, UT", "salt-lake-city"],
+            ["COLLEGE-FOOTBALL", "Rice-Eccles Stadium", "salt-lake-city"],
+            ["USA.1", "America First Field, Sandy, UT", "salt-lake-city"],
+            ["NFL", "State Farm Stadium, Glendale, CA", "football"],
+            ["NHL", "SAP Center, San Jose, Costa Rica", "arena"],
+            ["NBA", "Toyota Center, Kennewick, WA", "basketball"],
             ["NBA", "Capital One Arena · Washington, D.C.", "washington"],
             ["NHL", "Capital One Arena", "washington"],
             ["USA.1", "Audi Field", "washington"],

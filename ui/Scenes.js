@@ -44,8 +44,15 @@ const washington = {scene: "washington", countries: us, states: ["dc", "district
     cities: ["washington", "washington dc", "district of columbia"]}
 const dublin = {scene: "dublin", countries: ["ie", "irl", "ireland", "republic of ireland"],
     states: ["dublin", "county dublin", "co dublin", "leinster"], cities: ["dublin", "baile atha cliath"]}
+const bay = {scene: "san-francisco", countries: us, states: la.states, cities: ["san francisco", "san francisco bay area"]}
+const miami = {scene: "miami", countries: us, states: ["fl", "florida"], cities: ["miami"]}
+const houston = {scene: "houston", countries: us, states: dallas.states, cities: ["houston"]}
+const phoenix = {scene: "phoenix", countries: us, states: ["az", "arizona"], cities: ["phoenix"]}
+const tampa = {scene: "tampa", countries: us, states: miami.states, cities: ["tampa", "tampa bay"]}
+const saltLake = {scene: "salt-lake-city", countries: us, states: ["ut", "utah"], cities: ["salt lake city", "salt lake"]}
 const markets = [boston, chicago, ny, la, london, dallas, fortWorth, toronto, atlanta, philadelphia,
-    montreal, detroit, seattle, minneapolis, sanDiego, denver, pittsburgh, columbus, cincinnati, cleveland, dublin, washington]
+    montreal, detroit, seattle, minneapolis, sanDiego, denver, pittsburgh, columbus, cincinnati, cleveland, dublin, washington,
+    bay, miami, houston, phoenix, tampa, saltLake]
 
 // Keep the actual city and state for each site, including New York teams
 // playing in New Jersey. Most suburbs only identify a market for games.
@@ -76,13 +83,25 @@ const laJolla = district(sanDiego, ["la jolla"])
 const commerceCity = suburb(denver, ["commerce city"])
 const boulder = suburb(denver, ["boulder"])
 const landover = suburb(washington, ["landover", "greater landover", "summerfield"], ["md", "maryland"])
+const santaClara = suburb(bay, ["santa clara"])
+const sanJose = suburb(bay, ["san jose"])
+const berkeley = suburb(bay, ["berkeley"])
+const stanford = suburb(bay, ["stanford"])
+const miamiGardens = suburb(miami, ["miami gardens"])
+const sunrise = suburb(miami, ["sunrise"])
+const fortLauderdale = suburb(miami, ["fort lauderdale", "ft lauderdale"])
+const glendale = suburb(phoenix, ["glendale"])
+const tempe = suburb(phoenix, ["tempe"])
+const stPetersburg = suburb(tampa, ["st petersburg", "saint petersburg"])
+const sandy = suburb(saltLake, ["sandy"])
 const sites = markets.concat([bronx, queens, meadowlands, foxborough, inglewood, pasadena, carson,
     anaheim, brentford, tottenham, wembley, arlington, frisco, chester, villanova, saintPaul,
-    laJolla, commerceCity, boulder, landover])
+    laJolla, commerceCity, boulder, landover, santaClara, sanJose, berkeley, stanford,
+    miamiGardens, sunrise, fortLauderdale, glendale, tempe, stPetersburg, sandy])
 
 // Exact names are also usable when the provider omits its address. A named
 // venue constrains all supplied location fields and any known provider ID.
-// MLB StatsAPI /api/v1/venues?venueIds=17,3289,22,3,3313,4,5325,14,4705,2681,24,5209,2394,680,3312,2680,19,31,5,3309&hydrate=location
+// MLB StatsAPI /api/v1/venues?venueIds=17,3289,22,3,3313,4,5325,14,4705,2681,24,5209,2394,680,3312,2680,19,31,5,3309,2395,4169,2392,15,12&hydrate=location
 const venues = [
     {site: boston, names: ["fenway park"], mlbId: "3", scenes: {MLB: "fenway"}},
     {site: bronx, names: ["yankee stadium"], mlbId: "3313", scenes: {MLB: "yankee"}},
@@ -163,6 +182,30 @@ const venues = [
     {site: washington, names: ["nationals park"], mlbId: "3309"},
     {site: washington, names: ["capital one arena", "audi field", "rfk stadium", "robert f kennedy memorial stadium"]},
     {site: landover, names: ["northwest stadium", "fedexfield", "fedex field", "commanders field"]},
+    {site: bay, names: ["oracle park", "at&t park", "sbc park", "pacific bell park"], mlbId: "2395"},
+    {site: bay, names: ["chase center"]},
+    {site: santaClara, names: ["levi's stadium", "levis stadium"]},
+    {site: sanJose, names: ["sap center", "sap center at san jose", "paypal park", "avaya stadium",
+        "provident credit union event center"]},
+    {site: berkeley, names: ["haas pavilion", "california memorial stadium"]},
+    {site: stanford, names: ["maples pavilion", "stanford stadium"]},
+    {site: miami, names: ["loandepot park", "marlins park"], mlbId: "4169"},
+    {site: miami, names: ["kaseya center", "ftx arena", "miami dade arena", "nu stadium",
+        "nu stadium at miami freedom park"]},
+    {site: miamiGardens, names: ["hard rock stadium", "sun life stadium", "dolphin stadium"]},
+    {site: sunrise, names: ["amerant bank arena", "fla live arena", "bb&t center"]},
+    {site: fortLauderdale, names: ["chase stadium", "drv pnk stadium"]},
+    {site: houston, names: ["daikin park", "minute maid park", "enron field"], mlbId: "2392"},
+    {site: houston, names: ["reliant stadium", "nrg stadium", "toyota center", "shell energy stadium",
+        "pnc stadium", "bbva compass stadium"]},
+    {site: phoenix, names: ["chase field", "bank one ballpark"], mlbId: "15"},
+    {site: phoenix, names: ["mortgage matchup center", "phx arena", "footprint center", "talking stick resort arena"]},
+    {site: glendale, names: ["state farm stadium", "university of phoenix stadium"]},
+    {site: tempe, names: ["desert financial arena", "wells fargo arena tempe"]},
+    {site: tampa, names: ["raymond james stadium", "benchmark international arena", "amalie arena", "yuengling center"]},
+    {site: stPetersburg, names: ["tropicana field"], mlbId: "12"},
+    {site: saltLake, names: ["delta center", "vivint arena", "vivint smart home arena", "rice eccles stadium"]},
+    {site: sandy, names: ["america first field", "rio tinto stadium"]},
     {site: dublin, names: ["aviva stadium", "croke park"]}
 ]
 
