@@ -52,6 +52,7 @@
 !/share/generate-icons.py
 !/share/licenses/*.txt
 !/audio/*.go
+!/audio/cmd/sign-update/*.go
 !/audio/internal/**/*.go
 !/audio/internal/airplay/*.py
 !/audio/go.mod
