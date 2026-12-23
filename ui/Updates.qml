@@ -50,6 +50,10 @@ SportsDialog {
                 : qsTr("Installed version %1").arg(panel.updater.version)
         }
         Note {
+            objectName: "buildRevision"
+            text: qsTr("Source revision %1").arg(panel.updater.revision)
+        }
+        Note {
             objectName: "updateStatus"
             color: panel.updater.state === "error" ? "#ffb3ae" : "white"
             text: !panel.managed && !panel.portable ? qsTr("Use your package manager to update this installation.")

@@ -1,4 +1,5 @@
 #include "appupdater.h"
+#include "sports_build.h"
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
@@ -6,6 +7,8 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QUrl>
+
+QString AppUpdater::revision() const { return QStringLiteral(SPORTS_REVISION); }
 
 AppUpdater::AppUpdater(const QString &helper, const QString &settingsFile, bool configured)
     : executable(helper), trusted(configured), prefs(settingsFile, QSettings::IniFormat) {

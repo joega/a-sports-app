@@ -1,4 +1,5 @@
 #include "desktop.h"
+#include "sports_build.h"
 #include <QDir>
 #include <QFile>
 #include <QHash>
@@ -33,7 +34,7 @@ QString Desktop::previewDiagnostics(bool ready, const QString &playback, bool sa
     const bool connected = ready && library.value("revision").toLongLong() > 0;
     const auto metadata = library.value("metadata").toMap();
     const auto cap = library.value("settings").toMap().value("storageCapBytes").toLongLong();
-    QStringList lines{"A Sports App " SPORTS_VERSION "   /   Qt " QT_VERSION_STR,
+    QStringList lines{"A Sports App " SPORTS_BUILD_ID "   /   Qt " QT_VERSION_STR,
                       ready ? "Audio helper: Connected" : "Audio helper: Disconnected. Retry playback."};
     lines << "Playback: " + (!ready ? QString("Unavailable")
         : saved && playback == "error" ? QString("Failed. Check the saved file in Library.")

@@ -3,6 +3,7 @@
 
 import argparse
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -75,7 +76,11 @@ def check(root, previous=None, version=None):
         if version:
             actual = subprocess.check_output([app, "--version"], cwd=work, env=env,
                                              timeout=15, text=True).strip()
-            if actual != f"a-sports-app {version}":
+            resources = root / ("a-sports-app.app/Contents/Resources" if mac else "share/a-sports-app")
+            expected = (resources / "build.txt").read_text(encoding="utf-8").strip()
+            pattern = rf"a-sports-app {re.escape(version)}(-dev)? \(revision ([0-9a-f]{{12}}|unknown)\)"
+            match = re.fullmatch(pattern, actual)
+            if actual != expected or not match or (not match[1] and match[2] == "unknown"):
                 raise SystemExit(f"Unexpected installed version: {actual!r}")
         def run(*args):
             result = subprocess.run([app, *args], cwd=work, env=env, timeout=30,

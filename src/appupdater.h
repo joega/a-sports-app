@@ -9,6 +9,7 @@
 class AppUpdater final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString version READ version CONSTANT)
+    Q_PROPERTY(QString revision READ revision CONSTANT)
     Q_PROPERTY(QString availableVersion READ availableVersion NOTIFY changed)
     Q_PROPERTY(QString state READ state NOTIFY changed)
     Q_PROPERTY(QString message READ message NOTIFY changed)
@@ -20,6 +21,7 @@ class AppUpdater final : public QObject {
     AppUpdater(const QString &helper, const QString &settingsFile, bool configured);
     ~AppUpdater() override;
     QString version() const { return QCoreApplication::applicationVersion(); }
+    QString revision() const;
     QString availableVersion() const { return offered; }
     QString state() const { return phase; }
     QString message() const { return description; }
