@@ -18,6 +18,11 @@ TestCase {
         property bool available: true
         property bool busy: false
         property bool masked: true
+        property bool managed: false
+        property string error: ""
+        property string availabilityText: "Recorder unavailable"
+        property int activeCount: state.activeCount
+        property var nextSchedule: null
         property var recordings: []
         property var schedules: []
         property var settings: ({concurrency: 1, storageCapBytes: 8388608, freeSpaceReserveBytes: 1048576})
@@ -25,6 +30,7 @@ TestCase {
         function title(row) { return masked ? row.stationName : row.label; }
         function showLibrary(tab, id = "") { app.opened = tab + id; }
     }
+    Component { id: health; Ui.LibraryHealth { width: 866 } }
     Component { id: panel; Ui.RecordingReliability { width: 676; height: 450 } }
 
     function stamp(minutes) { return new Date(Date.UTC(2090, 2, 7, 10, minutes)).toISOString(); }
@@ -56,6 +62,68 @@ TestCase {
         b.status = "recording";
         compare(Reliability.history(rows).counts.recording, 2);
     }
+    function test_libraryHealth() {
+        dvr.recordings = [];
+        dvr.masked = true;
+        dvr.state = {activeCount: 0, usedBytes: 1048576, schedulerReadiness: "idle"};
+        const view = createTemporaryObject(health, app);
+        verify(view);
+        const saved = findChild(view, "libraryLastSuccess");
+        const next = findChild(view, "libraryNextCapture");
+        const issue = findChild(view, "libraryLastIssue");
+        const storage = findChild(view, "libraryStorage");
+        verify(!saved.enabled && !issue.enabled);
+        compare(storage.value, "1 / 8 MiB");
+        verify(view.status.includes("Idle"));
+        const older = Object.assign(show("older", "complete"), {endedAt: stamp(12)});
+        const latest = Object.assign(show("latest", "complete"), {endedAt: stamp(40)});
+        const missed = Object.assign(show("missed", "missed"), {reason: "app was unavailable", captureStart: stamp(15)});
+        const partial = Object.assign(show("partial", "partial"), {showId: "retry", showPart: 1,
+            endedAt: stamp(44), reason: "Stream interrupted", playable: true});
+        const retry = Object.assign(show("retry", "complete"), {showId: "retry", showPart: 2,
+            endedAt: stamp(60), playable: true});
+        dvr.recordings = [older, latest, missed];
+        compare(issue.value, "app was unavailable");
+        dvr.recordings = [retry, older, latest, partial, missed];
+        dvr.nextSchedule = rule(80, 100);
+        dvr.state = {activeCount: 0, usedBytes: 1048576, schedulerReadiness: "ready"};
+        verify(view.status.includes("Next"));
+        compare(saved.value, "Station");
+        compare(next.value, "Radio");
+        compare(issue.value, "Stream interrupted");
+        for (const cell of [saved, next, issue])
+            verify(!cell.hint.includes("Hidden result"));
+        dvr.masked = false;
+        for (const cell of [saved, next, issue])
+            verify(cell.hint.includes("Hidden result"));
+        saved.clicked();
+        compare(opened, "Recordingslatest");
+        issue.clicked();
+        compare(opened, "Recordingspartial");
+        next.clicked();
+        compare(opened, "Schedules");
+        storage.clicked();
+        compare(overlay, "Storage");
+        dvr.state = {activeCount: 0, usedBytes: 8388608, schedulerReadiness: "idle"};
+        verify(view.warning.includes("cap reached"));
+        dvr.state = {activeCount: 0, usedBytes: 0, schedulerReadiness: "folder"};
+        verify(view.status.includes("folder"));
+        dvr.recordings = [show("live", "recording")];
+        verify(view.status.includes("Recording"));
+        verify(view.status.includes("folder"));
+        dvr.state = {activeCount: 1, usedBytes: 0, schedulerReadiness: "ready"};
+        verify(view.status.includes("Station"));
+        verify(!saved.enabled && !issue.enabled);
+        dvr.available = false;
+        compare(view.status, "Recorder unavailable");
+        verify(!storage.enabled);
+        for (const w of [676, 866, 1206]) {
+            view.width = w;
+            view.forceLayout();
+            verify(storage.x + storage.width <= w + 0.1);
+            verify(issue.x >= next.x + next.width);
+        }
+    }
     function test_slots() {
         const paused = Object.assign(rule(1, 70), {enabled: false});
         const rules = [rule(60, 80), rule(59, 60), rule(50, 60), paused, rule(-9, -3)];
@@ -67,6 +135,9 @@ TestCase {
         compare(Reliability.bookings(rules, [], 2, Date.parse(stamp(0))).conflicts.length, 0);
     }
     function test_panel() {
+        dvr.available = true;
+        dvr.masked = true;
+        dvr.state = {activeCount: 0, usedBytes: 8388608};
         dvr.recordings = [];
         dvr.schedules = [];
         const view = createTemporaryObject(panel, app);

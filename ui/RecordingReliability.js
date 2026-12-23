@@ -31,6 +31,22 @@ function history(recordings) {
     return {counts, rows}
 }
 
+// Snapshot order reflects when a recording was added. Overlapping shows
+// can finish in another order. A recovered show is still one partial capture.
+function recent(recordings) {
+    const result = {success: null, issue: null}
+    for (const entry of history(recordings).rows) {
+        if (entry.status === "recording")
+            continue
+        const key = entry.status === "complete" ? "success" : "issue"
+        const end = Date.parse(entry.row.endedAt)
+        const time = entry.status !== "missed" && isFinite(end) ? end : entry.start
+        if (!result[key] || !isFinite(result[key].time) || time > result[key].time)
+            result[key] = {row: entry.row, status: entry.status, reason: entry.reason, time}
+    }
+    return result
+}
+
 // Only the next occurrence of each rule is in the snapshot. Check those
 // padded windows against running captures. Touching endpoints share a slot.
 function bookings(schedules, recordings, limit, now = Date.now()) {

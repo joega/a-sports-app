@@ -1,5 +1,4 @@
 import QtQuick
-import "RecordForms.js" as Forms
 
 Item {
     id: library
@@ -24,20 +23,12 @@ Item {
         y: title.y + title.height + 6
         width: Math.max(0, actions.x - 14)
         px: library.header < 95 ? 17 : 19
-        color: library.dvr.error ? "#ffccaa" : "#e3edf7"
+        color: healthSummary.warning ? "#ffccaa" : "#e3edf7"
         wrapMode: Text.Wrap
         maximumLineCount: library.header < 110 ? 1 : 2
         shadow: true
         objectName: "libraryStatus"
-        readonly property var active: library.dvr.recordings.find(r => r.status === "recording")
-        readonly property var next: library.dvr.nextSchedule
-        text: !library.dvr.available ? library.dvr.availabilityText : library.dvr.error || (
-            active ? qsTr("Recording · %1").arg(active.stationName)
-                + (library.dvr.activeCount > 1 ? qsTr(" + %1 more").arg(library.dvr.activeCount - 1) : "")
-            : next ? qsTr("Next · %1 · %2").arg(next.stationName)
-                .arg(Qt.formatDateTime(new Date(next.nextCaptureStart || next.nextStart), "MMM d h:mm AP"))
-            : library.dvr.activeCount + " of " + library.dvr.settings.concurrency + " slots in use   ·   "
-              + Math.ceil(library.dvr.state.usedBytes / Forms.MiB) + " MiB used")
+        text: healthSummary.status
     }
     Row {
         id: actions
@@ -106,10 +97,18 @@ Item {
         y: library.header
         width: parent.width
         height: parent.height - y
+        LibraryHealth {
+            id: healthSummary
+            x: 22
+            y: 14
+            width: parent.width - 44
+            visible: !library.reliability && (library.dvr.available || !!library.dvr.recordings.length)
+        }
         LibraryItems {
             visible: !library.reliability
             anchors.fill: parent
             anchors.margins: 22
+            anchors.topMargin: healthSummary.visible ? healthSummary.height + 26 : 22
         }
         Loader {
             active: library.reliability
