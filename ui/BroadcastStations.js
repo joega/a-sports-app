@@ -194,9 +194,9 @@ function resolve(game, slate, schedule, available, favorites, prefs, override, c
             || sides.some(side => listings[side.key] && teams[side.team] === override);
         if (covered && !Object.values(listings).some(row => row.stations.includes(override)))
             conflicts.push(override);
-        // A failed preference stays available for an explicit retry, but it
-        // must no longer hide other broadcasts for this matchup.
-        if (!failed(override))
+        // A saved station should never hide a listed alternative when
+        // another game claims it or this game's assignment has changed.
+        if (!failed(override) && !conflicts.length && !shared.length)
             return result;
     }
     for (const side of sides) {
@@ -213,7 +213,8 @@ function resolve(game, slate, schedule, available, favorites, prefs, override, c
         }
     }
     for (const side of sides) {
-        if (listings[side.key] || feeds.some(row => row.side === side.key && !failed(row.station)))
+        if (listings[side.key] || feeds.some(row => row.side === side.key
+                && !failed(row.station) && !shared.includes(row.station)))
             continue;
         const station = teams[side.team];
         if (!station)
@@ -236,6 +237,11 @@ function resolve(game, slate, schedule, available, favorites, prefs, override, c
     }
     if (game.league === "ENG.1" && !Object.keys(listings).length && feeds.every(row => failed(row.station)))
         add(ukStation(game, slate), "", "UK radio slot");
+    // Keep both options visible, with a clear feed ahead of a shared one.
+    // Stable ordering preserves favorites and published alternates per side.
+    if (shared.length)
+        result.feeds = feeds.filter(row => !shared.includes(row.station))
+            .concat(feeds.filter(row => shared.includes(row.station)));
     return result;
 }
 

@@ -77,7 +77,8 @@ TestCase {
         compare(report.conflicts, ["wfan"])
         compare(report.feeds.map(row => row.station), ["wfan", "wbz-fm"])
         const saved = Broadcasts.resolve(g, [g], [], stations, [], {}, "weei-fm")
-        compare(saved.feeds, [{station:"weei-fm", side:"", reason:"Saved for this game"}])
+        compare(saved.feeds, [{station:"weei-fm", side:"", reason:"Saved for this game"},
+                              {station:"wbz-fm", side:"home", reason:"Game listing"}])
         compare(saved.conflicts, ["weei-fm"])
         verify(Broadcasts.restriction(g, "weei-fm").includes("Fairfield"))
         compare(Broadcasts.restriction(g, "wscr"), "")
@@ -129,6 +130,17 @@ TestCase {
         compare(Broadcasts.listedStations(["TSN 1050", "WEPN-AM", "ESPN 880 AM"], ids),
                 ["tsn-1050", "wepn-am", "espn-new-york"])
         compare(Broadcasts.listedStations(["1050 AM", "93.3", "ESPN 1050 AM"], ids), [])
+    }
+
+    function test_shared_assignment_keeps_both_sides_and_alternates() {
+        const gameOne = Object.assign({}, game, {radio:{home:["WFAN","WBZ-FM"], away:["WEEI"]}})
+        const gameTwo = {id:"nba:2", a:"nba:7", b:"nba:22", start:game.start, radio:{national:["WFAN"]}}
+        const result = Broadcasts.resolve(gameOne, [gameOne, gameTwo], [], stations, [], {}, "wfan")
+        compare(result.shared, ["wfan"])
+        compare(result.feeds.map(f => f.station), ["wbz-fm","weei-fm","wfan"])
+        compare(result.feeds.map(f => f.side), ["home","away",""])
+        gameTwo.status = "postponed"
+        compare(choices(gameOne, [gameTwo], [], [], {}, "wfan").length, 1)
     }
 
     function test_shared_flagship() {

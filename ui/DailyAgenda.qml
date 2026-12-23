@@ -87,7 +87,8 @@ Item {
             report = radio.resolveToday(game.id);
         }
         const feeds = report.feeds;
-        const station = feeds.find(row => !radio.failed(row.station));
+        const station = feeds.find(row => !radio.failed(row.station) && !report.shared.includes(row.station)
+            && !report.conflicts.includes(row.station));
         if (station && game.sourceGame && station.reason === "Team radio")
             return qsTr("Usual radio · %1 (unconfirmed)").arg(catalog.stations[station.station]?.name || station.station);
         return station ? qsTr("Radio option · %1").arg(catalog.stations[station.station]?.name || station.station)

@@ -185,7 +185,11 @@ QtObject {
         return resolveOn(liveGames[id], today, catalog.source.clubs.matches(today), overrides[key]);
     }
     function reminderFeeds(id) {
-        return liveGames[id]?.status === "scheduled" ? resolveToday(id).feeds : [];
+        if (liveGames[id]?.status !== "scheduled")
+            return [];
+        const result = resolveToday(id);
+        return result.feeds.filter(row => !result.shared.includes(row.station) && !result.conflicts.includes(row.station))
+            .map(row => Object.assign({}, row, {note: failed(row.station) || Broadcasts.restriction(liveGames[id], row.station)}));
     }
     function hasAlternative(result, station) {
         return result.feeds.some(row => row.station === station)
@@ -236,7 +240,9 @@ QtObject {
     function recommendedStation(id) {
         if (id && id === linkedId)
             return owner.player.stationId;
-        return resolve(id).feeds[0]?.station ?? "";
+        const result = resolve(id);
+        return result.feeds.find(row => !result.shared.includes(row.station)
+            && !result.conflicts.includes(row.station) && !failed(row.station))?.station ?? "";
     }
     function report(id) {
         const game = games[id];
@@ -254,6 +260,7 @@ QtObject {
             row.name = catalog.stations[row.station]?.name ?? "";
             row.description = [sideNames[row.side], catalog.teams[team]?.name, reason].filter(Boolean).join("  ·  ");
             row.failed = failed(row.station);
+            row.review = result.shared.includes(row.station) || result.conflicts.includes(row.station);
             row.note = [row.failed ? app.stationHealth.label(row.station) || qsTr("Unavailable") : "",
                         result.conflicts.includes(row.station) ? "Saved choice differs from the listing." : "",
                         result.shared.includes(row.station) ? "Also listed for an overlapping game." : "",
@@ -276,7 +283,7 @@ QtObject {
     }
     function openBroadcasts(id) {
         const feeds = report(id).feeds;
-        if (feeds.length === 1 && !feeds[0].failed)
+        if (feeds.length === 1 && !feeds[0].failed && !feeds[0].review)
             playBroadcast(id, feeds[0].station);
         else if (feeds.length) {
             pairingId = id;
