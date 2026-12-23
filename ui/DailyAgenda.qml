@@ -149,7 +149,7 @@ Item {
                 color: app.mint
                 text: item.game?.masked ? qsTr("Protected") : item.game?.stale ? qsTr("Stale")
                     : item.game?.live ? qsTr("Live") : item.game?.finished ? qsTr("Final")
-                    : item.game && item.game.status !== "scheduled" ? item.game.detail
+                    : item.game ? item.game.detail
                     : !item.game && item.recording?.status === "recording" ? qsTr("Now")
                     : !item.game && item.entry?.time && new Date(item.entry.time).toDateString() !== new Date(agenda.now).toDateString()
                         ? qsTr("Yesterday") + "\n" + agenda.time(item.entry.time) : agenda.time(item.entry?.time)

@@ -30,7 +30,7 @@ GlassCard {
     readonly property string league: dataSource.enabledLeagues.includes(selectedLeague) ? selectedLeague : ""
     property var board: null
     readonly property var rows: board ? board.rows : app.session.radio.rows
-    readonly property var ids: board ? board.ids : allGames ? dataSource.allGames : dataSource.following
+    readonly property var ids: board ? board.ids : allGames ? dataSource.allGames : app.session.following
     readonly property bool masked: app.session.radio.spoilerMode || ids.some(id => rows[id]?.masked)
     property bool liveOnly: false
     onMaskedChanged: if (masked) liveOnly = false

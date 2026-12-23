@@ -1,4 +1,5 @@
 import QtQuick
+import "../scores/model/GameTime.js" as GameTime
 import QtQuick.Controls.Basic
 import "../scores/model/DateModel.js" as Dates
 
@@ -73,7 +74,7 @@ ListView {
                     (reverse ? game.homeScore + " – " + game.awayScore : game.awayScore + " – " + game.homeScore);
             }
             if (game.status === "scheduled")
-                return game.timeKnown && game.startTime ? Qt.formatTime(new Date(game.startTime), "h:mm AP") : qsTr("Time TBD");
+                return (game.timeKnown && GameTime.format(game.startTime)) || qsTr("Time TBD");
             const status = game.statusDetail || game.status || qsTr("Pending");
             return status.charAt(0).toUpperCase() + status.slice(1);
         }

@@ -1557,6 +1557,55 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void followingLiveOnly() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        window->resize(760, 560);
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        const auto now = QDateTime::currentMSecsSinceEpoch();
+        fixtures(engine, now);
+        evaluate(engine, "var catalog = win.session.catalog; catalog.feature(baseball.id)");
+        const auto start = QDateTime::fromMSecsSinceEpoch(now + 3600000).time();
+        QTRY_VERIFY(label("heroDetail").endsWith(QLocale().toString(start, QLocale::ShortFormat)));
+        evaluate(engine, "baseball.timeKnown = false; baseballUpdate()");
+        QTRY_VERIFY(label("heroDetail").endsWith("Time TBD"));
+        QCOMPARE(label("followingLiveOnly"), "Live only (1)");
+        click("followingLiveOnly");
+        QTRY_COMPARE(engine.evaluate("win.session.gameId").toString(), "nhl:123");
+        QCOMPARE(engine.evaluate("win.session.following.join(',')").toString(), "nhl:123");
+        QVERIFY(label("heroDetail").endsWith("06:48"));
+        capture("following-live");
+        evaluate(engine, "catalog.followingFilter = 'mlb'");
+        QTRY_COMPARE(label("emptyTitle"), "No live games in this view");
+        capture("following-live-empty");
+        click("clearFollowingLive");
+        QTRY_COMPARE(engine.evaluate("win.session.gameId").toString(), "mlb:789");
+        QCOMPARE(engine.evaluate("catalog.followingFilter").toString(), "mlb");
+        evaluate(engine, "catalog.followingFilter = ''; hockey.status = 'intermission'; hockeyUpdate()");
+        click("followingLiveOnly");
+        QTRY_COMPARE(engine.evaluate("win.session.gameId").toString(), "nhl:123");
+        evaluate(engine, "feed.applyFixture('nhl', [], fixtureTime, 'timeout')");
+        QTRY_VERIFY(item("clearFollowingLive"));
+        evaluate(engine, "hockeyUpdate()");
+        QTRY_COMPARE(engine.evaluate("win.session.gameId").toString(), "nhl:123");
+        // Protect a scheduled game excluded by the active filter.
+        evaluate(engine, "win.session.radio.toggleScore(baseball.id)");
+        QTRY_COMPARE(label("followingLiveOnly"), "Live only");
+        QVERIFY(!item("followingLiveOnly")->isEnabled());
+        QVERIFY(!engine.evaluate("catalog.followingLiveOnly").toBool());
+        QCOMPARE(engine.evaluate("win.session.following.length").toInt(), 2);
+        click("hideScore");
+        click("followingLiveOnly");
+        evaluate(engine, "win.session.radio.toggleSpoilerMode()");
+        QTRY_COMPARE(label("followingLiveOnly"), "Live only");
+        QVERIFY(!item("followingLiveOnly")->isEnabled());
+        QVERIFY(!engine.evaluate("catalog.followingLiveOnly").toBool());
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void followingFiltersAndEmptyDay() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());

@@ -19,13 +19,20 @@ QtObject {
     readonly property string treatmentLabel: treatments.find(look => look.id === sceneTreatment).label
 
     readonly property GameRadio radio: GameRadio { owner: session }
-    property string gameId: liveMode ? catalog.selectGame(radio.rows) : initialView === "hockey" ? catalog.hockey : catalog.baseball
+    property string gameId: liveMode ? catalog.selectGame(radio.rows, following) : initialView === "hockey" ? catalog.hockey : catalog.baseball
     property string stationId: catalog.startingStation(initialView)
     readonly property var game: (liveMode ? radio.rows : catalog.games)[gameId] || catalog.empty
     readonly property var station: catalog.stations[stationId] ?? catalog.stations["weei-fm"]
     readonly property bool hockey: game.league === "NHL"
     readonly property string alternateGameId: liveMode ? "" : hockey ? catalog.baseball : catalog.hockey
-    readonly property var following: liveMode ? catalog.following : hockey ? catalog.winter : catalog.summer
+    // Check the entire scope before filtering, including hidden non-live games.
+    readonly property bool followingProtected: liveMode && (radio.spoilerMode
+        || catalog.following.some(id => radio.rows[id]?.masked) || !!radio.rows[catalog.pinned]?.masked)
+    onFollowingProtectedChanged: if (followingProtected) catalog.followingLiveOnly = false
+    readonly property var followingLive: !liveMode || followingProtected ? [] : catalog.following.filter(id =>
+        radio.rows[id]?.live && !radio.rows[id].stale)
+    readonly property var following: !liveMode ? (hockey ? catalog.winter : catalog.summer)
+        : catalog.followingLiveOnly && !followingProtected ? followingLive : catalog.following
     property var hiddenGames: []
     readonly property bool hiddenScore: liveMode ? !!game.masked : hiddenGames.includes(gameId)
     property var favorites: liveMode ? catalog.featuredStations.slice() : catalog.stationIds.slice()

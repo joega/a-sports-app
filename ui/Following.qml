@@ -15,7 +15,8 @@ Item {
     }
     readonly property bool empty: app.liveMode && !app.session.gameId
     readonly property var catalog: app.liveMode ? app.session.catalog : null
-    readonly property bool showSchedule: !!catalog && (!catalog.followingFilter || !!catalog.followingTeam)
+    readonly property bool liveOnly: !!catalog?.followingLiveOnly
+    readonly property bool showSchedule: !liveOnly && !!catalog && (!catalog.followingFilter || !!catalog.followingTeam)
         && catalog.favoriteTeams.some(id => (!catalog.followingTeam || id === catalog.followingTeam)
             && catalog.enabledLeagues.includes(id.split(":")[0])
             && !app.session.radio.standingsHidden(id.split(":")[0])
@@ -42,7 +43,8 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             fontSizeMode: Text.HorizontalFit
             minimumPixelSize: 24
-            text: !following.catalog ? "" : following.catalog.followingFilter
+            text: following.liveOnly ? qsTr("No live games in this view")
+                : !following.catalog ? "" : following.catalog.followingFilter
                 && following.catalog.health(following.catalog.followingFilter.split(":")[0]).state === "fresh"
                 ? qsTr("No games for %1").arg(following.catalog.filterLabel(following.catalog.followingFilter))
                 : following.catalog.emptyTitle
@@ -84,6 +86,13 @@ Item {
             spacing: 18
             scale: Math.min(1, (following.width - 8) / Math.max(1, implicitWidth))
             GameAction {
+                visible: following.liveOnly
+                objectName: "clearFollowingLive"
+                text: qsTr("Show all")
+                ink: app.mint
+                onClicked: following.catalog.followingLiveOnly = false
+            }
+            GameAction {
                 id: emptyAgendaButton
                 objectName: "emptyDailyAgenda"
                 text: qsTr("Daily agenda")
@@ -118,6 +127,24 @@ Item {
                 onClicked: app.navigate(3)
             }
         }
+    }
+    GameAction {
+        id: liveButton
+        objectName: "followingLiveOnly"
+        anchors.right: parent.right
+        y: 4
+        height: 38
+        px: 17
+        visible: app.liveMode && !following.agenda && !following.empty
+        enabled: !app.session.followingProtected
+        opacity: enabled ? 1 : 0.5
+        text: enabled ? qsTr("Live only (%1)").arg(app.session.followingLive.length) : qsTr("Live only")
+        hint: enabled ? text : qsTr("Reveal protected scores to filter live games")
+        Accessible.role: Accessible.CheckBox
+        Accessible.checked: following.liveOnly
+        ink: following.liveOnly ? "#10263c" : "white"
+        fill: following.liveOnly ? app.mint : "#a0102134"
+        onClicked: following.catalog.followingLiveOnly = !following.liveOnly
     }
     Item {
         id: matchup
@@ -190,7 +217,7 @@ Item {
                 objectName: "heroDetail"
                 text: "·   " + (app.liveMode && app.session.game.stale ? app.session.catalog.status(app.session.game.league.toLowerCase(), false) : app.session.game.detail || app.session.game.time)
                 width: Math.min(implicitWidth, app.liveMode ? Math.max(60,
-                    matchup.width - 2 * (agendaButton.width + 14) - x) : 650)
+                    matchup.width - 2 * (Math.max(agendaButton.width, liveButton.width) + 14) - x) : 650)
                 px: 24
                 shadow: true
             }

@@ -1,4 +1,5 @@
 import QtQuick
+import "../scores/model/GameTime.js" as GameTime
 import "../scores"
 import "../scores/model/FollowingGames.js" as Following
 import "../scores/model/WatchPolicy.js" as WatchPolicy
@@ -178,6 +179,7 @@ QtObject {
             remember({id, index: from, message: "Favorite moved"});
         }
     }
+    property bool followingLiveOnly: false
     property string followingFilter: ""
     readonly property var followingChoices: {
         // Derive choices from subscriptions so an empty day keeps its filter.
@@ -202,6 +204,8 @@ QtObject {
             + "  ·  " + leagueName(id.split(":")[0]);
     }
     function feature(id) {
+        if (id && (!following.includes(id) || !games[id]?.live || games[id].stale))
+            followingLiveOnly = false;
         if (id && !following.includes(id))
             followingFilter = "";
         pinned = id;
@@ -302,7 +306,7 @@ QtObject {
         const start = Date.parse(g.startTime) || 0;
         const live = ["live", "intermission"].includes(g.status);
         const finished = g.status === "final";
-        const detail = g.status === "scheduled" ? (start ? Qt.formatTime(new Date(start), "h:mm AP") : "Time TBD") : live ? [g.periodLabel || g.statusDetail, g.clock].filter(Boolean).join("  ") || "Live" : ({
+        const detail = g.status === "scheduled" ? (g.timeKnown === false ? qsTr("Time TBD") : GameTime.format(start) || qsTr("Time TBD")) : live ? [g.periodLabel || g.statusDetail, g.clock].filter(Boolean).join("  ") || "Live" : ({
                 postponed: "Postponed",
                 canceled: "Canceled",
                 "final": "Final"
@@ -401,10 +405,10 @@ QtObject {
     readonly property var following: !followingFilter ? combined : combined.filter(id =>
         followingTeam ? games[id].a === followingTeam || games[id].b === followingTeam
                       : id.startsWith(followingFilter + ":"))
-    function selectGame(rows) {
-        if (games[pinned] && (!followingFilter || following.includes(pinned)))
+    function selectGame(rows, visibleIds) {
+        if (games[pinned] && ((!followingFilter && !followingLiveOnly) || visibleIds.includes(pinned)))
             return pinned;
-        const available = following.filter(id => !!games[id]);
+        const available = visibleIds.filter(id => !!games[id]);
         const favorites = available.filter(id => favoriteTeams.includes(games[id].a) || favoriteTeams.includes(games[id].b));
         for (const ids of [favorites, available]) {
             // A protected game's status must not influence which game is featured.

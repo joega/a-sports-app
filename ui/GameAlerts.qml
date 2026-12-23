@@ -1,4 +1,5 @@
 import QtQuick
+import "../scores/model/GameTime.js" as GameTime
 import "../scores/model/TransitionDetector.js" as Transitions
 import "../scores/model/TransitionDedupe.js" as Dedupe
 import "../scores/model/PregameReminderPolicy.js" as Reminders
@@ -141,7 +142,7 @@ QtObject {
             let message;
             if (event.type === "pregame-reminder") {
                 message = qsTr("%1 at %2   ·   %3").arg(away).arg(home)
-                    .arg(Qt.formatTime(new Date(event.startTimeMs), "h:mm AP"));
+                    .arg(GameTime.format(event.startTimeMs));
             } else if (event.type === "game-start") {
                 message = qsTr("Game started   ·   %1 at %2").arg(away).arg(home);
             } else {
