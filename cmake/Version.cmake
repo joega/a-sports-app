@@ -72,3 +72,8 @@ else()
     set(build_info_dir "${CMAKE_INSTALL_DATADIR}/a-sports-app")
 endif()
 install(FILES "${output}/build.txt" CHANGELOG.md DESTINATION "${build_info_dir}")
+if(BUILD_TESTING)
+    add_test(NAME build_identity COMMAND "${CMAKE_COMMAND}"
+        "-Dapp=$<TARGET_FILE:a-sports-app>" "-Didentity=${output}/build.txt"
+        "-Dversion=${PROJECT_VERSION}" -P "${CMAKE_CURRENT_LIST_DIR}/VersionTests.cmake")
+endif()

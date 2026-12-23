@@ -1,0 +1,43 @@
+cmake_minimum_required(VERSION 3.21)
+file(READ "${identity}" expected)
+string(STRIP "${expected}" expected)
+foreach(flag --version -v)
+    execute_process(COMMAND "${app}" "${flag}" RESULT_VARIABLE status
+        OUTPUT_VARIABLE actual OUTPUT_STRIP_TRAILING_WHITESPACE TIMEOUT 10)
+    if(NOT status EQUAL 0 OR NOT actual STREQUAL expected)
+        message(FATAL_ERROR "${flag} returned '${actual}', expected '${expected}'")
+    endif()
+endforeach()
+
+# An extracted tree can live inside another checkout. It must never inherit
+# the enclosing repository's HEAD, even when Git is available on PATH.
+set(tree "${CMAKE_CURRENT_BINARY_DIR}/identity/archive")
+file(MAKE_DIRECTORY "${tree}")
+function(check_archive release revision expected)
+    execute_process(COMMAND "${CMAKE_COMMAND}" "-Dsource=${tree}" "-Doutput=${tree}"
+        "-DPROJECT_VERSION=${version}" "-DSPORTS_RELEASE_VERSION=${release}"
+        "-DSPORTS_SOURCE_REVISION=${revision}" -P "${CMAKE_CURRENT_LIST_DIR}/Version.cmake"
+        RESULT_VARIABLE status ERROR_VARIABLE error)
+    if(expected STREQUAL "invalid")
+        if(status EQUAL 0)
+            message(FATAL_ERROR "Accepted invalid build metadata")
+        endif()
+        return()
+    endif()
+    if(NOT status EQUAL 0)
+        message(FATAL_ERROR "${error}")
+    endif()
+    file(READ "${tree}/build.txt" actual)
+    string(STRIP "${actual}" actual)
+    if(NOT actual STREQUAL "a-sports-app ${expected}")
+        message(FATAL_ERROR "Unexpected archive identity '${actual}'")
+    endif()
+endfunction()
+set(commit 0123456789abcdef0123456789abcdef01234567)
+check_archive("" "" "${version}-dev (revision unknown)")
+check_archive("" "${commit}" "${version}-dev (revision 0123456789ab)")
+check_archive("${version}" "${commit}" "${version} (revision 0123456789ab)")
+check_archive("${version}" "" invalid)
+check_archive("v${version}" "${commit}" invalid)
+check_archive("" "0123456789ab" invalid)
+check_archive("" "private/path" invalid)
