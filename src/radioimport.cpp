@@ -55,22 +55,23 @@ QVariantList stations(const QJsonArray &rows, const QJsonObject &details, bool w
         const auto row = value.toObject();
         const auto id = row[widget ? "id" : "ID"].toString();
         const auto info = widget ? row : details[id].toObject();
-        const auto city = info[widget ? "city" : "City"];
-        QVariantMap entry{{"id", mappedId(id)}, {"city", city.toString()},
+        QVariantMap entry{{"id", mappedId(id)}, {"city", QString()},
                           {"name", row[widget ? "name" : "Name"].toString()},
                           {"url", row[widget ? "streamUrl" : "StreamURL"].toString()}};
         if (!Stations::validEntry(entry))
             continue;
-        for (const auto &field : {QStringLiteral("Country"), QStringLiteral("Website")}) {
+        for (const auto &field : {QStringLiteral("City"), QStringLiteral("Country"), QStringLiteral("Website")}) {
             const auto key = field.toLower();
             const auto detail = info[widget ? key : field].toString().trimmed();
             if (detail.isEmpty())
                 continue;
-            entry.insert(key, detail);
-            if (!Stations::validEntry(entry)) {
-                entry.remove(key);
+            // A city is optional in Yakker but our directory expects the key even when empty.
+            auto candidate = entry;
+            candidate.insert(key, detail);
+            if (Stations::validEntry(candidate))
+                entry = candidate;
+            else
                 warnings << QString("Ignored an invalid custom station %1.").arg(key);
-            }
         }
         result.append(entry);
     }

@@ -8,6 +8,7 @@ class RadioImportTests : public QObject {
   private slots:
     void desktop();
     void widget();
+    void oversizedCity();
     void invalid();
     void customDirectory();
 };
@@ -93,6 +94,29 @@ void RadioImportTests::widget() {
     QVERIFY(warnings.isEmpty());
     QCOMPARE(stations, migrated);
     QCOMPARE(stations["stations"].toList().value(0).toMap()["id"], id);
+}
+
+void RadioImportTests::oversizedCity() {
+    for (bool widget : {false, true}) {
+        QByteArray input = widget
+            ? R"([{"id":"custom-x","name":"X","streamUrl":"https://example.org/live","city":"CITY","country":"US"}])"
+            : R"({"Custom":[{"ID":"custom-x","Name":"X","StreamURL":"https://example.org/live"}],
+                 "Details":{"custom-x":{"City":"CITY","Country":"US"}},"Favorites":{"custom-x":true}})";
+        QString error;
+        QStringList warnings;
+        const auto result = RadioImport::convert(input.replace("CITY", QByteArray(61, 'x')), widget, warnings, error);
+        QVERIFY(error.isEmpty());
+        QCOMPARE(warnings, QStringList{"Ignored an invalid custom station city."});
+        const auto rows = result["stations"].toList();
+        QCOMPARE(rows.size(), 1);
+        const auto row = rows.first().toMap();
+        QVERIFY(Stations::validEntry(row));
+        QCOMPARE(row["city"].toString(), QString());
+        QCOMPARE(row["country"], "US");
+        QCOMPARE(row["url"], "https://example.org/live");
+        if (!widget)
+            QCOMPARE(result["settings"].toMap()["favoriteStations"].toStringList(), QStringList{"custom-x"});
+    }
 }
 
 void RadioImportTests::invalid() {
