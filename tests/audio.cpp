@@ -44,6 +44,7 @@ static int fakeHelper(QString mode) {
     bool foundAirplay = false;
     bool stored = false;
     int airplayScans = 0;
+    bool recorderCurrent = false;
     bool denied = false, restoredDefault = false;
     std::string input;
     while (std::getline(std::cin, input)) {
@@ -204,6 +205,19 @@ static int fakeHelper(QString mode) {
             }
             output["devices"] = devices;
             reply["output"] = output;
+        }
+        if (mode == "live-recorder") {
+            if (op == "dvr") {
+                const auto action = request["dvr"].toObject()["action"].toString();
+                if (action == "updateLogin")
+                    recorderCurrent = true;
+                else if (action != "refresh")
+                    return 12;
+                reply["result"] = QJsonObject{{"action", action}};
+            }
+            reply["library"] = QJsonObject{{"revision", 1}, {"available", true}, {"loginEnabled", true},
+                                           {"loginSupported", true}, {"loginUpdateAvailable", !recorderCurrent},
+                                           {"schedulerReadiness", "idle"}, {"activeCount", 0}};
         }
         const auto bytes = QJsonDocument(reply).toJson(QJsonDocument::Compact).toStdString();
         std::cout << bytes.substr(0, 10) << std::flush;

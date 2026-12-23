@@ -1747,6 +1747,51 @@ class LiveAudioTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+#ifdef Q_OS_LINUX
+    void loginRecorderUpdate() {
+        warnings.clear();
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"motion", false}}));
+        TestDesktop desktop;
+        Audio audio(qEnvironmentVariable("SPORTS_FAKE_AUDIO"),
+                    {"--fake", "live-recorder", "--live", "--library", tmp.filePath("DVR")});
+        QQmlApplicationEngine engine;
+        connect(&engine, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
+            for (const auto &e : errors)
+                warnings << e.toString();
+        });
+        loadSportsWindow(engine, "library",
+                      {{"liveMode", true},
+                       {"scorePolling", false},
+                       {"desktopService", QVariant::fromValue(&desktop)},
+                       {"audioService", QVariant::fromValue(&audio)},
+                       {"profile", QVariant::fromValue(&profile)}});
+        QVERIFY(!engine.rootObjects().isEmpty());
+        window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(760, 560);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        audio.retry();
+        QTRY_VERIFY(audio.ready() && audio.library()["loginUpdateAvailable"].toBool());
+        click("openRecorder");
+        QTRY_VERIFY(item("updateLogin") && item("updateLogin")->isEnabled());
+        capture("recorder-update");
+        click("updateLogin");
+        QTRY_VERIFY(item("confirmLogin") && item("confirmLogin")->isEnabled());
+        capture("recorder-update-confirm");
+        click("cancelLogin");
+        QVERIFY(audio.library()["loginUpdateAvailable"].toBool());
+        click("updateLogin");
+        click("confirmLogin");
+        QTRY_VERIFY(!audio.library()["loginUpdateAvailable"].toBool());
+        QVERIFY(audio.library()["loginEnabled"].toBool());
+        QTRY_VERIFY(!item("updateLogin"));
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+#endif
     void metadataWorkflow() {
         warnings.clear();
         QTemporaryDir tmp;
