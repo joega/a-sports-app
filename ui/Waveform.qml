@@ -32,10 +32,43 @@ Item {
             radius: 3
         }
     }
-    // Demo bars scroll. Sample and radio bars follow decoded audio.
+    // Live peaks change ten times per second. Paint one strip instead of
+    // resizing and repositioning every bar on each audio update.
+    Canvas {
+        anchors.fill: parent
+        visible: app.liveMode && wave.presenting && !app.dvr.saved
+        readonly property var levels: wave.values
+        readonly property real cursor: wave.head
+        readonly property color played: app.mint
+        readonly property color buffered: app.accentFill(0x99, "#9983e3cc")
+        readonly property int spacing: wave.step
+        onVisibleChanged: if (visible) requestPaint()
+        onLevelsChanged: if (visible) requestPaint()
+        onCursorChanged: if (visible) requestPaint()
+        onPlayedChanged: if (visible) requestPaint()
+        onBufferedChanged: if (visible) requestPaint()
+        onSpacingChanged: if (visible) requestPaint()
+        onPaint: {
+            const ctx = getContext("2d");
+            ctx.clearRect(0, 0, width, height);
+            const count = Math.floor(width / spacing);
+            const bar = spacing / 2;
+            for (let i = 0; i < count; ++i) {
+                const x = i * spacing;
+                const peak = levels[Math.floor(i * levels.length / count)] ?? 0;
+                const h = Math.max(2, height * peak * wave.scalePeaks);
+                const radius = Math.min(bar, h) / 2;
+                ctx.fillStyle = x < width * cursor ? played : buffered;
+                ctx.beginPath();
+                ctx.roundedRect(x, (height - h) / 2, bar, h, radius, radius);
+                ctx.fill();
+            }
+        }
+    }
+    // Keep demo animation and the fixed local sample on their original path.
     Repeater {
         id: bars
-        model: !wave.presenting || app.dvr.saved ? 0 : Math.max(0, Math.floor(wave.width / wave.step))
+        model: app.liveMode || !wave.presenting || app.dvr.saved ? 0 : Math.max(0, Math.floor(wave.width / wave.step))
         Rectangle {
             required property int index
             property real sample: index + wave.tick
