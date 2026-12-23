@@ -2333,12 +2333,18 @@ class LiveAudioTests : public QObject {
                 QTRY_VERIFY(audio.playing() && audio.stationId() == "wbz-fm");
                 QCOMPARE(weei, 2);
                 QCOMPARE(wbz, 2);
-                click("compactStations");
+                // Use the search shortcut after the last-station shortcut.
+                // The pointer path was already exercised above at minimum size.
+                QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+                QTRY_VERIFY(item("searchStations") && item("searchStations")->hasActiveFocus());
+                QTRY_VERIFY(item("filterRecent"));
                 click("filterRecent");
-                QTRY_COMPARE(item("stationsList")->property("count").toInt(), 2);
+                QTRY_VERIFY(item("stationsList") && item("stationsList")->property("count").toInt() == 2);
                 capture("recent-mini");
                 QTest::keyClick(window, Qt::Key_Escape);
+                QTRY_VERIFY(!item("closeStations"));
                 click("restore");
+                QTRY_VERIFY(item("filterRecent"));
                 click("filterRecent");
                 window->resize(760, 560);
                 capture("recent-narrow");

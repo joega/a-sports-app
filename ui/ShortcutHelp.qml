@@ -11,6 +11,8 @@ SportsDialog {
     readonly property string modifier: Qt.platform.os === "osx" ? "⌘" : "Ctrl+"
     ListView {
         id: list
+        // Escape can dismiss this loader while offscreen rows are incubating.
+        cacheBuffer: 0
         anchors.fill: parent
         clip: true
         boundsBehavior: Flickable.StopAtBounds
