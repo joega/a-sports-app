@@ -134,6 +134,8 @@ Item {
             }
             Row {
                 id: controls
+                enabled: app.dvr.available && !app.dvr.busy
+                opacity: enabled ? 1 : 0.5
                 anchors.right: parent.right
                 anchors.rightMargin: 16
                 anchors.verticalCenter: parent.verticalCenter
@@ -143,7 +145,6 @@ Item {
                     visible: line.missed
                     framed: true
                     px: 18
-                    enabled: app.dvr.available && !app.dvr.busy
                     text: !line.missed ? "" : line.help[1] === "Edit schedule" && !line.hasRule ? "Details" : line.help[1]
                     onClicked: page.recover(line.row.id)
                 }
@@ -173,7 +174,7 @@ Item {
                     visible: !line.missed && !line.row.teamGame
                     objectName: "removeSchedule-" + line.row.id
                     text: line.confirming ? "Confirm removal" : "Remove"
-                    enabled: visible && !app.dvr.busy
+                    enabled: visible
                     px: 20
                     ink: "#ffccaa"
                     onClicked: {
@@ -197,7 +198,8 @@ Item {
                 text: "New schedule"
                 framed: true
                 glyph: "plus"
-                enabled: !!app.dvr.available
+                enabled: app.dvr.available && !app.dvr.busy
+                opacity: enabled ? 1 : 0.5
                 onClicked: app.dvr.openRecord("once", app.session.stationId, "")
             }
         }

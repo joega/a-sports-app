@@ -6,12 +6,22 @@ GlassCard {
     id: panel
     required property bool schedules
     signal listen()
-    property bool clips: false
+    property bool clips: dvr.service?.savedType === "clip"
     readonly property var dvr: app.dvr
     readonly property string section: schedules ? "Schedules" : clips ? "Clips" : "Recordings"
     readonly property bool shows: !clips && !schedules
     readonly property bool tight: height < 210
-    readonly property var entries: schedules ? dvr.schedules : clips ? dvr.clips : filters.entries
+    readonly property var entries: {
+        if (!schedules)
+            return clips ? dvr.clips : filters.entries;
+        // A successful skip removes the reservation. Keep the game reachable
+        // here so the user can undo it in Record by team.
+        const booked = new Set(dvr.schedules.map(row => row.teamGame));
+        const skipped = dvr.teams.plans.filter(plan => plan.skipped && !booked.has(plan.key))
+            .map(plan => ({id: "skip-" + plan.key, teamGame: plan.key, label: plan.label,
+                skipped: true, start: plan.start}));
+        return dvr.schedules.concat(skipped);
+    }
     objectName: schedules ? "compactPlans" : "compactFiles"
     tint: app.highContrast ? "#f5102030" : "#d411273b"
     radius: 16
@@ -82,10 +92,10 @@ GlassCard {
             readonly property bool canPlay: !panel.schedules && (active ? !!row.growingFrames : !!row.playable)
             objectName: "compactItem-" + row.id
             width: list.width - 12
-            height: panel.tight ? 50 : 62
+            height: panel.schedules ? Math.max(panel.tight ? 64 : 78, lines.height + (panel.tight ? 8 : 16)) : panel.tight ? 50 : 62
             fill: "#16ffffff"
             enabled: !panel.dvr.busy
-            hint: [title.text, detail.text].join(" · ")
+            hint: [title.text, status.text, detail.text, capture.text, zone.text].filter(Boolean).join(" · ")
             onClicked: {
                 if (entry.current)
                     panel.listen();
@@ -106,31 +116,45 @@ GlassCard {
                     panel.dvr.showLibrary(panel.section, entry.row.id);
             }
             Column {
+                id: lines
                 x: 12
-                width: parent.width - 56
+                width: parent.width - (panel.schedules ? 46 : 56)
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 3
-                LabelText {
-                    id: title
+                spacing: panel.schedules && panel.tight ? 1 : 3
+                Row {
                     width: parent.width
-                    text: panel.dvr.title(entry.row)
-                    bold: true
-                    px: 16
+                    spacing: 6
+                    LabelText {
+                        id: title
+                        width: parent.width - (status.visible ? status.width + 6 : 0)
+                        text: panel.dvr.masked && entry.row.skipped ? qsTr("Protected game") : panel.dvr.title(entry.row)
+                        bold: true
+                        px: panel.schedules && panel.tight ? 15 : 16
+                    }
+                    LabelText {
+                        id: status
+                        visible: panel.schedules
+                        color: app.mint
+                        px: 14
+                        text: !panel.schedules ? "" : entry.row.skipped ? qsTr("Skipped")
+                            : !entry.row.enabled ? qsTr("Paused") : !entry.row.nextStart ? qsTr("No upcoming capture")
+                            : Date.parse(entry.row.nextCaptureStart || entry.row.nextStart) > Date.now() ? qsTr("Next") : qsTr("Started")
+                    }
                 }
                 LabelText {
                     id: detail
                     width: parent.width
-                    color: entry.active ? "#ffa59d" : "#c8dae9"
+                    objectName: "compactProgram-" + entry.row.id
+                    color: entry.active ? "#ffa59d" : "#e0edf7"
                     px: 14
+                    fontSizeMode: panel.schedules ? Text.HorizontalFit : Text.FixedSize
+                    minimumPixelSize: 12
                     text: {
                         const row = entry.row;
-                        if (panel.schedules) {
-                            const start = row.nextCaptureStart || row.nextStart;
-                            const when = !row.enabled ? qsTr("Paused") : !start ? qsTr("No upcoming capture")
-                                : (Date.parse(start) > Date.now() ? qsTr("Next") : qsTr("Started"))
-                                    + " " + Qt.formatDateTime(new Date(start), "MMM d h:mm AP");
-                            return when + "  ·  " + Forms.ruleText(row);
-                        }
+                        if (row.skipped)
+                            return row.start ? Qt.formatDateTime(new Date(row.start), "MMM d HH:mm t") : qsTr("Game time pending");
+                        if (panel.schedules)
+                            return qsTr("Program  %1").arg(Forms.programText(row));
                         const state = entry.active && !entry.current
                             ? (!entry.canPlay ? qsTr("Recording · Preparing audio") : row.resumePosition
                                 ? qsTr("Recording · Resume %1").arg(app.clock(Math.floor(row.resumePosition)))
@@ -147,6 +171,29 @@ GlassCard {
                         return [state, part, date, row.stationName !== title.text ? row.stationName : "",
                             row.durationSeconds ? app.clock(Math.floor(row.durationSeconds)) : ""].filter(Boolean).join("  ·  ");
                     }
+                }
+                LabelText {
+                    id: capture
+                    objectName: "compactCapture-" + entry.row.id
+                    readonly property string range: panel.schedules ? Forms.captureText(entry.row) : ""
+                    visible: !!range
+                    width: parent.width
+                    px: 14
+                    minimumPixelSize: 12
+                    fontSizeMode: Text.HorizontalFit
+                    color: app.mint
+                    text: range ? qsTr("Capture  %1").arg(range) : ""
+                }
+                LabelText {
+                    id: zone
+                    objectName: "compactZone-" + entry.row.id
+                    visible: panel.schedules && !entry.row.skipped
+                    width: parent.width
+                    px: 14
+                    minimumPixelSize: 12
+                    fontSizeMode: Text.HorizontalFit
+                    color: "#c8dae9"
+                    text: panel.schedules ? entry.row.timezone || "" : ""
                 }
             }
             Glyph {
@@ -167,8 +214,9 @@ GlassCard {
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
         px: 16
-        text: panel.dvr.error || (!panel.dvr.available ? qsTr("Recorder unavailable")
-            : panel.schedules ? qsTr("No schedules yet. Open Manage to add one.")
+        maximumLineCount: Math.max(1, Math.floor(list.height / 20))
+        text: !panel.dvr.available ? (panel.dvr.loading ? panel.dvr.availabilityText
+            : qsTr("Recorder unavailable. Open Manage for help.")) : panel.dvr.error || (panel.schedules ? qsTr("No schedules yet. Open Manage to add one.")
             : panel.clips ? qsTr("No clips saved yet.") : filters.filtered && filters.visible ? qsTr("No matches. Choose All to see every show.")
             : qsTr("No recordings yet."))
     }

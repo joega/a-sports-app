@@ -71,3 +71,27 @@ function ruleText(row) {
     return date + "   ·   " + row.startTime + "–" + row.endTime + (row.endTime < row.startTime ? " next day" : "")
         + "   ·   " + row.timezone
 }
+
+// Like Yakker's occurrenceText, keep the recorder's wall clock at both ends.
+// The RFC 3339 offsets can change overnight, independently of the desktop.
+function occurrenceText(start, end) {
+    const day = value => Qt.locale("en_US").monthName(Number(value.slice(5, 7)) - 1).slice(0, 3)
+        + " " + Number(value.slice(8, 10))
+    const time = value => value.slice(11, value.slice(17, 19) === "00" ? 16 : 19)
+    const overnight = start.slice(0, 10) !== end.slice(0, 10)
+    return day(start) + " " + time(start) + "–" + (overnight ? day(end) + " " : "") + time(end)
+}
+
+function programText(row) {
+    if (row.enabled && row.nextStart && row.nextEnd)
+        return occurrenceText(row.nextStart, row.nextEnd)
+    const daysText = row.kind === "once" ? row.date : row.weekdays.map(day => days[day]).join(", ")
+    return daysText + "  " + row.startTime + "–" + row.endTime + (row.endTime < row.startTime ? " +1d" : "")
+}
+
+function captureText(row) {
+    if (!row.enabled || !row.nextCaptureStart || !row.nextCaptureEnd
+            || (row.nextStart === row.nextCaptureStart && row.nextEnd === row.nextCaptureEnd))
+        return ""
+    return occurrenceText(row.nextCaptureStart, row.nextCaptureEnd)
+}

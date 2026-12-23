@@ -50,6 +50,26 @@ QtObject {
     readonly property var clips: Array.from(state.clips ?? [])
     readonly property int activeCount: state.activeCount ?? 0
     readonly property bool available: !!service?.ready && !!state.available
+    readonly property bool loading: !!service && !service.ready && !service.error
+    readonly property bool reachable: !!service?.ready && !!state.revision
+    readonly property bool hasRecorder: !!service && (!service.ready || state.available !== undefined)
+    readonly property bool canRefresh: hasRecorder && !loading && !busy
+    readonly property string availabilityText: loading ? qsTr("Loading library…") : qsTr("Recorder unavailable")
+    readonly property string unavailableReason: loading ? qsTr("Connecting to the recorder…")
+        : !hasRecorder ? qsTr("Open the app with a recording profile to use the library.")
+        : !service.ready ? service.error : state.error || problem || (managed && !reachable
+            ? qsTr("The login recorder disconnected.") : reachable
+            ? qsTr("Cannot update the recording index. Review a metadata backup in recording settings.")
+            : qsTr("Cannot open the library. Check folder permissions and retry."))
+    function refreshLibrary() {
+        if (!canRefresh)
+            return;
+        problem = "";
+        if (!service.ready)
+            service.retry();
+        else
+            send(managed && !reachable ? "retryLogin" : "refresh");
+    }
     readonly property string savedId: service?.savedId ?? ""
     readonly property bool saved: !!savedId
     readonly property var playingRow: saved ? (service.savedType === "clip" ? clips : recordings).find(r => r.id === savedId) : null

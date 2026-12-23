@@ -6,6 +6,8 @@ Item {
     id: page
     readonly property var dvr: app.dvr
     readonly property bool schedules: dvr.tab === "Schedules"
+    readonly property bool showAvailability: !dvr.available && (schedules
+        ? !dvr.schedules.length && !dvr.recordings.some(r => r.status === "missed") : !rows.length)
     readonly property bool clips: dvr.tab === "Clips"
     readonly property bool bookmarks: dvr.tab === "Bookmarks"
     readonly property string kind: clips ? "clip" : "recording"
@@ -211,6 +213,8 @@ Item {
     ActionKey {
         objectName: "openTeamRecord"
         visible: page.schedules
+        enabled: page.dvr.available && !page.dvr.busy
+        opacity: enabled ? 1 : 0.5
         anchors.right: parent.right
         text: "Record by team"
         px: page.width < 880 ? 17 : 20
@@ -222,6 +226,8 @@ Item {
         id: search
         objectName: "searchLibrary"
         visible: !page.schedules
+        enabled: !page.showAvailability
+        opacity: enabled ? 1 : 0.5
         anchors.right: parent.right
         width: Math.min(440, page.width * 0.31)
         height: 48
@@ -258,19 +264,20 @@ Item {
     }
     Rectangle { y: 64; width: parent.width; height: 1; color: "#4affffff" }
     Loader {
-        active: page.schedules
+        active: page.schedules && !page.showAvailability
         y: 74
         width: parent.width
         height: parent.height - y
         sourceComponent: Component { Schedules {} }
     }
     Column {
-        visible: !page.schedules && !list.count
+        visible: page.showAvailability || (!page.schedules && !list.count)
+        width: parent.width
         anchors.horizontalCenter: parent.horizontalCenter
         y: list.y + Math.max(0, (list.height - height) / 2)
         spacing: list.height < 240 ? 8 : 14
         Glyph {
-            visible: list.height >= 220
+            visible: list.height >= 220 && !page.showAvailability
             anchors.horizontalCenter: parent.horizontalCenter
             name: page.clips ? "clip" : "bars"
             ink: app.mint
@@ -279,13 +286,21 @@ Item {
         }
         LabelText {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: search.text || filters.filtered ? "No matches" : page.bookmarks ? "No bookmarks yet" : page.clips ? "No clips yet" : "No recordings yet"
+            objectName: "libraryEmptyTitle"
+            text: page.showAvailability ? page.dvr.availabilityText
+                : search.text || filters.filtered ? "No matches" : page.bookmarks ? "No bookmarks yet" : page.clips ? "No clips yet" : "No recordings yet"
             px: 30
             bold: true
         }
         LabelText {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: filters.filtered ? qsTr("Try another listening filter or show all recordings.")
+            objectName: "libraryEmptyReason"
+            width: parent.width
+            wrapMode: Text.Wrap
+            horizontalAlignment: Text.AlignHCenter
+            maximumLineCount: list.height < 240 ? 2 : 4
+            text: page.showAvailability ? page.dvr.unavailableReason
+                : filters.filtered ? qsTr("Try another listening filter or show all recordings.")
                 : search.text ? "Try a different title or station."
                 : page.bookmarks ? "Play a recording and press Ctrl+B to save a bookmark."
                 : page.clips ? "Save a highlight from live history or a recording."
@@ -296,10 +311,20 @@ Item {
         ActionKey {
             anchors.horizontalCenter: parent.horizontalCenter
             framed: true
-            text: filters.filtered ? qsTr("Show all recordings") : search.text ? "Clear search" : page.bookmarks ? "Open Recordings" : page.clips ? "Open Radio" : "Record now"
-            enabled: filters.filtered || !!search.text || page.bookmarks || page.clips || !!page.dvr.available
+            objectName: "libraryEmptyAction"
+            visible: !page.showAvailability || (!page.dvr.loading && page.dvr.hasRecorder)
+            text: page.showAvailability ? (page.dvr.reachable ? qsTr("Recording settings") : qsTr("Retry"))
+                : filters.filtered ? qsTr("Show all recordings") : search.text ? "Clear search" : page.bookmarks ? "Open Recordings" : page.clips ? "Open Radio" : "Record now"
+            enabled: page.showAvailability ? !page.dvr.busy
+                : filters.filtered || !!search.text || page.bookmarks || page.clips || (page.dvr.available && !page.dvr.busy)
+            opacity: enabled ? 1 : 0.5
             onClicked: {
-                if (filters.filtered) {
+                if (page.showAvailability) {
+                    if (page.dvr.reachable)
+                        app.overlay = "Recorder";
+                    else
+                        page.dvr.refreshLibrary();
+                } else if (filters.filtered) {
                     filters.filter = "all";
                     search.clear();
                 } else if (search.text)

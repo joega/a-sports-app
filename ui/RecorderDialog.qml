@@ -9,11 +9,15 @@ SportsDialog {
     readonly property var snapshot: dvr.state
     readonly property var options: snapshot.options ?? ({})
     readonly property bool linux: Qt.platform.os === "linux"
-    readonly property bool reachable: !!dvr.service?.ready && !!snapshot.revision
+    readonly property bool reachable: dvr.reachable
     readonly property bool idle: !dvr.busy && !dvr.activeCount && !dvr.saved && !dvr.previewing
     readonly property bool changing: ["enableLogin", "disableLogin", "retryLogin"].includes(dvr.pending)
     property string confirm: ""
     readonly property string readiness: {
+        if (dvr.loading)
+            return dvr.availabilityText
+        if (!dvr.hasRecorder)
+            return dvr.unavailableReason
         if (!dvr.service?.ready)
             return "Audio helper disconnected. Retry to reconnect."
         if (!reachable)
@@ -106,13 +110,8 @@ SportsDialog {
                 objectName: "retryRecorder"
                 text: !form.reachable ? "Retry" : "Refresh"
                 glyph: "refresh"
-                onClicked: {
-                    form.dvr.problem = "";
-                    if (!form.dvr.service.ready)
-                        form.dvr.service.retry();
-                    else
-                        form.dvr.send(form.dvr.managed && !form.reachable ? "retryLogin" : "refresh");
-                }
+                enabled: form.dvr.canRefresh
+                onClicked: form.dvr.refreshLibrary()
             }
         }
         Note {

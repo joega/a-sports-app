@@ -31,8 +31,8 @@ Item {
         objectName: "libraryStatus"
         readonly property var active: library.dvr.recordings.find(r => r.status === "recording")
         readonly property var next: library.dvr.nextSchedule
-        text: library.dvr.error || (!library.dvr.available ? "Recorder unavailable"
-            : active ? qsTr("Recording · %1").arg(active.stationName)
+        text: !library.dvr.available ? library.dvr.availabilityText : library.dvr.error || (
+            active ? qsTr("Recording · %1").arg(active.stationName)
                 + (library.dvr.activeCount > 1 ? qsTr(" + %1 more").arg(library.dvr.activeCount - 1) : "")
             : next ? qsTr("Next · %1 · %2").arg(next.stationName)
                 .arg(Qt.formatDateTime(new Date(next.nextCaptureStart || next.nextStart), "MMM d h:mm AP"))
@@ -63,7 +63,7 @@ Item {
             hint: "Record now"
             dot: true
             framed: true
-            enabled: library.dvr.available
+            enabled: library.dvr.available && !library.dvr.busy
             opacity: enabled ? 1 : 0.5
             onClicked: library.dvr.openRecord("now", app.session.stationId, "")
         }
@@ -74,7 +74,7 @@ Item {
             text: actions.iconsOnly ? "" : "New schedule"
             hint: "New schedule"
             framed: true
-            enabled: library.dvr.available
+            enabled: library.dvr.available && !library.dvr.busy
             opacity: enabled ? 1 : 0.5
             onClicked: library.dvr.openRecord("once", app.session.stationId, "")
         }
@@ -96,8 +96,9 @@ Item {
             objectName: "libraryRefresh"
             hint: "Refresh library"
             glyph: "refresh"
-            enabled: !library.dvr.busy
-            onClicked: library.dvr.send("refresh", {})
+            enabled: library.dvr.canRefresh
+            opacity: enabled ? 1 : 0.5
+            onClicked: library.dvr.refreshLibrary()
         }
     }
     GlassCard {
