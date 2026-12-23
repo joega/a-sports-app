@@ -7,11 +7,27 @@ Item {
     property int tick: app.demoCapture ? (app.initialView === "hockey" ? 4 : 5) : 0
     readonly property bool decoded: app.sampleMode || app.liveMode
     readonly property bool presenting: visible && app.visibility !== Window.Hidden && app.visibility !== Window.Minimized
-    readonly property var peaks: presenting && decoded && !app.dvr.saved ? app.session.player.peaks : []
+    // The live buffer continues to grow while paused. Sample that background
+    // movement once per second, but reflect seeks and resume immediately.
+    readonly property bool paused: app.liveMode && presenting && !app.dvr.saved
+        && app.session.player.state === "paused"
+    readonly property int pausedPosition: paused ? app.session.player.positionMs : -1
+    property var frozen: null
+    function samplePause() {
+        frozen = paused ? {levels: Array.from(app.session.player.peaks), cursor: app.session.player.progress} : null;
+    }
+    onPausedPositionChanged: samplePause()
+    Timer {
+        interval: 1000
+        running: wave.paused
+        repeat: true
+        onTriggered: wave.samplePause()
+    }
     // Materialize the Qt sequence once per update, not once per bar.
-    readonly property var values: Array.from(peaks)
+    readonly property var values: paused && frozen ? frozen.levels
+        : presenting && decoded && !app.dvr.saved ? Array.from(app.session.player.peaks) : []
     readonly property real scalePeaks: 0.94 / Math.max(0.01, Math.max.apply(null, values))
-    readonly property real head: presenting ? app.session.player.progress : 0
+    readonly property real head: paused && frozen ? frozen.cursor : presenting ? app.session.player.progress : 0
     Timer {
         interval: 115
         running: !app.demoCapture && !wave.decoded && wave.presenting && app.session.playing && app.motion
@@ -51,16 +67,21 @@ Item {
         onPaint: {
             const ctx = getContext("2d");
             ctx.clearRect(0, 0, width, height);
-            const count = Math.floor(width / spacing);
-            const bar = spacing / 2;
+            // Read QML properties once before drawing the strip. A single
+            // complex path is more expensive on Qt's software renderer.
+            const stride = spacing, data = levels, scale = height * wave.scalePeaks;
+            const count = Math.floor(width / stride);
+            const bar = stride / 2, middle = height / 2;
+            const boundary = width * cursor;
             for (let i = 0; i < count; ++i) {
-                const x = i * spacing;
-                const peak = levels[Math.floor(i * levels.length / count)] ?? 0;
-                const h = Math.max(2, height * peak * wave.scalePeaks);
+                const x = i * stride;
+                const peak = data[Math.floor(i * data.length / count)] ?? 0;
+                const h = Math.max(2, peak * scale);
                 const radius = Math.min(bar, h) / 2;
-                ctx.fillStyle = x < width * cursor ? played : buffered;
+                if (!i || (x >= boundary && x - stride < boundary))
+                    ctx.fillStyle = x < boundary ? played : buffered;
                 ctx.beginPath();
-                ctx.roundedRect(x, (height - h) / 2, bar, h, radius, radius);
+                ctx.roundedRect(x, middle - h / 2, bar, h, radius, radius);
                 ctx.fill();
             }
         }
