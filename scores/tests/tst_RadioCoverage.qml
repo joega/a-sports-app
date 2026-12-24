@@ -116,6 +116,23 @@ TestCase {
         compare(feeds(rutgers, [giants]).map(row => row.station), ["wfan"])
     }
 
+    function test_raptorsSplitSchedule() {
+        const available = ["tsn-1050", "sportsnet-590"]
+        const choices = game => Radio.choices(game, [game], [], available, [], {}, "")
+        const away = {id:"nba:401910191", league:"NBA", a:"nba:28", b:"nba:19", start:Date.UTC(2026, 11, 27)}
+        const home = {id:"nba:401910207", league:"NBA", a:"nba:3", b:"nba:28", start:Date.UTC(2026, 11, 29, 0, 30)}
+        compare(choices(away), [{station:"tsn-1050", side:"away", reason:"Team listing"}])
+        compare(choices(home), [{station:"sportsnet-590", side:"home", reason:"Team listing"}])
+        for (const change of [{id:home.id}, {start:away.start + 60000}, {b:"nba:2"},
+                              {a:away.b, b:away.a}, {league:"NHL"}])
+            compare(choices(Object.assign({}, away, change)), [])
+        compare(Radio.choices(away, [away], [], ["sportsnet-590"], [], {}, ""), [])
+        away.radio = {away:["Sportsnet 590"]}
+        compare(choices(away), [{station:"sportsnet-590", side:"away", reason:"Game listing"}])
+        home.radio = {home:["Unknown replacement"]}
+        compare(choices(home), [])
+    }
+
     function test_flagshipLabels() {
         compare(Radio.listedStations(["KBME 790 AM/94.5 FM HD-2", "KNBR 680", "WDAE 95.7 FM",
             "WXTB 97.9 FM (98ROCK)", "WAXQ-FM", "WDVE 102.5 FM", "105.9 The X",

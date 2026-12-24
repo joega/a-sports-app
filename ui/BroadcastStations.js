@@ -1,5 +1,6 @@
 .pragma library
 .import "NhlRadio.js" as Nhl
+.import "RaptorsRadio.js" as Raptors
 
 // Team IDs are canonical score IDs. Flagship matches cannot guarantee carriage.
 const teams = {
@@ -180,7 +181,8 @@ function assignments(game, schedule, currentClubs = []) {
     const baseball = game.league === "MLB";
     const exact = game.start ? schedule.filter(g => g.a === game.a && g.b === game.b && g.start === game.start
         && (baseball || (["NHL", "NFL"].includes(game.league) && g.id === game.id))) : [];
-    const nhl = game.league === "NHL" ? Nhl.lookup(game) : {};
+    const bundled = game.league === "NHL" ? Nhl.lookup(game)
+                  : game.league === "NBA" ? Raptors.lookup(game) : {};
     const result = {};
     for (const key of ["home", "away", "national"]) {
         const rows = baseball ? exact : exact.filter(g => g.radio?.[key]?.length);
@@ -190,8 +192,8 @@ function assignments(game, schedule, currentClubs = []) {
         else if (game.radio?.[key]?.length)
             result[key] = {labels: game.radio[key], reason: "Game listing"};
         // A fresh page can withdraw an assignment from the offline snapshot.
-        else if (nhl[key]?.length && !currentClubs.includes(key === "home" ? game.b : game.a))
-            result[key] = {labels: nhl[key], reason: "Team listing"};
+        else if (bundled[key]?.length && !currentClubs.includes(key === "home" ? game.b : game.a))
+            result[key] = {labels: bundled[key], reason: "Team listing"};
     }
     return result;
 }
