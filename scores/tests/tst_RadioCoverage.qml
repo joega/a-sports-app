@@ -18,6 +18,12 @@ TestCase {
 
     function test_usualStation_data() {
         return [
+            {tag:"Heat", team:"nba:14", station:"wqam-am"},
+            {tag:"Miami football", team:"college-football:2390", station:"wqam-am"},
+            {tag:"Miami basketball", team:"mens-college-basketball:2390", station:"wqam-am"},
+            {tag:"Colorado football", team:"college-football:38", station:"koa-am"},
+            {tag:"Colorado basketball", team:"mens-college-basketball:38", station:"koa-am"},
+            {tag:"Georgetown basketball", team:"mens-college-basketball:46", station:"wtem-am"},
             {tag:"Twins", team:"mlb:9", station:"wcco-am"},
             {tag:"Marlins", team:"mlb:28", station:"wqam-am"},
             {tag:"Texans", team:"nfl:34", station:"kilt-am"},
@@ -101,6 +107,39 @@ TestCase {
             const game = {id:"listed", a:team, b:"other", radio:{away:labels}}
             compare(feeds(game).map(row => row.station), ids)
         }
+    }
+
+    function test_compoundRadioLabels() {
+        for (const [label, ids] of [
+                ["WTAM 1100 / 100.7 WMMS / S: La Mega 1300", ["wtam-am", "wmms-fm"]],
+                ["700 WLW, 1530 WCKY and 102.7 WEBN", ["wlw-am", "wcky-am", "webn-fm"]],
+                ["BIG 105.9 FM (WBGG), WINZ 940 – AM", ["wbgg-fm", "winz-am"]],
+                ["FM 104.3 WQAM / S: WAQI 710", ["wqam-am"]],
+                ["850 AM KOA / 94.1 FM", ["koa-am"]],
+                ["Team 980", ["wtem-am"]]]) {
+            compare(Radio.listedStations([label, label], catalog), ids)
+            compare(Radio.listedStations([label], ids.slice(1)), ids.slice(1))
+        }
+        compare(Radio.listedStations(["WBGG 970 AM / 98ROCK", "KNBR 1050 / 680 AM",
+            "KFAN+ / 100.3", "KILT-FM, WCCO-TV", "The Fan / 93.3", "WQAM HD2 / 104.3"], catalog), [])
+        compare(Radio.listedStations(["WEEI / 850 AM", "98 Rock 97.9 FM"], ["weei-fm", "wxtb-fm"]), [])
+        const bucs = {id:"bucs", league:"NFL", a:"nfl:27", b:"other", radio:{away:["98ROCK"]}}
+        compare(feeds(bucs), [])
+    }
+
+    function test_competingSimulcast() {
+        const heat = {id:"heat", a:"nba:14", b:"other", live:true}
+        const panthers = {id:"panthers", a:"nhl:13", b:"other", live:true}
+        compare(feeds(heat, [panthers]), [])
+        heat.radio = {away:["FM 104.3 WQAM / S: WAQI 710"]}
+        compare(feeds(heat, [panthers]), [{station:"wqam-am", side:"away", reason:"Game listing"}])
+        compare(feeds(panthers, [heat]), [])
+
+        const cavs = {id:"cavs", a:"nba:5", b:"other", live:true, radio:{away:["WTAM 1100 / 100.7 WMMS"]}}
+        const guards = {id:"guards", a:"mlb:5", b:"other", live:true, radio:{away:["WTAM"]}}
+        const report = Radio.resolve(cavs, [cavs, guards], [], catalog, [], {}, "wtam-am")
+        compare(report.shared, ["wtam-am"])
+        compare(report.feeds.map(row => row.station), ["wmms-fm", "wtam-am"])
     }
 
     function test_mlbListing() {

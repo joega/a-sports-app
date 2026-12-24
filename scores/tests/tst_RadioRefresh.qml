@@ -44,10 +44,10 @@ TestCase {
         const s = make(nfl)
         s.leagues = ["nhl", "nfl"]
         const games = [Object.assign({}, ice, {gameDay:nfl.gameDay})]
-        for (const id of [3, 5, 6, 16, 17, 19, 21, 26])
+        for (const id of [3, 5, 6, 16, 17, 19, 20, 21, 23, 25, 26, 27])
             games.push(Object.assign({}, nfl, {a:"nfl:" + id, b:"nfl:1"}))
         const routes = Object.values(s.clubs.sources(games))
-        compare(routes.length, 10)
+        compare(routes.length, 14)
         for (const route of routes) {
             route.host = Outcome.origin(route.url)
             verify(localServer.allowed(route), route.url)

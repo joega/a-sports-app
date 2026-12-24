@@ -110,6 +110,15 @@ Checked December 22, 2026. The same identification-only terms apply.
 | `wjfk-fm.webp` | [106.7 The Fan](https://www.audacy.com/thefandc) | [Audacy station logo](https://assets.rbl.ms/65204939/origin.webp) |
 | `koa-am.png` | [KOA 850 AM & 94.1 FM](https://koacolorado.iheart.com/) | [iHeart logo](https://i.iheart.com/v3/re/new_assets/6144bdb4bbcb4f68252a24f6?ops=fit(192,192)) |
 
+## Team and game radio references
+
+These sources identify broadcasts on existing stations. A local radio listing does not establish online carriage.
+
+- WQAM covers the [Miami Heat](https://www.nba.com/heat/wheretowatch) and [Hurricanes football and men’s basketball](https://audacyinc.com/press/audacy-announces-104-3-as-new-fm-home-for-560-sports-wqam-in-south-florida/).
+- KOA carries Colorado [football](https://cubuffs.com/news/2026/11/27/football-the-road-ahead-ucf-presented-by-progressive) and [men’s basketball](https://cubuffs.com/news/2026/12/21/mens-basketball-holiday-matinee-has-buffs-hosting-north-dakota-tuesday). [Georgetown men’s basketball](https://guhoyas.com/news/2026/12/22/georgetown-mens-basketball-travels-to-no-21-19-uconn-on-wednesday.aspx) lists Team 980.
+- The [Jets](https://www.newyorkjets.com/schedule/), [Steelers](https://www.steelers.com/schedule/), [49ers](https://www.49ers.com/schedule/) and [Buccaneers](https://www.buccaneers.com/schedule/) publish game-specific radio assignments.
+- The [Cavaliers](https://www.nba.com/cavaliers/schedule), [Bengals](https://www.bengals.com/news/how-to-watch-listen-stream-colts-bengals-week-16-2026) and [Dolphins](https://www.miamidolphins.com/news/how-to-watch-stream-listen-miami-dolphins-at-green-bay-packers-x2020) show how multiple stations can appear in a single listing.
+
 ## Shared radio icon
 
 `radio.svg` is an original, unbranded receiver drawing for this app. The following stations use it with distinct background colors.

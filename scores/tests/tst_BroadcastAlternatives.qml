@@ -17,6 +17,7 @@ TestCase {
             property var outputs: ({delayMs: 0})
             property var saved: null
             function save(data) { saved = data; return true }
+            function openRelatedPanel(panel, id) { radio.pairingId = id; overlay = panel }
             property var player: QtObject {
                 property bool ready: true
                 property string state: "error"
@@ -79,6 +80,29 @@ TestCase {
         compare(radio.report(host.gameId).feeds.map(f => f.station), ["wbz-fm", "wfan", "weei-fm"])
         verify(radio.report(host.gameId).feeds[0].review)
         compare(radio.alternativeGame("wbz-fm"), "")
+    }
+
+    function test_protectedSimulcast() {
+        const host = make()
+        const radio = host.radio
+        host.catalog.stationIds = ["wtam-am", "wmms-fm"]
+        host.catalog.liveGames = {
+            "nba:1": {id:"nba:1", league:"NBA", gameDay:"20261213", finished:true,
+                      a:"nba:5", b:"nba:11", start:Date.UTC(2026,11,13,23),
+                      radio:{away:["WTAM 1100 / 100.7 WMMS"], home:["Final 103-100"]}}
+        }
+        host.gameId = "nba:1"
+        host.stationHealth.failures = ["wtam-am"]
+        radio.spoilerMode = true
+        const report = radio.report(host.gameId)
+        compare(report.feeds.map(row => row.station), ["wtam-am", "wmms-fm"])
+        verify(!report.summary.includes("Final"))
+        verify(!report.summary.includes("103-100"))
+        compare(radio.recommendedStation(host.gameId), "wmms-fm")
+        verify(radio.openAlternatives("wtam-am"))
+        compare(radio.pairingId, host.gameId)
+        compare(host.player.tuned, "")
+        compare(host.saved, null)
     }
 
     function test_retrySingleFailure() {

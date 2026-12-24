@@ -1,6 +1,8 @@
 import QtQuick
 import QtTest
 import "../providers/GameRadioProvider.js" as Provider
+import "../model/TransportOutcome.js" as Outcome
+import "../../ui/BroadcastStations.js" as Broadcasts
 import "fixtures/GameRadio.js" as Fixture
 
 TestCase {
@@ -25,6 +27,38 @@ TestCase {
         game.radio = {away:[], home:["105.3 The Fan"], national:[]}
         compare(Provider.parse("nfl:6", home), [game])
         compare(Provider.parse("nfl:6", away), null)
+    }
+
+    function test_reviewedClubSchedules_data() {
+        return [
+            {tag:"Jets", team:"nfl:20", name:"New York Jets", club:"newyorkjets",
+                label:"Q104.3", station:"waxq-fm"},
+            {tag:"Steelers", team:"nfl:23", name:"Pittsburgh Steelers", club:"steelers",
+                label:"SNR • WDVE 102.5 FM • WBGG 970 AM", station:"wdve-fm"},
+            {tag:"49ers", team:"nfl:25", name:"San Francisco 49ers", club:"49ers",
+                label:"KSAN 107.7 FM / KNBR 104.5 FM / 680 AM", station:"knbr-am"},
+            {tag:"Buccaneers", team:"nfl:27", name:"Tampa Bay Buccaneers", club:"buccaneers",
+                label:"98ROCK", station:"wxtb-fm"}
+        ]
+    }
+
+    function test_reviewedClubSchedules(data) {
+        const host = "www." + data.club + ".com"
+        compare(Provider.buildUrl(data.team), "https://" + host + "/schedule/")
+        compare(Outcome.origin(Provider.buildUrl(data.team)), host)
+        const card = Fixture.card(data.label).replace("www.giants.com", host).replace("New York Giants", data.name)
+        const rows = Provider.parse(data.team, card)
+        compare(rows.length, 1)
+        const game = {league:"NFL", id:"nfl:fixture", a:data.team, b:"nfl:6", start:Date.UTC(2027,0,4,1,20)}
+        rows[0].id = game.id
+        const stations = [data.station, "wbgg-fm"]
+        function choices() {
+            return Broadcasts.choices(game, [game], rows, stations, [], {}, "")
+        }
+        compare(choices(), [{station:data.station, side:"away", reason:"Club schedule"}])
+        rows[0].start += 60000
+        compare(choices(), [{station:data.station, side:"away", reason:"Team radio"}])
+        compare(Provider.parse(data.team, card.replace(host, host + ".invalid")), null)
     }
 
     function test_rejectAmbiguousOrMalformed() {

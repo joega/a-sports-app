@@ -12,7 +12,7 @@ TestCase {
 
     function test_published_data() {
         return ["nhl:29", "nhl:3", "nfl:3", "nfl:5", "nfl:6", "nfl:16", "nfl:17",
-                "nfl:19", "nfl:21", "nfl:26"].map(tag => ({tag}))
+                "nfl:19", "nfl:20", "nfl:21", "nfl:23", "nfl:25", "nfl:26", "nfl:27"].map(tag => ({tag}))
     }
 
     function test_published(data) {

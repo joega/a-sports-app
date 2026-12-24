@@ -71,7 +71,7 @@ for (const [i, game] of games.entries()) {
         if (!labels.length) continue;
         listed++;
         const ids = choices.filter(row => row.side === side).map(row => row.station);
-        const expected = new Set(labels.map(label => broadcasts.listed([label], stations)).filter(Boolean));
+        const expected = new Set(labels.flatMap(label => broadcasts.listedStations([label], stations)));
         assert.deepEqual(new Set(ids), expected, game.id + ' ' + side);
         if (ids.length) matched++;
         console.log(' ', side, JSON.stringify(labels), '=>', ids.join(', ') || 'unmatched');

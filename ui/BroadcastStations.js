@@ -3,6 +3,8 @@
 
 // Team IDs are canonical score IDs. Flagship matches cannot guarantee carriage.
 const teams = {
+    "nba:14": "wqam-am", "college-football:2390": "wqam-am", "mens-college-basketball:2390": "wqam-am",
+    "college-football:38": "koa-am", "mens-college-basketball:38": "koa-am", "mens-college-basketball:46": "wtem-am",
     "mlb:9": "wcco-am", "mlb:28": "wqam-am", "nfl:34": "kilt-am",
     "nba:9": "kgmz-fm", "nhl:13": "wqam-am",
     "mlb:18": "kbme-am", "mlb:26": "knbr-am", "mlb:30": "wdae-fm",
@@ -33,6 +35,8 @@ const teams = {
 // Match whole call signs and known provider spellings. Never use a city,
 // a bare frequency, a TV label or a generic brand like "The Fan".
 const aliases = {
+    FM1043WQAM: "wqam-am", WQAMFM1043: "wqam-am", TEAM980: "wtem-am", "980THETEAM": "wtem-am",
+    "850AMKOA": "koa-am", WEEI937FM: "weei-fm", KNBR1045FM: "knbr-am",
     WCCO: "wcco-am", WCCOAM: "wcco-am", WCCO830: "wcco-am", "830WCCO": "wcco-am",
     WQAM: "wqam-am", WQAMAM: "wqam-am", WQAMFM: "wqam-am", WQAM1043: "wqam-am",
     WQAM1043FM: "wqam-am", "1043WQAM": "wqam-am", "560WQAM": "wqam-am", "560WQAMAM": "wqam-am",
@@ -101,12 +105,27 @@ function usualStation(team) {
 
 function listedStations(labels, available) {
     const matches = [];
-    for (const label of labels || []) {
-        if (typeof label !== "string")
-            continue;
+    function match(label) {
         const station = aliases[label.toUpperCase().replace(/[^A-Z0-9+]/g, "")];
         if (station && available.includes(station) && !matches.includes(station))
             matches.push(station);
+        return !!station;
+    }
+    for (const label of labels || []) {
+        // Try the whole spelling first (e.g. KBME's AM/HD simulcast).
+        // Published lists use spaced slashes, commas or "and". Match complete
+        // entries only, never a substring of an unknown station name.
+        if (typeof label !== "string" || match(label))
+            continue;
+        const parts = label.split(/\s+(?:\/|and)\s+|,\s+/i);
+        if (parts.length < 2 || parts.length > 8)
+            continue;
+        for (let i = 0; i < parts.length; ++i) {
+            // "WEEI / 850 AM" does not identify the Boston FM feed.
+            if (/^[A-Z]{3,4}$/i.test(parts[i]) && /^\d+(?:\.\d+)?\s*(?:AM|FM)$/i.test(parts[i + 1] || ""))
+                continue;
+            match(parts[i]);
+        }
     }
     return matches;
 }
@@ -175,9 +194,11 @@ function assignments(game, schedule, currentClubs = []) {
 }
 
 function stationLabels(game, key, listing) {
-    // The Rangers schedule identifies New York's 1050 AM. A frequency on
-    // its own cannot distinguish New York and Toronto.
     const team = key === "home" ? game.b : key === "away" ? game.a : "";
+    // Baltimore also uses 98 Rock. Only the Tampa club page identifies WXTB.
+    if (team === "nfl:27" && listing.reason === "Club schedule")
+        return listing.labels.map(label => label === "98ROCK" ? "WXTB-FM" : label);
+    // A frequency alone cannot distinguish New York and Toronto.
     return team === "nhl:3" ? listing.labels.map(label => label === "ESPN 1050 AM" ? "WEPN-AM" : label)
                             : listing.labels;
 }
@@ -251,13 +272,13 @@ function resolve(game, slate, schedule, available, favorites, prefs, override, c
         const clash = competitors().some(other => {
             // An unrecognized label may just be another spelling of the
             // shared station. NHL club schedules accept only reviewed labels.
-            function mayUse(team, listing) {
+            function mayUse(team, key) {
+                const listing = other.listings[key];
                 return teams[team] === station && (!listing ||
-                    (listing.reason !== "Team listing" && !listed(listing.labels, available)
+                    (listing.reason !== "Team listing" && !listed(stationLabels(other.game, key, listing), available)
                      && !(other.game.league === "NHL" && listing.reason === "Club schedule")));
             }
-            return namesStation(other, station) || mayUse(other.game.a, other.listings.away)
-                || mayUse(other.game.b, other.listings.home);
+            return namesStation(other, station) || mayUse(other.game.a, "away") || mayUse(other.game.b, "home");
         });
         if (!clash)
             add(station, side.key, "Team radio");
