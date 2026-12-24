@@ -178,7 +178,12 @@ jobs:
           archive=${archives[0]}
           if [[ "$RUNNER_OS" = Windows ]]; then archive=$(cygpath -m "$archive"); fi
           cd audio
-          SPORTS_TEST_UPDATE_ARCHIVE="$archive" go test -mod=readonly -count=1 ./cmd/sign-update ./internal/appupdate
+          export SPORTS_TEST_UPDATE_ARCHIVE="$archive"
+          go test -mod=readonly -count=1 ./cmd/sign-update
+          # Exercise the actual archive through the downloader with local
+          # responses and a disposable key. Require a pass, never a skip.
+          go test -mod=readonly -count=1 -v ./internal/appupdate | tee ../build/update-tests.log
+          grep -q '^--- PASS: TestPackagedUpdate ' ../build/update-tests.log
       # Repository readers can download workflow artifacts. Keep the review
       # builds private pending distribution clearance.
       - name: Retain the verified candidate in private repositories

@@ -122,7 +122,9 @@ void AppUpdater::finish(bool ok) {
     const auto type = reply["kind"].toString();
     const auto release = reply["version"].toString();
     static const QRegularExpression stable(R"(^[0-9]{1,10}\.[0-9]{1,10}\.[0-9]{1,10}$)");
-    const bool validKind = type == "managed" || type == "portable" || type == "external";
+    const bool validKind = (type == "managed" || type == "portable" || type == "external")
+        && (action != "reveal" || type == "portable");
+    const auto folder = reply["folder"].toString();
     if (validKind)
         kind = type;
     if (answer == "unconfigured") {
@@ -139,7 +141,8 @@ void AppUpdater::finish(bool ok) {
         show("available", action == "download" ? tr("The release changed. Review the new version before downloading.")
                                               : tr("A signed update is available."));
     } else if (validKind && answer == "staged" && stable.match(release).hasMatch()
-               && (action == "status" || release == offered) && QDir::isAbsolutePath(reply["folder"].toString())) {
+               && (action == "status" || release == offered) && QDir::isAbsolutePath(folder)
+               && !folder.startsWith(':') && (action != "reveal" || QDir(folder).exists())) {
         offered = release;
         if (action == "verify" && kind == "managed") {
             show("restarting", tr("Checking that it’s safe to restart…"));
@@ -148,8 +151,8 @@ void AppUpdater::finish(bool ok) {
         }
         show("staged", kind == "managed" ? tr("Update verified. Your previous version will be kept for rollback.")
                                          : tr("Update verified. Open the download folder to install the package manually."));
-        if (action == "reveal" && kind == "portable")
-            QDesktopServices::openUrl(QUrl::fromLocalFile(reply["folder"].toString()));
+        if (action == "reveal" && !QDesktopServices::openUrl(QUrl::fromLocalFile(folder)))
+            show("staged", tr("Could not open the download folder. Try Show download again."));
     } else {
         offered.clear();
         show("error", action == "check" ? tr("Could not verify a release. Check your connection and try again.")

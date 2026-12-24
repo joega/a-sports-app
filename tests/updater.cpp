@@ -1,6 +1,8 @@
 #include "appupdater.h"
 #include <QDateTime>
 #include <QDir>
+#include <QDesktopServices>
+#include <QUrl>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -21,7 +23,8 @@ static int worker(const QStringList &args) {
         return 3;
     log.write((op + " " + expected + "\n").toUtf8());
     log.close();
-    QJsonObject reply{{"kind", mode == "external" || mode == "portable" ? mode : QStringLiteral("managed")}};
+    QJsonObject reply{{"kind", mode.startsWith("portable") ? QStringLiteral("portable")
+        : mode == "external" ? mode : QStringLiteral("managed")}};
     if (op == "status" && !mode.startsWith("verify-")) {
         reply["state"] = "idle";
     } else if (op == "check") {
@@ -48,7 +51,13 @@ static int worker(const QStringList &args) {
         reply["state"] = "staged";
         reply["version"] = mode == "changed" ? "1.3.0" : "1.2.0";
         reply["folder"] = QDir::currentPath();
-        if (op == "verify" && mode == "verify-changed")
+        if (op == "verify" && mode == "portable-changed-kind")
+            reply["kind"] = "managed";
+        if (op == "verify" && mode == "portable-missing")
+            reply["folder"] = QDir::current().absoluteFilePath("missing-folder");
+        if (op == "verify" && mode == "portable-relative")
+            reply["folder"] = "relative";
+        if (op == "verify" && (mode == "verify-changed" || mode == "portable-changed"))
             reply["version"] = "1.3.0";
         if (op == "verify" && mode == "verify-relative")
             reply["folder"] = "relative";
@@ -58,6 +67,14 @@ static int worker(const QStringList &args) {
     std::cout << QJsonDocument(reply).toJson(QJsonDocument::Compact).toStdString() << std::endl;
     return op == "check" && mode == "exit" ? 5 : 0;
 }
+
+class FolderReceiver final : public QObject {
+    Q_OBJECT
+  public:
+    QList<QUrl> opened;
+  public slots:
+    void capture(const QUrl &url) { opened.append(url); }
+};
 
 class UpdaterTests : public QObject {
     Q_OBJECT
@@ -211,6 +228,42 @@ class UpdaterTests : public QObject {
         updater.restart();
         QTRY_COMPARE(updater.state(), "error");
         QCOMPARE(restart.count(), 0);
+    }
+    void portableHandoff_data() {
+        QTest::addColumn<QByteArray>("mode");
+        for (const auto *mode : {"portable", "portable-missing", "portable-relative",
+                                 "portable-changed", "portable-changed-kind"})
+            QTest::newRow(mode) << QByteArray(mode);
+    }
+    void portableHandoff() {
+        QFETCH(QByteArray, mode);
+        qputenv("SPORTS_FAKE_UPDATE", mode);
+        FolderReceiver receiver;
+        QDesktopServices::setUrlHandler("file", &receiver, "capture");
+        const auto cleanup = qScopeGuard([] { QDesktopServices::unsetUrlHandler("file"); });
+        QVERIFY(QDir().mkdir(QStringLiteral("Montréal #1")));
+        QVERIFY(QDir::setCurrent(QStringLiteral("Montréal #1")));
+        AppUpdater updater(helper, preferences, true);
+        QSignalSpy restart(&updater, &AppUpdater::restartRequested);
+        QTRY_COMPARE(updater.state(), "idle");
+        updater.check();
+        QTRY_COMPARE(updater.state(), "available");
+        updater.download();
+        QTRY_COMPARE(updater.state(), "staged");
+        QVERIFY(receiver.opened.isEmpty());
+        updater.openRelease();
+        updater.openRelease(); // ignore another click during the worker round trip
+        QTRY_VERIFY(!updater.busy());
+        QCOMPARE(calls(), "status \ncheck \ndownload 1.2.0\nverify 1.2.0\n");
+        QCOMPARE(restart.count(), 0);
+        QCOMPARE(updater.installKind(), "portable");
+        if (mode == "portable") {
+            QCOMPARE(updater.state(), "staged");
+            QCOMPARE(receiver.opened, QList<QUrl>{QUrl::fromLocalFile(QDir::currentPath())});
+        } else {
+            QCOMPARE(updater.state(), "error");
+            QVERIFY(receiver.opened.isEmpty());
+        }
     }
     void portableHasNoRestart() {
         qputenv("SPORTS_FAKE_UPDATE", "portable");
