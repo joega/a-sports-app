@@ -1559,6 +1559,142 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void scoreboardGrid() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"motion", false}}));
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        evaluate(engine, R"JS(
+            hockey.liveDetail = "BOS power play";
+            hockey.radio = {home:["98.5 The Sports Hub"]};
+            other.status = "final"; other.awayScore = 3; other.homeScore = 1;
+            baseball.radio = {home:["WEEI 93.7"],away:["WFAN"]};
+            var ducks = game("nhl:510",7,8,"Centre Bell","scheduled",null,null);
+            var late = game("nhl:511",26,28,"SAP Center","live",3,3);
+            late.periodLabel = "3rd"; late.clock = "01:24";
+            var liveBall = game("mlb:801",3,4,"Ballpark","live",2,4);
+            liveBall.liveDetail = "1 out · On 1st & 3rd";
+            liveBall.clock = ""; liveBall.periodLabel = "Bot 7th";
+            var night = game("mlb:802",1,12,"Ballpark","scheduled",null,null);
+            var finalBall = game("mlb:803",21,16,"Ballpark","final",3,5);
+            var order = [hockey,baseball,liveBall,other,late,ducks,night,finalBall];
+            order.forEach((g,i) => g.startTime = new Date(fixtureTime + i * 60000).toISOString());
+            feed.applyFixture("nhl",[hockey,other,ducks,late],fixtureTime,"");
+            feed.applyFixture("mlb",[baseball,liveBall,night,finalBall],fixtureTime,"");
+        )JS");
+        click("tab1");
+        QTRY_VERIFY(item("scoreRows"));
+        QVERIFY(!window->property("scoreGridMode").toBool());
+        click("scoreGridMode");
+        QTRY_VERIFY(item("pin-nhl:123"));
+        QCOMPARE(label("liveDetail-nhl:123"), "BOS power play");
+        click("pin-nhl:123");
+        click("pin-mlb:789");
+        QTRY_COMPARE(profile.scoreboardSettings()["pins"].toList().size(), 2);
+        QVERIFY(profile.scoreboardSettings()["grid"].toBool());
+        QVERIFY(profile.settings()["watchedGames"].toMap().isEmpty());
+        QTest::mouseMove(window, QPoint(4, 4));
+        capture("score-grid");
+        click("listen-mlb:789");
+        QTRY_COMPARE(window->property("overlay").toString(), "Broadcasts");
+        QCOMPARE(audio.state(), "idle");
+        evaluate(engine, "win.overlay=''");
+        click("game-nhl:123");
+        QTRY_COMPARE(window->property("overlay").toString(), "GameDay");
+        QCOMPARE(window->property("previewId").toString(), "nhl:123");
+        click("dayProtection");
+        evaluate(engine, "win.overlay=''");
+        QTRY_COMPARE(label("score-nhl:123"), "• – •");
+        QVERIFY(!item("liveDetail-nhl:123") && !item("watch-nhl:123"));
+        window->resize(760, 560);
+        waitForDelegates(engine);
+        QTRY_COMPARE(window->width(), 760);
+        QTRY_COMPARE(item("scoreRows")->property("columns").toInt(), 2);
+        capture("score-grid-small");
+        click("pinnedOnly");
+        QTRY_COMPARE(item("scoreRows")->property("count").toInt(), 2);
+        click("newScoreWindow");
+        auto *view = window->findChild<QQuickWindow *>("scoreWindow");
+        QVERIFY(view);
+        QTRY_VERIFY(view->isVisible());
+        QVERIFY(view->property("gridMode").toBool());
+        QVERIFY(!view->property("pinnedOnly").toBool());
+        QCOMPARE(window->findChildren<QObject *>("scoreSource").size(), 1);
+        auto *mainWindow = window;
+        window = view;
+        view->resize(660, view->minimumHeight());
+        waitForDelegates(engine);
+        QTRY_COMPARE(item("scoreRows")->property("count").toInt(), 8);
+        click("pinnedOnly");
+        QTRY_COMPARE(label("score-nhl:123"), "• – •");
+        capture("detached-grid");
+        click("scoreListMode");
+        QVERIFY(!view->property("gridMode").toBool());
+        QVERIFY(mainWindow->property("scoreGridMode").toBool());
+        click("scoreGridMode");
+        click("pin-mlb:789");
+        QTRY_COMPARE(item("scoreRows")->property("count").toInt(), 1);
+        window = mainWindow;
+        QTRY_COMPARE(item("scoreRows")->property("count").toInt(), 1);
+        evaluate(engine, "win.switchSize()");
+        QTRY_VERIFY(window->property("compact").toBool());
+        QVERIFY(!item("scoreRows"));
+        QVERIFY(view->isVisible() && view->property("gridMode").toBool());
+        QuickItems::clickCenter(view, "clearScorePins");
+        QTRY_VERIFY(profile.scoreboardSettings()["pins"].toList().isEmpty());
+        QVERIFY(view->close());
+        QTRY_COMPARE(engine.evaluate("win.scoreWindows.length").toInt(), 0);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+    void scoreboardBusyDay() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"motion", false}}));
+        QVERIFY(profile.saveScoreboardSettings({{"grid", true}, {"pins", QVariantList{"nhl:1000"}}}));
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        evaluate(engine, R"JS(
+            var bigSlate = [];
+            for (let i = 0; i < 120; ++i) {
+                let match = game("nhl:"+(1000+i),10,6,"Arena","live",1,2);
+                match.startTime = new Date(fixtureTime + i * 1000).toISOString();
+                bigSlate.push(match);
+            }
+            function publishMany() { feed.applyFixture("nhl",bigSlate,fixtureTime,""); }
+            publishMany();
+        )JS");
+        window->resize(1400, 1120);
+        click("tab1");
+        QVERIFY(window->property("scoreGridMode").toBool());
+        QTRY_VERIFY(item("scoreGridMode"));
+        QTRY_COMPARE(item("scoreRows")->property("count").toInt(), 121);
+        QTRY_VERIFY(item("pin-nhl:1000"));
+        waitForDelegates(engine);
+        auto *rows = item("scoreRows");
+        auto *content = rows->property("contentItem").value<QQuickItem *>();
+        QVERIFY(content);
+        const int delegates = content->childItems().size();
+        QVERIFY(delegates < 60);
+        QElapsedTimer clock;
+        clock.start();
+        for (int i = 0; i < 10; ++i)
+            evaluate(engine, "bigSlate[0].homeScore++; publishMany()");
+        QTRY_COMPARE(label("score-nhl:1000"), "1 – 12");
+        qInfo() << "121 games, visible and buffered items" << delegates << "ten refreshes (ms)" << clock.elapsed();
+        QVERIFY(content->childItems().size() < 60);
+        click("pinnedOnly");
+        QTRY_COMPARE(rows->property("count").toInt(), 1);
+        QVERIFY(item("game-nhl:1000"));
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void detachedScores() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());
@@ -2287,18 +2423,23 @@ class LiveScoreTests : public QObject {
         evaluate(engine, R"JS(
             feed.standingsFixtures = {nhl: JSON.stringify({standings:[
                 {teamAbbrev:{default:"BOS"},conferenceName:"Eastern",conferenceSequence:1,
-                 wins:48,losses:23,otLosses:11,gamesPlayed:82,points:107},
+                 divisionName:"Atlantic",divisionSequence:1,l10Wins:7,l10Losses:2,l10OtLosses:1,
+                 streakCode:"W",streakCount:3,wins:48,losses:23,otLosses:11,gamesPlayed:82,points:107},
                 {teamAbbrev:{default:"TOR"},conferenceName:"Eastern",conferenceSequence:2,
                  wins:45,losses:25,otLosses:12,gamesPlayed:82,points:102},
                 {teamAbbrev:{default:"ANA"},conferenceName:"Western",conferenceSequence:1,
                  wins:41,losses:27,otLosses:14,gamesPlayed:82,points:96}]})};
             var nextGame = game("nhl:901",6,1,"Prudential Center","scheduled",null,null);
             nextGame.startTime = new Date(fixtureTime + 86400000).toISOString();
-            feed.scheduleFixtures = {"nhl:6":[hockey,game("nhl:900",6,24,"Arena","final",4,3), nextGame]};
+            nextGame.isValid = true;
+            var prior = game("nhl:900",6,24,"Arena","final",4,3);
+            prior.isValid = true;
+            feed.scheduleFixtures = {"nhl:6":[hockey,prior,nextGame]};
         )JS");
         click("heroTeam-nhl:6");
         QTRY_COMPARE(label("teamTitle"), "Boston Bruins");
         QTRY_VERIFY(item("scheduleGame-nhl:123"));
+        QTRY_VERIFY(item("teamSummary"));
         capture("team-upcoming");
         click("recentGames");
         QTRY_COMPARE(label("result-nhl:900"), "Final   4 – 3");
@@ -2333,6 +2474,14 @@ class LiveScoreTests : public QObject {
         QTRY_VERIFY(label("scheduleStatus").contains("hidden"));
         QVERIFY(!item("result-nhl:900"));
         click("closeSports");
+        evaluate(engine, "win.session.radio.toggleScore('nhl:123')");
+        click("tab2");
+        click("standings-nhl");
+        QTRY_VERIFY(item("standing-nhl:6") && item("standing-nhl:10"));
+        capture("standings-league");
+        click("standingFavorites");
+        QTRY_VERIFY(item("standing-nhl:6") && !item("standing-nhl:10"));
+        capture("standings-favorites");
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
