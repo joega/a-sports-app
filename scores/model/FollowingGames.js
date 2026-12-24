@@ -16,6 +16,17 @@ function select(games, favorites, watches, followed) {
         .map(item => item.game)
 }
 
+// Detached windows and the ticker work from matchup fields. Keep their
+// input order for ties without reading provider state or scores.
+function selectRows(ids, rows, favorites, watches, followed) {
+    const games = ids.map(id => ({
+        id, league: rows[id].league.toLowerCase(),
+        awayTeam: {id: rows[id].a}, homeTeam: {id: rows[id].b}
+    }))
+    return select(games, favorites, Object.keys(watches).map(gameId => ({gameId})), followed)
+        .map(game => game.id)
+}
+
 // Scores keeps the complete slate and the original order within each rank.
 function favoritesFirst(ids, rows, favorites) {
     if (!favorites.length)

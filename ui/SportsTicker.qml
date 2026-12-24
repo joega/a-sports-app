@@ -15,13 +15,8 @@ Window {
     readonly property var rows: {
         const safe = app.session.radio.liveRows;
         // Provider event order can change with game state. Break ties by ID.
-        const games = Object.keys(safe).sort().map(id => ({
-            id, league: safe[id].league.toLowerCase(),
-            awayTeam: {id: safe[id].a}, homeTeam: {id: safe[id].b}
-        }));
-        return Following.select(games, catalog.favoriteTeams,
-            Object.keys(catalog.watches).map(gameId => ({gameId})),
-            catalog.followedLeagues).map(game => safe[game.id]);
+        return Following.selectRows(Object.keys(safe).sort(), safe, catalog.favoriteTeams,
+            catalog.watches, catalog.followedLeagues).map(id => safe[id]);
     }
     readonly property int capacity: Math.max(1, Math.min(3, Math.floor((screen.width - 225) / 232)))
     readonly property int count: Math.min(capacity, rows.length)

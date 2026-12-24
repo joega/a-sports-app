@@ -1,4 +1,5 @@
 import QtQuick
+import "../scores/model/FollowingGames.js" as Following
 import "Scenes.js" as Scenes
 
 // A view of the session, with its own date, filters and keyboard selection.
@@ -7,7 +8,8 @@ Window {
     id: detached
     objectName: "scoreWindow"
     transientParent: null
-    title: "A Sports App  ·  " + (list.league ? catalog.leagueName(list.league) : "Scores") + "  ·  " + dayLabel
+    title: "A Sports App  ·  " + (following ? qsTr("Following") + " · " + catalog.filterLabel(followingFilter, true)
+        : list.league ? catalog.leagueName(list.league) : "Scores") + "  ·  " + dayLabel
     width: Math.min(960, Screen.width * 0.85)
     Component.onCompleted: height = Math.min(catalog.scoreWindowHeight, Screen.height * 0.82)
     minimumWidth: 660
@@ -16,19 +18,32 @@ Window {
     readonly property var catalog: app.session.catalog
     property string dateKey: ""
     property alias leagueFilter: list.selectedLeague
+    property bool following: false
+    property string followingFilter: ""
+    readonly property var choices: catalog.followingChoices
+    onChoicesChanged: if (!choices.includes(followingFilter)) followingFilter = ""
     readonly property string dayLabel: !dateKey ? "Today" : Qt.formatDate(catalog.dateFor(dateKey), "ddd, MMM d")
     readonly property string statusKey: dateKey ? JSON.stringify(catalog.source.statuses(false, dateKey)) : ""
     readonly property var statuses: statusKey ? JSON.parse(statusKey) : catalog.source.liveStatusByLeague
     readonly property var slate: catalog.gamesOn(dateKey, statuses)
     readonly property var rows: app.session.radio.project(slate)
-    readonly property var ids: Object.keys(slate).sort((a, b) => slate[a].start - slate[b].start)
-    readonly property var selected: list.league ? [list.league] : catalog.enabledLeagues
+    readonly property var ids: {
+        const ordered = Object.keys(slate).sort((a, b) => slate[a].start - slate[b].start || a.localeCompare(b));
+        if (!following)
+            return ordered;
+        const followed = Following.selectRows(ordered, slate, catalog.favoriteTeams, catalog.watches, catalog.followedLeagues);
+        return followingFilter.includes(":") ? followed.filter(id => slate[id].a === followingFilter || slate[id].b === followingFilter)
+            : followed;
+    }
+    readonly property var selected: list.league ? [list.league] : following
+        ? catalog.enabledLeagues.filter(id => choices.includes(id)) : catalog.enabledLeagues
     readonly property int fresh: selected.filter(id => statuses[id]?.state === "fresh").length
     readonly property bool unavailable: selected.some(id => !["fresh", "loading"].includes(statuses[id]?.state))
-    readonly property string summary: !selected.length ? "No leagues enabled"
+    readonly property string summary: !selected.length ? (catalog.enabledLeagues.length ? qsTr("No teams or leagues followed") : "No leagues enabled")
         : fresh + " of " + selected.length + " current" + (unavailable ? "  ·  Check provider status" : "")
-    readonly property string emptyTitle: !selected.length ? "Enable leagues in the main window"
-        : unavailable ? "Scores unavailable" : fresh < selected.length ? "Checking scores…" : "No games scheduled"
+    readonly property string emptyTitle: !catalog.enabledLeagues.length ? "Enable leagues in the main window"
+        : !selected.length ? qsTr("Follow teams, a league or a game in the main window.")
+        : unavailable ? "Scores unavailable" : fresh < selected.length ? "Checking scores…" : following ? qsTr("No followed games on this day") : "No games scheduled"
     function moveDay(step) {
         const day = catalog.dateFor(dateKey || catalog.source.today.replace(/-/g, ""));
         day.setDate(day.getDate() + step);

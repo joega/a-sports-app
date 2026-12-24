@@ -1588,6 +1588,67 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void detachedFollowing() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        fixtures(engine, QDate::currentDate().startOfDay().addSecs(12 * 3600).toMSecsSinceEpoch());
+        auto *mainWindow = window;
+        evaluate(engine, R"JS(
+            var catalog = win.session.catalog;
+            catalog.followingFilter = "mlb";
+            win.newScoreWindow("mlb");
+            win.newScoreWindow();
+            var first = win.scoreWindows[0], second = win.scoreWindows[1];
+        )JS");
+        window = qobject_cast<QQuickWindow *>(engine.evaluate("first").toQObject());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        click("boardFollowing");
+        QTRY_VERIFY(item("game-nhl:123") && item("game-mlb:789") && !item("game-nhl:456"));
+        evaluate(engine, "catalog.watch('nhl:456')");
+        QTRY_VERIFY(item("game-nhl:456"));
+        click("liveOnly");
+        QTRY_VERIFY(!item("game-mlb:789"));
+        evaluate(engine, "win.session.radio.toggleScore(baseball.id)");
+        QTRY_VERIFY(!item("liveOnly")->isEnabled());
+        QTRY_COMPARE(label("score-mlb:789"), "• – •");
+        capture("detached-following");
+        auto *picker = item("favoritePicker");
+        QVERIFY(picker);
+        window->requestActivate();
+        QTRY_VERIFY(window->isActive());
+        picker->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_COMPARE(engine.evaluate("first.followingFilter").toString(), "nhl");
+        QVERIFY(!item("game-mlb:789"));
+        QCOMPARE(engine.evaluate("catalog.followingFilter").toString(), "mlb");
+        evaluate(engine, "second.following = true; second.moveDay(1)");
+        QCOMPARE(engine.evaluate("second.followingFilter").toString(), "");
+        QVERIFY(engine.evaluate("!first.dateKey && !feed.dateKey").toBool());
+        click("nextDay");
+        QTRY_COMPARE(engine.evaluate("feed.extraDates.length").toInt(), 1);
+        evaluate(engine, R"JS(
+            feed.publish("nhl", {games:[game("nhl:901",10,6,"Arena","live",2,4)],errors:[]}, "", "fixture", first.dateKey);
+        )JS");
+        QTRY_COMPARE(label("score-nhl:901"), "2 – 4");
+        click("today");
+        evaluate(engine, "catalog.watch('nhl:456'); catalog.favorite('nhl:6')");
+        QTRY_COMPARE(engine.evaluate("first.followingFilter").toString(), "");
+        QTRY_VERIFY(!item("game-nhl:123") && item("game-mlb:789"));
+        evaluate(engine, "catalog.followLeague('nhl')");
+        QTRY_VERIFY(item("game-nhl:456"));
+        click("boardFollowing");
+        QTRY_VERIFY(!item("game-nhl:456") && item("game-mlb:789"));
+        window = mainWindow;
+        QCOMPARE(window->findChildren<QObject *>("scoreSource").size(), 1);
+        evaluate(engine, "first.close(); second.close()");
+        QTRY_COMPARE(engine.evaluate("feed.extraDates.length").toInt(), 0);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void desktopAccent() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());

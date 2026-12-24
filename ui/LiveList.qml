@@ -27,7 +27,10 @@ GlassCard {
         return allGames ? 82 : Math.max(52, Math.min(88, available));
     }
     property string selectedLeague: ""
-    readonly property string league: dataSource.enabledLeagues.includes(selectedLeague) ? selectedLeague : ""
+    readonly property bool boardFollowing: !!board?.following
+    readonly property string followingFilter: board ? board.followingFilter : dataSource.followingFilter
+    readonly property string league: boardFollowing ? followingFilter.split(":")[0]
+        : dataSource.enabledLeagues.includes(selectedLeague) ? selectedLeague : ""
     property var board: null
     readonly property var rows: board ? board.rows : app.session.radio.rows
     readonly property var ids: board ? board.ids : allGames ? dataSource.allGames : app.session.following
@@ -48,7 +51,7 @@ GlassCard {
                 && (!liveOnly || masked || (g.live && !g.stale))
                 && (!query || matches(g.a) || matches(g.b));
         });
-        return JSON.stringify(allGames && app.profile?.settings.favoriteOrder
+        return JSON.stringify(allGames && !boardFollowing && app.profile?.settings.favoriteOrder
             ? FollowingGames.favoritesFirst(filtered, rows, dataSource.favoriteTeams) : filtered);
     }
     readonly property var gameIds: JSON.parse(keys)
@@ -115,7 +118,7 @@ GlassCard {
     }
     readonly property bool narrow: width < 1100
     readonly property bool headerOnly: !allGames && (!ids.length || (ids.length === 1 && ids[0] === app.session.gameId))
-    readonly property bool wrapFilters: allGames && leagues.width + filters.width + 62 > width
+    readonly property bool wrapFilters: allGames && !boardFollowing && leagues.width + filters.width + 62 > width
     readonly property int topInset: allGames ? (wrapFilters ? 178 : 124) : 70
     readonly property int preferredHeight: topInset + (headerOnly ? 0 : 14 + gameIds.length * (density === "compact" ? 64 : density === "comfortable" ? 96 : 88))
     readonly property bool problems: board ? board.unavailable : dataSource.unavailable
@@ -125,14 +128,32 @@ GlassCard {
         anchors.rightMargin: 20
         y: 11
         spacing: panel.narrow ? 6 : 16
+        ScoreAction {
+            objectName: "boardFollowing"
+            visible: !!panel.board
+            text: qsTr("Following")
+            glyph: "heart"
+            framed: true
+            px: 18
+            Accessible.role: Accessible.CheckBox
+            Accessible.checked: panel.boardFollowing
+            ink: panel.boardFollowing ? "#10263c" : "white"
+            fill: panel.boardFollowing ? app.mint : "transparent"
+            onClicked: panel.board.following = !panel.boardFollowing
+        }
         ComboBox {
             id: picker
             objectName: "favoritePicker"
-            visible: !panel.allGames && count > 1
+            visible: (!panel.allGames || panel.boardFollowing) && count > 1
             Accessible.name: qsTr("Filter by league or favorite team")
-            model: panel.allGames ? [] : panel.dataSource.followingChoices
-            currentIndex: model.indexOf(panel.dataSource.followingFilter)
-            onActivated: index => panel.dataSource.followingFilter = model[index]
+            model: panel.allGames && !panel.boardFollowing ? [] : panel.dataSource.followingChoices
+            currentIndex: model.indexOf(panel.followingFilter)
+            onActivated: index => {
+                if (panel.board)
+                    panel.board.followingFilter = model[index];
+                else
+                    panel.dataSource.followingFilter = model[index];
+            }
             width: panel.narrow || app.agendaOrigin ? 168 : 210
             height: 48
             indicator: Glyph {
@@ -157,7 +178,7 @@ GlassCard {
                 border.color: picker.activeFocus ? app.mint : "#7fffffff"
             }
             contentItem: LabelText {
-                text: panel.dataSource.filterLabel(panel.dataSource.followingFilter, true)
+                text: panel.dataSource.filterLabel(panel.followingFilter, true)
                 color: app.mint
                 px: 18
                 leftPadding: 6
@@ -273,7 +294,7 @@ GlassCard {
     }
     Row {
         id: leagues
-        visible: panel.allGames
+        visible: panel.allGames && !panel.boardFollowing
         x: 18
         y: 66
         spacing: 7
@@ -357,7 +378,7 @@ GlassCard {
     LabelText {
         objectName: "scoreEmptyStatus"
         readonly property string issue: !visible || !panel.allGames || !panel.problems ? ""
-            : panel.dataSource.recovery(panel.league ? [panel.league] : panel.dataSource.enabledLeagues,
+            : panel.dataSource.recovery(panel.board ? panel.board.selected : panel.league ? [panel.league] : panel.dataSource.enabledLeagues,
                                         panel.board ? panel.board.statuses : panel.dataSource.source.statusByLeague)
         visible: !panel.headerOnly && !games.count
         y: panel.topInset
