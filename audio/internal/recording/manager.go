@@ -483,6 +483,19 @@ func (m *Manager) StopRecording(revision int64, id string) error {
 	if !ok {
 		return errors.New("recording is not active")
 	}
+	if job.stopping || job.completed {
+		return errors.New("recording is already ending; check Library for the result")
+	}
+	// The encoder can finish between scheduler ticks. Preserve its result
+	// instead of relabeling an outage or a natural end as a user stop.
+	select {
+	case result := <-job.capture.Done():
+		if err := m.finishLocked(id, job, result); err != nil {
+			return err
+		}
+		return errors.New("recording has already ended; check Library for the result")
+	default:
+	}
 	s := m.state.clone()
 	for i := range s.Recordings {
 		if s.Recordings[i].ID == id {
@@ -546,7 +559,7 @@ func (m *Manager) RecordingPath(id string) (Recording, string, error) {
 
 func (m *Manager) requestStop(job *activeJob, reason string, resume bool) {
 	if job.stopping {
-		if !resume && reason != "" {
+		if job.resume && !resume && reason != "" {
 			job.reason = reason
 			job.resume = false
 		}

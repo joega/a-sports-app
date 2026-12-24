@@ -205,7 +205,14 @@ func TestEngineRemainderDuplicateAndSnapshot(t *testing.T) {
 	tick(m)
 	*now = now.Add(time.Hour)
 	tick(m)
-	if len(m.state.Seen) != 1 || *count > 2 {
+	// Wait for the clock interruption to drain. Its stale ID must not
+	// cancel the linked remainder that owns the rest of this occurrence.
+	deadline := time.Now().Add(time.Second)
+	for *count < 2 && time.Now().Before(deadline) {
+		tick(m)
+		time.Sleep(time.Millisecond)
+	}
+	if len(m.state.Seen) != 1 || *count != 2 {
 		t.Fatal("clock jump duplicated occurrence identity")
 	}
 	activeID := ""
@@ -220,6 +227,47 @@ func TestEngineRemainderDuplicateAndSnapshot(t *testing.T) {
 	waitFinished(t, m)
 	if m.Snapshot().Recordings[0].Status != "partial" {
 		t.Fatal("manual stop was not partial")
+	}
+}
+
+func TestStopCannotRelabelEndedOrDrainingCapture(t *testing.T) {
+	for _, cause := range []string{"stream", "storage", "duplicate"} {
+		t.Run(cause, func(t *testing.T) {
+			m, _, _ := engineFixture(t)
+			if err := m.StartNow(m.Snapshot().Revision, rule(""), time.Hour); err != nil {
+				t.Fatal(err)
+			}
+			id := m.Snapshot().Recordings[0].ID
+			job := m.jobs[id]
+			want := "library storage cap reached"
+			switch cause {
+			case "stream":
+				job.capture.Stop() // EOF already queued between ticks.
+				want = "recording ended before scheduled end"
+			case "storage":
+				m.mu.Lock()
+				m.requestStop(job, want, false)
+				m.mu.Unlock()
+			case "duplicate":
+				if err := m.StopRecording(m.Snapshot().Revision, id); err != nil {
+					t.Fatal(err)
+				}
+				want = "stopped by user"
+				m.mu.Lock()
+				m.requestStop(job, "library storage cap reached", false)
+				m.mu.Unlock()
+			}
+			if err := m.StopRecording(m.Snapshot().Revision, id); err == nil {
+				t.Fatal("accepted a stale stop")
+			}
+			waitFinished(t, m)
+			if row := m.Snapshot().Recordings[0]; row.Reason != want || row.Status != "partial" || !row.Playable {
+				t.Fatalf("lost original outcome: %+v", row)
+			}
+			if m.state.Recordings[0].Resume != (cause == "stream") {
+				t.Fatal("changed retry policy")
+			}
+		})
 	}
 }
 
