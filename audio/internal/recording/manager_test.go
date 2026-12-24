@@ -230,6 +230,32 @@ func TestEngineRemainderDuplicateAndSnapshot(t *testing.T) {
 	}
 }
 
+func TestStopSourcePrivacyAndRecoveryMarker(t *testing.T) {
+	for _, source := range []string{"compact", "private station https://example.test/secret", ""} {
+		m, _, _ := engineFixture(t)
+		if err := m.StartNow(m.Snapshot().Revision, rule(""), time.Hour); err != nil {
+			t.Fatal(err)
+		}
+		s := m.Snapshot()
+		if err := m.StopRecordingFrom(s.Revision, s.Recordings[0].ID, source); err != nil {
+			t.Fatal(err)
+		}
+		pending, err := loadState(m.path)
+		if err != nil || pending.Recordings[0].Reason != "stopped by user" {
+			t.Fatal("lost pending Stop marker", err)
+		}
+		waitFinished(t, m)
+		want := "stopped by user"
+		if source == "compact" {
+			want = "stopped by user via compact player"
+		}
+		final, err := loadState(m.path)
+		if err != nil || final.Recordings[0].Reason != want {
+			t.Fatal("wrong durable Stop source", err)
+		}
+	}
+}
+
 func TestStopCannotRelabelEndedOrDrainingCapture(t *testing.T) {
 	for _, cause := range []string{"stream", "storage", "duplicate"} {
 		t.Run(cause, func(t *testing.T) {
@@ -249,15 +275,15 @@ func TestStopCannotRelabelEndedOrDrainingCapture(t *testing.T) {
 				m.requestStop(job, want, false)
 				m.mu.Unlock()
 			case "duplicate":
-				if err := m.StopRecording(m.Snapshot().Revision, id); err != nil {
+				if err := m.StopRecordingFrom(m.Snapshot().Revision, id, "library"); err != nil {
 					t.Fatal(err)
 				}
-				want = "stopped by user"
+				want = "stopped by user via Library"
 				m.mu.Lock()
 				m.requestStop(job, "library storage cap reached", false)
 				m.mu.Unlock()
 			}
-			if err := m.StopRecording(m.Snapshot().Revision, id); err == nil {
+			if err := m.StopRecordingFrom(m.Snapshot().Revision, id, "compact"); err == nil {
 				t.Fatal("accepted a stale stop")
 			}
 			waitFinished(t, m)

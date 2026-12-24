@@ -23,6 +23,8 @@ SportsDialog {
         if (!valid || pending || dvr.busy)
             return;
         const fields = {id: row.id, kind: edit.kind};
+        if (stopping)
+            fields.stopSource = "library";
         if (naming)
             fields.title = name.text.trim();
         if (locating)

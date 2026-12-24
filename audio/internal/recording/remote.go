@@ -24,7 +24,7 @@ type Store interface {
 	TeamCancel(int64, string) error
 	StartNow(int64, Schedule, time.Duration) error
 	DeleteSchedule(int64, string) error
-	StopRecording(int64, string) error
+	StopRecordingFrom(int64, string, string) error
 	ExtendRecording(int64, string, int) error
 	GameStatus(int64, string, GameUpdate) error
 	SetPlaybackProgress(string, float64, bool) error
@@ -80,8 +80,9 @@ func (c remoteStore) ExtendRecording(revision int64, id string, minutes int) err
 func (c remoteStore) GameStatus(revision int64, id string, update GameUpdate) error {
 	return c.command(serviceRequest{Action: "gameStatus", Revision: revision, ID: id, Game: update})
 }
-func (c remoteStore) StopRecording(revision int64, id string) error {
-	return c.command(serviceRequest{Action: "stopRecording", Revision: revision, ID: id})
+func (c remoteStore) StopRecordingFrom(revision int64, id, source string) error {
+	// Older login recorders accept Stop but ignore its optional origin.
+	return c.command(serviceRequest{Action: "stopRecording", Revision: revision, ID: id, Value: source})
 }
 func (c remoteStore) SetPlaybackProgress(id string, seconds float64, enabled bool) error {
 	return c.command(serviceRequest{Action: "setPlaybackProgress", ID: id, Seconds: seconds, Enabled: enabled})

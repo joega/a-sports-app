@@ -189,7 +189,7 @@ ListView {
             Note {
                 id: reason
                 visible: !!text
-                text: [entry.dataRow.status === "stopped" ? qsTr("Stop requested · Partial audio saved") : entry.dataRow.reason,
+                text: [entry.dataRow.reason,
                     Reliability.guidance(entry.dataRow.row),
                     dashboard.dvr.available ? Reliability.recurring(entry.dataRow.row, dashboard.dvr.schedules) : ""]
                     .filter(Boolean).join("  ·  ")

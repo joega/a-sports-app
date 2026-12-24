@@ -41,12 +41,10 @@ Flickable {
     }
 
     function captureReason(r) {
-        if (Reliability.stopped(r))
-            return qsTr("Stop requested · Partial audio saved");
         // Keep the recorder's partial status. A slow connection may have
         // consumed only the early padding, or the start of the show itself.
         if (r.status !== "partial" || r.reason !== "started after capture window began")
-            return r.reason;
+            return Reliability.outcome(r);
         const offset = Date.parse(r.startedAt) - Date.parse(r.plannedStart);
         if (!isFinite(offset))
             return r.reason;
@@ -176,7 +174,7 @@ Flickable {
                 }
                 const status = detail.library.stateText(r);
                 if (!detail.playable)
-                    return status + "   ·   " + (r.reason || "Audio unavailable");
+                    return status + "   ·   " + (Reliability.outcome(r) || "Audio unavailable");
                 const seconds = detail.current ? detail.player.positionMs / 1000 : r.resumePosition;
                 const progress = (seconds ? detail.library.lengthText(seconds) + " / " : "") + detail.library.lengthText(r.durationSeconds);
                 return [status, progress, detail.captureReason(r)].filter(Boolean).join("   ·   ");

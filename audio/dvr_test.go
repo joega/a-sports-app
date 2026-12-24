@@ -205,12 +205,12 @@ func TestDVRRecordingPlaybackBookmarkAndCut(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	s = dvrCommand(t, d, libraryRequest{Action: "stopRecord", ID: row.ID}, false)
+	s = dvrCommand(t, d, libraryRequest{Action: "stopRecord", ID: row.ID, StopSource: "library"}, false)
 	if s.Library.ActiveCount != 0 {
 		s = waitDVR(t, d, func(s reply) bool { return s.Library != nil && s.Library.ActiveCount == 0 })
 	}
 	row = s.Library.Recordings[0]
-	if !row.Playable || row.Status != "partial" || row.Reason != "stopped by user" {
+	if !row.Playable || row.Status != "partial" || row.Reason != "stopped by user via Library" {
 		t.Fatal(row)
 	}
 	play := libraryRequest{Action: "playSaved", ID: row.ID, Kind: "recording"}

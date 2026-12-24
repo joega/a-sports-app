@@ -150,7 +150,7 @@ func dispatch(m *Manager, q serviceRequest, r *serviceReply) error {
 	case "gameStatus":
 		return m.GameStatus(q.Revision, q.ID, q.Game)
 	case "stopRecording":
-		return m.StopRecording(q.Revision, q.ID)
+		return m.StopRecordingFrom(q.Revision, q.ID, q.Value)
 	case "setPlaybackProgress":
 		return m.SetPlaybackProgress(q.ID, q.Seconds, q.Enabled)
 	case "addClip":

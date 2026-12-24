@@ -15,7 +15,7 @@ import (
 // Only a live session with an owned profile supplies --library. Recordings
 // have their own capture jobs. Listening and preview share the output device.
 type libraryRequest struct {
-	Token                                                  string
+	Token, StopSource                                      string
 	GameID, GameState, ObservedAt                          string
 	Options                                                *recording.RecorderOptions
 	Action, ID, Kind, Title, Path, BookmarkID, StationName string
@@ -356,7 +356,7 @@ func (d *dvrSession) command(c libraryRequest) error {
 	case "gameStatus":
 		return m.GameStatus(rev, c.ID, recording.GameUpdate{GameID: c.GameID, GameState: c.GameState, ObservedAt: c.ObservedAt})
 	case "stopRecord":
-		return m.StopRecording(rev, c.ID)
+		return m.StopRecordingFrom(rev, c.ID, c.StopSource)
 	case "playGrowing":
 		return d.loadSource(c.ID, "recording", c.PositionMs, 1, false, true)
 	case "playSaved":

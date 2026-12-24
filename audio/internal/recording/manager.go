@@ -474,6 +474,10 @@ func (m *Manager) deleteSchedule(revision int64, id string, team bool) error {
 }
 
 func (m *Manager) StopRecording(revision int64, id string) error {
+	return m.StopRecordingFrom(revision, id, "")
+}
+
+func (m *Manager) StopRecordingFrom(revision int64, id, source string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.writable(revision); err != nil {
@@ -506,7 +510,17 @@ func (m *Manager) StopRecording(revision int64, id string) error {
 	if err := m.commit(s); err != nil {
 		return err
 	}
-	m.requestStop(job, "stopped by user", false)
+	// Keep the exact pending marker above for crash recovery by older
+	// versions. Their strict index reader also requires that final details
+	// stay in Reason. Never copy arbitrary client text into history.
+	reason := "stopped by user"
+	switch source {
+	case "library":
+		reason = "stopped by user via Library"
+	case "compact":
+		reason = "stopped by user via compact player"
+	}
+	m.requestStop(job, reason, false)
 	return nil
 }
 

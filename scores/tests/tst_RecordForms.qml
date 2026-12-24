@@ -391,6 +391,11 @@ TestCase {
         verify(form.ended);
         verify(!findChild(form, "compactConfirm").enabled);
         compare(dvr.action, "");
+        const current = createTemporaryObject(compactAction, app);
+        findChild(current, "compactConfirm").clicked();
+        compare(dvr.action, "stopRecord");
+        compare(dvr.fields.id, b.id);
+        compare(dvr.fields.stopSource, "compact");
         overlay = "";
     }
     function test_library() {
@@ -422,6 +427,7 @@ TestCase {
         form.submit();
         compare(dvr.action, "stopRecord");
         compare(dvr.fields.id, "a");
+        compare(dvr.fields.stopSource, "library");
         const list = findChild(page, "libraryList");
         tryCompare(list, "count", 1);
         tryVerify(() => !!list.itemAtIndex(0));

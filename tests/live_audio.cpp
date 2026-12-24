@@ -1183,7 +1183,7 @@ class LiveAudioTests : public QObject {
         const auto saved = recording();
         QCOMPARE(saved["id"].toString(), id);
         QCOMPARE(saved["stationId"].toString(), station);
-        QCOMPARE(saved["reason"].toString(), "stopped by user");
+        QCOMPARE(saved["reason"].toString(), "stopped by user via Library");
         QVERIFY(saved["durationSeconds"].toDouble() > 0);
         QVERIFY(saved["playable"].toBool());
         QVERIFY(!QFile::exists(partial));
@@ -2866,6 +2866,7 @@ class LiveAudioTests : public QObject {
         click("recordingStatus");
         click("compactConfirm");
         QTRY_VERIFY(recording()["playable"].toBool() && recording()["status"] != "recording");
+        QCOMPARE(recording()["reason"].toString(), "stopped by user via compact player");
         QTest::keyClick(window, Qt::Key_4, Qt::ControlModifier);
         QTRY_VERIFY(item("compactItem-" + recordingId));
         click("shows-unplayed");

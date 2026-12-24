@@ -124,7 +124,7 @@ SportsDialog {
                         return;
                     }
                     form.pending = form.stopping ? "stopRecord" : "record";
-                    const fields = form.stopping ? {id: form.recording, kind: "recording"}
+                    const fields = form.stopping ? {id: form.recording, kind: "recording", stopSource: "compact"}
                         : {schedule: {stationId: form.station, label: ""}, durationMinutes: form.minutes};
                     if (!app.dvr.send(form.pending, fields)) {
                         form.pending = "";

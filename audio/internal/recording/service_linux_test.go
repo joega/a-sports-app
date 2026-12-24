@@ -109,7 +109,7 @@ func TestServiceIdleHandoffAndReconnect(t *testing.T) {
 	if active.ActiveCount != 1 || *count != 1 {
 		t.Fatal(active)
 	}
-	if err := c.StopRecording(active.Revision, active.Recordings[0].ID); err != nil {
+	if err := c.StopRecordingFrom(active.Revision, active.Recordings[0].ID, "compact"); err != nil {
 		t.Fatal(err)
 	}
 	waitFinished(t, m)
@@ -130,7 +130,8 @@ func TestServiceIdleHandoffAndReconnect(t *testing.T) {
 	tick(next)
 	serveFixture(t, next)
 	state := c.Snapshot()
-	if !state.Available || state.ActiveCount != 0 || len(state.Recordings) != 1 {
+	if !state.Available || state.ActiveCount != 0 || len(state.Recordings) != 1 ||
+		state.Recordings[0].Reason != "stopped by user via compact player" {
 		t.Fatal(state)
 	}
 	if _, path, err := c.RecordingPath(state.Recordings[0].ID); err != nil || path == "" {

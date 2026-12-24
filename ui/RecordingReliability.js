@@ -1,10 +1,29 @@
 .pragma library
 .import "ListeningProgress.js" as Progress
 
+// Only report the control the recorder observed, never who used it.
+function stopLabel(reason) {
+    switch (reason) {
+    case "stopped by user via Library": return qsTr("Stop requested from Library")
+    case "stopped by user via compact player": return qsTr("Stop requested from compact player")
+    case "stopped by user": return qsTr("Stop requested · Control unknown")
+    default: return ""
+    }
+}
+
+function outcome(row) {
+    const reason = row.reason || ""
+    const first = reason.split("; ")[0]
+    const label = stopLabel(first)
+    if (!label)
+        return reason
+    return label + (stopped(row) ? qsTr(" · Partial audio saved") : reason.slice(first.length))
+}
+
 // Keep the durable partial status. As in Yakker's RecordingNotices,
 // only an unqualified stop is distinct from a capture problem.
 function stopped(row) {
-    return row.status === "partial" && row.playable && row.reason === "stopped by user"
+    return row.status === "partial" && row.playable && !!stopLabel(row.reason)
 }
 
 function recurring(row, schedules) {
@@ -25,7 +44,7 @@ function guidance(row) {
     const reason = row.reason || ""
     if (row.status === "missing")
         return qsTr("Reconnect the drive or use Locate file to find the original audio.")
-    if (row.status === "error" && reason === "stopped by user")
+    if (row.status === "error" && stopLabel(reason))
         return qsTr("Stop was requested before any playable audio was saved.")
     if (reason.includes("storage cap") || reason.includes("free-space reserve"))
         return qsTr("Free disk space or review recording limits in Storage.")
@@ -67,7 +86,7 @@ function history(recordings) {
                 gap += elapsed > 0 ? elapsed / 1000 : NaN
             }
         }
-        const reason = Array.from(new Set(parts.map(r => r.reason).filter(Boolean))).join(" · ")
+        const reason = Array.from(new Set(parts.map(outcome).filter(Boolean))).join(" · ")
         rows.push({row, status, reason, start, endedAt: last.endedAt, planned: (end - start) / 1000,
             seconds, gap, parts: parts.length})
     }

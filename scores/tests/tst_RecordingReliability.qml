@@ -81,14 +81,24 @@ TestCase {
         compare(report.rows[0].seconds, 11);
         compare(report.rows[0].gap, 0);
         compare(report.counts.stopped, 1);
+        verify(report.rows[0].reason.includes("Control unknown"));
+        stopped.reason = "stopped by user via Library";
+        verify(Reliability.outcome(stopped).includes("from Library"));
+        compare(Reliability.history([stopped]).counts.stopped, 1);
+        stopped.reason = "stopped by user via compact player";
+        verify(Reliability.outcome(stopped).includes("from compact player"));
+        compare(Reliability.recent([stopped]).issue, null);
         compare(report.counts.partial, 0);
         const retry = Object.assign({}, stopped, {id: "retry", showId: "a", showPart: 2, endedAt: stamp(60)});
         stopped.reason = "stream or encoder interrupted";
         stopped.showPart = 1;
         const interrupted = Reliability.history([retry, stopped]).rows[0];
         compare(interrupted.status, "partial");
-        verify(interrupted.reason.includes("stream") && interrupted.reason.includes("stopped by user"));
+        verify(interrupted.reason.includes("stream") && interrupted.reason.includes("from compact player"));
         compare(Reliability.recent([retry, stopped]).issue.time, Date.parse(stamp(60)));
+        stopped.reason = "stopped by user via Library; recording could not finish cleanly";
+        verify(Reliability.outcome(stopped).includes("from Library; recording could not finish cleanly"));
+        compare(Reliability.history([stopped]).counts.partial, 1);
         stopped.reason = "stopped by user; recording could not finish cleanly";
         compare(Reliability.history([stopped]).counts.partial, 1);
     }
