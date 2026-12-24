@@ -2547,9 +2547,25 @@ class LiveAudioTests : public QObject {
                 const auto id = row()["id"].toString();
                 QVERIFY(!id.isEmpty());
                 QCOMPARE(row()["stationId"].toString(), "wbz-fm");
-                QSignalSpy listened(item("listenGrowing"), SIGNAL(clicked()));
+                // The recorder can enable Listen before the Library's Flow
+                // has drawn the new label. Aim at the rendered button and
+                // verify that the pointer actually reaches it through the Flickable.
+                QSignalSpy frames(window, &QQuickWindow::frameSwapped);
+                window->update();
+                QTRY_VERIFY(!frames.isEmpty());
+                QVERIFY(QQuickTest::qWaitForPolish(window));
+                QPointer<QQuickItem> listen = item("listenGrowing");
+                QVERIFY(listen && listen->isEnabled());
+                const auto center = listen->mapToScene(listen->boundingRect().center()).toPoint();
+                QVERIFY(QRect(QPoint(), window->size()).contains(center));
+                QTest::mouseMove(window, center);
+                QTRY_VERIFY(listen && listen->property("hovered").toBool());
+                QSignalSpy pressed(listen, SIGNAL(pressed()));
+                QSignalSpy listened(listen, SIGNAL(clicked()));
                 QSignalSpy replies(&audio, &Audio::libraryResult);
-                click("listenGrowing");
+                QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, center);
+                QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, center);
+                QCOMPARE(pressed.count(), 1);
                 QCOMPARE(listened.count(), 1);
                 QTRY_VERIFY_WITH_TIMEOUT(!replies.isEmpty(), 10000);
                 const auto reply = replies.first().first().toMap();
