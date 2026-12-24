@@ -239,7 +239,7 @@ SportsDialog {
         Rectangle { width: parent.width; height: 1; color: app.divider }
         LabelText {
             width: parent.width
-            text: "All teams   ·   Today and the next two days"
+            text: "All teams   ·   Today and the next six days"
             bold: true
             px: 23
         }

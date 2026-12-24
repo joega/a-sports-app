@@ -220,14 +220,14 @@ QtObject {
             manualKeys = selected.filter(id => pending[id]?.date !== day(id) || pending[id].discard)
                 .map(id => key(id))
         browse.advance(true)
-        // Share pending slots, host pacing and cooldowns. Oldest deadline
-        // wins, with live games first on a tie. No duplicate overnight reads.
+        // Due live and visible slates stay ahead of background discovery.
+        // All dates share pending slots, host pacing and cooldowns.
         const order = []
-        function add(id, date) {
+        function add(id, date, background = false) {
             const slot = id + ":" + date
             const due = teamFeed.deadline(id, date, cache[slot])
             if (manualKeys.includes(slot) || nowMs >= due)
-                order.push({id, date, slot, due})
+                order.push({id, date, slot, due, background})
         }
         if (keepLive)
             selected.forEach(id => add(id, liveDay(id)))
@@ -241,8 +241,9 @@ QtObject {
         for (const [id, dates] of Object.entries(teamFeed.days))
             for (const date of dates)
                 if (date !== day(id) && (!keepLive || date !== liveDay(id)) && !windowRequests[date]?.includes(id))
-                    add(id, date)
-        order.sort((a, b) => a.due - b.due)
+                    add(id, date, true)
+        order.sort((a, b) => a.background - b.background || a.due - b.due
+            || (a.background ? Number(a.date) - Number(b.date) : 0))
         for (const {id, date, slot} of order) {
             const route = routeFor(id, date)
             if (!route || pending[id] || hostBusy(route.host)

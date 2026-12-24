@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import "qrc:/scores" as Scores
+import "../../ui/TeamPlans.js" as Plans
 
 TestCase {
     name: "TeamGameFeed"
@@ -38,7 +39,8 @@ TestCase {
         s.schedule.masked = true
         s.recordTeams = ["nhl:3", "nhl:6", "nhl:3"]
         s.poll(start + 3000)
-        compare(s.teamFeed.slates.nhl.map(row => row.day), ["20260929", "20260930", "20261001"])
+        compare(s.teamFeed.slates.nhl.map(row => row.day), [
+            "20260929", "20260930", "20261001", "20261002", "20261003", "20261004", "20261005"])
         compare(s.teamFeed.slates.nhl[0].games[0].awayScore, 3)
         compare(s.calls[1].route.date, "20260930")
         s.dateKey = "20260927"
@@ -75,14 +77,61 @@ TestCase {
         s.poll(start + 6000)
         s.reply(2, '{"currentDate":"2026-09-15","games":[]}')
         verify(!s.teamFeed.slates.nhl[2].fresh)
+        for (let i = 3; i < 7; ++i) {
+            s.poll(start + i * 3000)
+            s.reply(i, '{"games":[]}')
+        }
         s.poll(start + 60000)
-        s.reply(3, localServer.fixture("nhl/scheduled"))
+        s.reply(7, localServer.fixture("nhl/scheduled"))
         verify(s.teamFeed.slates.nhl[0].fresh)
         s.poll(start + 903000)
         verify(!s.teamFeed.slates.nhl[1].fresh)
-        compare(s.calls[4].route.date, "20260930")
-        s.reply(4, "", 4)
+        compare(s.calls[8].route.date, "20260930")
+        s.reply(8, "", 4)
         verify(!s.teamFeed.slates.nhl[1].fresh)
+    }
+
+    function test_weekBoundaryAndLivePriority() {
+        const s = make()
+        s.recordTeams = ["nhl:3", "nhl:6"]
+        s.reply(0, localServer.fixture("nhl/live"))
+        s.poll(start + 20000)
+        compare(s.calls[1].route.date, "20260929")
+        s.reply(1, '{"games":[]}')
+        for (let offset = 1; offset <= 6; ++offset) {
+            const time = start + 20000 + offset * 3000
+            s.poll(time - 1)
+            compare(s.calls.length, offset + 1)
+            s.poll(time)
+            compare(s.calls[offset + 1].route.date, s.teamFeed.days.nhl[offset])
+            if (offset < 6)
+                s.reply(offset + 1, '{"games":[]}')
+        }
+        const last = JSON.parse(localServer.fixture("nhl/scheduled"))
+        const game = last.games[0]
+        game.gameDate = "2026-10-05"
+        game.startTimeUTC = new Date(2026, 9, 5, 23, 59).toISOString()
+        last.games.push(Object.assign({}, game, {id:game.id + 1,
+            startTimeUTC:new Date(2026, 9, 6).toISOString()}))
+        s.reply(7, JSON.stringify(last))
+        const project = () => Plans.project(s.teamFeed.slates, s.recordTeams)
+        compare(project().games.map(g => g.start), [Date.parse(game.startTimeUTC)])
+        compare(project().demand.length, 1)
+        s.poll(start + 41000)
+        compare(s.calls.length, 8)
+        s.roll(start + 938000)
+        compare(project().games, [])
+    }
+
+    function test_civilWeek() {
+        const s = make()
+        s.recordTeams = ["nhl:3"]
+        for (const [month, day] of [[2, 6], [9, 30], [11, 29]]) {
+            s.roll(new Date(2026, month, day, 23, 45).getTime())
+            compare(s.teamFeed.until, new Date(2026, month, day + 7).getTime())
+            compare(s.teamFeed.days.nhl, [0,1,2,3,4,5,6].map(i =>
+                Qt.formatDate(new Date(2026, month, day + i), "yyyyMMdd")))
+        }
     }
 
     function test_overnight() {
@@ -90,7 +139,8 @@ TestCase {
         s.recordTeams = ["nhl:3"]
         s.reply(0, localServer.fixture("nhl/live"))
         s.roll(new Date(2026, 8, 30, 0, 0, 5).getTime())
-        compare(s.teamFeed.slates.nhl.map(row => row.day), ["20260930", "20261001", "20261002", "20260929"])
+        compare(s.teamFeed.slates.nhl.map(row => row.day), [
+            "20260930", "20261001", "20261002", "20261003", "20261004", "20261005", "20261006", "20260929"])
         s.leagues = []
         compare(s.teamFeed.slates, {})
     }
@@ -100,7 +150,7 @@ TestCase {
         s.recordTeams = ["college-football:0", "college-football:032", "college-football:abc"]
         compare(s.teamFeed.slates, {})
         s.recordTeams = ["college-football:99999"]
-        compare(s.teamFeed.slates["college-football"].length, 3)
+        compare(s.teamFeed.slates["college-football"].length, 7)
         const hockey = JSON.parse(localServer.fixture("nhl/scheduled"))
         hockey.games[0].gameScheduleState = "TBD"
         compare(s.parse("nhl", JSON.stringify(hockey)).games[0].timeKnown, false)

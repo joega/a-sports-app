@@ -23,10 +23,15 @@ QtObject {
         }
         return result
     }
+    // Use local midnights, including weeks with a daylight-saving transition.
+    readonly property int windowDays: 7
+    readonly property double until: Dates.parseDateKey(Dates.addDays(scores.today, windowDays)).getTime()
     readonly property var days: {
         const result = {}
         for (const league of Object.keys(teams)) {
-            const dates = [0, 1, 2].map(i => Dates.providerDateKey(Dates.addDays(scores.today, i)))
+            const dates = []
+            for (let i = 0; i < windowDays; ++i)
+                dates.push(Dates.providerDateKey(Dates.addDays(scores.today, i)))
             if (scores.overnight[league])
                 dates.push(scores.overnight[league])
             result[league] = dates
@@ -87,7 +92,7 @@ QtObject {
                 const fresh = !!item?.hasData && !item.stale && !item.errorCode && !item.incomplete
                     && !expired.includes("|" + league + ":" + day + "|")
                 const radio = league === "mlb" ? scores.radioCache[day]?.rows ?? [] : []
-                return {day, fresh, updatedAt, provider: item?.provider ?? "", games: item?.games ?? [], radio}
+                return {day, fresh, updatedAt, until, provider: item?.provider ?? "", games: item?.games ?? [], radio}
             })
         }
         return result

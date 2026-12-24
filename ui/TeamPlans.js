@@ -14,6 +14,9 @@ function project(slates, ids) {
             for (const row of date.games) {
                 const a = row.awayTeam.id, b = row.homeTeam.id;
                 const start = row.timeKnown === false ? 0 : Date.parse(row.startTime) || 0;
+                // A provider's last slate can include starts on the next local day.
+                if (row.status === "scheduled" && start >= date.until)
+                    continue;
                 const game = {id:row.id, league:row.league.toUpperCase(), a, b, start, gameDay:date.day,
                     providerId:row.league + ":" + row.providerGameId, status:row.status, radio:row.radio,
                     live:["live", "intermission"].includes(row.status), finished:row.status === "final",
