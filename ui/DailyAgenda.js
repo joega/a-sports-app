@@ -54,7 +54,7 @@ function timeline(games, favorites, watches, schedules, recordings, now, weekly 
         if (game && !game.schedule) {
             game.schedule = rule
         } else {
-            rows.push({schedule: rule, time, rank: 1, id: "schedule-" + rule.id})
+            rows.push({schedule: rule, time, rank: 1, id: "schedule-" + (rule.occurrenceKey || rule.id)})
         }
     }
     for (const parts of Progress.index(recordings).groups.values()) {

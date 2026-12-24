@@ -29,7 +29,7 @@ Item {
         })
     readonly property var games: weekly ? Agenda.weekGames(radio.liveRows, scheduled, today) : radio.liveRows
     readonly property var entries: Agenda.timeline(games, catalog.favoriteTeams,
-        catalog.watches, dvr.schedules, dvr.recordings, now, weekly)
+        catalog.watches, weekly ? (dvr.weekSchedules ?? dvr.schedules) : dvr.schedules, dvr.recordings, now, weekly)
     // Share the foreground schedule service with Calendar and Team Schedule.
     // Only cancel the batch started by this view, never a successor's load.
     property var batch: null
@@ -90,7 +90,7 @@ Item {
         const feeds = report.feeds;
         const station = feeds.find(row => !row.issue && !radio.failed(row.station) && !report.shared.includes(row.station)
             && !report.conflicts.includes(row.station));
-        if (station && game.sourceGame && station.reason === "Team radio")
+        if (station && weekly && ["Team radio", "UK radio slot"].includes(station.reason))
             return qsTr("Usual radio · %1 (unconfirmed)").arg(catalog.stations[station.station]?.name || station.station);
         return station ? qsTr("Radio option · %1").arg(catalog.stations[station.station]?.name || station.station)
             : feeds.length ? qsTr("Radio unavailable") : qsTr("No radio listed");
@@ -100,7 +100,16 @@ Item {
             return qsTr("Score protected");
         const reminder = radio.spoilerMode || game.sourceGame ? 0 : Agenda.reminder(game, catalog, app.daily, now);
         return [catalog.leagueName(game.league), game.stale ? qsTr("Stale") : "", catalog.watches[game.id] > now ? qsTr("Watching") : "",
-            broadcast(game), game.tv ? "TV · " + game.tv : "", reminder ? qsTr("Reminder %1").arg(time(reminder)) : ""]
+            broadcast(game), game.tv ? qsTr("TV · %1").arg(game.tv) : "", reminder ? qsTr("Reminder %1").arg(time(reminder)) : ""]
+            .filter(Boolean).join("   ·   ");
+    }
+    function booking(rule, day) {
+        const start = Date.parse(rule.nextCaptureStart || rule.nextStart);
+        const end = Date.parse(rule.nextCaptureEnd || rule.nextEnd);
+        const clock = ms => Dates.localDateKey(ms) === day ? time(ms)
+            : qsTr("%1 %2").arg(Qt.formatDate(new Date(ms), "ddd")).arg(time(ms));
+        const range = end > start ? qsTr("%1 – %2").arg(clock(start)).arg(clock(end)) : clock(start);
+        return [rule.conflict ? qsTr("Recording conflict") : "", qsTr("Booked %1").arg(range)]
             .filter(Boolean).join("   ·   ");
     }
     function recordingStatus(row) {
@@ -162,7 +171,8 @@ Item {
         objectName: "agendaCaption"
         text: !agenda.weekly ? qsTr("Today’s favorites, watched games and bookings  ·  Recordings from the last 24 hours")
             : [qsTr("%1 – %2").arg(Dates.shortDateLabel(agenda.today)).arg(Dates.shortDateLabel(Dates.addDays(agenda.today, 6))),
-                qsTr("Favorites and next bookings"),
+                agenda.dvr.weekSchedules == null ? qsTr("Favorites and next bookings") : qsTr("Favorites and bookings"),
+                agenda.dvr.weekComplete === false ? qsTr("Some bookings may be missing") : "",
                 agenda.allowed.length < agenda.favorites.length ? qsTr("Some schedules hidden to protect scores") : "",
                 agenda.allowed.length > agenda.scope.length ? qsTr("First %1 teams").arg(agenda.scope.length) : "",
                 agenda.table?.message].filter(Boolean).join("  ·  ")
@@ -192,23 +202,50 @@ Item {
         ScrollBar.vertical: ScrollBar {}
         Keys.onReturnPressed: if (currentItem) currentItem.clicked()
         Keys.onEnterPressed: if (currentItem) currentItem.clicked()
-        delegate: ActionKey {
+        delegate: Column {
+            id: group
+            required property string modelData
+            required property int index
+            readonly property string day: agenda.byId.get(modelData)?.day ?? ""
+            readonly property string hint: card.hint
+            function clicked() { card.clicked(); }
+            width: list.width - 18
+            spacing: 6
+            LabelText {
+                visible: agenda.weekly && group.day !== "" && (group.index === 0
+                    || group.day !== agenda.entries[group.index - 1]?.day)
+                objectName: visible ? "agendaDay-" + group.day : ""
+                text: card.dayLabel
+                width: parent.width
+                px: agenda.narrow ? 17 : 20
+                bold: true
+                color: app.mint
+            }
+            AgendaCard {
+                id: card
+                width: parent.width
+                modelData: group.modelData
+                framed: list.activeFocus && group.ListView.isCurrentItem
+            }
+        }
+        component AgendaCard: ActionKey {
             id: item
             required property string modelData
+            readonly property string dayLabel: !entry?.day ? "" : entry.day === agenda.today
+                ? qsTr("Today · %1").arg(Dates.shortDateLabel(entry.day)) : Dates.shortDateLabel(entry.day)
             readonly property var entry: agenda.byId.get(modelData)
             readonly property var game: entry?.game
             readonly property var recording: entry?.recording
             readonly property var rule: entry?.schedule
             readonly property string activity: recording ? agenda.recordingStatus(recording)
+                : agenda.weekly ? ""
                 : rule && game ? qsTr("Booked %1").arg(agenda.time(Date.parse(rule.nextCaptureStart || rule.nextStart)))
                 : rule ? qsTr("Scheduled recording") : ""
             objectName: "agenda-" + modelData
-            width: list.width - 18
             height: Math.max(86, labels.height + 24)
-            framed: list.activeFocus && ListView.isCurrentItem
             activeFocusOnTab: false
             fill: "#3615253c"
-            hint: [when.text, title.text, summary.text, destination.text].filter(Boolean).join(" · ")
+            hint: [dayLabel, when.text, title.text, summary.text, bookingLabel.text, destination.text].filter(Boolean).join(" · ")
             onClicked: {
                 if (game)
                     agenda.openGame(game);
@@ -227,8 +264,7 @@ Item {
                 color: app.mint
                 readonly property bool yesterday: !item.game && !!item.recording && item.recording.status !== "recording"
                     && item.entry.time > 0 && Dates.localDateKey(item.entry.time) < agenda.today
-                readonly property string day: yesterday ? qsTr("Yesterday") : agenda.weekly && item.entry?.day
-                    ? (item.entry.day === agenda.today ? qsTr("Today") : Qt.formatDate(Dates.parseDateKey(item.entry.day), "ddd d")) : ""
+                readonly property string day: yesterday ? qsTr("Yesterday") : ""
                 readonly property string status: item.game?.masked ? qsTr("Protected") : item.game?.stale ? qsTr("Stale")
                     : item.game?.live ? qsTr("Live") : item.game?.finished ? qsTr("Final")
                     : item.game ? item.game.detail || agenda.time(item.game.start)
@@ -250,13 +286,24 @@ Item {
                 }
                 LabelText {
                     id: summary
+                    visible: text !== ""
                     width: parent.width
                     wrapMode: Text.Wrap
                     px: agenda.narrow ? 16 : 18
                     color: "#dce5f2"
                     text: [item.game ? agenda.description(item.game) : "", item.activity,
-                        item.game ? (item.recording || item.rule)?.stationName : "",
+                        item.game && item.activity ? (item.recording || item.rule)?.stationName : "",
                         item.game?.masked || agenda.dvr.masked ? "" : item.recording?.reason].filter(Boolean).join("   ·   ")
+                }
+                LabelText {
+                    id: bookingLabel
+                    visible: text !== ""
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    px: agenda.narrow ? 16 : 18
+                    color: item.rule?.conflict ? "#ffbf87" : app.mint
+                    text: agenda.weekly && item.rule ? [agenda.booking(item.rule, item.entry.day),
+                        item.rule.stationName !== title.text ? item.rule.stationName : ""].filter(Boolean).join("   ·   ") : ""
                 }
             }
             LabelText {

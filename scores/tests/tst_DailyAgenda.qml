@@ -10,7 +10,8 @@ TestCase {
     visible: true
     width: 1200
     height: 720
-    property string typeface: Qt.application.font.family
+    property font defaultFont
+    readonly property string typeface: defaultFont.family
     property color mint: "#7df4d2"
     property string overlay: ""
     property string target: ""
@@ -20,15 +21,16 @@ TestCase {
     function openLiveGame(id, day, details) { target = "today-" + id; }
     readonly property var game: ({id: "mlb:9", league: "mlb", a: "a", b: "b", status: "scheduled", start: now + 3600000})
     property var daily: ({alerts: true, reminders: true, reminderMinutes: 15, prefs: {}, quietAt: () => false})
-    property QtObject radio: QtObject {
+    property var radio: QtObject {
         property var liveRows: ({x: app.game})
         property bool spoilerMode: false
         function failed(station) { return false; }
-        function resolveToday(id) { return {feeds: [{station: "s"}], shared: [], conflicts: []}; }
+        function resolveToday(id) { return {feeds: [{station: "s", reason: "Team radio"}], shared: [], conflicts: []}; }
     }
-    property QtObject catalog: QtObject {
+    property var catalog: QtObject {
         function leagueName(id) { return id.toUpperCase(); }
         property string dateKey: ""
+        property var enabledLeagues: []
         property var teams: ({a: {name: "A"}, b: {name: "B"}})
         property var stations: ({s: {name: "Game Radio"}})
         property var favoriteTeams: ["a", "b"]
@@ -37,14 +39,26 @@ TestCase {
             liveStatusByLeague: {mlb: {state: "fresh"}}})
     }
     readonly property var session: ({radio, catalog})
-    property QtObject dvr: QtObject {
+    property var dvr: QtObject {
         property var schedules: []
+        property var weekSchedules: null
+        property bool weekComplete: true
         property var recordings: []
         function title(row) { return row?.stationName || ""; }
         function showLibrary(tab, id = "") { app.target = tab + id; }
     }
     Component { id: panel; Ui.DailyAgenda { width: 680; height: 460 } }
 
+    function init() {
+        radio.liveRows = {x: game};
+        catalog.dateKey = "";
+        dvr.schedules = [];
+        dvr.weekSchedules = null;
+        dvr.weekComplete = true;
+        dvr.recordings = [];
+        target = "";
+        overlay = "";
+    }
     function test_order() {
         const rows = {g: game, live: {id:"live", a:"c", b:"d", live:true},
             expired: {id:"expired", a:"x", b:"y"}, other: {id:"other", a:"j", b:"k"}};
@@ -79,6 +93,65 @@ TestCase {
         verify(!game.scheduleId);
         const split = Agenda.weekGames(live, [slot("mlb:7", today, 60), slot("mlb:8", today, 60)], today);
         verify(!split[game.id].scheduleId);
+    }
+    function test_occurrences() {
+        const bookings = [];
+        for (let i = 0; i < 8; ++i) {
+            const start = new Date(2030, 3, 20 + i, 14);
+            bookings.push({id:"show", enabled:true, occurrenceKey:"show-" + i, stationName:"Sports FM",
+                nextCaptureStart:start.toISOString(), nextCaptureEnd:new Date(start.getTime() + 3600000).toISOString(),
+                conflict:i === 1});
+        }
+        dvr.schedules = [bookings[0]];
+        dvr.weekSchedules = bookings.slice().reverse();
+        const view = createTemporaryObject(panel, app);
+        const list = findChild(view, "dailyAgendaList");
+        const toggle = findChild(view, "agendaRange");
+        tryCompare(list, "count", 2);
+        toggle.clicked();
+        tryCompare(list, "count", 8);
+        compare(view.entries.map(r => r.id), ["game-mlb:9", "schedule-show-0", "schedule-show-1",
+            "schedule-show-2", "schedule-show-3", "schedule-show-4", "schedule-show-5", "schedule-show-6"]);
+        tryVerify(() => !!findChild(view, "agendaDay-2030-04-20"));
+        verify(list.currentItem.hint.includes("unconfirmed"));
+        list.forceActiveFocus();
+        keyClick(Qt.Key_Down);
+        tryCompare(list, "currentIndex", 1);
+        verify(!findChild(list.currentItem, "agendaDay-2030-04-20"));
+        verify(!list.currentItem.hint.includes("conflict"));
+        keyClick(Qt.Key_Down);
+        tryCompare(list, "currentIndex", 2);
+        tryVerify(() => !!findChild(list.currentItem, "agendaDay-2030-04-21"));
+        verify(list.currentItem.hint.includes("Recording conflict"));
+        verify(list.currentItem.hint.includes("Sports FM"));
+        verify(list.currentItem.hint.includes(view.time(Date.parse(bookings[1].nextCaptureEnd))));
+        keyClick(Qt.Key_Return);
+        compare(target, "Schedules");
+        dvr.weekSchedules = [];
+        tryCompare(list, "count", 1);
+        dvr.weekSchedules = null;
+        dvr.weekComplete = false;
+        tryCompare(list, "count", 2);
+        verify(findChild(view, "agendaCaption").text.includes("may be missing"));
+        toggle.clicked();
+        verify(!findChild(view, "agendaCaption").text.includes("may be missing"));
+        verify(!list.currentItem.hint.includes("unconfirmed"));
+    }
+    function test_weeklyGameBooking() {
+        dvr.weekSchedules = [{id:"game", enabled:true, gameId:game.id, occurrenceKey:"a",
+            stationName:"Sports FM", nextCaptureStart:stamp(45), nextCaptureEnd:stamp(180)}];
+        const view = createTemporaryObject(panel, app, {weekly:true});
+        const list = findChild(view, "dailyAgendaList");
+        tryCompare(list, "count", 1);
+        tryVerify(() => !!list.currentItem);
+        verify(list.currentItem.hint.includes("Booked"));
+        verify(list.currentItem.hint.includes("Sports FM"));
+        verify(list.currentItem.hint.includes(view.time(now + 45 * 60000)));
+        radio.liveRows = {x: Object.assign({}, game, {masked:true, tv:"Private TV"})};
+        verify(list.currentItem.hint.includes("Score protected"));
+        verify(!list.currentItem.hint.includes("Game Radio"));
+        verify(!list.currentItem.hint.includes("Private TV"));
+        verify(!list.currentItem.hint.includes("Reminder"));
     }
     function test_reminder() {
         compare(Agenda.reminder(game, catalog, daily, now), now + 45 * 60000);
