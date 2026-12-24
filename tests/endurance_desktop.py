@@ -10,6 +10,7 @@ import datetime as dt
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import tempfile
@@ -27,6 +28,17 @@ RING_BYTES = 353 * 256 * 320
 REWIND_SECONDS = 1800
 
 
+class Station(bench.Station):
+    def do_GET(self):
+        with self.server.lock:
+            self.server.active += 1
+        try:
+            super().do_GET()
+        finally:
+            with self.server.lock:
+                self.server.active -= 1
+
+
 def schedule(now, minutes, url):
     # The schedule uses whole minutes. Pre-roll starts capture 12–13 seconds
     # from now regardless of the current second, local zone or DST transition.
@@ -39,12 +51,12 @@ def schedule(now, minutes, url):
                 postRollSeconds=0, label="Endurance")
 
 
-def check_transport(phase, status, requests, elapsed, position, delay):
+def check_transport(phase, status, requests, elapsed, position, delay, window=REWIND_SECONDS):
     if status != "Playing" or requests != 2:
         raise RuntimeError(f"{phase}: changed transport or unexpected connection")
     # Once the ring fills, MPRIS Position is relative to the moving oldest
     # sample. A healthy delayed player holds the same offset while hidden.
-    expected = min(elapsed, REWIND_SECONDS) - delay
+    expected = min(elapsed, window) - delay
     if abs(position - expected) > 2:
         raise RuntimeError(f"{phase}: expected {expected:.2f}s, observed {position:.2f}s")
 
@@ -57,10 +69,14 @@ def check_resources(row, baseline, ring, elapsed):
         raise RuntimeError(f"Unexpected rewind size: {ring}")
 
 
-def rewind_size(pid):
+def rewind_files(pid):
     # Linux unlinks the private ring before the first write.
-    sizes = [fd.stat().st_size for proc in bench.tree(pid) for fd in (proc / "fd").iterdir()
-             if fd.resolve().name.startswith("a-sports-rewind-")]
+    return [fd for proc in bench.tree(pid) for fd in (proc / "fd").iterdir()
+            if fd.resolve().name.startswith("a-sports-rewind-")]
+
+
+def rewind_size(pid):
+    sizes = [fd.stat().st_size for fd in rewind_files(pid)]
     if len(sizes) != 1:
         raise RuntimeError(f"Expected one private disk ring, found {len(sizes)}")
     return sizes[0]
@@ -76,7 +92,12 @@ def check_capture(row, size):
         raise RuntimeError("Incomplete or truncated scheduled capture")
 
 
-def listen(app, msg, bus, server, library, minutes):
+def check_release(pid, library, active):
+    if rewind_files(pid) or any((library / "Audio").glob("*.partial")) or active:
+        raise RuntimeError("Rewind file, partial capture or station connection remained after Stop")
+
+
+def listen(app, msg, bus, server, library, minutes, rewind_minutes):
     import dbus
 
     def visible():
@@ -107,9 +128,14 @@ def listen(app, msg, bus, server, library, minutes):
     def checkpoint(phase, delay):
         elapsed = time.monotonic() - began
         position = int(get("Position")) / 1e6
-        check_transport(phase, get("PlaybackStatus"), server.requests, elapsed, position, delay)
+        check_transport(phase, get("PlaybackStatus"), server.requests, elapsed, position, delay,
+                        rewind_minutes * 60)
         bench.emit(check=phase, elapsed=round(elapsed, 3), position=position, requests=server.requests)
 
+    bench.wait(lambda: any((p / "exe").resolve().name == "a-sports-audio" for p in bench.tree(app.pid)))
+    idle = bench.measure(app.pid, "sports", "idle", 3)
+    if server.requests or get("PlaybackStatus") != "Stopped":
+        raise RuntimeError("Expected idle desktop before playback and scheduled capture")
     player.Play(timeout=3)
     bench.wait(lambda: get("Position") > 0)
     began = time.monotonic()
@@ -150,30 +176,37 @@ def listen(app, msg, bus, server, library, minutes):
             break
 
     check_capture(recording, size)
-    player.Stop(timeout=3)
-    bench.wait(lambda: get("PlaybackStatus") == "Stopped")
-    time.sleep(2)
-    stopped = bench.measure(app.pid, "sports", "stopped", 5)
-    if (get("PlaybackStatus") != "Stopped" or server.requests != 2
-            or stopped["open_fds"] > baseline["visible"]["open_fds"]):
-        raise RuntimeError("Unexpected transport, connection or descriptor count after Stop")
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file",
                     "-i", path, "-f", "null", "-"], check=True, timeout=60)
+    bench.emit(check="decoded", seconds=recording["durationSeconds"], capture_bytes=size)
+    player.Stop(timeout=3)
+    bench.wait(lambda: get("PlaybackStatus") == "Stopped")
+    bench.wait(lambda: server.active == 0)
+    time.sleep(2)
+    stopped = bench.measure(app.pid, "sports", "stopped", 5)
+    if get("PlaybackStatus") != "Stopped" or server.requests != 2:
+        raise RuntimeError("Unexpected transport or connection after Stop")
+    check_release(app.pid, library, server.active)
+    bench.emit(check="released", active=server.active, fd_delta=stopped["open_fds"] - idle["open_fds"],
+               rss_delta_mib=round(stopped["rss_mib"] - idle["rss_mib"], 2))
     bench.emit(check="complete", cycles=cycle, seconds=recording["durationSeconds"], requests=server.requests)
 
 
-def exercise(exe, minutes):
+def exercise(exe, minutes, rewind_minutes):
     with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
         root = Path(tmp)
         env, msg, bus = bench.desktop(root, stack)
-        server = stack.enter_context(LoopbackServer(bench.Station))
+        server = stack.enter_context(LoopbackServer(Station))
         server.requests = 0
+        server.active = 0
+        server.lock = threading.Lock()
         threading.Thread(target=server.serve_forever, daemon=True).start()
         stack.callback(server.shutdown)
         url = f"http://127.0.0.1:{server.server_port}/fixture.mp3"
         profile = root / "config/a-sports-app/live/profile.json"
         profile.parent.mkdir(parents=True)
-        profile.write_text(json.dumps(dict(version=1, settings=dict(enabledLeagues=[], alerts=False))))
+        settings = dict(enabledLeagues=[], alerts=False, rewindMinutes=rewind_minutes)
+        profile.write_text(json.dumps(dict(version=1, settings=settings)))
         env.update(A_SPORTS_APP_WEEI_URL=url, A_SPORTS_APP_WBZ_URL=url)
         library = root / "data/a-sports-app/dvr"
         library.mkdir(parents=True)
@@ -185,7 +218,12 @@ def exercise(exe, minutes):
             raise RuntimeError("Capture started before desktop launch")
         app = stack.enter_context(bench.process([exe, "--mode", "live", "--null-output",
                                                  "--view", "radio"], env))
-        listen(app, msg, bus, server, library, minutes)
+        listen(app, msg, bus, server, library, minutes, rewind_minutes)
+
+
+def terminate(signum, frame):
+    # Unwind ExitStack even when an external runner terminates the driver.
+    raise SystemExit(128 + signum)
 
 
 if __name__ == "__main__":
@@ -193,7 +231,10 @@ if __name__ == "__main__":
     parser.add_argument("exe", type=Path, help="built a-sports-app executable")
     parser.add_argument("--minutes", type=int, default=30,
                         help="scheduled minutes, 1–30 (default crosses the 30-minute rewind boundary)")
+    parser.add_argument("--rewind-minutes", type=int, choices=(5, 15, 30), default=30,
+                        help="live rewind window (default 30 minutes)")
     args = parser.parse_args()
     if not 1 <= args.minutes <= 30:
         parser.error("Select 1–30 minutes")
-    exercise(args.exe.resolve(strict=True), args.minutes)
+    signal.signal(signal.SIGTERM, terminate)
+    exercise(args.exe.resolve(strict=True), args.minutes, args.rewind_minutes)

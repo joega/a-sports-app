@@ -2,6 +2,7 @@
 import datetime as dt
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -25,6 +26,9 @@ class EnduranceTests(unittest.TestCase):
         check("delayed", "Playing", 2, 50, 40, 10)
         check("delayed", "Playing", 2, 1850, 1790, 10)
         check("live", "Playing", 2, 1900, 1800, 0)
+        check("delayed", "Playing", 2, 350, 290, 10, window=300)
+        with self.assertRaises(RuntimeError):
+            check("delayed", "Playing", 2, 350, 340, 10, window=300)
         for args in (("Stopped", 2, 50, 40), ("Playing", 3, 50, 40),
                      ("Playing", 2, 50, 15), ("Playing", 2, 1850, 1800),
                      ("Playing", 2, 1850, 1765)):
@@ -48,6 +52,22 @@ class EnduranceTests(unittest.TestCase):
                        dict(durationSeconds=30)):
             with self.subTest(change=change), self.assertRaises(RuntimeError):
                 endurance.check_capture(dict(row, **change), 80000)
+
+    def test_release_of_playback_and_capture_resources(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(endurance, "rewind_files") as ring:
+            folder = Path(tmp)
+            (folder / "Audio").mkdir()
+            ring.return_value = []
+            endurance.check_release(1, folder, 0)
+            with self.assertRaises(RuntimeError):
+                endurance.check_release(1, folder, 1)
+            ring.return_value = ["open"]
+            with self.assertRaises(RuntimeError):
+                endurance.check_release(1, folder, 0)
+            ring.return_value = []
+            (folder / "Audio" / "pending.partial").touch()
+            with self.assertRaises(RuntimeError):
+                endurance.check_release(1, folder, 0)
 
 
 class SoakTests(unittest.TestCase):
