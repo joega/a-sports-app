@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-from recorder_recovery import exercise, helper, stream
+from recorder_recovery import exercise, helper, recording_ready, stream
 
 
 def write(path, data):
@@ -152,6 +152,38 @@ def verify_files(target, station, original, originals):
         assert not (path.samefile(source) or backup.samefile(source) or backup.samefile(path))
     assert (target / "ready.json").is_file()
     return parts
+
+
+def upgrade_stops(previous, executable, library, mp3):
+    """Keep playable audio and Stop details across downgrade and reinstall."""
+    expected = {}
+    with stream(mp3.read_bytes()) as (url, connections):
+        schedule = dict(stationId="custom-stops", stationName="Loopback", streamUrl=url)
+        cases = [(previous, {}, "stopped by user"),
+                 (executable, {"stopSource": "library"}, "stopped by user via Library"),
+                 (executable, {"stopSource": "compact"}, "stopped by user via compact player")]
+        for writer, fields, reason in cases:
+            with helper(writer, library, strict=True) as player:
+                if not expected:
+                    player.dvr("settings", settings=dict(player.library["settings"], freeSpaceReserveBytes=0))
+                player.dvr("record", durationMinutes=1, schedule=schedule)
+                player.wait(recording_ready)
+                active, = [r for r in player.library["recordings"] if r["status"] == "recording"]
+                player.dvr("stopRecord", id=active["id"], **fields)
+                if player.library["activeCount"]:
+                    player.wait(lambda reply: reply.get("library", {}).get("activeCount") == 0)
+                expected[active["id"]] = reason
+
+        for reader in (previous, executable):
+            with helper(reader, library, strict=True) as player:
+                rows = player.library["recordings"]
+                assert len(rows) == len(cases) and {r["id"]: r["reason"] for r in rows} == expected
+                for row in rows:
+                    assert row["status"] == "partial" and row["playable"]
+                    player.dvr("playSaved", kind="recording", id=row["id"], positionMs=0)
+                    player.wait(lambda reply: reply.get("savedId") == row["id"] and reply["positionMs"] > 100)
+                    player.send("stop")
+        assert len(connections) == len(cases)
 
 
 def upgrade_library(previous, executable, library, parts):
@@ -360,6 +392,9 @@ def run(app, executable, mp3, root, previous_app=None):
     assert snapshot(target / "backup") == backup_before
     for path, data in originals.items():
         assert path.read_bytes() == data, path
+    if previous_app:
+        upgrade_stops(previous, executable, root / "Stop history", mp3)
+        print("Verified saved playback and Stop reasons across rollback and reinstall.")
 
 
 if __name__ == "__main__":
