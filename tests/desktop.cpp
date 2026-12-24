@@ -1,4 +1,5 @@
 #include "desktop.h"
+#include "nowplaying.h"
 #include "alertdelivery.h"
 #include <QApplication>
 #include <QDesktopServices>
@@ -237,6 +238,28 @@ class DesktopTests : public QObject {
         QVERIFY(pair.accept("next", true, 103));
         QVERIFY(pair.accept("previous", false, 104));
         QVERIFY(pair.accept("previous", true, 204));
+    }
+    void nowPlaying() {
+        NowPlaying state;
+        state.playback("Radio", false, 1., true, 0);
+        QVERIFY(!state.timeline(400, 5000, 400));
+        QCOMPARE(state.duration, 0);
+        state.playback("Saved audio", true, 1.5, true, 500);
+        QVERIFY(state.timeline(0, 10000, 500));
+        QVERIFY(!state.timeline(1500, 10000, 1500));
+        QVERIFY(state.timeline(6000, 10000, 1550)); // seek
+        state.playback("Saved audio", true, 0., false, 1550);
+        QCOMPARE(state.position, 6000);
+        QVERIFY(!state.timeline(6000, 11000, 2000)); // growing recording
+        QVERIFY(state.timeline(6000, 16000, 6550));
+        QVERIFY(state.timeline(19000, 16000, 6600));
+        QCOMPARE(state.position, 16000);
+        state.playback("Saved audio", true, 1., true, 6700);
+        QCOMPARE(state.duration, 0);
+        QCOMPARE(state.position, 0);
+        state.playback({}, true, 0., false, 6800);
+        QVERIFY(!state.timeline(500, 1000, 7000));
+        QVERIFY(!state.saved);
     }
     void nativeSession() {
         Desktop desktop;

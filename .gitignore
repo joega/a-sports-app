@@ -25,6 +25,7 @@
 
 !/cmake/*.cmake
 !/src/*.cpp
+!/src/macmedia.mm
 !/src/*.h
 !/ui/*.qml
 !/ui/*.js

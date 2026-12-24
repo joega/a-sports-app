@@ -84,15 +84,13 @@ QtObject {
         const key = audio.savedId ? audio.savedType + "/" + audio.savedId : audio.stationId || session.stationId;
         desktop.setPlayback(audio.savedId ? "Saved audio" : station?.name ?? "", player.state, player.volume,
                             key, audio.savedId ? audio.speed : 1, allowRemote && !audio.previewing);
+        publishTimeline();
     }
     function publishTimeline() {
         if (desktop && owner.liveMode)
             desktop.setTimeline(owner.audioService.positionMs, owner.audioService.durationMs);
     }
-    Component.onCompleted: {
-        publish();
-        publishTimeline();
-    }
+    Component.onCompleted: publish()
     readonly property Connections selection: Connections {
         target: daily.desktop && daily.owner.liveMode ? daily.owner.session : null
         function onStationChanged() {

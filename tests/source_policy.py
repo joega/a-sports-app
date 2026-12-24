@@ -17,6 +17,7 @@ LOCAL = {
     "src/session.local.cpp", "tests/private/results.py", "audio/ballpark-copy.mp3",
 }
 SOURCES = {
+    "src/macmedia.mm", "src/windowsmedia.cpp", "src/mediakeys.h", "src/nowplaying.h",
     "README.md", "USER_GUIDE.md", "DEVELOPMENT.md",
     "media/welcome.png", "media/library.png",
     "media/following.png", "media/game-day.png", "media/record-by-team.png",
