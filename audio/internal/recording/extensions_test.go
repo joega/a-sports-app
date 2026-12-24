@@ -196,3 +196,46 @@ func TestOneTimeGameFinalAndManualFloor(t *testing.T) {
 		}
 	}
 }
+
+func TestRecordingGameIdentitySurvivesScheduleRemovalAndRestart(t *testing.T) {
+	for _, gameID := range []string{"nhl:123", ""} {
+		t.Run("game="+gameID, func(t *testing.T) {
+			m, now, _ := engineFixture(t)
+			// An ordinary booking with the same title, station, time, and rule ID
+			// must stay unlinked. Neither booking uses automatic extensions.
+			s := rule("game-123")
+			s.Kind, s.Date, s.Weekdays = "once", "2026-01-05", nil
+			s.Label, s.GameID = "Home vs Away", gameID
+			saveRule(t, m, s)
+			*now = now.Add(time.Hour)
+			tick(m)
+			before := m.Snapshot()
+			if len(before.Recordings) != 1 || before.Recordings[0].GameID != gameID {
+				t.Fatal(before.Recordings)
+			}
+			if err := m.DeleteSchedule(before.Revision, s.ID); err != nil {
+				t.Fatal(err)
+			}
+			if err := m.Close(); err != nil {
+				t.Fatal(err)
+			}
+			next, err := Open(m.config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer next.Close()
+			next.startCapture, next.freeBytes = m.startCapture, m.freeBytes
+			tick(next)
+			after := next.Snapshot()
+			if len(after.Schedules) != 0 || len(after.Recordings) != 2 || after.ActiveCount != 1 {
+				t.Fatal(after.Recordings)
+			}
+			for _, row := range after.Recordings {
+				if row.GameID != gameID || row.AutoExtend || row.Label != s.Label ||
+					(row.ID != before.Recordings[0].ID && row.ParentID != before.Recordings[0].ID) {
+					t.Fatal(row)
+				}
+			}
+		})
+	}
+}

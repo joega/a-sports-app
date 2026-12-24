@@ -170,6 +170,7 @@ func TestTeamRestoreRemainsPaused(t *testing.T) {
 func TestTeamUpdatedStationCapturesOnceAcrossRestart(t *testing.T) {
 	m, now, count := engineFixture(t)
 	s := teamRule()
+	s.Label = "Home vs Away"
 	s.PreRollSeconds, s.PostRollSeconds = 120, 300
 	if err := m.TeamSchedule(m.Snapshot().Revision, s); err != nil {
 		t.Fatal(err)
@@ -246,6 +247,9 @@ func TestTeamUpdatedStationCapturesOnceAcrossRestart(t *testing.T) {
 	after := m.Snapshot()
 	if *count != 1 || len(after.Schedules) != 0 || len(after.Recordings) != 1 || after.Recordings[0].ID != row.ID || !after.Recordings[0].Playable {
 		t.Fatal("lost or repeated game", after)
+	}
+	if got := after.Recordings[0]; got.GameID != s.TeamGame || got.AutoExtend || got.Label != s.Label {
+		t.Fatal("lost team game identity after cleanup and restart", got)
 	}
 	data, err := os.ReadFile(filepath.Join(after.Recordings[0].Folder, after.Recordings[0].Filename))
 	if err != nil || len(data) != 40 {
