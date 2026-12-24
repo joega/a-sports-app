@@ -24,6 +24,7 @@ type Store interface {
 	TeamCancel(int64, string) error
 	StartNow(int64, Schedule, time.Duration) error
 	DeleteSchedule(int64, string) error
+	SetAiringSkipped(int64, string, string, bool) error
 	StopRecordingFrom(int64, string, string) error
 	ExtendRecording(int64, string, int) error
 	GameStatus(int64, string, GameUpdate) error
@@ -73,6 +74,13 @@ func (c remoteStore) StartNow(revision int64, schedule Schedule, duration time.D
 }
 func (c remoteStore) DeleteSchedule(revision int64, id string) error {
 	return c.command(serviceRequest{Action: "deleteSchedule", Revision: revision, ID: id})
+}
+func (c remoteStore) SetAiringSkipped(revision int64, id, key string, skipped bool) error {
+	action := "restoreAiring"
+	if skipped {
+		action = "skipAiring"
+	}
+	return c.command(serviceRequest{Action: action, Revision: revision, ID: id, OccurrenceKey: key})
 }
 func (c remoteStore) ExtendRecording(revision int64, id string, minutes int) error {
 	return c.command(serviceRequest{Action: "extendRecording", Revision: revision, ID: id, Minutes: minutes})

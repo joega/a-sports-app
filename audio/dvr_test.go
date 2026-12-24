@@ -327,6 +327,27 @@ func TestDVRScheduleProtocolHidesPrivateStream(t *testing.T) {
 	}
 }
 
+func TestDVRSkipAiring(t *testing.T) {
+	d := testDVR(t, t.TempDir())
+	tomorrow := time.Now().UTC().AddDate(0, 0, 1)
+	s := recording.Schedule{
+		ID: "weekly", Enabled: true, Weekdays: []int{int(tomorrow.Weekday())},
+		StartTime: "12:00", EndTime: "13:00", Timezone: "UTC",
+		StationID: "custom-skip", StationName: "Test", StreamURL: "https://stream.invalid/radio",
+	}
+	dvrCommand(t, d, libraryRequest{Action: "schedule", Schedule: s}, false)
+	for _, action := range []string{"skipAiring", "restoreAiring"} {
+		var cmd libraryRequest
+		if err := json.Unmarshal([]byte(`{"action":"`+action+`","id":"weekly","occurrenceKey":"weekly:`+tomorrow.Format(time.DateOnly)+`"}`), &cmd); err != nil {
+			t.Fatal(err)
+		}
+		f := dvrCommand(t, d, cmd, false).Library.Forecast
+		if f == nil || len(f.Occurrences) != 1 || f.Occurrences[0].Skipped != (action == "skipAiring") {
+			t.Fatalf("incorrect %s forecast: %+v", action, f)
+		}
+	}
+}
+
 func TestDVRLoopUntilEndPreview(t *testing.T) {
 	d := testDVR(t, t.TempDir())
 	d.frozen = &FrozenAudio{frames: Rate, tail: make([]int16, 2*Rate)}

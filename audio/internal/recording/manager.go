@@ -368,6 +368,9 @@ func (m *Manager) upsertSchedule(revision int64, schedule Schedule, team bool) e
 		}
 	}
 	if !found {
+		if skipMarkerID.MatchString(schedule.ID) {
+			return errors.New("This schedule ID is reserved for skipped airings.")
+		}
 		if len(s.Schedules) >= maxSchedules {
 			return boundsError("schedule", maxSchedules)
 		}

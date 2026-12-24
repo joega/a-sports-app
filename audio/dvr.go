@@ -15,6 +15,7 @@ import (
 // Only a live session with an owned profile supplies --library. Recordings
 // have their own capture jobs. Listening and preview share the output device.
 type libraryRequest struct {
+	OccurrenceKey                                          string `json:"occurrenceKey,omitempty"`
 	Token, StopSource                                      string
 	GameID, GameState, ObservedAt                          string
 	Options                                                *recording.RecorderOptions
@@ -349,6 +350,8 @@ func (d *dvrSession) command(c libraryRequest) error {
 		return nil
 	case "teamCancel":
 		return m.TeamCancel(rev, c.ID)
+	case "skipAiring", "restoreAiring":
+		return m.SetAiringSkipped(rev, c.ID, c.OccurrenceKey, c.Action == "skipAiring")
 	case "deleteSchedule":
 		return m.DeleteSchedule(rev, c.ID)
 	case "extendRecord":

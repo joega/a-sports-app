@@ -52,6 +52,25 @@ func serveFixture(t *testing.T, m *Manager) <-chan error {
 	return nil
 }
 
+func TestLoginSkipAiring(t *testing.T) {
+	privateRuntime(t)
+	t.Setenv("TZ", "UTC")
+	m, _, _ := engineFixture(t)
+	saveRule(t, m, rule("weekly"))
+	serveFixture(t, m)
+	c := Remote(m.config.DataDir)
+	for _, skipped := range []bool{true, false} {
+		s := c.Snapshot()
+		if err := c.SetAiringSkipped(s.Revision, "weekly", "weekly:2026-01-05", skipped); err != nil {
+			t.Fatal(err)
+		}
+		f := c.Snapshot().Forecast
+		if f == nil || len(f.Occurrences) != 1 || f.Occurrences[0].Skipped != skipped {
+			t.Fatalf("login recorder did not apply change: %+v", f)
+		}
+	}
+}
+
 func TestServiceIdleHandoffAndReconnect(t *testing.T) {
 	privateRuntime(t)
 	m, now, count := engineFixture(t)

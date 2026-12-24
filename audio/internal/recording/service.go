@@ -25,20 +25,21 @@ var (
 )
 
 type serviceRequest struct {
-	Minutes   int
-	Game      GameUpdate
-	Version   int
-	Action    string
-	Revision  int64
-	ID, Value string
-	Duration  time.Duration
-	Seconds   float64
-	Enabled   bool
-	Schedule  *Schedule
-	Settings  *Settings
-	Clip      *Clip
-	Bookmark  *Bookmark
-	Options   *RecorderOptions
+	OccurrenceKey string `json:"occurrenceKey,omitempty"`
+	Minutes       int
+	Game          GameUpdate
+	Version       int
+	Action        string
+	Revision      int64
+	ID, Value     string
+	Duration      time.Duration
+	Seconds       float64
+	Enabled       bool
+	Schedule      *Schedule
+	Settings      *Settings
+	Clip          *Clip
+	Bookmark      *Bookmark
+	Options       *RecorderOptions
 }
 
 type serviceReply struct {
@@ -143,6 +144,8 @@ func dispatch(m *Manager, q serviceRequest, r *serviceReply) error {
 			break
 		}
 		return m.StartNow(q.Revision, *q.Schedule, q.Duration)
+	case "skipAiring", "restoreAiring":
+		return m.SetAiringSkipped(q.Revision, q.ID, q.OccurrenceKey, q.Action == "skipAiring")
 	case "deleteSchedule":
 		return m.DeleteSchedule(q.Revision, q.ID)
 	case "extendRecording":
