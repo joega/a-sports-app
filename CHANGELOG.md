@@ -2,6 +2,11 @@
 
 ## 0.2.0 — in development
 
+- Open Following alongside compact radio with **Ctrl+Shift+N**. Return to a matchup after checking a team or alternate feed.
+- Confirm the recording before stopping it. Reliability distinguishes stopped shows from capture failures and shows the next weekly airing.
+- Game radio adds six usual team assignments and checks four more NFL club schedules. Listings can offer multiple matching stations.
+- Baltimore, Charlotte and Kansas City bring the skyline collection to 30 markets.
+- Portable builds with a trusted update channel recheck the download folder before opening it.
 - Extra scores windows can show Following with their own date and filters.
 - Windows can use available media keys in the background. macOS adds remote playback controls and Now Playing. Recording and clip titles stay private.
 - New listeners can choose teams, find a station or keep the starter teams on Following. Settings search distinguishes profile backups from the recording library.

@@ -124,6 +124,9 @@ verifies the package and its inventory before offering it for installation.
 - **Portable Linux, Windows and macOS** · Choose **Show download**. Keep the
   package and its inventory together. Close the app, keep your previous copy
   and install the complete package, including the matching audio helper.
+  **Show download** verifies the files again before opening the folder.
+  For Windows and Mac ZIPs, extract to a fresh location. Keep the previous
+  copy until you’ve checked the new build and your recording schedule.
 
 Your [Linux login recorder](#unattended-recording) can keep running across
 an app update. Use **Update Recorder** separately between shows, then
@@ -160,7 +163,8 @@ teams outside the picker. All 269 picker entries have bundled logos. The
 college set also covers opponents outside the picker. A team without a local
 mark gets an abbreviation badge. The app makes no network requests for art.
 
-Following uses the game’s location. Local skylines cover 27 markets.
+Following uses the game’s location. Local skylines cover 30 markets,
+including Baltimore, Charlotte and both sides of the Kansas City metro area.
 The Bay Area shares San Francisco artwork, including games in Santa Clara
 and San José. South Florida uses Miami, and games in St. Petersburg use
 Tampa. A game needs a recognized venue or location to select a city.
@@ -232,6 +236,11 @@ is a clear winner. Protected games hide those cues and disable Live only.
   date, search and **Live only** choice. Selecting a matchup opens it in
   the main window. All windows share the player, feeds, watches and
   spoiler settings.
+- **Ctrl+Shift+N** brings an existing Following window forward without
+  changing its date, search or team. If none is open, it starts one for
+  today. The window icon beside the compact player’s headphones does the
+  same thing. With three Scores windows open, switch one to Following
+  or close one to make room.
 
 ### Team pages
 
@@ -292,6 +301,11 @@ kickoff, **Next station** cycles through available broadcasts without
 tuning. **Listen** starts the displayed station. **Record game** opens a
 draft so you can review the station and times before saving.
 
+Use the back arrow or **Esc** after opening a team, broadcast choices or
+game radio settings from a matchup. You can return to the same game and
+station choice without tuning. Scores and available feeds refresh on return.
+The close button dismisses the panel.
+
 Pausing or rewinding a linked broadcast hides the score and all four
 report tabs. Resume or go live when ready. Only **Reveal score** brings
 the result and reports back.
@@ -308,7 +322,10 @@ the result and reports back.
    slot. A listing identifies the scheduled broadcaster. The online stream
    can carry different programming, and some games have regional limits.
    **Club schedule** means the home or away team published a station for
-   that matchup and start time. For example, Columbus can switch from
+   that matchup and start time. Listings with multiple matching stations
+   keep the alternatives available. The app checks schedules for
+   12 NFL clubs, including the Jets, Steelers, 49ers and Buccaneers.
+   For example, Columbus can switch from
    97.1 The Fan to 93.3 The Bus. **Bundled team listing** identifies a
    saved NHL assignment when a fresh schedule is unavailable. If two games
    list the same station, the app flags the overlap. It skips a usual
@@ -385,6 +402,8 @@ bottom-right corner to resize it. Below 414 logical pixels in height it
 switches to a shorter layout that fits at 480 × 320 or as small as 360 × 240.
 Resize it taller to switch back. The app remembers the compact size
 for this profile across launches, separately from the full window.
+Expanding the player restores a previously maximized or full-screen view.
+**Ctrl+1** and **Ctrl+2** return to the full window for baseball and hockey.
 
 On Omarchy with Hyprland, live mode uses `hyprctl` to float the compact
 player at your preferred size. Press **Ctrl+E** again to return to a tile
@@ -571,7 +590,9 @@ In **Radio**, press **Record** and choose the station and duration. You can keep
 listening to WEEI while recording 98.5. The red dot
 on **Library** means a recorder is active. Choose the named recording in the
 player to open that job in Library. **Stop playback** ends listening. Use
-**Stop recording** in Library to end a capture early.
+**Stop recording** in Library to end a capture early. Check the station
+and recording times before confirming. If two recordings use the same
+station, the compact player directs you to Library to choose one.
 
 If **Library** says **Recorder unavailable**, check the message before
 starting a new recording. After fixing folder access, choose **Retry**.
@@ -599,6 +620,9 @@ to review your recovery options. Your library may still contain recordings.
 - **Library → Reliability** groups related parts and shows actual and planned
   lengths, outcomes, storage and upcoming conflicts. The conflict review
   covers active captures and each schedule’s next known occurrence.
+  A playable single part ended with Stop appears under **Stopped**.
+  A failure or gap stays visible as an issue. For a linked weekly show,
+  check the rule and its next airing even if you stopped today’s capture.
 
 ### Record games and teams
 
@@ -929,6 +953,7 @@ Use these keyboard shortcuts in the full window unless a view is specified.
 | Enter or Space | Feature the focused matchup |
 | D / W | Open Details / toggle Watch from a focused score row |
 | Ctrl+Z | Undo the last favorite or watch change outside text fields |
+| Ctrl+Shift+N | Show Following in a separate window |
 | Ctrl+E | Toggle between the full window and compact player |
 | Space | Play or pause when a focused control isn’t using Space |
 | 1–9 / 0 | Choose a favorite station by position in Radio, Library or compact mode |

@@ -85,7 +85,10 @@ to compare builds.
 
 The benchmark measures startup, idle use and playback with the window
 visible and on another workspace. It uses a local stream, silent output
-and a temporary profile.
+and a temporary profile. Add `--cycles 12 --seconds 5` to repeat background
+listening, restoring, pausing, resuming and stopping in one process. Compare
+stopped RSS and `open_fds` between cycles. The check rejects stalled playback,
+cursor drift while paused or stopped and unexpected reconnects.
 
 To rehearse game recording, run
 `python3 bin/soak-dvr --helper build/a-sports-audio --game`. The local test
@@ -97,7 +100,7 @@ independent playback and recording, replace `--game` with
 
 For a longer Linux check, run `python3 tests/scene_endurance.py build`.
 The test listens to one local stream and records a second while cycling
-through all 27 city scenes 32 times. It reports resident memory for Qt and the
+through all 30 city scenes 32 times. It reports resident memory for Qt and the
 audio helper, then exercises saved playback, bookmarks and clip export.
 Use `--cycles` to change the number of passes.
 
@@ -233,6 +236,15 @@ Only include targets that passed review. A stable GitHub release in
 compiled key, then derives asset URLs from the signed tag and host target.
 It checks sizes and SHA-256 digests again before handoff. Changing any
 archive requires rebuilding its inventory and signing a new manifest.
+
+For a local package rehearsal, set `SPORTS_TEST_UPDATE_ARCHIVE` to the
+absolute archive path with its inventory beside it. From `audio`, run
+`go test -mod=readonly -count=1 -v ./cmd/sign-update ./internal/appupdate`.
+Confirm `TestPackagedUpdate` passed. The test uses a disposable signing key
+and serves the local archive through an in-process HTTP transport. It checks
+the expected release URLs, reopens the staged download and rejects a changed
+file. The Qt `updater` test captures the folder request without launching a
+file manager. Neither test installs a ZIP or publishes a release.
 
 Only the per-user Linux x86-64 layout above supports in-place updates.
 The helper checks the installed tree, verifies the extracted files, records
