@@ -65,6 +65,7 @@ ListView {
         readonly property var game: modelData
         readonly property bool away: game.awayTeam.id === list.team
         readonly property var opponent: away ? game.homeTeam : game.awayTeam
+        readonly property string broadcasts: list.team ? (game.broadcasts ?? []).join(", ") : ""
         readonly property bool live: ["live", "intermission"].includes(game.status)
         readonly property string league: list.catalog.leagueName(game.id.split(":")[0])
         readonly property string result: {
@@ -86,7 +87,7 @@ ListView {
         width: list.width - 14
         height: list.stride - list.spacing
         fill: activeFocus ? app.accentFill(0x28) : index % 2 ? "#0affffff" : "#14ffffff"
-        hint: [Dates.shortDateLabel(game.dateKey), league, name(game.awayTeam), qsTr("at"), name(game.homeTeam), result].join(" ")
+        hint: [Dates.shortDateLabel(game.dateKey), league, name(game.awayTeam), qsTr("at"), name(game.homeTeam), result, broadcasts].filter(Boolean).join(" ")
         onClicked: list.open(index)
         Keys.onUpPressed: list.focusRow(index - 1)
         Keys.onDownPressed: list.focusRow(index + 1)
@@ -131,10 +132,21 @@ ListView {
                     LabelText {
                         x: list.team ? 65 : 43
                         width: parent.width - x
-                        height: parent.height
+                        height: parent.height - networks.height
                         text: (list.team ? row.away ? qsTr("at ") : qsTr("vs ") : "") + row.name(side.modelData)
                         px: list.team ? 23 : 20
                         bold: list.catalog.favoriteTeams.includes(side.modelData.id)
+                    }
+                    LabelText {
+                        id: networks
+                        objectName: "teamBroadcasts-" + row.game.id
+                        anchors.bottom: parent.bottom
+                        x: 65
+                        width: parent.width - x
+                        height: text ? 31 : 0
+                        text: row.broadcasts
+                        color: "#c6d9ec"
+                        px: 17
                     }
                 }
             }

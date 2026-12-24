@@ -1,4 +1,5 @@
 import QtQuick
+import "TeamSummary.js" as Summary
 import "../scores/model/DateModel.js" as Dates
 
 SportsDialog {
@@ -23,6 +24,10 @@ SportsDialog {
     readonly property var eligible: allowed.filter(id => catalog.source.teamCatalog.some(t => t.id === id))
     readonly property var scope: team || eligible.slice(0, service.favoriteLimit)
     readonly property var table: allowed.length ? service.table(scope, rangePage) : null
+    readonly property bool showTeam: !!team && !!eligible.length && !service.masked && showingSchedule
+    readonly property string summary: showTeam && !rangePage
+        ? Summary.summary(team, table, catalog.source.standings.table(league), service.today, catalog.teams) : ""
+    readonly property string recording: showTeam ? Summary.recording(team, app.dvr) : ""
     readonly property var games: {
         const all = table?.games ?? [];
         if (selectedDay)
@@ -296,11 +301,40 @@ SportsDialog {
             }
         }
     }
+    Item {
+        id: overview
+        y: 174
+        width: parent.width
+        height: page.summary || page.recording ? 48 : 0
+        visible: height > 0
+        LabelText {
+            objectName: "teamSummary"
+            width: parent.width - (library.visible ? library.width + 12 : 0)
+            height: parent.height
+            text: page.summary
+            color: app.mint
+            bold: true
+            px: 20
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: 16
+        }
+        ActionKey {
+            id: library
+            objectName: "teamLibrary"
+            visible: !!page.recording
+            anchors.right: parent.right
+            text: qsTr("Latest recording")
+            hint: qsTr("Open this team’s latest recording in Library")
+            px: 18
+            framed: true
+            onClicked: if (page.recording) app.dvr.showLibrary("Recordings", page.recording)
+        }
+    }
     LabelText {
         objectName: "scheduleStatus"
         visible: page.showingSchedule
         width: parent.width
-        y: page.table ? 174 : 78
+        y: page.table ? overview.y + overview.height : 78
         height: 69
         text: !page.selection.length ? qsTr("Favorite a team in an enabled league to see its schedule.")
             : !page.allowed.length ? qsTr("Schedule hidden to protect scores in this league.")
@@ -325,7 +359,7 @@ SportsDialog {
         visible: page.showingSchedule
         objectName: "agendaList"
         table: page.table
-        y: 248
+        y: 248 + overview.height
         width: parent.width
         height: parent.height - y
         team: page.team
