@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import "../ui" as UI
-import "../ui/Retention.js" as Retention
+import "../../ui" as UI
+import "../../ui/Retention.js" as Retention
 
 Item {
     id: app
