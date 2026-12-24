@@ -5,16 +5,33 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+from typing import NamedTuple
 
 
-def sample_helper(pid, binary):
+class Sample(NamedTuple):
+    rss: int
+    descriptors: int
+    cpu: float
+
+
+def sample(pid):
+    proc = Path("/proc") / str(pid)
+    # The command name in parentheses may contain whitespace. Fields 14
+    # and 15 include CPU for threads that exited between passes.
+    fields = (proc / "stat").read_text().rsplit(")", 1)[1].split()
+    cpu = (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+    for line in (proc / "status").read_text().splitlines():
+        if line.startswith("VmRSS:"):
+            return Sample(int(line.split()[1]), len(list((proc / "fd").iterdir())), cpu)
+    raise RuntimeError(f"No resident memory reading for {pid}")
+
+
+def helper_pid(pid, binary):
     # Only inspect children of this test. A running installation is unrelated.
     for child in Path(f"/proc/{pid}/task/{pid}/children").read_text().split():
         proc = Path("/proc") / child
         if (proc / "exe").resolve() == binary:
-            for line in (proc / "status").read_text().splitlines():
-                if line.startswith("VmRSS:"):
-                    return int(line.split()[1])
+            return int(child)
     raise RuntimeError("No resident audio helper during recording")
 
 
@@ -28,6 +45,7 @@ def main():
     build = args.build.resolve()
     helper = (build / "a-sports-audio").resolve(strict=True)
     samples = []
+    audio_pid = None
     with tempfile.TemporaryDirectory() as scratch:
         # Qt Test normally stops a single function at five minutes. Keep a
         # finite watchdog proportional to the requested number of animations.
@@ -41,10 +59,18 @@ def main():
             try:
                 for line in test.stdout:
                     print(line.rstrip(), flush=True)
-                    match = re.search(r"DVR scene pass (\d+).*VmRSS: (\d+) kB", line)
+                    match = re.search(r"DVR scene pass (\d+) elapsed_ms (\d+)", line)
                     if match:
-                        samples.append((int(match[2]), sample_helper(test.pid, helper)))
-                        print(f"Helper RSS {samples[-1][1]} KiB", flush=True)
+                        if int(match[1]) != len(samples) + 1:
+                            raise RuntimeError("Missing or repeated scene pass")
+                        current = helper_pid(test.pid, helper)
+                        if audio_pid is not None and audio_pid != current:
+                            raise RuntimeError("Audio helper restarted during scene changes")
+                        audio_pid = current
+                        qt, audio = sample(test.pid), sample(audio_pid)
+                        samples.append((int(match[2]), qt, audio))
+                        print(f"Helper RSS {audio.rss} KiB, open FDs Qt {qt.descriptors} "
+                              f"helper {audio.descriptors}", flush=True)
                 if test.wait():
                     raise SystemExit("DVR workflow failed")
             finally:
@@ -52,10 +78,15 @@ def main():
                     test.terminate()
     if len(samples) != args.cycles:
         raise SystemExit(f"Expected {args.cycles} samples, received {len(samples)}")
-    for label, values in zip(("Qt", "Helper"), zip(*samples)):
-        warm = values[1:]
-        print(f"{label} after warm-up, MiB min {min(warm)/1024:.1f}, "
-              f"max {max(warm)/1024:.1f}, last {warm[-1]/1024:.1f}")
+    # Compare like-for-like, after the first round populated the caches.
+    elapsed, qt_samples, audio_samples = zip(*samples[1:])
+    seconds = (elapsed[-1] - elapsed[0]) / 1000
+    for label, values in (("Qt", qt_samples), ("Helper", audio_samples)):
+        rss, fds, cpu = zip(*values)
+        print(f"{label} after warm-up, MiB min {min(rss)/1024:.1f}, "
+              f"max {max(rss)/1024:.1f}, last {rss[-1]/1024:.1f}, "
+              f"FDs {min(fds)}–{max(fds)} (change {fds[-1]-fds[0]:+d}), "
+              f"CPU {(cpu[-1]-cpu[0])*100/seconds:.1f}% of one core")
 
 
 if __name__ == "__main__":
