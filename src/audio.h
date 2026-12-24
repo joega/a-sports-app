@@ -56,6 +56,7 @@ class Audio final : public QObject {
     double speed() const { return playbackRate; }
     int previewMs() const { return auditionMs; }
     bool previewing() const { return audition; }
+    Q_INVOKABLE static QVariantMap gameWindow(qint64 startMs, int minutes, const QString &timezone);
     Q_INVOKABLE bool libraryCommand(const QString &action, const QVariantMap &fields);
     bool playing() const { return active; }
     int positionMs() const { return position; }

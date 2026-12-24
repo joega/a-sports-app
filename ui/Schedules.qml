@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import "RecordForms.js" as Forms
+import "ScheduleChanges.js" as Changes
 
 Item {
     id: page
@@ -76,8 +77,10 @@ Item {
             readonly property bool missed: row.status === "missed"
             readonly property var help: missed ? page.guidance(row) : []
             readonly property var rule: missed ? app.dvr.schedules.find(s => s.id === row.scheduleId) : null
-            readonly property var listings: !missed && row.enabled && row.nextCaptureStart && (row.gameId || row.teamGame)
-                ? app.dvr.listedStations(row.gameId || row.teamGame) : []
+            readonly property var info: !missed ? Changes.inspect(app, row) : null
+            readonly property bool review: Changes.needsReview(info)
+            readonly property var listings: !missed && row.enabled && row.nextCaptureStart && row.teamGame
+                ? app.dvr.listedStations(row.teamGame) : info?.listings ?? []
             readonly property bool differentStation: listings.length > 0 && !listings.includes(row.stationId)
             readonly property bool confirming: page.confirming === row.id
             width: list.width - 20
@@ -122,6 +125,21 @@ Item {
                             return title === line.row.stationName ? title : title + "   ·   " + line.row.stationName;
                         }
                     }
+                }
+                LabelText {
+                    objectName: "scheduleChange-" + line.row.id
+                    visible: !!text
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    px: 18
+                    color: "#ffccaa"
+                    text: !line.review ? "" : line.info.status === "postponed"
+                        ? qsTr("Game postponed. This recording is still scheduled.")
+                        : line.info.status === "canceled" ? qsTr("Game canceled. This recording is still scheduled.")
+                        : line.info.start === line.info.booked ? ""
+                        : qsTr("Game starts %1 · Booked for %2")
+                            .arg(Qt.formatDateTime(new Date(line.info.start), "MMM d HH:mm t"))
+                            .arg(Qt.formatDateTime(new Date(line.info.booked), "MMM d HH:mm t"))
                 }
                 LabelText {
                     visible: line.differentStation
@@ -176,7 +194,7 @@ Item {
                     enabled: visible
                     framed: true
                     px: 18
-                    text: line.confirming ? "Cancel" : "Edit"
+                    text: line.confirming ? "Cancel" : line.review ? qsTr("Review") : "Edit"
                     onClicked: {
                         if (line.confirming)
                             page.confirming = "";

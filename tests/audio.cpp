@@ -247,6 +247,18 @@ static int fakeHelper(QString mode) {
 class AudioTests : public QObject {
     Q_OBJECT
   private slots:
+    void gameWindow() {
+        const auto instant = [](const QString &iso) { return QDateTime::fromString(iso, Qt::ISODate).toMSecsSinceEpoch(); };
+        const auto start = instant("2028-07-01T03:30:00Z");
+        const auto window = Audio::gameWindow(start, 165, "America/New_York");
+        QCOMPARE(window.value("date").toString(), "2028-06-30");
+        QCOMPARE(window.value("startTime").toString(), "23:30");
+        QCOMPARE(window.value("endTime").toString(), "02:15");
+        QVERIFY(Audio::gameWindow(start, 165, "Not/AZone").isEmpty());
+        QVERIFY(Audio::gameWindow(start, 0, "UTC").isEmpty());
+        QVERIFY(Audio::gameWindow(instant("2028-03-12T06:30:00Z"), 120, "America/New_York").isEmpty());
+        QVERIFY(Audio::gameWindow(instant("2028-11-05T06:30:00Z"), 120, "America/New_York").isEmpty());
+    }
     void unavailable() {
         QTemporaryDir dir;
         Audio audio(dir.filePath("absent"));

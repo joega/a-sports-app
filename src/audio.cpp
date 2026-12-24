@@ -1,11 +1,13 @@
 #include "audio.h"
 #include "stations.h"
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QRegularExpression>
 #include <QSet>
+#include <QTimeZone>
 #include <QUrl>
 #include <algorithm>
 #include <cmath>
@@ -201,6 +203,29 @@ bool Audio::validStreamUrl(const QString &url) {
            (parsed.scheme() == "http" || parsed.scheme() == "https") &&
            !parsed.host().isEmpty() && !parsed.authority().contains('@') &&
            !parsed.hasFragment() && parsed.port(1) > 0;
+}
+
+// The recorder stores a civil date and two wall clocks. Refuse a move
+// that would lose the requested instant or duration in a clock transition.
+QVariantMap Audio::gameWindow(qint64 startMs, int minutes, const QString &timezone) {
+    const QTimeZone zone(timezone.toUtf8());
+    if (!zone.isValid() || startMs <= 0 || minutes < 1 || minutes > 720)
+        return {};
+    const auto start = QDateTime::fromMSecsSinceEpoch(startMs, zone);
+    const auto end = start.addSecs(minutes * 60);
+    if (!start.isValid() || !end.isValid() || start.offsetFromUtc() != end.offsetFromUtc())
+        return {};
+    // A repeated wall time can resolve to a different instant on the recorder.
+    for (const auto &time : {start, end}) {
+        const auto transition = zone.previousTransition(time.addSecs(1));
+        if (transition.atUtc.isValid()) {
+            const int fold = zone.offsetFromUtc(transition.atUtc.addSecs(-1)) - transition.offsetFromUtc;
+            if (time < transition.atUtc.addSecs(fold))
+                return {};
+        }
+    }
+    return {{"date", start.date().toString(Qt::ISODate)}, {"startTime", start.time().toString("HH:mm")},
+            {"endTime", end.time().toString("HH:mm")}};
 }
 
 bool Audio::libraryCommand(const QString &action, const QVariantMap &fields) {

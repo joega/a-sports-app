@@ -1,5 +1,6 @@
 import QtQuick
 import "RecordForms.js" as Forms
+import "ScheduleChanges.js" as Changes
 
 SportsDialog {
     id: form
@@ -12,15 +13,20 @@ SportsDialog {
     readonly property bool manual: draft.mode === "now"
     property bool weekly: draft.mode === "weekly" || (!!draft.id && !draft.mode)
     property bool armed: draft.enabled ?? true
-    property bool protect: true
+    // Existing protections live in the radio profile. Editing the schedule
+    // must not add protection to an unprotected game.
+    property bool protect: !draft.id
     property bool overtime: !!draft.autoExtend
     readonly property bool gameSchedule: !!draft.gameId && !manual && !weekly
     property var selectedDays: Array.from(draft.weekdays || [])
     property string stationId: draft.stationId || ""
     readonly property var station: app.session.catalog.stations[stationId]
-    property double acknowledgedStart: draft.originalStartMs || 0
-    readonly property double changed: draft.gameId && (!draft.id || acknowledgedStart)
-        ? dvr.changedStart({gameId: draft.gameId, originalStartMs: acknowledgedStart}) : 0
+    readonly property var info: gameSchedule && draft.id ? Changes.inspect(app, draft) : null
+    property double acknowledgedStart: draft.originalStartMs || (draft.id ? Changes.bookedStart(draft) || 0 : 0)
+    readonly property double changed: !gameSchedule ? 0 : draft.id
+        ? (info?.start && info.start !== acknowledgedStart ? info.start : 0)
+        : dvr.changedStart({gameId: draft.gameId, originalStartMs: acknowledgedStart})
+    readonly property var newWindow: changed ? movedWindow() : null
     property double now: Date.now()
     property string pending: ""
     property string submitted: ""
@@ -34,12 +40,12 @@ SportsDialog {
         preRollSeconds: early.text, postRollSeconds: late.text
     })
     readonly property string problem: Forms.validate(row, minutes.text)
-    readonly property var listings: gameSchedule ? dvr.listedStations(draft.gameId) : []
+    readonly property var listings: !gameSchedule ? [] : draft.id ? info?.listings ?? [] : dvr.listedStations(draft.gameId)
     readonly property string alternative: listings.includes(stationId) ? "" : listings[0] || ""
     property string initialListings
     Component.onCompleted: initialListings = JSON.stringify(listings)
     readonly property bool listingChanged: gameSchedule && initialListings !== JSON.stringify(listings)
-    readonly property string signature: JSON.stringify([row, changed, listings, gameSchedule && overtime])
+    readonly property string signature: JSON.stringify([row, changed, info?.status, info?.start, listings, gameSchedule && overtime])
     readonly property bool reviewed: !!review && submitted === signature
     readonly property string warning: reviewed && review.preflight ? Forms.warning(review.preflight) : ""
     readonly property bool expired: reviewed && armed && !review.schedule.nextCaptureEnd
@@ -52,22 +58,28 @@ SportsDialog {
         stationId = id;
     }
 
-    function useNewTime() {
-        // A matchup starts at an instant. Return to the recorder's local zone
-        // and preserve the edited duration, padding, title and station.
-        const next = changed;
+    function movedWindow() {
         const first = Forms.clock(start.text), last = Forms.clock(end.text);
         const duration = (last - first + 1440) % 1440;
-        const length = first >= 0 && last >= 0 && duration && duration <= 720 ? duration : 180;
-        const begin = new Date(next);
-        const finish = new Date(next + length * 60000);
-        const local = dvr.state.localTimezone || "UTC";
-        const utc = local === "UTC";
-        weekly = false;
-        zone.text = local;
-        dateField.text = utc ? begin.toISOString().slice(0, 10) : Qt.formatDate(begin, "yyyy-MM-dd");
-        start.text = utc ? begin.toISOString().slice(11, 16) : Qt.formatTime(begin, "HH:mm");
-        end.text = utc ? finish.toISOString().slice(11, 16) : Qt.formatTime(finish, "HH:mm");
+        if (first < 0 || last < 0 || !duration || duration > 720)
+            return null;
+        const timezone = zone.text.trim();
+        if (timezone === "UTC") {
+            const begin = new Date(changed).toISOString();
+            return {date: begin.slice(0, 10), startTime: begin.slice(11, 16),
+                endTime: new Date(changed + duration * 60000).toISOString().slice(11, 16)};
+        }
+        const window = dvr.service?.gameWindow(changed, duration, timezone);
+        return window?.date ? window : null;
+    }
+
+    function useNewTime() {
+        const proposed = newWindow, next = changed;
+        if (!proposed)
+            return;
+        dateField.text = proposed.date;
+        start.text = proposed.startTime;
+        end.text = proposed.endTime;
         acknowledgedStart = next;
     }
 
@@ -78,9 +90,9 @@ SportsDialog {
         const schedule = manual ? {stationId, label: row.label} : Object.assign({}, row, {
             preRollSeconds: Number(early.text), postRollSeconds: Number(late.text)
         });
-        if (gameSchedule && overtime) {
+        if (gameSchedule) {
             schedule.gameId = draft.gameId;
-            schedule.autoExtend = true;
+            schedule.autoExtend = overtime;
         }
         const fields = {schedule};
         if (manual)
@@ -130,19 +142,20 @@ SportsDialog {
         Accessible.role: Accessible.CheckBox
     }
     component PaddingChoices: Row {
+        id: paddingChoices
         required property var field
         spacing: 6
         Repeater {
             model: [0, 5, 15, 30]
             Choice {
                 required property int modelData
-                selected: !!parent.field.text && Number(parent.field.text) === modelData * 60
+                selected: !!paddingChoices.field.text && Number(paddingChoices.field.text) === modelData * 60
                 text: modelData + "m"
                 hint: modelData + " minutes"
                 width: 66
                 height: 36
                 px: 17
-                onClicked: parent.field.text = String(modelData * 60)
+                onClicked: paddingChoices.field.text = String(modelData * 60)
             }
         }
     }
@@ -314,6 +327,7 @@ SportsDialog {
                 onClicked: form.overtime = !form.overtime
             }
             Choice {
+                visible: !form.draft.id || !form.dvr.masked
                 text: "Protect game from spoilers"
                 selected: form.protect
                 onClicked: form.protect = !form.protect
@@ -328,12 +342,21 @@ SportsDialog {
             text: "Earlier end times finish the next day. Add up to 7,200 seconds (2 hours) on either side."
         }
         Note {
+            objectName: "scheduleStatusChange"
+            visible: !!text
+            color: "#ffccaa"
+            text: form.info?.status === "postponed" ? qsTr("Game postponed. You can pause this recording with the Enabled button.")
+                : form.info?.status === "canceled" ? qsTr("Game canceled. You can pause this recording with the Enabled button.") : ""
+        }
+        Note {
             objectName: "gameTimeChange"
             visible: !!form.changed
             color: "#ffccaa"
             bold: true
-            text: !form.changed ? "" : "Game moved from " + Qt.formatDateTime(new Date(form.acknowledgedStart), "MMM d, HH:mm t")
-                + " to " + Qt.formatDateTime(new Date(form.changed), "MMM d, HH:mm t")
+            text: !form.changed ? "" : (form.draft.id ? qsTr("Game starts %1 · Booked for %2") : qsTr("Game starts %1 · Previously %2"))
+                .arg(Qt.formatDateTime(new Date(form.changed), "MMM d, HH:mm t"))
+                .arg(Qt.formatDateTime(new Date(form.info?.booked ?? form.acknowledgedStart), "MMM d, HH:mm t"))
+                + (form.newWindow ? "" : qsTr(" · Check the time zone and duration, or edit the times manually."))
         }
         Row {
             visible: !!form.changed
@@ -341,6 +364,8 @@ SportsDialog {
             ActionKey {
                 objectName: "useNewGameTime"
                 text: "Use new game time"
+                enabled: !!form.newWindow
+                opacity: enabled ? 1 : 0.5
                 framed: true
                 px: 20
                 onClicked: form.useNewTime()
