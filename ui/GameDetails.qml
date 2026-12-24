@@ -248,6 +248,10 @@ SportsDialog {
                 height: 1
                 color: app.divider
             }
+            GamePlayback {
+                width: parent.width
+                gameId: detail.game.id || ""
+            }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
                 visible: !!detail.game.id && !detail.cached

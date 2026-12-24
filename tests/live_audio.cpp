@@ -1726,6 +1726,120 @@ class LiveAudioTests : public QObject {
         window->close();
     }
 
+    void catchUpGame() {
+        warnings.clear();
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"motion", false}}));
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        const auto previous = qgetenv("A_SPORTS_APP_WEEI_URL");
+        const auto restoreUrl = qScopeGuard([&] {
+            if (previous.isNull())
+                qunsetenv("A_SPORTS_APP_WEEI_URL");
+            else
+                qputenv("A_SPORTS_APP_WEEI_URL", previous);
+        });
+        const auto url = "http://127.0.0.1:" + QByteArray::number(server.serverPort()) + "/weei";
+        QVERIFY(qputenv("A_SPORTS_APP_WEEI_URL", url));
+        TestDesktop desktop;
+        Audio audio(qEnvironmentVariable("SPORTS_TEST_HELPER"),
+                    {"--live", "--null-output", "--library", tmp.filePath("DVR")});
+        QQmlApplicationEngine engine;
+        openGameWindow(engine, desktop, profile, audio);
+        QVERIFY(!QTest::currentTestFailed());
+        const auto seed = engine.evaluate(R"JS(
+            var now = Date.now();
+            var fixture = {id:"mlb:321", providerGameId:"321", league:"mlb", venueProvider:"espn",
+                isValid:true, status:"live", startTime:new Date(now-3600000).toISOString(),
+                awayTeam:{id:"mlb:1", providerTeamId:"1", abbreviation:"BAL"},
+                homeTeam:{id:"mlb:2", providerTeamId:"2", abbreviation:"BOS"},
+                awayScore:2, homeScore:3, periodLabel:"Bot 7th", clock:"1 out",
+                radio:{home:["WEEI 93.7"]}, venue:"Fenway Park"};
+            feed.applyFixture("mlb", [fixture], now);
+            win.navigate(0);
+        )JS");
+        QVERIFY2(!seed.isError(), qPrintable(seed.toString()));
+        QTRY_COMPARE(label("heroScore"), "2 – 3");
+        click("heroGameDay");
+        QTRY_COMPARE(window->property("overlay").toString(), "GameDay");
+        QCOMPARE(window->property("previewId").toString(), "mlb:321");
+        QTRY_VERIFY(item("reportRows") && item("dayListen"));
+        QVERIFY(!server.hasPendingConnections());
+        QVERIFY(engine.evaluate("win.dvr.setRecordingNotifications(true)").toBool());
+        QVERIFY(engine.evaluate("win.dvr.send('settings', {settings:Object.assign({}, win.dvr.settings, {freeSpaceReserveBytes:0})})").toBool());
+        QTRY_VERIFY(!engine.evaluate("win.dvr.busy").toBool());
+        const auto scheduled = engine.evaluate(R"JS(
+            var start = new Date(Date.now() + 60000);
+            win.dvr.send("schedule", {schedule: {kind:"once", stationId:"weei-fm",
+                label:"Boston baseball",gameId:fixture.id, enabled:true, timezone:"UTC",
+                date:start.toISOString().slice(0,10), startTime:start.toISOString().slice(11,16),
+                endTime:new Date(+start+3600000).toISOString().slice(11,16), preRollSeconds:120}})
+        )JS");
+        QVERIFY2(scheduled.toBool() && !scheduled.isError(), qPrintable(scheduled.toString()));
+        QTRY_VERIFY2_WITH_TIMEOUT(server.hasPendingConnections(), qPrintable(engine.evaluate("win.dvr.error").toString()), 10000);
+        auto *socket = server.nextPendingConnection();
+        QTRY_VERIFY(socket->canReadLine());
+        QVERIFY(socket->readLine().startsWith("GET /weei "));
+        QFile track(QFINDTESTDATA("../audio/ballpark.mp3"));
+        QVERIFY(track.open(QIODevice::ReadOnly));
+        socket->write("HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nConnection: close\r\n\r\n");
+        // Keep the connection moving at the fixture's source rate. A single
+        // burst followed by silence is a stalled stream to the recorder.
+        const auto bytes = track.readAll();
+        QTimer stream;
+        connect(&stream, &QTimer::timeout, socket, [socket, bytes, offset = 0]() mutable {
+            if (socket->state() != QAbstractSocket::ConnectedState)
+                return;
+            const int length = qMin(1000, int(bytes.size()) - offset);
+            socket->write(bytes.constData() + offset, length);
+            offset += length;
+            if (offset == bytes.size())
+                offset = 45;
+        });
+        stream.start(100);
+        const auto row = [&] { return audio.library()["recordings"].toList().value(0).toMap(); };
+        QTRY_VERIFY_WITH_TIMEOUT(row()["growingFrames"].toLongLong() >= 2 * 48000, 15000);
+        const auto id = row()["id"].toString();
+        QCOMPARE(row()["gameId"].toString(), "mlb:321");
+        QTRY_COMPARE(engine.evaluate("win.dvr.matchups[fixture.id]?.b").toString(), "mlb:2");
+        QTRY_VERIFY(item("gamePlayback") && item("gamePlayback")->isEnabled());
+        QCOMPARE(label("gamePlayback"), "Listen from beginning");
+        click("dayProtection");
+        QTRY_VERIFY(!item("reportRows"));
+        capture("game-catch-up");
+        click("gamePlayback");
+        QTRY_COMPARE(audio.savedId(), id);
+        QTRY_VERIFY(audio.positionMs() >= 250);
+        audio.pause();
+        QTRY_COMPARE(audio.state(), "paused");
+        const int position = audio.positionMs();
+        QVERIFY(engine.evaluate("win.dvr.send('stopRecord',{id:win.dvr.recordings[0].id})").toBool());
+        QTRY_VERIFY_WITH_TIMEOUT(row()["playable"].toBool(), 10000);
+        QCOMPARE(audio.savedId(), id);
+        QCOMPARE(audio.positionMs(), position);
+        QCOMPARE(label("heroScore"), "• – •");
+        QVERIFY(!engine.evaluate("win.previewId=fixture.id; win.overlay='Details'").isError());
+        QTRY_COMPARE(label("gamePlayback"), "Resume recording");
+        window->resize(760, 560);
+        capture("details-catch-up");
+        window->resize(1120, 896);
+        click("gamePlayback");
+        QTRY_VERIFY(audio.playing());
+        click("openGameRecording");
+        QTRY_VERIFY(item("libraryList"));
+        QVERIFY(!item("recordingMatchup"));
+        QVERIFY(!engine.evaluate("win.session.radio.toggleScore(fixture.id)").isError());
+        QTRY_VERIFY(item("recordingMatchup"));
+        capture("game-library");
+        window->resize(760,560);
+        capture("game-library-small");
+        QVERIFY(!server.hasPendingConnections());
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        window->close();
+    }
+
     void gameDay() {
         warnings.clear();
         QTemporaryDir tmp;
@@ -1969,6 +2083,7 @@ class LiveAudioTests : public QObject {
             publishGame();
         )JS");
         QVERIFY2(!seed.isError(), qPrintable(seed.toString()));
+        QVERIFY(engine.evaluate("win.dvr.saveCatchUp({protectTeamGames:true})").toBool());
         click("librarySchedules");
         click("openTeamRecord");
         QTRY_VERIFY(item("saveTeamRule"));
@@ -1987,6 +2102,9 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(label("teamPlan-nhl:2026020123").contains("Scheduled"));
         QVERIFY(engine.evaluate("win.gameAlerts.options(fixture.id).booked"
                                 " && !win.gameAlerts.options(fixture.id).record").toBool());
+        QTRY_VERIFY(profile.settings()["protectedGames"].toStringList().contains("nhl:2026020123"));
+        QVERIFY(!engine.evaluate("win.session.radio.toggleScore(fixture.id)").isError());
+        QTRY_VERIFY(profile.settings()["protectedGames"].toStringList().isEmpty());
         capture("team-rule");
         window->resize(760, 560);
         capture("team-rule-compact");
@@ -1996,6 +2114,7 @@ class LiveAudioTests : public QObject {
                                  "fixture.radio={away:['WEEI']}; publishGame()").isError());
         QTRY_COMPARE(first()["stationId"].toString(), "weei-fm");
         QVERIFY(first()["startTime"] != oldStart);
+        QVERIFY(profile.settings()["protectedGames"].toStringList().isEmpty());
         QCOMPARE(jobs().size(), 1);
         QTRY_VERIFY(item("skipTeamGame-nhl:2026020123")->isEnabled());
         click("skipTeamGame-nhl:2026020123");

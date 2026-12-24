@@ -78,9 +78,15 @@ SportsDialog {
         }
     }
 
+    GamePlayback {
+        id: catchUp
+        width: parent.width
+        y: tools.height + (visible ? 8 : 0)
+        gameId: page.present ? page.gameId : ""
+    }
     Row {
         id: tabs
-        y: tools.height + 16
+        y: catchUp.y + catchUp.height + 16
         visible: page.report.eligible
         width: parent.width
         spacing: 8
@@ -115,7 +121,7 @@ SportsDialog {
     Item {
         visible: !page.report.eligible
         width: parent.width
-        y: tools.height
+        y: catchUp.y + catchUp.height
         height: parent.height - y - (dock.visible ? dock.height : 0)
         Repeater {
             model: page.present ? [page.game.a, page.game.b] : []
