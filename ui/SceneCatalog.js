@@ -42,3 +42,10 @@ photo("united-court", "basketball", 1.0, "basketball")
 function get(id) {
     return scenes[id] || scenes.neutral
 }
+
+function crop(spec, width, height, compact) {
+    const w = Math.max(width, height * Math.max(compact ? 1.58 : 1.25, spec.aspect))
+    const h = w / spec.aspect
+    const anchorX = compact ? (spec.compactX ?? 0.5) : 0.5
+    return Qt.rect((width - w) * anchorX, (height - h) * (compact ? spec.compactY : spec.fullY), w, h)
+}

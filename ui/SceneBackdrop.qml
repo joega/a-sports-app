@@ -32,13 +32,6 @@ Item {
         return scenePhotos.treatedColor(color, displayedLayer.treatment);
     }
 
-    function crop(spec) {
-        const w = Math.max(width, height * Math.max(compact ? 1.58 : 1.25, spec.aspect));
-        const h = w / spec.aspect;
-        const anchorX = compact ? (spec.compactX ?? 0.5) : 0.5;
-        return Qt.rect((width - w) * anchorX, (height - h) * (compact ? spec.compactY : spec.fullY), w, h);
-    }
-
     function select(key) {
         // Reuse the less visible slot on interruption. Clearing its source
         // cancels any pending Qt image request before the slot is reused.
@@ -102,7 +95,7 @@ Item {
         property string treatment: scenePhotos.treatments[0].id
         readonly property string resource: key + "/" + treatment
         readonly property var spec: Catalog.get(key)
-        readonly property rect frame: deck.crop(spec)
+        readonly property rect frame: Catalog.crop(spec, deck.width, deck.height, deck.compact)
         property alias photo: image
         property var sample: scenePhotos.sample("")
         anchors.fill: parent

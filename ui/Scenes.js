@@ -64,7 +64,11 @@ function district(market, cities) {
 }
 const bronx = district(ny, ["bronx", "the bronx"])
 const queens = district(ny, ["flushing", "queens", "flushing queens"])
+const brooklyn = district(ny, ["brooklyn"])
+const elmont = suburb(ny, ["elmont"])
 const meadowlands = suburb(ny, ["east rutherford"], ["nj", "new jersey"])
+const newark = suburb(ny, ["newark"], meadowlands.states)
+const harrison = suburb(ny, ["harrison"], meadowlands.states)
 const foxborough = suburb(boston, ["foxborough", "foxboro"])
 const inglewood = suburb(la, ["inglewood"])
 const pasadena = suburb(la, ["pasadena"])
@@ -94,7 +98,8 @@ const glendale = suburb(phoenix, ["glendale"])
 const tempe = suburb(phoenix, ["tempe"])
 const stPetersburg = suburb(tampa, ["st petersburg", "saint petersburg"])
 const sandy = suburb(saltLake, ["sandy"])
-const sites = markets.concat([bronx, queens, meadowlands, foxborough, inglewood, pasadena, carson,
+const sites = markets.concat([bronx, queens, brooklyn, elmont, meadowlands, newark, harrison,
+    foxborough, inglewood, pasadena, carson,
     anaheim, brentford, tottenham, wembley, arlington, frisco, chester, villanova, saintPaul,
     laJolla, commerceCity, boulder, landover, santaClara, sanJose, berkeley, stanford,
     miamiGardens, sunrise, fortLauderdale, glendale, tempe, stPetersburg, sandy])
@@ -112,12 +117,17 @@ const venues = [
     {site: boston, names: ["td garden"]},
     {site: foxborough, names: ["gillette stadium"]},
     {site: queens, names: ["citi field"], mlbId: "3289"},
+    {site: brooklyn, names: ["barclays center"]},
+    {site: elmont, names: ["ubs arena"]},
+    {site: newark, names: ["prudential center"]},
+    {site: harrison, names: ["sports illustrated stadium"]},
     {site: ny, names: ["madison square garden"]},
     {site: meadowlands, names: ["metlife stadium", "met life stadium"]},
     {site: inglewood, names: ["sofi stadium", "so fi stadium", "intuit dome"]},
     {site: la, names: ["dodger stadium", "uniqlo field at dodger stadium"], mlbId: "22"},
     {site: la, names: ["cryptocom arena", "staples center", "bmo stadium",
-        "banc of california stadium", "los angeles memorial coliseum", "la memorial coliseum"]},
+        "banc of california stadium", "los angeles memorial coliseum", "la memorial coliseum",
+        "pauley pavilion", "pauley pavilion presented by wescom", "pauley pavilion presented by wescom financial"]},
     {site: pasadena, names: ["rose bowl", "rose bowl stadium"]},
     {site: carson, names: ["dignity health sports park"]},
     {site: anaheim, names: ["angel stadium", "angel stadium of anaheim", "honda center"]},
@@ -197,14 +207,15 @@ const venues = [
     {site: fortLauderdale, names: ["chase stadium", "drv pnk stadium"]},
     {site: houston, names: ["daikin park", "minute maid park", "enron field"], mlbId: "2392"},
     {site: houston, names: ["reliant stadium", "nrg stadium", "toyota center", "shell energy stadium",
-        "pnc stadium", "bbva compass stadium"]},
+        "pnc stadium", "bbva compass stadium", "fertitta center", "tdecu stadium"]},
     {site: phoenix, names: ["chase field", "bank one ballpark"], mlbId: "15"},
     {site: phoenix, names: ["mortgage matchup center", "phx arena", "footprint center", "talking stick resort arena"]},
     {site: glendale, names: ["state farm stadium", "university of phoenix stadium"]},
     {site: tempe, names: ["desert financial arena", "wells fargo arena tempe"]},
     {site: tampa, names: ["raymond james stadium", "benchmark international arena", "amalie arena", "yuengling center"]},
     {site: stPetersburg, names: ["tropicana field"], mlbId: "12"},
-    {site: saltLake, names: ["delta center", "vivint arena", "vivint smart home arena", "rice eccles stadium"]},
+    {site: saltLake, names: ["delta center", "vivint arena", "vivint smart home arena", "rice eccles stadium",
+        "jon m huntsman center", "huntsman center"]},
     {site: sandy, names: ["america first field", "rio tinto stadium"]},
     {site: dublin, names: ["aviva stadium", "croke park"]}
 ]
@@ -217,9 +228,10 @@ function key(value) {
         .replace(/[\s,\u2010-\u2014-]+/g, " ").trim()
 }
 
-// Country alone cannot locate a game in Columbus or Cleveland within the US.
+// A country alone cannot distinguish Brooklyn, NY from Brooklyn, MI.
 function countryLocatesSite(site) {
-    return (markets.includes(site) && site !== columbus && site !== cleveland && site !== washington) || site.parent
+    return (markets.includes(site) && site !== columbus && site !== cleveland && site !== washington)
+        || (site.parent && site !== brooklyn)
 }
 
 function matchesCity(site, city, qualified) {

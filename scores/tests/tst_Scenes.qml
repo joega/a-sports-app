@@ -6,6 +6,7 @@ import "../providers/MlbStatsProvider.js" as Stats
 import "../model/SpoilerPresentation.js" as Spoilers
 import "../model/GameDetailModel.js" as Details
 import "../../ui/Scenes.js" as Scenes
+import "../../ui/SceneCatalog.js" as Catalog
 import "../../ui/Fixtures.js" as Data
 
 TestCase {
@@ -32,6 +33,36 @@ TestCase {
         compare(Scenes.resolve({}, boston, 0, false), "boston")
         compare(Scenes.resolve({}, chicago, 0, false), "chicago")
         compare(Scenes.resolve({}, null, 3, false), "neutral")
+    }
+
+    // Use the same extensionless resources as the desktop photo provider.
+    Image { id: photo; cache: false; visible: false }
+
+    function test_artwork() {
+        const cities = ["atlanta", "boston", "chicago", "cincinnati", "cleveland", "columbus",
+            "dallas", "denver", "detroit", "dublin", "houston", "london", "los-angeles",
+            "manhattan", "miami", "minneapolis", "montreal", "philadelphia", "phoenix",
+            "pittsburgh", "salt-lake-city", "san-diego", "san-francisco", "seattle", "tampa",
+            "toronto", "washington"]
+        const venues = {"fenway":"baseball", "yankee":"baseball", "united-ice":"arena", "united-court":"basketball"}
+        const sports = ["arena", "baseball", "basketball", "football", "soccer"]
+        for (const id of cities.concat(Object.keys(venues), sports)) {
+            const spec = Catalog.get(id)
+            compare(spec.id, id)
+            compare(spec.fallback, cities.includes(id) ? "sport" : venues[id] || "neutral", id)
+            photo.source = "qrc:/assets/scenes/" + id
+            compare(photo.status, Image.Ready, id)
+            fuzzyCompare(spec.aspect, photo.sourceSize.width / photo.sourceSize.height, 0.00001, id)
+            for (const [w, h, compact] of [[760,560,false], [1400,1120,false], [1920,720,false],
+                                             [480,480,true], [360,240,true], [360,640,true]]) {
+                const frame = Catalog.crop(spec, w, h, compact)
+                verify(frame.x <= 0 && frame.y <= 0, id)
+                verify(frame.x + frame.width >= w - 0.001 && frame.y + frame.height >= h - 0.001, id)
+                fuzzyCompare(frame.width / frame.height, spec.aspect, 0.00001, id)
+            }
+        }
+        photo.source = ""
+        compare(Catalog.get("unknown").id, "neutral")
     }
 
     function test_sportDefaults() {
@@ -253,10 +284,16 @@ TestCase {
             ["MLB", "loanDepot park", "miami"],
             ["NBA", "Kaseya Center", "miami"],
             ["NHL", "Amerant Bank Arena, Sunrise, FL", "miami"],
+            ["NHL", "Amerant Bank Arena, Sunrise, AZ", "arena"],
             ["USA.1", "Nu Stadium at Miami Freedom Park", "miami"],
             ["USA.1", "Chase Stadium, Fort Lauderdale, FL", "miami"],
             ["NFL", "Reliant Stadium", "houston"],
             ["NFL", "NRG Stadium", "houston"],
+            ["COLLEGE-FOOTBALL", "TDECU Stadium", "houston"],
+            ["MENS-COLLEGE-BASKETBALL", "Fertitta Center", "houston"],
+            ["MENS-COLLEGE-BASKETBALL", "Jon M. Huntsman Center", "salt-lake-city"],
+            ["MENS-COLLEGE-BASKETBALL", "Pauley Pavilion", "los-angeles"],
+            ["MENS-COLLEGE-BASKETBALL", "Pauley Pavilion presented by Wescom Financial", "los-angeles"],
             ["MLB", "Minute Maid Park", "houston"],
             ["NBA", "Toyota Center, Houston, TX", "houston"],
             ["USA.1", "Shell Energy Stadium · Houston, Texas", "houston"],
@@ -286,6 +323,17 @@ TestCase {
             ["NFL", "So-Fi Stadium", "los-angeles"],
             ["NFL", "Gillette Stadium, Foxboro, Massachusetts", "boston"],
             ["NFL", "MetLife Stadium · East Rutherford, NJ", "manhattan"],
+            ["NBA", "Barclays Center", "manhattan"],
+            ["NBA", "Barclays Center, New York, NY", "manhattan"],
+            ["NBA", "Barclays Center, Brooklyn, MI", "basketball"],
+            ["NHL", "UBS Arena", "manhattan"],
+            ["NHL", "UBS Arena, Elmont, NY", "manhattan"],
+            ["NHL", "UBS Arena, Brooklyn, NY", "arena"],
+            ["NHL", "Prudential Center", "manhattan"],
+            ["NHL", "Prudential Center, Newark, DE", "arena"],
+            ["USA.1", "Sports Illustrated Stadium", "manhattan"],
+            ["USA.1", "Red Bull Arena, Harrison, NJ", "manhattan"],
+            ["USA.1", "Sports Illustrated Stadium, Harrison, NY", "soccer"],
             ["ENG.1", "Emirates Stadium, London, England", "london"],
             ["ENG.1", "Gtech Community Stadium, Brentford, England", "london"],
             ["ENG.1", "Gtech Community Stadium, London", "london"],
@@ -434,6 +482,16 @@ TestCase {
         compare(Scenes.resolve(game, chicago, 0, false), data.expected)
         game.neutralSite = true
         compare(Scenes.resolve(game, chicago, 0, false), Scenes.sportFor(game.league))
+    }
+
+    function test_metroAddresses() {
+        for (const [venueCity, venueState, scene] of [["Sunrise","FL","miami"], ["Brooklyn","NY","manhattan"],
+                ["Newark","NJ","manhattan"], ["Elmont","NY","manhattan"], ["Harrison","NJ","manhattan"]]) {
+            const game = {league: "NHL", venueCity, venueState, venueCountry: "US"}
+            compare(Scenes.resolve(game, boston, 0, false), scene, venueCity)
+            game.venueState = ""
+            compare(Scenes.resolve(game, boston, 0, false), "arena", venueCity)
+        }
     }
 
     function test_addressContext() {
