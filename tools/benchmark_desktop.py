@@ -19,8 +19,6 @@ import tempfile
 import threading
 import time
 
-import dbus
-
 ROOT = Path(__file__).resolve().parents[1]
 MPRIS = "org.mpris.MediaPlayer2"
 
@@ -55,6 +53,8 @@ def process(args, env, **kwargs):
 
 
 def desktop(root, stack):
+    import dbus
+
     env = dict(PATH="/usr/bin:/bin", LANG="C.UTF-8", HOME=str(root), XDG_RUNTIME_DIR=str(root),
                XDG_DATA_HOME=str(root / "data"), XDG_CONFIG_HOME=str(root / "config"),
                XDG_STATE_HOME=str(root / "state"), XDG_CACHE_HOME=str(root / "cache"),
@@ -133,7 +133,7 @@ def sample(proc):
     return int(stat[11]) + int(stat[12]), memory["Rss:"] / 1024, memory["Pss:"] / 1024
 
 
-def measure(pid, name, phase, seconds):
+def measure(pid, name, phase, seconds, **context):
     procs = list(tree(pid))
     if name == "sports" and not any(p.joinpath("exe").resolve().name == "a-sports-audio" for p in procs):
         raise RuntimeError("Missing audio helper")
@@ -151,7 +151,8 @@ def measure(pid, name, phase, seconds):
         return dict(cpu=round((ticks[-1] - ticks[0]) * 100 / os.sysconf("SC_CLK_TCK") / duration, 3),
                     rss_mib=round(median(rss), 2), pss_mib=round(median(pss), 2))
 
-    emit(app=name, phase=phase, seconds=round(duration, 3),
+    emit(app=name, phase=phase, seconds=round(duration, 3), **context,
+         open_fds=sum(len(list((p / "fd").iterdir())) for p in procs),
          **metrics([list(map(sum, zip(*row))) for row in rows]),
          processes=[dict(exe=(p / "exe").resolve().name, **metrics(samples))
                     for p, samples in zip(procs, zip(*rows))])
@@ -164,7 +165,50 @@ def windows(node):
         yield from windows(child)
 
 
-def exercise(name, exe, runs, seconds):
+def soak(pid, player, props, msg, mapped, server, cycles, seconds):
+    """Start on the second workspace with the original stream still playing."""
+    def status():
+        return props.Get(MPRIS + ".Player", "PlaybackStatus", timeout=3)
+
+    def cursor():
+        return int(props.Get(MPRIS + ".Player", "Position", timeout=3))
+
+    for cycle in range(1, cycles + 1):
+        if cycle > 1:
+            player.Play(timeout=3)
+            wait(lambda: server.requests >= cycle and status() == "Playing" and cursor() > 0)
+            msg("workspace 2")
+            wait(lambda: not mapped())
+
+        def window(phase, expected):
+            wait(lambda: status() == expected)
+            time.sleep(1)  # Let queued timeline updates and resource cleanup settle.
+            before = cursor()
+            measure(pid, "sports", phase, seconds, cycle=cycle)
+            advanced = cursor() - before
+            if status() != expected or server.requests != cycle:
+                raise RuntimeError(f"Unexpected transport or reconnect during {phase}, cycle {cycle}")
+            if expected == "Playing":
+                if advanced < seconds * 800000:
+                    raise RuntimeError(f"Playback stalled during {phase}, cycle {cycle}")
+            elif advanced != 0:
+                raise RuntimeError(f"Cursor moved while {expected}, cycle {cycle}")
+            emit(app="sports", cycle=cycle, check=phase, advanced_us=advanced, requests=server.requests)
+
+        window("background", "Playing")
+        msg("workspace 1")
+        wait(mapped)
+        player.Pause(timeout=3)
+        window("paused", "Paused")
+        player.Play(timeout=3)
+        window("resumed", "Playing")
+        player.Stop(timeout=3)
+        window("stopped", "Stopped")
+
+
+def exercise(name, exe, runs, seconds, cycles=0):
+    import dbus
+
     with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
         root = Path(tmp)
         env, msg, bus = desktop(root, stack)
@@ -228,6 +272,8 @@ def exercise(name, exe, runs, seconds):
                     measure(app.pid, name, "other_workspace", seconds)
                     if name != "sportray" and position() - after < seconds * 800000:
                         raise RuntimeError("Playback stalled on another workspace")
+                    if name == "sports" and cycles:
+                        soak(app.pid, player, props, msg, mapped, server, cycles, seconds)
 
 
 if __name__ == "__main__":
@@ -237,9 +283,16 @@ if __name__ == "__main__":
                             else "Yakker executable for a separate windowless run")
     parser.add_argument("--runs", type=int, default=5, help="mapped launches after warm-up")
     parser.add_argument("--seconds", type=int, default=10, help="seconds per sampling window")
+    parser.add_argument("--cycles", type=int, default=0,
+                        help="extra background, pause, resume and stop cycles for --sports")
     args = parser.parse_args()
     apps = {k: v for k, v in vars(args).items() if isinstance(v, Path)}
     if not apps or args.runs < 1 or args.seconds < 1:
         parser.error("Select at least one executable and positive sampling parameters.")
+    if args.cycles < 0 or (args.cycles and not args.sports):
+        parser.error("Use a nonnegative cycle count with --sports.")
+    # MPRIS position is relative to the sliding 30-minute rewind buffer.
+    if args.cycles and args.seconds > 300:
+        parser.error("Use at most 300 seconds per window and increase the cycle count instead.")
     for name, path in apps.items():
-        exercise(name, path.resolve(strict=True), args.runs, args.seconds)
+        exercise(name, path.resolve(strict=True), args.runs, args.seconds, args.cycles)

@@ -18,6 +18,8 @@ if(BUILD_TESTING)
             if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 add_test(NAME install_linux COMMAND "${Python3_EXECUTABLE}"
                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/install_linux.py")
+                add_test(NAME benchmark_desktop COMMAND "${Python3_EXECUTABLE}" -B
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tests/benchmark_desktop.py")
             endif()
             add_test(NAME ci_timings COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/ci_timings.py")
