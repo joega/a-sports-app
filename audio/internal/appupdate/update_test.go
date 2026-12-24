@@ -1,15 +1,20 @@
 package appupdate
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/joega/a-sports-app/audio/internal/releaseupdate"
@@ -31,15 +36,64 @@ func writeFixture(t *testing.T, path string, data []byte) {
 	}
 }
 
-// Exercise the actual host archive produced by the packaging job. Only the
-// transport is substituted. The worker must recognize the target, stage the
-// pair, and verify it again after a new invocation with no network access.
+// The packaging job supplies its actual host archive and adjacent inventory.
 func TestPackagedUpdate(t *testing.T) {
 	archive := os.Getenv("SPORTS_TEST_UPDATE_ARCHIVE")
 	if archive == "" {
 		t.Skip("no host package supplied")
 	}
-	home := isolateHome(t)
+	exercisePackage(t, archive, releaseupdate.Target())
+}
+
+// Keep ZIP coverage on hosts that don't build the Windows or macOS packages.
+func TestPortableZIPUpdate(t *testing.T) {
+	for _, target := range []string{"windows-x86_64", "macos-arm64", "macos-x86_64"} {
+		t.Run(target, func(t *testing.T) {
+			name := "a-sports-app-1.10.0-" + target + ".zip"
+			archive := filepath.Join(t.TempDir(), name)
+			var data bytes.Buffer
+			z := zip.NewWriter(&data)
+			files := map[string]any{}
+			for _, program := range []string{"a-sports-app", "a-sports-audio"} {
+				path := "a-sports-app.app/Contents/MacOS/" + program
+				if target == "windows-x86_64" {
+					path = "bin/" + program + ".exe"
+				}
+				entry, err := z.Create(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err = io.WriteString(entry, program); err != nil {
+					t.Fatal(err)
+				}
+				files[path] = map[string]any{"bytes": len(program), "sha256": fmt.Sprintf("%x", sha256.Sum256([]byte(program)))}
+			}
+			if err := z.Close(); err != nil {
+				t.Fatal(err)
+			}
+			inv, err := json.Marshal(map[string]any{
+				"format": 1, "archive": name, "version": "1.10.0",
+				"sha256": fmt.Sprintf("%x", sha256.Sum256(data.Bytes())), "files": files,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeFixture(t, archive, data.Bytes())
+			writeFixture(t, archive+".inventory.json", inv)
+			exercisePackage(t, archive, target)
+		})
+	}
+}
+
+type packageTransport func(*http.Request) (*http.Response, error)
+
+func (f packageTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
+func exercisePackage(t *testing.T, archive, target string) {
+	t.Helper()
+	isolateHome(t)
 	pub, key, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -48,52 +102,84 @@ func TestPackagedUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(home, "update.json")
-	writeFixture(t, path, manifest)
+	name := filepath.Base(archive)
+	version, _, _ := strings.Cut(strings.TrimPrefix(name, "a-sports-app-"), "-")
+	const base = "https://github.com/joega/a-sports-app/releases/"
+	const latest = base + "latest/download/update.json"
+	asset := base + "download/v" + version + "/" + name
+	requests := []string{latest, latest, asset + ".inventory.json", asset}
+	// Nonparallel test. Intercept only the HTTP boundary, including any
+	// accidental network request after restart. Never fall back to the host.
+	original := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = original })
+	http.DefaultTransport = packageTransport(func(req *http.Request) (*http.Response, error) {
+		url := req.URL.String()
+		if len(requests) == 0 || req.Method != http.MethodGet || url != requests[0] {
+			t.Errorf("unexpected update request: %s %s", req.Method, url)
+			return nil, errors.New("unexpected request")
+		}
+		requests = requests[1:]
+		var body io.ReadCloser
+		if url == latest {
+			body = io.NopCloser(bytes.NewReader(manifest))
+		} else {
+			f, err := os.Open(archive + strings.TrimPrefix(url, asset))
+			if err != nil {
+				return nil, err
+			}
+			body = f
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: body, ContentLength: -1}, nil
+	})
+
 	cache, err := os.UserCacheDir()
 	if err != nil || !filepath.IsAbs(cache) {
 		t.Fatal("missing isolated cache", err)
 	}
-	w := worker{key: base64.StdEncoding.EncodeToString(pub), version: "0.0.0", target: releaseupdate.Target(),
-		root: filepath.Join(cache, "a-sports-app", "updates"), kind: "portable"}
-	w.check = func(_ context.Context, key, version, target string) (releaseupdate.Release, error) {
-		return releaseupdate.ReadStaged(path, key, version, target)
-	}
-	w.download = func(_ context.Context, r releaseupdate.Release, root string) (string, error) {
-		stage, err := os.MkdirTemp(root, ".update-download-")
-		if err != nil {
-			return "", err
+	root := filepath.Join(cache, "a-sports-app", "updates")
+	pin := base64.StdEncoding.EncodeToString(pub)
+	// Construct a fresh worker for every command. Only synthetic non-host
+	// targets need to override the normal platform detection.
+	run := func(op, expected string) Result {
+		if target == releaseupdate.Target() {
+			return Run(t.Context(), pin, "0.0.0", op, expected, "")
 		}
-		writeFixture(t, filepath.Join(stage, "update.json"), manifest)
-		file := filepath.Join(stage, r.Archive)
-		for _, suffix := range []string{"", ".inventory.json"} {
-			src, err := os.Open(archive + suffix)
-			if err != nil {
-				return "", err
-			}
-			defer src.Close()
-			dest, err := os.Create(file + suffix)
-			if err != nil {
-				return "", err
-			}
-			_, err = io.Copy(dest, src)
-			if err = errors.Join(err, dest.Close()); err != nil {
-				return "", err
-			}
-		}
-		return file, nil
+		w := worker{key: pin, version: "0.0.0", target: target, root: root, kind: "portable",
+			check: releaseupdate.Check, download: releaseupdate.Download}
+		return w.run(t.Context(), op, expected, "")
 	}
-	offer := w.run(t.Context(), "check", "", "")
-	if offer.State != "available" || offer.Version == "" {
-		t.Fatalf("missing offer for %s: %+v", w.target, offer)
+	if got := run("check", ""); got != (Result{State: "available", Kind: "portable", Version: version}) || len(requests) != 3 {
+		t.Fatalf("missing offer for %s: %+v", target, got)
 	}
-	staged := w.run(t.Context(), "download", offer.Version, "")
-	if staged.State != "staged" || staged.Version != offer.Version {
-		t.Fatalf("staging failed: %+v", staged)
+	staged := Result{State: "staged", Kind: "portable", Version: version, Folder: filepath.Join(root, "ready")}
+	if got := run("download", version); got != staged || len(requests) != 0 {
+		t.Fatalf("staging failed: %+v, pending requests %v", got, requests)
 	}
-	for _, op := range []string{"status", "verify"} {
-		if got := Run(t.Context(), w.key, w.version, op, offer.Version, ""); got != staged {
-			t.Fatalf("%s did not recover the package: %+v", op, got)
+	if got := run("status", ""); got != staged {
+		t.Fatalf("restart did not recover the package: %+v", got)
+	}
+	if got := run("verify", version); got != staged {
+		t.Fatalf("manual handoff lost the verified package: %+v", got)
+	}
+	if got := run("apply", version); got != (Result{State: "deferred", Kind: "portable"}) {
+		t.Fatalf("portable package should require manual installation: %+v", got)
+	}
+	// Keep the staged file length intact. Checking size alone cannot detect this.
+	f, err := os.OpenFile(filepath.Join(staged.Folder, name), os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b [1]byte
+	if _, err = f.ReadAt(b[:], 0); err == nil {
+		b[0] ^= 1
+		_, err = f.WriteAt(b[:], 0)
+	}
+	if err = errors.Join(err, f.Close()); err != nil {
+		t.Fatal(err)
+	}
+	for _, op := range []string{"status", "verify", "apply"} {
+		if got := run(op, version); got != (Result{State: "error", Kind: "portable"}) {
+			t.Fatalf("%s accepted a damaged package: %+v", op, got)
 		}
 	}
 }
