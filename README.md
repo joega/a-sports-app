@@ -89,7 +89,9 @@ Choose **Listen** on a matchup to pair its broadcast with the game. If
 there are several feeds, pick a side or station. If there's no match, use
 **Details → Game radio settings** to choose a station yourself. Online
 programming can differ from the local broadcast, and regional limits apply.
-Select **Wrong broadcast?** to flag a feed for one game on this device.
+Open **Details** to see whether a match comes from a game listing or a
+team’s usual station. Select **Wrong broadcast?** to flag a feed for one
+game on this device.
 
 **Pause or rewind a paired broadcast and the score stays hidden** until
 you choose **Reveal score**, even after you go live. To hide results before

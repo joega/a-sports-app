@@ -3,8 +3,10 @@
 ## 0.2.0 — in development
 
 - Open Following alongside compact radio with **Ctrl+Shift+N**. Return to a matchup after checking a team or alternate feed.
-- Confirm the recording before stopping it. Reliability distinguishes stopped shows from capture failures and shows the next weekly airing.
-- Game radio adds six usual team assignments and checks four more NFL club schedules. Listings can offer multiple matching stations.
+- Confirm the recording before stopping it. Reliability distinguishes stopped shows from capture failures, identifies Stop requests from Library and the compact player, and shows the next weekly airing.
+- The compact player leaves more space between the station, presets and controls.
+- Broadcast feedback stays open when the listing for the same station refreshes. Rutgers and Maryland get radio suggestions for football and men’s basketball. Raptors games can use a dated TSN or Sportsnet listing.
+- Game radio adds usual stations for Miami, Colorado and Georgetown and checks four more NFL club schedules. Listings can offer multiple matching stations.
 - Baltimore, Charlotte and Kansas City bring the skyline collection to 30 markets.
 - Portable builds with a trusted update channel recheck the download folder before opening it.
 - Extra scores windows can show Following with their own date and filters.

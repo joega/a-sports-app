@@ -90,6 +90,23 @@ listening, restoring, pausing, resuming and stopping in one process. Compare
 stopped RSS and `open_fds` between cycles. The check rejects stalled playback,
 cursor drift while paused or stopped and unexpected reconnects.
 
+To check recording and rewind together on Linux, use the same desktop
+dependencies plus FFmpeg. Keep the executable beside its matching audio
+helper. The test creates a temporary home, private session bus, local fixture
+station and silent output. It runs one scheduled capture while the player
+moves between workspaces, rewinds and returns to live audio.
+
+```sh
+python3 -B tests/endurance_desktop.py build/a-sports-app --minutes 1
+python3 -B tests/endurance_desktop.py build/a-sports-app --minutes 6 --rewind-minutes 5
+python3 -B tests/endurance_desktop.py build/a-sports-app
+```
+
+The first command checks setup and finalization. The second crosses a
+five-minute rewind boundary. The default run takes about 33 minutes and
+checks the full 30-minute buffer. Each run reports resource samples and
+requires the recording to decode through the end.
+
 To rehearse game recording, run
 `python3 bin/soak-dvr --helper build/a-sports-audio --game`. The local test
 pauses playback of a growing file, extends the deadline for overtime, drops
@@ -135,7 +152,24 @@ To check public scoreboards, standings, club radio listings and a Bruins schedul
 `QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software ./build/scores/score_tests -input scores/checks`.
 This uses the production request limits and may take several minutes.
 
+### Game radio coverage
+
+Run `node scores/tests/check-radio-coverage.mjs` for an offline table of
+usual assignments and gaps by league. The team picker can also learn
+college teams from scores, so its initial list covers only part of the field.
+The check exercises each bundled Raptors listing against the station catalog
+and verifies that moving tipoff invalidates the assignment. The coverage
+counts say nothing about online carriage. See the [station sources](assets/stations/SOURCES.md#team-and-game-radio-references).
+
 ### Screenshot capture
+
+Set `SPORTS_TEST_CAPTURES` to an existing absolute directory and run
+`build/live_score_tests desktopNavigation compactRadioSize gameRadioEvidence`
+with `QT_QPA_PLATFORM=offscreen` and `QT_QUICK_BACKEND=software` to capture
+the five tabs, team picker, compact layouts and radio choices with local
+fixtures. Use separate directories for each scale. At 200% use a virtual
+screen at least 960 physical pixels wide and tall so the preferred
+480 × 480 window fits.
 
 The game-night tests replay hockey and baseball in live mode with synthetic scores
 and local MP3 streams. Set `SPORTS_GAME_CAPTURES` to an existing absolute
@@ -155,8 +189,8 @@ Available views are `following`, `hockey`, `radio`, `compact`, `scores`,
 Each scene uses a single still image with a horizon-aware crop, a softened
 copy sampled under each glass panel and a separate layer of native controls.
 Radio and Library show local skylines
-for all 70 bundled stations across 26 markets. The Phoenix skyline also
-covers games and custom stations in that market.
+for all 70 bundled stations across 26 markets. Baltimore, Charlotte, Kansas City and
+Phoenix also cover games and custom stations.
 For a custom station, include the region when a city name is ambiguous.
 Examples include `London, UK`, `Columbus, OH`, `Cleveland, OH` and `Dublin, Ireland`.
 Other markets keep the gradient. You can listen to a station from another

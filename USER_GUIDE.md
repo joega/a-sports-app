@@ -327,13 +327,18 @@ the result and reports back.
    12 NFL clubs, including the Jets, Steelers, 49ers and Buccaneers.
    For example, Columbus can switch from
    97.1 The Fan to 93.3 The Bus. **Bundled team listing** identifies a
-   saved NHL assignment when a fresh schedule is unavailable. If two games
-   list the same station, the app flags the overlap. It skips a usual
-   station when another team may need it at the same time. A shared station
+   saved assignment for an exact matchup and start time. The Toronto
+   Raptors alternate between Sportsnet 590 and TSN Radio 1050. A newer
+   game listing takes priority, and a rescheduled tipoff invalidates the
+   saved match. If two games list the same station, the app flags the
+   overlap. It skips a usual station when another team may need it at
+   the same time. A shared station
    or a saved choice that differs from a listing keeps other feeds visible.
    In **Details** or the station picker, select **Wrong broadcast?** and
-   choose **Different program** or **Region blocked**. This marks that
-   station for this game on this device only. The app prefers another
+   choose **Different program** or **Region blocked**. If the listing
+   refreshes while you’re choosing, the controls stay with that station
+   as long as it remains available for this game. A flag applies only to
+   this game and this device. The app prefers another
    available feed and leaves current playback and existing bookings alone.
    Select **Clear flag** to undo it. Flags expire after seven days, and
    the app keeps at most 64. No report is sent to the broadcaster.
@@ -620,7 +625,11 @@ to review your recovery options. Your library may still contain recordings.
 - **Library → Reliability** groups related parts and shows actual and planned
   lengths, outcomes, storage and upcoming conflicts. The conflict review
   covers active captures and each schedule’s next known occurrence.
-  A playable single part ended with Stop appears under **Stopped**.
+  A single playable part that you stop early appears under **Stopped**.
+  The details identify whether the Stop request came from Library or
+  the compact player. **Control unknown** means the recorder saved the
+  request without its source, as can happen with an older recording
+  or if the app closed before the file was finalized.
   A failure or gap stays visible as an issue. For a linked weekly show,
   check the rule and its next airing even if you stopped today’s capture.
 
