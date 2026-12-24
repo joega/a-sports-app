@@ -5,6 +5,34 @@
 class ProfileTests : public QObject {
     Q_OBJECT
   private slots:
+    void recordingMatchups() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QVariantMap teams{{"league", "nba"}, {"a", "nba:1"}, {"b", "nba:2"}};
+        const QVariantMap settings{{"matchups", QVariantMap{{"nba:16", teams}}},
+                                   {"recordingNotifications", true}, {"protectTeamGames", false}};
+        {
+            Profile p(dir.path());
+            QVERIFY(p.save({{"motion", true}}));
+            QVERIFY(p.saveCatchUpSettings(settings));
+            auto invalid = settings;
+            invalid["matchups"] = QVariantMap{{"mlb:16", teams}};
+            QVERIFY(!p.saveCatchUpSettings(invalid));
+            invalid["matchups"] = QVariantMap{{"nba:16", QVariantMap{{"streamUrl", "private"}}}};
+            QVERIFY(!p.saveCatchUpSettings(invalid));
+            QVERIFY(!p.settings().contains("matchups"));
+        }
+        Profile p(dir.path());
+        QCOMPARE(p.catchUpSettings(), settings);
+        QFile damaged(dir.filePath("catch-up.json"));
+        QVERIFY(damaged.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        damaged.write("broken");
+        damaged.close();
+        QVERIFY(p.catchUpSettings().isEmpty());
+        QVERIFY(!p.saveCatchUpSettings(settings));
+        QVERIFY(p.save({{"motion", false}}));
+    }
+
     void newListener() {
         QTemporaryDir dir;
         {

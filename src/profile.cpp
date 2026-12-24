@@ -891,3 +891,48 @@ bool Profile::saveRetention(int days, const QStringList &keep) {
     emit retentionChanged();
     return true;
 }
+
+// The strict preferences schema is also read by earlier app versions. Keep
+// this optional, rebuildable index separate so rollback can still open it.
+namespace {
+constexpr int catchUpLimit = 256 * 1024;
+bool validCatchUp(const QJsonObject &data) {
+    if (data.size() != 3 || !data["recordingNotifications"].isBool()
+        || !data["protectTeamGames"].isBool() || !data["matchups"].isObject())
+        return false;
+    const auto map = data["matchups"].toObject();
+    if (map.size() > 1024)
+        return false;
+    for (auto it = map.begin(); it != map.end(); ++it) {
+        const auto row = it.value().toObject();
+        const auto league = row["league"].toString();
+        const auto a = row["a"].toString(), b = row["b"].toString();
+        if (row.size() != 3 || !identifier(league) || league.contains(':') || !identifier(it.key())
+            || !it.key().startsWith(league + ":") || !identifier(a) || !identifier(b) || a == b
+            || !a.startsWith(league + ":") || !b.startsWith(league + ":"))
+            return false;
+    }
+    return true;
+}
+} // namespace
+
+QVariantMap Profile::catchUpSettings() const {
+    QByteArray data;
+    if (!opened || !readProfile(QDir(directory()).filePath("catch-up.json"), data, catchUpLimit))
+        return {};
+    const auto obj = QJsonDocument::fromJson(data).object();
+    return validCatchUp(obj) ? obj.toVariantMap() : QVariantMap{};
+}
+
+bool Profile::saveCatchUpSettings(const QVariantMap &settings) const {
+    const auto obj = QJsonObject::fromVariantMap(settings);
+    if (!opened || restart || !validCatchUp(obj))
+        return false;
+    const auto path = QDir(directory()).filePath("catch-up.json");
+    QByteArray previous;
+    if (!readProfile(path, previous, catchUpLimit)
+        || (!previous.isEmpty() && !validCatchUp(QJsonDocument::fromJson(previous).object())))
+        return false;
+    const auto bytes = QJsonDocument(obj).toJson(QJsonDocument::Compact);
+    return bytes.size() <= catchUpLimit && writePrivate(path, bytes);
+}
