@@ -2,6 +2,10 @@
 
 ## 0.2.0 — in development
 
+- Switch Scores between List and Grid. Pin games across leagues and keep a separate scoreboard alongside compact radio.
+- Scorecards show live situations when available and offer broadcast, recording and playback actions. Close-game alerts now use sport-specific margins and game progress.
+- Filter standings to favorites and see recent form, upcoming opponents and relevant recordings on team pages.
+
 - Start or resume a recorded broadcast from Game day or Details. Library can filter known matchups by team and league.
 - Team recording now checks seven local dates. Optionally protect new team bookings from spoilers.
 - Following surfaces active recordings, unfinished shows and upcoming games. In-app recording alerts open the relevant recording or Reliability.

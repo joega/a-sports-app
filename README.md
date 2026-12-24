@@ -71,6 +71,10 @@ move it in the list. NHL and MLB start enabled.
 You can add the NBA, NFL, NCAA football, NCAA men's basketball, Premier
 League and MLS.
 
+Choose **Scores → Grid** to see several games at once. Pin matchups across
+leagues, then choose **Pinned** to narrow the board. Open a card for Game day,
+listen to an available broadcast or resume a recording with the score hidden.
+
 Select the **Watch** star to add a game to **Following**. Click a matchup to
 feature it or **Auto-select** to let the app choose. Open **Game day**
 for play-by-play, scoring, team stats and box scores when available.

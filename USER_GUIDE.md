@@ -191,6 +191,24 @@ watches. Changing dates keeps the filter. On a quiet day, use **Upcoming**
 or **Recent results** to open the schedule for your favorites or selected
 team, when available.
 
+In **Scores**, switch between **List** and **Grid**. The main window remembers
+the last layout. In Grid, select a card for **Game day**. When the provider
+includes live details, you can see runners and outs, possession and down,
+power plays, or the basketball period and clock. Stale games lose their live
+situation. Protected cards hide scores and game progress.
+
+Pin games from different leagues with the pin icon, then choose **Pinned**.
+The filter respects the current date, league and search. Pins are shared by
+all windows and stay on this device until removed. You can keep up to 32.
+**Clear pins** removes them across all dates. Pinning leaves your Following
+list and alerts alone. Use **Watch** to follow a game and get eligible alerts.
+
+**Listen** uses a matching station or opens the broadcast choices. **Record**
+opens a draft for review. A linked recording can offer **Play**, **Resume**,
+**Pause** or **Replay** directly from the card. When an extra window shows a
+different date from the main one, open the card first to load that day's
+broadcasts in Game day.
+
 In Scores, filter by league, search by team
 name or abbreviation, or turn on **Live only**. A changed score briefly
 highlights its row when Motion is on. Final results show W and L when there
@@ -242,7 +260,7 @@ is a clear winner. Protected games hide those cues and disable Live only.
   to see your favorites, watches and followed leagues. Use **All followed**
   to narrow the list to a team or league. Switch back to **Scores** to
   restore that window’s previous league filter. Each window keeps its own
-  date, search and **Live only** choice. Selecting a matchup opens it in
+  date, search, layout, **Pinned** and **Live only** choices. Selecting a matchup opens it in
   the main window. All windows share the player, feeds, watches and
   spoiler settings.
 - **Ctrl+Shift+N** brings an existing Following window forward without
@@ -258,6 +276,12 @@ filtered team, **Teams** or **Details**. Switch between **Upcoming** and
 **Results**, or choose a specific date. When available, **Standings** opens
 the team’s group and highlights its row. **Record by team** opens the
 recording form with that team selected.
+
+Team pages can show a season record from current standings, up to five
+recent results and three upcoming opponents from the loaded schedule.
+Broadcast choices and matching recordings link to the player and Library.
+Standings can filter to favorites and display recent form, streaks,
+division ranks and playoff information when supplied.
 
 **Radio** distinguishes today’s listings from the team’s usual station and
 your saved preference. **Set preferred station** saves your choice without
@@ -906,8 +930,13 @@ The ticker, tray mode and alerts start off for a new profile.
 - **Alerts** covers favorite teams and watched games. Following an entire
   league adds games to the ticker without sending alerts for all of them.
   Choose starts, score changes, close games, finals and pregame reminders
-  (5, 15, 30 or 60 minutes). A close game is a live game entering a tie or a
-  one-point margin. Quiet hours use local time and can cross midnight.
+  (5, 15, 30 or 60 minutes). Close-game alerts trigger when a live game
+  first meets its sport's late-game conditions. MLB uses a one-run margin
+  from the eighth inning. Hockey uses one goal in the last five minutes,
+  football eight points in the last five and basketball five points in the
+  last three. Soccer uses one goal from the 75th minute. Ties qualify.
+  Overtime counts. A missing regulation clock suppresses timed alerts.
+  Quiet hours use local time and can cross midnight.
   Snooze lasts an hour unless you resume early. Protected games, stale data
   and historical slates stay silent. Suppressed events stay suppressed after
   restart. Enable alerts in only one app while testing alongside Sportray.
@@ -1043,7 +1072,8 @@ Use these keyboard shortcuts in the full window unless a view is specified.
 | Page Up / Down in game details | Scroll the overview or the current report |
 | Up / Down, Page Up / Down, Home / End | Move between score rows |
 | Left / Right | Change day from a focused score row |
-| Enter or Space | Feature the focused matchup |
+| Shift+Left / Shift+Right | Move between adjacent cards in Grid |
+| Enter or Space | Feature the focused matchup in List or open Game day in Grid |
 | D / W | Open Details / toggle Watch from a focused score row |
 | Ctrl+Z | Undo the last favorite or watch change outside text fields |
 | Ctrl+Shift+N | Show Following in a separate window |
