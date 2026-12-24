@@ -41,6 +41,7 @@ TestCase {
     readonly property var session: ({radio, catalog})
     property var dvr: QtObject {
         property var schedules: []
+        property string weekSelection: ""
         property var weekSchedules: null
         property bool weekComplete: true
         property var recordings: []
@@ -53,6 +54,7 @@ TestCase {
         radio.liveRows = {x: game};
         catalog.dateKey = "";
         dvr.schedules = [];
+        dvr.weekSelection = "";
         dvr.weekSchedules = null;
         dvr.weekComplete = true;
         dvr.recordings = [];
@@ -126,12 +128,21 @@ TestCase {
         verify(list.currentItem.hint.includes("Sports FM"));
         verify(list.currentItem.hint.includes(view.time(Date.parse(bookings[1].nextCaptureEnd))));
         keyClick(Qt.Key_Return);
-        compare(target, "Schedules");
+        compare(overlay, "RecordingWeek");
+        compare(dvr.weekSelection, "show-1");
+        compare(target, "");
+        overlay = "";
         dvr.weekSchedules = [];
         tryCompare(list, "count", 1);
         dvr.weekSchedules = null;
         dvr.weekComplete = false;
+        dvr.schedules = [Object.assign({}, bookings[0], {occurrenceKey: ""})];
         tryCompare(list, "count", 2);
+        list.currentIndex = 1;
+        tryVerify(() => !!list.currentItem?.hint.includes("Sports FM"));
+        list.currentItem.clicked();
+        compare(target, "Schedules");
+        list.currentIndex = 0;
         verify(findChild(view, "agendaCaption").text.includes("may be missing"));
         toggle.clicked();
         verify(!findChild(view, "agendaCaption").text.includes("may be missing"));
