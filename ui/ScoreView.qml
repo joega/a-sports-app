@@ -11,7 +11,15 @@ GridView {
     readonly property int columns: gridMode ? Math.max(1, Math.floor(width / 390)) : 1
     readonly property int pageStep: columns * Math.max(1, Math.floor(height / cellHeight))
     cellWidth: Math.max(1, Math.floor(width / columns))
-    cellHeight: gridMode ? (density === "compact" ? 196 : density === "comfortable" ? 244 : 220) : rowHeight
+    cellHeight: {
+        if (!gridMode)
+            return rowHeight;
+        if (density === "compact" || density === "comfortable")
+            return density === "compact" ? 196 : 244;
+        // At the minimum window, make room for the full second action bar.
+        const half = Math.floor(height / 2);
+        return half >= 204 && half < 220 ? half : 220;
+    }
     clip: true
     keyNavigationEnabled: false
     boundsBehavior: Flickable.StopAtBounds

@@ -64,6 +64,15 @@ GlassCard {
             ? FollowingGames.favoritesFirst(filtered, rows, dataSource.favoriteTeams) : filtered);
     }
     readonly property var gameIds: JSON.parse(keys)
+    // Reserve the same situation line across cards. A change of possession
+    // should not move one score out of alignment with the other games.
+    readonly property bool situationLine: gridMode && gameIds.some(id => {
+        const game = rows[id];
+        return game?.liveDetail && !game.masked && !game.stale && !basketball(game);
+    })
+    function basketball(game) {
+        return ["NBA", "MENS-COLLEGE-BASKETBALL"].includes(game.league);
+    }
     function open(id, details) {
         if (!id)
             return;
@@ -475,7 +484,7 @@ GlassCard {
             // Basketball's normalized clock replaces the provider clock. Other
             // sports add context such as runners or possession below the clock.
             readonly property string liveText: game.masked || game.stale ? "" : game.liveDetail || ""
-            readonly property bool replacesClock: !!liveText && ["NBA", "MENS-COLLEGE-BASKETBALL"].includes(game.league)
+            readonly property bool replacesClock: !!liveText && panel.basketball(game)
             readonly property string statusText: replacesClock ? liveText : game.state || ""
             // As in Sportray's GameRow, never read a result or clock into a protected label.
             readonly property string announcement: game.masked ? qsTr("Score protected")
@@ -578,7 +587,7 @@ GlassCard {
                         x: (select.card ? 8 : select.leagueWidth) + index * (select.teamWidth + select.scoreWidth)
                         width: select.teamWidth
                         y: select.card ? 36 : 0
-                        height: select.card ? parent.height - y - (liveDetail.visible ? 28 : 6) : parent.height
+                        height: select.card ? parent.height - y - (panel.situationLine ? 28 : 6) : parent.height
                         TeamMark {
                             id: logo
                             width: select.card ? Math.min(68, parent.height - 32) : Math.min(panel.narrow ? 38 : 52, parent.height * 0.82)
@@ -622,7 +631,7 @@ GlassCard {
                     minimumPixelSize: 17
                     horizontalAlignment: Text.AlignHCenter
                     y: select.card ? 36 : 0
-                    height: select.card ? parent.height - y - (liveDetail.visible ? 58 : 36) : parent.height
+                    height: select.card ? parent.height - y - (panel.situationLine ? 58 : 36) : parent.height
                     bold: !!row.game.score
                     px: select.card && row.game.score ? 34 : 25
                     text: row.game.score || "vs"
@@ -635,7 +644,7 @@ GlassCard {
                     horizontalAlignment: Text.AlignHCenter
                     width: select.scoreWidth
                     x: (parent.width - width) / 2
-                    y: parent.height - (liveDetail.visible ? 58 : 36)
+                    y: parent.height - (panel.situationLine ? 58 : 36)
                     height: 30
                     px: 17
                 }

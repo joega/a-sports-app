@@ -109,6 +109,10 @@ ApplicationWindow {
         if (liveMode && scoreGridMode !== !!session.catalog.scoreboard.grid)
             session.catalog.saveBoard(scoreGridMode, session.catalog.scorePins);
     }
+    // Only the transition to the end of a recording affects the board.
+    // Avoid resolving every card's broadcast on every playback position tick.
+    readonly property bool scorePlaybackEnded: session.player.durationMs > 0
+        && session.player.positionMs >= session.player.durationMs
     function scoreActions(id, dateKey) {
         return ScoreActions.options(app, id, dateKey);
     }

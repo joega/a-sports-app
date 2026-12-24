@@ -17,8 +17,10 @@ function options(app, id, dateKey) {
     const listen = broadcast && session.radio.report(id).feeds.length > 0
     if (!dvr.available)
         return {listen}
+    if (!dvr.recordings.length && !dvr.schedules.length)
+        return {listen, record: broadcast}
     const ids = CatchUp.aliases(id, catalog.games)
-    const atEnd = player.durationMs > 0 && player.positionMs >= player.durationMs
+    const atEnd = app.scorePlaybackEnded
     const choices = CatchUp.options(ids, dvr.recordings, dvr.savedId, atEnd)
     const entry = choices.find(option => CatchUp.target(option, false))
     const current = !!entry && entry.row.id === dvr.savedId && !atEnd
