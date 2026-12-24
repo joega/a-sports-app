@@ -6,6 +6,12 @@ SportsDialog {
     readonly property string gameId: radio.pairingId
     readonly property var game: radio.games[gameId]
     readonly property var report: radio.report(gameId)
+    property string feedbackStation: ""
+    onGameIdChanged: feedbackStation = ""
+    onReportChanged: {
+        if (feedbackStation && !report.feeds.some(row => row.station === feedbackStation && !row.issue))
+            feedbackStation = "";
+    }
     readonly property string matchup: game ? [radio.catalog.teams[game.a]?.code,
         radio.catalog.teams[game.b]?.code].filter(Boolean).join(" vs ") : ""
     title: matchup ? qsTr("Listen · %1").arg(matchup) : qsTr("Listen")
@@ -65,6 +71,8 @@ SportsDialog {
                     BroadcastFeedback {
                         width: parent.width
                         gameId: dialog.gameId
+                        expanded: dialog.feedbackStation === feed.station
+                        onEdit: station => dialog.feedbackStation = station
                         feed: option.modelData
                     }
                     ActionKey {

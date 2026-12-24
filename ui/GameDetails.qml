@@ -45,6 +45,12 @@ SportsDialog {
     readonly property var teams: [game.a, game.b]
     readonly property var radio: app.session.radio
     readonly property var report: radio.report(gameId)
+    property string feedbackStation: ""
+    onGameIdChanged: feedbackStation = ""
+    onReportChanged: {
+        if (feedbackStation && !report.feeds.some(row => row.station === feedbackStation && !row.issue))
+            feedbackStation = "";
+    }
     readonly property bool canListen: report.feeds.length > 0 && radio.linkedId !== gameId
     readonly property bool showOdds: app.profile?.settings.showOdds ?? false
     function code(side) {
@@ -356,6 +362,8 @@ SportsDialog {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 width: expanded ? parent.width : Math.min(parent.width, children[0].implicitWidth)
                                 gameId: detail.gameId
+                                expanded: detail.feedbackStation === feed.station
+                                onEdit: station => detail.feedbackStation = station
                                 feed: broadcast.modelData
                             }
                         }

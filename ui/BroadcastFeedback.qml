@@ -5,7 +5,9 @@ Flow {
     id: feedback
     required property string gameId
     required property var feed
-    property bool expanded: false
+    // The host owns the choice because live data can recreate this delegate.
+    required property bool expanded
+    signal edit(string station)
     spacing: 6
     ActionKey {
         objectName: "broadcastNote-" + feedback.feed.station
@@ -18,7 +20,7 @@ Flow {
             if (feedback.feed.issue)
                 app.session.radio.flag(feedback.gameId, feedback.feed.station, "");
             else
-                feedback.expanded = !feedback.expanded;
+                feedback.edit(feedback.expanded ? "" : feedback.feed.station);
         }
     }
     Repeater {

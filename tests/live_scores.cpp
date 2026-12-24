@@ -38,6 +38,10 @@ class LiveScoreTests : public QObject {
     void capture(const QString &name) {
         const auto dir = qEnvironmentVariable("SPORTS_TEST_CAPTURES");
         if (!dir.isEmpty()) {
+            // The last button can be underneath another dialog by now. Move
+            // off the controls so captures and subsequent clicks are not
+            // obscured by a tooltip that opened during the frame grab.
+            QTest::mouseMove(window, QPoint(4, 4));
             QTest::qWait(500);
             QVERIFY(window->grabWindow().save(QDir(dir).filePath(name + ".png")));
         }
@@ -2868,6 +2872,14 @@ class LiveScoreTests : public QObject {
         click("heroDetails");
         QCOMPARE(label("radioEvidence"), hint);
         capture("radio-details");
+        // A refresh replaces the feed objects while the user is choosing a reason.
+        evaluate(engine, "var listed = feed.radioCache");
+        click("broadcastNote-weei-fm");
+        evaluate(engine, "feed.radioCache = {}");
+        QTRY_VERIFY(label("radioEvidence").contains("unconfirmed"));
+        QVERIFY(item("broadcastFlag-weei-fm-program"));
+        click("broadcastNote-weei-fm");
+        evaluate(engine, "feed.radioCache = listed");
         click("detailListen");
         QTRY_VERIFY(item("broadcast-wfan") && item("broadcast-weei-fm"));
         auto home = item("broadcast-weei-fm")->property("hint").toString();
@@ -2876,6 +2888,11 @@ class LiveScoreTests : public QObject {
         QVERIFY(away.contains("Away") && away.contains("regional"));
         capture("radio-listings");
         click("broadcastNote-weei-fm");
+        evaluate(engine, "feed.radioCache = {}");
+        QTRY_VERIFY(item("broadcast-weei-fm")->property("hint").toString().contains("unconfirmed"));
+        QVERIFY(item("broadcastFlag-weei-fm-program"));
+        evaluate(engine, "feed.radioCache = listed");
+        QVERIFY(!item("broadcastFlag-wfan-program"));
         capture("broadcast-feedback");
         click("broadcastFlag-weei-fm-program");
         QTRY_VERIFY(item("broadcast-weei-fm")->property("hint").toString().contains("Different program"));
@@ -2896,11 +2913,13 @@ class LiveScoreTests : public QObject {
         click("broadcastNote-wfan");
         window->resize(760, 560);
         capture("radio-listings-tiled");
+        click("broadcastNote-wfan");
         // A changed listing must also update a picker that is already open.
         evaluate(engine, R"JS(
             feed.radioCache = {[g.gameDay]:{fetched:feed.nowMs, expires:feed.nowMs + 900000, rows:[{a:g.a, b:g.b, start:g.start, radio:{home:["WBZ-FM","WEEI"], away:["Unknown"]}}]}};
         )JS");
         QTRY_VERIFY(item("broadcast-wbz-fm") && item("broadcast-weei-fm") && !item("broadcast-wfan"));
+        QVERIFY(!item("broadcastFlag-wbz-fm-program") && !item("broadcastFlag-weei-fm-program"));
         click("closeSports");
         evaluate(engine, R"JS(
             win.session.radio.teamStations = {[g.a]:"wfan"};
