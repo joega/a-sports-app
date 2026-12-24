@@ -10,6 +10,9 @@ TestCase {
     width: 860
     height: 660
     property bool liveMode: true
+    property bool compact: false
+    property string notice: ""
+    property string overlay: ""
     property string typeface: Qt.application.font.family
     property color mint: "#7df4d2"
     property string target: ""
@@ -28,6 +31,7 @@ TestCase {
     }
     property QtObject radio: QtObject {
         property bool spoilerMode: false
+        property bool protectionUnsaved: false
         property var liveRows: ({"nhl:1": {a:"nhl:2", b:"nhl:3"}})
         function standingsHidden(league) { return spoilerMode; }
     }
@@ -35,6 +39,12 @@ TestCase {
         stations: {s:{custom:true, name:"private station"}}, leagueName: id => id.toUpperCase()}})
     property QtObject dvr: QtObject {
         property var recordings: []
+        property bool recordingNotifications: false
+        property bool reachable: true
+        property bool managed: false
+        property double snapshotTime: 0
+        property var state: ({})
+        function showReliability() { app.target = "Reliability"; }
         readonly property bool masked: app.radio.spoilerMode
         function showLibrary(tab, id) { app.target = tab + id; }
     }
@@ -44,6 +54,7 @@ TestCase {
             streamUrl:"https://example.org/private", reason:"private folder"};
     }
     Component { id: history; Ui.NoticeHistory { owner: app } }
+    Component { id: banner; Ui.RecordingBanner {} }
     Component { id: panel; Ui.NotificationList { width:796; height:540 } }
 
     function init() {
@@ -54,6 +65,90 @@ TestCase {
         profile.writable = true;
         radio.spoilerMode = false;
         dvr.recordings = [];
+        dvr.recordingNotifications = false;
+        dvr.reachable = true;
+        dvr.managed = false;
+        dvr.state = {revision:1, recordings:[]};
+        app.notice = "";
+        app.overlay = "";
+        app.compact = false;
+    }
+    function publish(rows, options = {}) {
+        dvr.snapshotTime = Date.now();
+        dvr.recordings = rows;
+        dvr.state = Object.assign({revision:dvr.state.revision + 1, recordings:rows,
+            activeCount:rows.filter(r => r.status === "recording").length}, options);
+        wait(0);
+    }
+    function test_banner() {
+        const view = createTemporaryObject(banner, app);
+        verify(view);
+        const open = findChild(view, "openRecordingNotice");
+        const row = recording("a", "recording", Date.now());
+        row.startedAt = row.endedAt;
+        publish([recording("b", "complete", Date.now())]);
+        compare(view.event, null);
+        dvr.recordingNotifications = true;
+        wait(0);
+        compare(view.event, null);
+        publish([row], {activeCount:0});
+        compare(view.event, null);
+        publish([row]);
+        tryCompare(view, "visible", true);
+        verify(open.text.includes("started"));
+        verify(!open.hint.includes("private"));
+        app.notice = "reminder";
+        verify(!view.visible);
+        app.notice = "";
+        radio.spoilerMode = true;
+        compare(open.text, "Recording update  ·  Library ›");
+        open.clicked();
+        compare(target, "Recordings" + row.id);
+        radio.spoilerMode = false;
+        publish([row]);
+        compare(view.event, null);
+        publish([recording("a", "partial", Date.now())]);
+        tryVerify(() => open.text.includes("Partial"));
+        findChild(view, "dismissRecordingNotice").clicked();
+        publish([], {error:"private folder"});
+        tryVerify(() => open.text.includes("attention"));
+        open.clicked();
+        compare(target, "Reliability");
+        publish([], {error:"other error"});
+        compare(view.event, null);
+        publish([recording("a", "missed", Date.now())]);
+        tryVerify(() => open.text.includes("missed"));
+        dvr.recordingNotifications = false;
+        compare(view.event, null);
+    }
+    function test_reconnectAndNativeDelivery() {
+        dvr.recordingNotifications = true;
+        dvr.managed = true;
+        dvr.snapshotTime = Date.now();
+        const view = createTemporaryObject(banner, app);
+        const native = {notifications:"ready", options:{notifyOutcomes:true}};
+        publish([recording("b", "missed", Date.now())], native);
+        compare(view.event, null);
+        const active = recording("a", "recording", Date.now());
+        active.startedAt = active.endedAt;
+        publish([active], {notifications:"ready", options:{notifyStarts:true}});
+        compare(view.event, null);
+        publish([recording("c", "complete", Date.now() - 60000)]);
+        compare(view.event, null);
+        dvr.reachable = false;
+        publish([recording("d", "complete", Date.now())]);
+        dvr.reachable = true;
+        wait(0);
+        compare(view.event, null);
+        view.previous.received -= 11000;
+        publish([recording("e", "error", Date.now())]);
+        compare(view.event, null);
+        app.compact = true;
+        publish([recording("f", "error", Date.now())], {notifications:"unavailable", options:native.options});
+        tryVerify(() => view.event?.type === "error");
+        compare(view.event.id, "f".repeat(32));
+        publish([recording("a", "complete", Date.now())], {revision:1});
+        compare(view.event, null);
     }
     function test_restartAndClear() {
         const stamp = Date.now() - 50000;
@@ -117,6 +212,10 @@ TestCase {
         verify(!list.currentItem.hint.includes("private"));
         list.currentItem.clicked();
         compare(target, "Recordings" + "a".repeat(32));
+        dvr.recordings = [];
+        tryVerify(() => list.currentItem.hint.includes("Reliability"));
+        list.currentItem.clicked();
+        compare(target, "Reliability");
         const clear = findChild(view, "clearNotifications");
         clear.clicked();
         compare(model.rows.length, 2);

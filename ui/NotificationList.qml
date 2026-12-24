@@ -39,8 +39,10 @@ Item {
         const row = item.row;
         if (row.day)
             app.openLiveGame(row.id, row.day, true);
+        else if (recordings.has(row.id))
+            app.dvr.showLibrary("Recordings", row.id);
         else
-            app.dvr.showLibrary("Recordings", recordings.has(row.id) ? row.id : "");
+            app.dvr.showReliability();
     }
 
     TextField {
@@ -140,7 +142,8 @@ Item {
                 anchors.rightMargin: 14
                 height: parent.height
                 color: app.mint
-                text: modelData.row.day ? qsTr("Details ›") : qsTr("Library ›")
+                text: modelData.row.day ? qsTr("Details ›")
+                    : center.recordings.has(modelData.row.id) ? qsTr("Library ›") : qsTr("Reliability ›")
                 px: 18
             }
         }

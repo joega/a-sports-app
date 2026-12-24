@@ -8,6 +8,7 @@ Item {
     Connections {
         target: library.dvr
         function onLibraryOpened(id) { library.reliability = false; }
+        function onReliabilityOpened() { library.reliability = true; }
         function onOriginalOpened(id) { library.reliability = false; }
     }
     LabelText {
