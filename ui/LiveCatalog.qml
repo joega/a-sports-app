@@ -72,10 +72,13 @@ QtObject {
             message(qsTr("Unpin a game or clear pins before adding more than 32 games."));
             return;
         }
-        saveBoard(!!scoreboard.grid, next);
+        if (saveBoard(!!scoreboard.grid, next) && undoAction?.pins)
+            undoAction = null;
     }
     function clearScorePins() {
-        saveBoard(!!scoreboard.grid, []);
+        const pins = scorePins;
+        if (pins.length && saveBoard(!!scoreboard.grid, []))
+            remember({pins, message: qsTr("Game pins cleared")});
     }
     property int scoreWindowHeight: 460
     property int gridWindowHeight: 690
@@ -146,6 +149,10 @@ QtObject {
         undoAction = null;
         if (!action || Date.now() >= action.expires)
             return;
+        if (action.pins) {
+            saveBoard(!!scoreboard.grid, action.pins);
+            return;
+        }
         const id = action.id;
         if (action.watch) {
             const next = Object.assign({}, watches);

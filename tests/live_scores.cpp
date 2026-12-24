@@ -1646,6 +1646,8 @@ class LiveScoreTests : public QObject {
         QVERIFY(view->isVisible() && view->property("gridMode").toBool());
         QuickItems::clickCenter(view, "clearScorePins");
         QTRY_VERIFY(profile.scoreboardSettings()["pins"].toList().isEmpty());
+        evaluate(engine, "win.session.catalog.undoLast()");
+        QTRY_COMPARE(profile.scoreboardSettings()["pins"].toList(), QVariantList{"nhl:123"});
         QVERIFY(view->close());
         QTRY_COMPARE(engine.evaluate("win.scoreWindows.length").toInt(), 0);
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));

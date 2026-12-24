@@ -200,7 +200,8 @@ situation. Protected cards hide scores and game progress.
 Pin games from different leagues with the pin icon, then choose **Pinned**.
 The filter respects the current date, league and search. Pins are shared by
 all windows and stay on this device until removed. You can keep up to 32.
-**Clear pins** removes them across all dates. Pinning leaves your Following
+**Clear pins** removes them across all dates. Press **Ctrl+Z** within eight seconds to undo.
+Pinning leaves your Following
 list and alerts alone. Use **Watch** to follow a game and get eligible alerts.
 
 **Listen** uses a matching station or opens the broadcast choices. **Record**
