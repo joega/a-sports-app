@@ -1,4 +1,5 @@
 import QtQuick
+import "RecordingWeek.js" as Week
 import "Overtime.js" as Overtime
 import "ListeningProgress.js" as Progress
 import "GameIdentity.js" as Identity
@@ -27,6 +28,21 @@ QtObject {
     readonly property var schedulePlan: Progress.schedules(Array.from(state.schedules ?? []))
     readonly property var schedules: schedulePlan.all
     readonly property var nextSchedule: schedulePlan.next
+    readonly property var week: Week.plan(schedules, recordings, state.forecast, settings.concurrency)
+    readonly property var weekSchedules: week.scheduled
+    readonly property bool weekComplete: week.complete
+    // Local snapshots are event-driven. Advance the horizon if the app
+    // stays open overnight without a booking or another library change.
+    readonly property Timer weekClock: Timer {
+        interval: 60000
+        repeat: true
+        running: dvr.available && dvr.weekComplete && !dvr.managed && dvr.schedules.length > 0
+        onTriggered: {
+            const from = new Date(dvr.state.forecast.from);
+            if (!dvr.busy && from.toDateString() !== new Date().toDateString())
+                dvr.refreshLibrary();
+        }
+    }
     // An unchanged provider snapshot needs only one command. Keep polling
     // independent of which screen is loaded and serialize with user commands.
     property var observations: ({})
@@ -158,17 +174,19 @@ QtObject {
     }
     // Only suggest stations from explicit listings already available for this
     // matchup. A saved pairing or the usual flagship is not a new listing.
-    function listedStations(id) {
+    function listedStations(id, today = false) {
         const radio = owner.session.radio;
-        const game = radio.games[id];
+        const game = today ? radio.liveGames[id] : radio.games[id];
         if (!game)
             return [];
         const source = owner.session.catalog.source;
-        const report = Broadcasts.resolve(game, radio.slate,
-            radio.clubListings.concat(source.radioCache[game.gameDay]?.rows ?? []),
+        const slate = today ? Object.values(radio.liveGames) : radio.slate;
+        const clubs = today ? source.clubs.matches(slate) : radio.clubListings;
+        const report = Broadcasts.resolve(game, slate,
+            clubs.concat(source.radioCache[game.gameDay]?.rows ?? []),
             owner.session.catalog.stationIds, owner.session.catalog.favoriteTeams,
             {}, "", Object.keys(source.clubs.pages));
-        const flagged = radio.resolve(id).feeds.filter(row => row.issue).map(row => row.station);
+        const flagged = (today ? radio.resolveToday(id) : radio.resolve(id)).feeds.filter(row => row.issue).map(row => row.station);
         return report.feeds.filter(feed => !flagged.includes(feed.station) && !["Team radio", "UK radio slot"].includes(feed.reason)
             && !report.shared.includes(feed.station) && !radio.failed(feed.station)).map(feed => feed.station);
     }
