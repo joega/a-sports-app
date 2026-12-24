@@ -28,8 +28,11 @@ QtObject {
     readonly property bool canStop: ready && state !== "idle"
     readonly property bool retrying: service.retryAttempt > 0
     readonly property bool retryNeeded: service.retryLimit > 0 && service.stationUnavailable
+    // A paused station may still be reconnecting behind its rewind buffer.
+    readonly property bool canRetryStream: !service.savedId && (retrying || retryNeeded)
+    readonly property string retryHint: canSeek ? qsTr("Retry now and keep buffered audio") : qsTr("Retry this station now")
     readonly property string retryStatus: retryNeeded ? qsTr("Offline · Retry")
-        : retrying ? qsTr("Retry %1 of %2").arg(service.retryAttempt).arg(service.retryLimit) : ""
+        : retrying ? qsTr("Retrying %1/%2").arg(service.retryAttempt).arg(service.retryLimit) : ""
     readonly property string status: {
         if (error)
             return "Unavailable";
@@ -110,7 +113,7 @@ QtObject {
             service.stop();
     }
     function retry() {
-        if (retrying || retryNeeded)
+        if (canRetryStream)
             service.retryStream();
         else
             tune(selectedId);

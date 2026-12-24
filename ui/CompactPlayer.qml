@@ -8,7 +8,7 @@ GlassCard {
     readonly property bool editable: saved && !app.dvr.chasing && !!app.dvr.playingRow?.playable
     readonly property bool isClip: saved && app.dvr.service.savedType === "clip"
     readonly property bool failed: !!source.error
-    readonly property bool reconnect: app.liveMode && !saved && (source.retrying || source.retryNeeded)
+    readonly property bool reconnect: app.liveMode && !saved && source.canRetryStream
     readonly property string targetStation: app.dvr.returnStation?.shortName || app.dvr.returnStation?.name || app.session.station.name
     readonly property bool seekable: app.session.ready && (!app.liveMode || source.canSeek)
     readonly property bool alternatives: app.liveMode && !saved && (failed || source.retryNeeded)
@@ -87,7 +87,7 @@ GlassCard {
                     return "−" + (app.outputs.delayMs / 1000).toFixed(1) + " s";
                 return "●  LIVE";
             }
-            hint: deck.reconnect ? qsTr("Retry this station now") : deck.failed ? status.text : deck.saved ? qsTr("Go live on %1").arg(deck.targetStation) : text
+            hint: deck.reconnect ? deck.source.retryHint : deck.failed ? status.text : deck.saved ? qsTr("Go live on %1").arg(deck.targetStation) : text
             onClicked: {
                 if (deck.reconnect)
                     deck.source.retry();

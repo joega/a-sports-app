@@ -9,7 +9,7 @@ GlassCard {
     readonly property string savedTime: saved ? app.clock(Math.floor(source.positionMs / 1000)) + " / " + app.clock(source.buffered) : ""
     readonly property bool radio: app.liveMode
     readonly property bool failed: (sample || radio) && source.error !== ""
-    readonly property bool reconnect: radio && !saved && (source.retrying || source.retryNeeded)
+    readonly property bool reconnect: radio && !saved && source.canRetryStream
     readonly property bool showWave: app.session.ready && (!radio || source.canSeek)
     readonly property string elapsedLabel: sample ? app.clock(Math.floor(source.positionMs / 1000)) : ""
     readonly property bool strip: mode === "strip"
@@ -169,7 +169,7 @@ GlassCard {
     ActionKey {
         id: live
         visible: player.failed || player.reconnect || (player.radio ? player.showWave : !player.sample || (player.strip && app.session.ready))
-        hint: player.saved ? "Go live on " + player.targetStation : player.reconnect ? qsTr("Retry this station now") : player.failed ? (player.radio ? "Retry station" : "Retry audio helper") : player.sample ? "Stop sample" : "Return to live"
+        hint: player.saved ? "Go live on " + player.targetStation : player.reconnect ? player.source.retryHint : player.failed ? (player.radio ? "Retry station" : "Retry audio helper") : player.sample ? "Stop sample" : "Return to live"
         objectName: player.failed || player.reconnect ? "retryAudio" : player.sample ? (player.strip ? "stop" : "") : "liveButton"
         text: {
             if (player.saved)

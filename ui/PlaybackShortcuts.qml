@@ -49,7 +49,7 @@ Item {
     Key { sequence: "L"; onActivated: keys.session.returnToStation() }
     Key {
         sequence: "R"
-        enabled: keys.listening && !keys.dvr.saved && ["error", "idle"].includes(keys.player.state)
+        enabled: keys.listening && !keys.dvr.saved && (keys.player.canRetryStream || ["error", "idle"].includes(keys.player.state))
         onActivated: keys.player.retry()
     }
     Key { sequence: "Ctrl+Left"; enabled: keys.canStep; onActivated: keys.session.stepStation(-1) }
