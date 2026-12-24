@@ -40,6 +40,31 @@ TestCase {
         compare(plan.rows[2].conflict,false);
         verify(!active[0].conflict);
     }
+    function test_capacity() {
+        const f = {activeBytes:1000, diskChecked:true, diskBytes:100,
+            occurrences:[slot("a",0,0,15),slot("a",1,0,15,true)]};
+        const state = {forecast:f, settings:{storageCapBytes:5000000}, usedBytes:2500000};
+        const plan = Week.plan([rule("a")], [], f, 1);
+        const total = f.occurrences[0].estimatedBytes + 1000;
+        let space = Week.capacity(plan, state);
+        compare(space.projected, total);
+        compare(space.shortfall, total - 100);
+        verify(space.overLibrary && space.overDisk);
+        f.diskChecked = false;
+        space = Week.capacity(plan, state);
+        compare(space.disk, null);
+        compare(space.shortfall, total - 2500000);
+        verify(!space.overDisk && space.overLibrary);
+        state.usedBytes = 0;
+        f.diskChecked = true;
+        f.diskBytes = total;
+        compare(Week.capacity(plan, state).shortfall, 0);
+        f.diskBytes--;
+        space = Week.capacity(plan, state);
+        compare(space.shortfall, 1);
+        verify(space.overDisk && !space.overLibrary);
+        verify(!Week.capacity({complete:false}, {}).available);
+    }
     function test_emptyAndOlderRecorder() {
         const rules = [rule("a")];
         const old = Week.plan(rules, [], undefined, 1);

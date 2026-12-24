@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import "RecordForms.js" as Forms
 
 SportsDialog {
     id: planner
@@ -15,6 +16,21 @@ SportsDialog {
     // Retain keyboard focus and scroll position across recorder snapshots.
     readonly property var entries: new Map(rows.map(row => [row.occurrenceKey, row]))
     readonly property string keys: JSON.stringify(rows.map(row => row.occurrenceKey))
+    function storageText(space) {
+        if (!ready || !space.available || !space.projected)
+            return "";
+        const line = [qsTr("About %1 MiB to record").arg(Math.ceil(space.projected / Forms.MiB))];
+        if (space.shortfall) {
+            const reason = space.overLibrary && space.overDisk ? qsTr("library limit and disk reserve")
+                : space.overLibrary ? qsTr("library limit") : qsTr("disk reserve");
+            line.push(qsTr("Short by %1 MiB (%2)").arg(Math.ceil(space.shortfall / Forms.MiB)).arg(reason));
+        } else {
+            line.push(qsTr("%1 MiB left in library").arg(Math.floor((space.library - space.projected) / Forms.MiB)));
+        }
+        if (space.disk === null)
+            line.push(qsTr("Disk space unknown"));
+        return line.join("  ·  ");
+    }
     function dateTime(value) { return Qt.formatDateTime(new Date(value), "ddd MMM d  ·  HH:mm"); }
     function interval(row) {
         const start = new Date(row.nextCaptureStart), end = new Date(row.nextCaptureEnd);
@@ -94,6 +110,14 @@ SportsDialog {
             text: planner.week.conflicts.length
                 ? qsTr("Slot limit %1. Adjust times or padding to resolve overlaps. Editing a weekly rule changes all airings.").arg(planner.dvr.settings.concurrency)
                 : qsTr("Today and the next six days · Local capture times include early starts and extra time.")
+        }
+        Note {
+            objectName: "weekCapacity"
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: planner.storageText(planner.dvr.capacity)
+            visible: !!text
+            color: planner.dvr.capacity.shortfall ? "#ffccaa" : app.mint
         }
         Note {
             width: parent.width

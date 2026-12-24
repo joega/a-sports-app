@@ -31,6 +31,7 @@ QtObject {
     readonly property var nextSchedule: schedulePlan.next
     readonly property var reviews: owner.liveMode && owner.page === 0 && !masked ? Changes.reviews(owner) : []
     readonly property var week: Week.plan(schedules, recordings, state.forecast, settings.concurrency)
+    readonly property var capacity: Week.capacity(week, state)
     readonly property var weekSchedules: week.scheduled
     readonly property bool weekComplete: week.complete
     // Local snapshots are event-driven. Advance the horizon if the app

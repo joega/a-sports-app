@@ -48,3 +48,17 @@ function plan(schedules, recordings, forecast, limit) {
     }
     return {rows, scheduled, conflicts, complete: true}
 }
+
+// Estimate every requested window, even when slots clash. Resolving the
+// conflict may let the recorder finish both shows. Never count a skip.
+function capacity(week, state) {
+    const forecast = state.forecast
+    if (!week.complete || !forecast)
+        return {available: false, shortfall: 0}
+    const projected = week.scheduled.reduce((bytes, row) => bytes + row.estimatedBytes, forecast.activeBytes)
+    const library = Math.max(0, state.settings.storageCapBytes - state.usedBytes)
+    const disk = forecast.diskChecked ? forecast.diskBytes : null
+    const available = disk === null ? library : Math.min(library, disk)
+    return {available: true, projected, library, disk, shortfall: Math.max(0, projected - available),
+        overLibrary: projected > library, overDisk: disk !== null && projected > disk}
+}

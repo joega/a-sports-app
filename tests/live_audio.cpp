@@ -1340,7 +1340,7 @@ class LiveAudioTests : public QObject {
             const auto error = engine.evaluate("win.dvr.problem").toString();
             QVERIFY2(error.isEmpty(), qPrintable(error));
         };
-        run("win.dvr.send('settings', {settings:Object.assign({}, win.dvr.settings, {concurrency:1})})");
+        run("win.dvr.send('settings', {settings:Object.assign({}, win.dvr.settings, {concurrency:1, storageCapBytes:44000000, freeSpaceReserveBytes:0})})");
         run(R"JS(
             var tomorrow = new Date(Date.now() + 86400000);
             var show = {kind:"weekly",stationId:"wbz-fm",enabled:true,timezone:"UTC",
@@ -1360,6 +1360,8 @@ class LiveAudioTests : public QObject {
         click("libraryWeek");
         QTRY_VERIFY(item("weekList") && !value("busy").toBool());
         QCOMPARE(item("weekList")->property("count").toInt(), 4);
+        QCOMPARE(value("capacity.projected").toInt(), 49500000);
+        QVERIFY(label("weekCapacity").contains("library limit"));
         capture("week-planner");
         window->resize(760, 560);
         click("weekConflicts");
@@ -1375,6 +1377,8 @@ class LiveAudioTests : public QObject {
         QCOMPARE(label("weekSkip-" + key), "Restore");
         QCOMPARE(value("schedules.length").toInt(), 2);
         QVERIFY(value("week.rows[0].skipped").toBool());
+        QCOMPARE(value("capacity.projected").toInt(), 38700000);
+        QVERIFY(!label("weekCapacity").contains("library limit"));
         capture("week-skipped");
         click("weekSkip-" + key);
         QTRY_COMPARE(value("week.scheduled.length").toInt(), 4);
@@ -1384,6 +1388,71 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(item("scheduleStart"));
         QCOMPARE(label("scheduleStart"), "12:00");
         click("closeSports");
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+    void savedGameReview() {
+        warnings.clear();
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"motion", false}}));
+        TestDesktop desktop;
+        Audio audio(qEnvironmentVariable("SPORTS_TEST_HELPER"),
+                    {"--live", "--null-output", "--library", tmp.filePath("library")});
+        QQmlApplicationEngine engine;
+        openGameWindow(engine, desktop, profile, audio);
+        const auto seed = engine.evaluate(R"JS(
+            var now = Date.now();
+            var start = Math.floor(now / 60000) * 60000 + 7200000;
+            function iso(ms) { return new Date(ms).toISOString(); }
+            function stamp(ms) { return iso(ms).slice(11,16); }
+            var fixture = {id:"mlb:321", league:"mlb", providerGameId:"321",
+                awayTeam:{id:"mlb:2"}, homeTeam:{id:"mlb:10"}, status:"scheduled",
+                startTime:iso(start), venue:"Fenway Park"};
+            feed.applyFixture("mlb",[fixture],now);
+            win.dvr.send("schedule", {schedule:{kind:"once",stationId:"weei-fm",
+                enabled:true,timezone:"UTC",gameId:fixture.id,label:"Boston baseball",
+                date:iso(start).slice(0,10),startTime:stamp(start),endTime:stamp(start+7200000),
+                preRollSeconds:120,postRollSeconds:600}})
+        )JS");
+        QVERIFY2(!seed.isError() && seed.toBool(), qPrintable(seed.toString()));
+        auto booking = [&] { return audio.library()["schedules"].toList().value(0).toMap(); };
+        QTRY_VERIFY(!booking().isEmpty());
+        const auto original = booking();
+        const auto station = audio.stationId();
+        const auto id = original.value("id").toString();
+        QVERIFY(!engine.evaluate(R"JS(
+            fixture.startTime = iso(start + 3600000);
+            fixture.radio = {home:["WBZ-FM"]};
+            feed.applyFixture("mlb",[fixture],now+1000);
+            win.navigate(0)
+        )JS").isError());
+        QTRY_VERIFY(item("followingNextBooking"));
+        QTRY_VERIFY(item("followingAttention"));
+        capture("following-review");
+        click("followingAttention");
+        QTRY_VERIFY(item("scheduleChange-" + id));
+        QVERIFY(item("scheduleBroadcast-" + id));
+        capture("saved-change");
+        click("editSchedule-" + id);
+        QTRY_VERIFY(item("useNewGameTime") && item("useListedStation"));
+        click("useNewGameTime");
+        click("useListedStation");
+        QCOMPARE(booking(), original);
+        QCOMPARE(label("scheduleStart"), engine.evaluate("stamp(start+3600000)").toString());
+        QCOMPARE(label("scheduleEnd"), engine.evaluate("stamp(start+10800000)").toString());
+        click("submitRecording");
+        QTRY_COMPARE(label("submitRecording"), "Save schedule");
+        QCOMPARE(booking(), original);
+        click("submitRecording");
+        QTRY_COMPARE(booking()["stationId"].toString(), "wbz-fm");
+        QCOMPARE(booking()["id"].toString(), id);
+        QCOMPARE(booking()["preRollSeconds"].toInt(), 120);
+        QCOMPARE(booking()["postRollSeconds"].toInt(), 600);
+        QCOMPARE(booking()["gameId"].toString(), "mlb:321");
+        QCOMPARE(audio.stationId(), station);
+        QTRY_VERIFY(!item("scheduleChange-" + id) && !item("scheduleBroadcast-" + id));
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
