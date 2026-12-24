@@ -10,7 +10,7 @@ TestCase {
                                     "wjfk-fm", "koa-am", "wtam-am", "wlw-am", "wcky-am", "kjr-am",
                                     "kjr-fm", "kabc-am", "wcsx-fm", "kbme-am", "kprc-am", "ktrh-am",
                                     "knbr-am", "kall-am", "wdve-fm", "wxdx-fm", "wbgg-fm", "winz-am",
-                                    "waxq-fm", "wdae-fm", "wxtb-fm", "webn-fm", "wmms-fm"]
+                                    "waxq-fm", "wdae-fm", "wxtb-fm", "webn-fm", "wmms-fm", "wfan"]
 
     function feeds(game, others = []) {
         return Radio.choices(game, [game].concat(others), [], catalog, [], {}, "")
@@ -18,6 +18,10 @@ TestCase {
 
     function test_usualStation_data() {
         return [
+            {tag:"Rutgers football", team:"college-football:164", station:"wfan"},
+            {tag:"Rutgers basketball", team:"mens-college-basketball:164", station:"wfan"},
+            {tag:"Maryland football", team:"college-football:120", station:"wtem-am"},
+            {tag:"Maryland basketball", team:"mens-college-basketball:120", station:"wtem-am"},
             {tag:"Heat", team:"nba:14", station:"wqam-am"},
             {tag:"Miami football", team:"college-football:2390", station:"wqam-am"},
             {tag:"Miami basketball", team:"mens-college-basketball:2390", station:"wqam-am"},
@@ -86,6 +90,30 @@ TestCase {
         compare(feeds(game), [])
         game.radio = {away:["The Team 980"]}
         compare(feeds(game).map(row => row.station), ["wtem-am"])
+    }
+
+    function test_regionalListings() {
+        compare(Radio.listedStations(["WFAN 101.9-FM/660-AM", "WFAN 660 AM", "WFAN 660", "Team 980 AM"], catalog),
+                ["wfan", "wtem-am"])
+        compare(Radio.listedStations(["660 AM", "980 AM", "KJR", "TSN Radio", "WFAN 2"], catalog), [])
+        // Neither side of a split agreement can be inferred from the team.
+        for (const [team, label, station] of [
+                ["nba:28", "TSN Radio 1050", "tsn-1050"],
+                ["nba:28", "Sportsnet 590", "sportsnet-590"],
+                ["usa.1:9726", "950 KJR AM", "kjr-am"],
+                ["usa.1:9726", "93.3 KJR FM", "kjr-fm"]]) {
+            const game = {id:"split", a:"opponent", b:team}
+            const available = catalog.concat(["tsn-1050", "sportsnet-590"])
+            const choices = () => Radio.choices(game, [game], [], available, [], {}, "")
+            compare(choices(), [])
+            game.radio = {home:[label]}
+            compare(choices(), [{station, side:"home", reason:"Game listing"}])
+        }
+        const rutgers = {id:"rutgers", a:"college-football:164", b:"other", live:true}
+        const giants = {id:"giants", a:"nfl:19", b:"other", live:true}
+        compare(feeds(rutgers, [giants]), [])
+        rutgers.radio = {away:["WFAN 660 AM"]}
+        compare(feeds(rutgers, [giants]).map(row => row.station), ["wfan"])
     }
 
     function test_flagshipLabels() {

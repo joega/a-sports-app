@@ -118,6 +118,9 @@ These sources identify broadcasts on existing stations. A local radio listing do
 - KOA carries Colorado [football](https://cubuffs.com/news/2026/11/27/football-the-road-ahead-ucf-presented-by-progressive) and [men’s basketball](https://cubuffs.com/news/2026/12/21/mens-basketball-holiday-matinee-has-buffs-hosting-north-dakota-tuesday). [Georgetown men’s basketball](https://guhoyas.com/news/2026/12/22/georgetown-mens-basketball-travels-to-no-21-19-uconn-on-wednesday.aspx) lists Team 980.
 - The [Jets](https://www.newyorkjets.com/schedule/), [Steelers](https://www.steelers.com/schedule/), [49ers](https://www.49ers.com/schedule/) and [Buccaneers](https://www.buccaneers.com/schedule/) publish game-specific radio assignments.
 - The [Cavaliers](https://www.nba.com/cavaliers/schedule), [Bengals](https://www.bengals.com/news/how-to-watch-listen-stream-colts-bengals-week-16-2026) and [Dolphins](https://www.miamidolphins.com/news/how-to-watch-stream-listen-miami-dolphins-at-green-bay-packers-x2020) show how multiple stations can appear in a single listing.
+- Rutgers lists WFAN for [football](https://scarletknights.com/sports/2020/11/25/football-tv-radio) and [men’s basketball](https://scarletknights.com/documents/download/2026/10/28/Rutgers_MBB_2026-27_Media_Guide_FINAL.pdf#page=129).
+- Maryland lists [The Team 980](https://umterps.com/sports/2018/6/18/maryland-sports-radio-network) in Washington for [football](https://umterps.com/documents/download/2026/11/24/Game_12_Penn_State.pdf#page=1) and [men’s basketball](https://umterps.com/documents/download/2026/11/14/111626-ALCORN-NOTES.pdf#page=7).
+- The [Toronto Raptors](https://www.nba.com/raptors/schedule) and [Seattle Sounders](https://www.soundersfc.com/matchday/television-and-radio) split games between stations. Require an explicit listing for each feed.
 
 ## Shared radio icon
 
