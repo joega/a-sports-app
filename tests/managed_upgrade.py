@@ -32,7 +32,7 @@ def check(previous, candidate, work):
         home / "data_home/a-sports-app/dvr/keep.opus": b"recording sentinel",
     }
     for path, data in files.items():
-        path.parent.mkdir(parents=True, mode=0o700)
+        path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
         path.write_bytes(data)
 
     def run(*args):
