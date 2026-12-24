@@ -655,6 +655,54 @@ TestCase {
         compare(scores.calls[1].route.provider, "espn")
     }
 
+    function test_localHTTPOutageAndRecovery() {
+        const scores = createTemporaryObject(service, this, {
+            transport: localHttp, leagues: ["mlb"], dateKey: "20260816"
+        })
+        const body = localServer.fixture("mlb/mlb-live")
+        localServer.enqueue("ok", body)
+        scores.enabled = true
+        scores.timer.stop() // Advance the poll clock explicitly, leaving HTTP deadlines real.
+        tryVerify(() => scores.games.length === 1)
+        const live = scores.statusByLeague.mlb
+        compare(live.state, "fresh")
+        const game = scores.games[0]
+
+        localServer.enqueue("trickle", "")
+        scores.poll(live.retryAt)
+        scores.poll(live.retryAt, true)
+        verify(scores.statusByLeague.mlb.refreshing)
+        tryVerify(() => scores.statusByLeague.mlb.state === "stale")
+        const stale = scores.statusByLeague.mlb
+        compare(stale.errorCode, "timeout")
+        compare(stale.updatedAt, live.updatedAt)
+        compare(scores.games[0].homeScore, game.homeScore)
+        scores.poll(stale.retryAt - 1)
+        compare(scores.sequence, 2)
+
+        localServer.enqueue("503", "180")
+        scores.poll(stale.retryAt)
+        tryVerify(() => scores.statusByLeague.mlb.state === "paused")
+        const paused = scores.statusByLeague.mlb
+        compare(paused.errorCode, "server")
+        compare(paused.updatedAt, live.updatedAt)
+        compare(paused.retryAt, scores.nowMs + 180000)
+        compare(scores.games[0].id, game.id)
+        scores.poll(paused.retryAt - 1, true)
+        compare(scores.sequence, 3)
+
+        const update = JSON.parse(body)
+        update.events[0].competitions[0].competitors.find(c => c.homeAway === "home").score = "6"
+        localServer.enqueue("ok", JSON.stringify(update))
+        scores.poll(paused.retryAt)
+        tryVerify(() => scores.statusByLeague.mlb.state === "fresh")
+        compare(scores.games[0].id, game.id)
+        compare(scores.games[0].homeScore, 6)
+        compare(scores.statusByLeague.mlb.failures, 0)
+        verify(scores.statusByLeague.mlb.updatedAt >= paused.retryAt)
+        compare(localServer.paths.length, 4)
+    }
+
     function test_localHTTP() {
         const scores = createTemporaryObject(service, this, {transport: localHttp, dateKey: "20260929"})
         localServer.enqueueHockey(localServer.fixture("nhl/live"))

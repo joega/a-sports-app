@@ -2,12 +2,55 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"sync/atomic"
 	"testing"
 	"time"
 )
+
+func TestStreamRecoveryTruncatedHLSSegment(t *testing.T) {
+	tone, err := os.ReadFile("testdata/tone.aac")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var playlists, first, second atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		switch req.URL.Path {
+		case "/radio":
+			if playlists.Add(1) > 2 {
+				<-req.Context().Done()
+				return
+			}
+			fmt.Fprint(w, "#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:18\n"+
+				"#EXTINF:0.6,\nfirst\n#EXTINF:0.6,\nsecond\n")
+		case "/first":
+			first.Add(1)
+			w.Write(tone)
+		case "/second":
+			if second.Add(1) == 1 {
+				// Drop halfway through the response, then serve the full segment on retry.
+				w.Header().Set("Content-Length", fmt.Sprint(len(tone)))
+				w.Write(tone[:len(tone)/2])
+				return
+			}
+			w.Write(tone)
+		default:
+			t.Errorf("unexpected request: %s", req.URL.Path)
+			http.NotFound(w, req)
+		}
+	}))
+	defer srv.Close()
+	r := recoveryRadio(t, srv.URL+"/radio", time.Millisecond)
+	defer r.close()
+	s := awaitSnapshot(t, r, func(s reply) bool { return s.Duration >= 1100 })
+	if s.Duration > 1300 || s.RetryLimit != 0 || s.State != "paused" || s.Position != 0 ||
+		first.Load() != 1 || second.Load() != 2 {
+		t.Fatal(s.LiveFields, first.Load(), second.Load())
+	}
+}
 
 // Use the real decoder and command path with a short backoff, without
 // opening a device, allocating disk history or resolving a public station.
