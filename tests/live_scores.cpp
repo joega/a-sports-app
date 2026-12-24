@@ -660,6 +660,11 @@ class LiveScoreTests : public QObject {
         QVERIFY(frame.wait());
     }
 
+    void switchSetting(const QString &name) {
+        click("panelBack");
+        settingsTab(name);
+    }
+
     void desktopNavigation() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());
@@ -754,7 +759,7 @@ class LiveScoreTests : public QObject {
         waitForDelegates(engine);
         click("panelBack");
         click("settingsPlayback");
-        QVERIFY(item("listeningRecorder"));
+        QVERIFY(item("gameContext") && !item("listeningRecorder") && !item("listeningOutput"));
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(item("settingsOutputs"));
         click("settingsOutputs");
@@ -806,6 +811,14 @@ class LiveScoreTests : public QObject {
         QTRY_VERIFY(item("toggle-background"));
         click("panelBack");
         QTRY_VERIFY(item("settingsDesktop") && item("settingsDesktop")->hasActiveFocus());
+        search("game links on radio");
+        QVERIFY(item("settingsPlayback"));
+        search("send test");
+        QVERIFY(item("dailySettings"));
+        search("simultaneous recordings");
+        QVERIFY(item("settingsRecorder") && !item("settingsProfileBackups"));
+        search("rewind and sleep timer");
+        QVERIFY(item("settingsPlayback"));
         search("buffer");
         QVERIFY(item("settingsPlayback"));
         search("quiet hours");
@@ -823,7 +836,13 @@ class LiveScoreTests : public QObject {
         click("clearSettingsSearch");
         QTRY_VERIFY(item("settingsTeams") && item("searchSettings")->hasActiveFocus());
         search("backup");
-        QVERIFY(item("settingsRecorder") && !item("importData"));
+        QVERIFY(item("settingsRecorder") && item("settingsProfileBackups") && !item("importData"));
+        QTest::keyClick(window, Qt::Key_Up);
+        QTRY_COMPARE(window->activeFocusItem(), item("settingsProfileBackups"));
+        search("metadata backup");
+        QVERIFY(item("settingsRecorder") && !item("settingsProfileBackups"));
+        search("profile backup");
+        QVERIFY(!item("settingsRecorder") && item("settingsProfileBackups"));
         click("closeSports");
         engine.globalObject().setProperty("win", engine.newQObject(window));
         evaluate(engine, "var reviews = 0; win.migration = {reviewSports: () => { ++reviews; return {}; }}");
@@ -851,15 +870,14 @@ class LiveScoreTests : public QObject {
         engine.globalObject().setProperty("win", engine.newQObject(window));
         fixtures(engine, QDateTime::currentMSecsSinceEpoch());
         click("settings");
-        click("dailySettings");
-        settingsTab("dailyDesktop");
+        click("settingsDesktop");
         click("toggle-background");
         click("toggle-background");
         QCOMPARE(profile.settings()["background"].toString(), "busy");
         QVERIFY(!engine.evaluate("win.daily.keepOnClose").toBool());
         click("toggle-background");
         QCOMPARE(profile.settings()["background"], false);
-        settingsTab("dailyAlerts");
+        switchSetting("dailySettings");
         click("reminder60");
         click("toggle-reminders");
         click("toggle-startAlerts");
@@ -875,7 +893,7 @@ class LiveScoreTests : public QObject {
         click("snoozeAlerts");
         QVERIFY(!engine.evaluate("win.daily.snoozed").toBool());
         evaluate(engine, "win.notify('')");
-        settingsTab("dailyTeams");
+        switchSetting("settingsTeamAlerts");
         click("customTeam");
         QTRY_VERIFY2(profile.settings().contains("teamAlerts"), qPrintable(profile.error()));
         click("team-scoreAlerts");
@@ -894,7 +912,7 @@ class LiveScoreTests : public QObject {
         QVERIFY(engine.evaluate("win.daily.scoreAlerts && !win.daily.reminders && win.daily.reminderMinutes === 60").toBool());
         click("nextFavorite");
         QVERIFY(!item("team-scoreAlerts")->isEnabled());
-        settingsTab("dailyTicker");
+        switchSetting("settingsTicker");
         click("tickerTop");
         click("tickerFast");
         click("toggle-tickerPaused");
@@ -920,8 +938,8 @@ class LiveScoreTests : public QObject {
         openUi(engine, audio, profile);
         QVERIFY(!QTest::currentTestFailed());
         click("settings");
-        click("dailySettings");
-        settingsTab("dailyTeams");
+        click("settingsTeamAlerts");
+        QVERIFY(!item("toggle-alerts"));
         click("customTeam");
         const auto team = [&] { return profile.settings()["teamAlerts"].toMap()["nhl:6"].toMap(); };
         QTRY_VERIFY(item("teamReminder0") && item("teamReminder0")->property("selected").toBool());
@@ -933,9 +951,9 @@ class LiveScoreTests : public QObject {
         QTRY_VERIFY(!item("teamReminder30"));
         click("previousFavorite");
         QTRY_VERIFY(item("teamReminder30") && item("teamReminder30")->property("selected").toBool());
-        settingsTab("dailyAlerts");
+        switchSetting("dailySettings");
         click("reminder60");
-        settingsTab("dailyTeams");
+        switchSetting("settingsTeamAlerts");
         QCOMPARE(team()["reminderMinutes"].toInt(), 30);
         QVERIFY(label("teamReminder0").contains("60 min"));
         click("teamReminder0");
@@ -962,12 +980,13 @@ class LiveScoreTests : public QObject {
         )JS");
         const auto before = profile.settings();
         click("settings");
-        click("dailySettings");
-        settingsTab("dailySportray");
+        click("settingsSportray");
         QTRY_VERIFY(item("applySportsReview"));
         QVERIFY(!item("applySportsReview")->isEnabled());
         QCOMPARE(profile.settings(), before);
-        click("toggle-alerts");
+        QVERIFY(!item("toggle-alerts"));
+        click("disableReviewAlerts");
+        QTRY_VERIFY(!item("disableReviewAlerts"));
         QTRY_VERIFY(item("applySportsReview")->isEnabled());
         capture("review");
         click("applySportsReview");
@@ -1206,26 +1225,18 @@ class LiveScoreTests : public QObject {
                 QVERIFY(!ticker());
                 QVERIFY(!engine.evaluate("win.daily.alerts || win.daily.background").toBool());
                 click("settings");
-                click("dailySettings");
-                // Focus stays in the panel, away from the main player.
+                click("settingsTicker");
+                // Focus moves straight from the dismiss button to the selected setting.
+                QVERIFY(!item("dailySportray") && !item("dailyAlerts") && !item("toggle-alerts"));
                 QTest::keyClick(window, Qt::Key_Tab);
-                QTRY_VERIFY(window->activeFocusItem() && window->activeFocusItem()->objectName() == "dailyAlerts");
-                QTest::keyClick(window, Qt::Key_Tab);
-                QTRY_VERIFY(window->activeFocusItem() && window->activeFocusItem()->objectName() == "dailyTeams");
-                QTest::keyClick(window, Qt::Key_Tab);
-                QTest::keyClick(window, Qt::Key_Space);
-                QTRY_VERIFY(item("toggle-ticker"));
-                // Tab through Desktop and Sportray to the active pane.
-                for (int i = 0; i < 3; ++i)
-                    QTest::keyClick(window, Qt::Key_Tab);
                 QTRY_COMPARE(window->activeFocusItem()->objectName(), "toggle-ticker");
                 QTest::keyClick(window, Qt::Key_Space);
                 QTRY_VERIFY(profile.settings()["ticker"].toBool());
                 window->requestActivate();
                 QTRY_VERIFY(window->isActive());
-                settingsTab("dailyDesktop");
+                switchSetting("settingsDesktop");
                 click("toggle-background");
-                settingsTab("dailyAlerts");
+                switchSetting("dailySettings");
                 click("toggle-alerts");
                 QTRY_VERIFY(ticker());
                 click("reminder5");

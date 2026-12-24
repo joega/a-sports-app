@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-// Consult the active import's original backup only when this tab opens.
+// Consult the active import's original backup only when this panel opens.
 // A saved value (including false, or a reset to default teams) wins.
 Column {
     id: review
@@ -90,10 +90,17 @@ Column {
         }
     }
     ActionKey {
+        objectName: "disableReviewAlerts"
+        visible: !!review.lines.length && app.daily.alerts
+        text: qsTr("Turn off game alerts")
+        framed: true
+        onClicked: app.daily.setOption("alerts", false)
+    }
+    ActionKey {
         objectName: "applySportsReview"
         visible: !!review.lines.length
         enabled: !app.daily.alerts
-        text: enabled ? "Apply listed settings" : "Turn Alerts off above to apply these settings"
+        text: enabled ? "Apply listed settings" : qsTr("Turn off game alerts before applying these settings")
         width: parent.width
         ink: enabled ? app.mint : "#c4d5e2"
         framed: true

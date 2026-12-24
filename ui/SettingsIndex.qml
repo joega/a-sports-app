@@ -8,7 +8,7 @@ SportsDialog {
     panelWidth: 906
     reservedHeight: (app.appUpdater ? 722 : 680) + (app.profile ? 42 : 0)
     panelHeight: words.length ? Math.max(245, columns.implicitHeight + 118) : reservedHeight
-    readonly property var words: app.settingsQuery.toLowerCase().split(/[\s&.,/–-]+/).filter(Boolean)
+    readonly property var words: app.settingsQuery.toLowerCase().split(/[\s&.,/–-]+/).filter(word => word && word !== "and")
     readonly property var results: leftColumn.entries.concat(rightColumn.entries)
     property TextField search
 
@@ -17,7 +17,7 @@ SportsDialog {
         search.selectAll();
     }
     function move(current, step) {
-        const target = results[results.indexOf(current) + step];
+        const target = !current && step < 0 ? results[results.length - 1] : results[results.indexOf(current) + step];
         if (target)
             target.forceActiveFocus(Qt.TabFocusReason);
         else
@@ -64,6 +64,7 @@ SportsDialog {
             text: app.settingsQuery
             onTextEdited: app.settingsQuery = text
             Component.onCompleted: settings.search = field
+            Keys.onUpPressed: settings.move(null, -1)
             Keys.onDownPressed: settings.move(null, 1)
             onAccepted: {
                 const first = settings.results[0];
@@ -215,7 +216,7 @@ SportsDialog {
                     objectName: "settingsPersonalization"
                     caption: qsTr("Personalization")
                     summary: qsTr("Launch screen, density and compact mode")
-                    keywords: "display startup launch home screen page window compact stay on top density spacing score rows favorites order reset defaults"
+                    keywords: "display startup launch home screen page window compact stay on top density spacing score rows favorites order reset defaults comfortable standard last view full first"
                     panel: "Personalization"
                 }
                 Entry {
@@ -265,7 +266,7 @@ SportsDialog {
                     objectName: "dailySettings"
                     caption: qsTr("Alerts & reminders")
                     summary: qsTr("Game events, quiet hours and snooze")
-                    keywords: "notifications quiet hours snooze do not disturb mute desktop pregame starts scores close finals test"
+                    keywords: "notifications quiet hours snooze do not disturb mute desktop pregame starts scores close finals test send delivery in app changes games minutes resume"
                     value: app.daily.snoozed ? qsTr("Snoozed") : app.daily.alerts ? qsTr("Alerts on") : qsTr("Alerts off")
                     panel: "Daily"
                 }
@@ -273,7 +274,7 @@ SportsDialog {
                     objectName: "settingsTeamAlerts"
                     caption: qsTr("Team alerts")
                     summary: qsTr("Customize events for each favorite")
-                    keywords: "notifications customize favorite overrides pregame reminders scores starts close finals"
+                    keywords: "notifications customize favorite overrides pregame reminders scores starts close finals changes games default minutes"
                     panel: "Daily"
                     page: 1
                 }
@@ -294,8 +295,8 @@ SportsDialog {
                 Entry {
                     objectName: "settingsPlayback"
                     caption: qsTr("Rewind & sleep timer")
-                    summary: qsTr("Radio buffer and listening duration")
-                    keywords: "listening playback history buffer live radio pause minutes"
+                    summary: qsTr("Radio buffer, timer and game links")
+                    keywords: "listening options playback history buffer live only radio pause minutes duration custom game day context broadcast"
                     panel: "Playback"
                 }
                 Entry {
@@ -319,9 +320,9 @@ SportsDialog {
                 heading: qsTr("Recording")
                 Entry {
                     objectName: "settingsRecorder"
-                    caption: qsTr("Recorder, storage & backup")
-                    summary: qsTr("Login, storage limits and recording alerts")
-                    keywords: "dvr library scheduled capture duration folder disk space cap limit reserve metadata back up restore login background service sleep protection notifications alerts"
+                    caption: qsTr("Recorder & storage")
+                    summary: qsTr("Login, limits and metadata backups")
+                    keywords: "settings dvr library scheduled capture duration folder disk space cap reserve back up restore background service sleep protection notifications alerts prevent simultaneous recordings keep free default minutes starts finishes missed"
                     panel: "Recorder"
                 }
             }
@@ -331,7 +332,7 @@ SportsDialog {
                     objectName: "settingsTicker"
                     caption: qsTr("Score ticker")
                     summary: qsTr("Screen edge, scroll speed and pause")
-                    keywords: "scroll speed pause edge position top bottom display games"
+                    keywords: "scroll speed pause edge position top bottom display games slow normal fast show scrolling"
                     panel: "Daily"
                     page: 2
                 }
@@ -339,7 +340,7 @@ SportsDialog {
                     objectName: "settingsDesktop"
                     caption: qsTr("Tray & closing behavior")
                     summary: qsTr("Keep the app running or exit on close")
-                    keywords: "system tray close quit exit background keep if busy window behaviour"
+                    keywords: "system tray close quit exit background keep if busy window behaviour always use"
                     panel: "Daily"
                     page: 3
                 }
@@ -358,7 +359,7 @@ SportsDialog {
                     available: !!app.migration
                     objectName: "importData"
                     caption: qsTr("Import from Sportray & Yakker")
-                    keywords: "migration transfer"
+                    keywords: "migration transfer radio teams stations favorites"
                     panel: "Import"
                 }
                 Entry {

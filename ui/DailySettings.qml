@@ -2,12 +2,13 @@ import QtQuick
 
 SportsDialog {
     id: settings
-    title: "Alerts, ticker & desktop"
+    title: [qsTr("Alerts & reminders"), qsTr("Team alerts"), qsTr("Score ticker"),
+            qsTr("Tray & closing behavior"), qsTr("Review Sportray settings")][page]
     panelWidth: 820
     // Wrapped text and font metrics can push the last team toggle past
     // the viewport. Include the whole column in the dialog's scroll range.
-    panelHeight: Math.max(page === 3 ? 442 : page === 4 ? 760 : 682, settingsColumn.implicitHeight + 126)
-    property int page: app.fromSettings ? app.dailyStartPage : 0
+    panelHeight: Math.max(360, settingsColumn.implicitHeight + 126)
+    readonly property int page: app.fromSettings ? app.dailyStartPage : 0
     readonly property var catalog: app.session.catalog
     readonly property var favorites: catalog.favoriteTeams
     property int index: 0
@@ -110,29 +111,7 @@ SportsDialog {
         width: parent.width
         spacing: 12
         Row {
-            spacing: 12
-            Repeater {
-                model: ["Alerts", "Teams", "Ticker", "Desktop", "Sportray"]
-                ActionKey {
-                    required property int index
-                    required property string modelData
-                    objectName: "daily" + modelData
-                    width: 141
-                    px: 21
-                    text: index === 1 ? "Team alerts" : modelData
-                    ink: settings.page === index ? app.mint : "#c4d5e2"
-                    onClicked: settings.page = index
-                    Rectangle {
-                        anchors.bottom: parent.bottom
-                        width: parent.width
-                        height: settings.page === parent.index ? 3 : 1
-                        color: settings.page === parent.index ? app.mint : "#50ffffff"
-                    }
-                }
-            }
-        }
-        Row {
-            visible: settings.page !== 2 && settings.page !== 3
+            visible: settings.page === 0
             spacing: 18
             Choice {
                 objectName: "toggle-alerts"
@@ -238,6 +217,7 @@ SportsDialog {
             spacing: 12
             Note {
                 text: !settings.team ? "Add a favorite in Following to set team alerts."
+                    : !app.daily.alerts ? qsTr("Game alerts are off. Turn them on in Alerts & reminders to receive team alerts.")
                     : "A favorite can have its own alerts. Either team can trigger a single alert. Watched games also use your defaults."
             }
             Row {

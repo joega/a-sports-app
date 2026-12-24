@@ -3,7 +3,7 @@ import QtQuick
 SportsDialog {
     title: "Listening options"
     panelWidth: 770
-    panelHeight: 726
+    panelHeight: app.fromSettings ? 650 : 726
     component Minutes: Row {
         id: control
         required property string name
@@ -99,8 +99,9 @@ SportsDialog {
             px: 20
             text: app.session.sleepUntil ? "Playback stops at " + Qt.formatTime(new Date(app.session.sleepUntil), "h:mm AP") : "The timer stops playback without closing the app."
         }
-        Rectangle { width: parent.width; height: 1; color: "#4affffff" }
+        Rectangle { visible: !app.fromSettings; width: parent.width; height: 1; color: "#4affffff" }
         Row {
+            visible: !app.fromSettings
             spacing: 14
             ActionKey {
                 objectName: "listeningOutput"
