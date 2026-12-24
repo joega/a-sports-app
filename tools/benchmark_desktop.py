@@ -151,11 +151,13 @@ def measure(pid, name, phase, seconds, **context):
         return dict(cpu=round((ticks[-1] - ticks[0]) * 100 / os.sysconf("SC_CLK_TCK") / duration, 3),
                     rss_mib=round(median(rss), 2), pss_mib=round(median(pss), 2))
 
-    emit(app=name, phase=phase, seconds=round(duration, 3), **context,
-         open_fds=sum(len(list((p / "fd").iterdir())) for p in procs),
-         **metrics([list(map(sum, zip(*row))) for row in rows]),
-         processes=[dict(exe=(p / "exe").resolve().name, **metrics(samples))
-                    for p, samples in zip(procs, zip(*rows))])
+    result = dict(app=name, phase=phase, seconds=round(duration, 3), **context,
+                  open_fds=sum(len(list((p / "fd").iterdir())) for p in procs),
+                  **metrics([list(map(sum, zip(*row))) for row in rows]),
+                  processes=[dict(exe=(p / "exe").resolve().name, **metrics(samples))
+                             for p, samples in zip(procs, zip(*rows))])
+    emit(**result)
+    return result
 
 
 def windows(node):

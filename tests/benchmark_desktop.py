@@ -1,4 +1,5 @@
 """Exercise the desktop soak checks without Sway, D-Bus or real-time waits."""
+import datetime as dt
 from pathlib import Path
 import sys
 import unittest
@@ -6,6 +7,47 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import benchmark_desktop as bench
+import endurance_desktop as endurance
+
+
+class EnduranceTests(unittest.TestCase):
+    def test_capture_window(self):
+        for second in range(60):
+            now = dt.datetime(2026, 12, 31, 23, 59, second, 500000, tzinfo=dt.timezone.utc)
+            rule = endurance.schedule(now, 30, "loopback")
+            start = dt.datetime.fromisoformat(rule["date"] + "T" + rule["startTime"] + "+00:00")
+            self.assertEqual(rule["timezone"], "UTC")
+            self.assertEqual(rule["endTime"], (start + dt.timedelta(minutes=30)).strftime("%H:%M"))
+            self.assertEqual((start - now).total_seconds() - rule["preRollSeconds"], 12.5)
+
+    def test_rolling_position(self):
+        check = endurance.check_transport
+        check("delayed", "Playing", 2, 50, 40, 10)
+        check("delayed", "Playing", 2, 1850, 1790, 10)
+        check("live", "Playing", 2, 1900, 1800, 0)
+        for args in (("Stopped", 2, 50, 40), ("Playing", 3, 50, 40),
+                     ("Playing", 2, 50, 15), ("Playing", 2, 1850, 1800),
+                     ("Playing", 2, 1850, 1765)):
+            with self.subTest(args=args), self.assertRaises(RuntimeError):
+                check("delayed", *args, 10)
+
+    def test_resource_bounds(self):
+        baseline = dict(open_fds=31, rss_mib=150)
+        limit = endurance.RING_BYTES
+        endurance.check_resources(baseline, baseline, limit, 1920)
+        for row, size in ((dict(baseline, open_fds=40), limit), (dict(baseline, rss_mib=215), limit),
+                          (baseline, 0), (baseline, limit - 1), (baseline, limit + 1)):
+            with self.subTest(row=row, size=size), self.assertRaises(RuntimeError):
+                endurance.check_resources(row, baseline, size, 1920)
+
+    def test_capture_validation(self):
+        row = dict(status="complete", filename="saved.opus", bytes=80000, durationSeconds=59.5,
+                   captureStart="2026-12-31T23:59:30Z", captureEnd="2027-01-01T00:00:30Z")
+        endurance.check_capture(row, 80000)
+        for change in (dict(status="partial"), dict(filename="saved.partial"), dict(bytes=80001),
+                       dict(durationSeconds=30)):
+            with self.subTest(change=change), self.assertRaises(RuntimeError):
+                endurance.check_capture(dict(row, **change), 80000)
 
 
 class SoakTests(unittest.TestCase):
