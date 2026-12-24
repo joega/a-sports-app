@@ -2264,6 +2264,17 @@ class LiveScoreTests : public QObject {
         click("up-mlb:2");
         const QStringList order{"mlb:2", "nhl:6"};
         QTRY_COMPARE(profile.settings()["favoriteTeams"].toStringList(), order);
+        QTRY_VERIFY(item("favorite-mlb:2"));
+        item("favorite-mlb:2")->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Down, Qt::ControlModifier);
+        const QStringList reversed{"nhl:6", "mlb:2"};
+        QTRY_COMPARE(profile.settings()["favoriteTeams"].toStringList(), reversed);
+        QTRY_VERIFY(item("favorite-mlb:2") && item("favorite-mlb:2")->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Down, Qt::ControlModifier);
+        QCOMPARE(profile.settings()["favoriteTeams"].toStringList(), reversed);
+        QTest::keyClick(window, Qt::Key_Up, Qt::ControlModifier);
+        QTRY_COMPARE(profile.settings()["favoriteTeams"].toStringList(), order);
+        QTRY_VERIFY(item("favorite-mlb:2") && item("favorite-mlb:2")->hasActiveFocus());
         click("schedule-mlb:2");
         QTRY_COMPARE(label("teamTitle"), "Boston Red Sox");
         click("closeSports");
