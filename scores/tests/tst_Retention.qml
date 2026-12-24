@@ -54,6 +54,7 @@ Item {
             }
             const r = recording();
             compare(count([r]), 1);
+            compare(count([recording({lastPlayedAt: "2026-01-01T10:00:00.123456789Z"})]), 1);
             compare(count([r], [], "", 0), 0);
             compare(count([r], [], "", 30), 0);
             compare(count([r], [], "", 7, ["one"]), 0);
@@ -92,8 +93,9 @@ Item {
             activate("retentionReview");
             dvr.savedId = "one";
             verify(!findChild(form, "retentionConfirm").enabled);
-            activate("retentionCancel");
             dvr.savedId = "";
+            verify(!findChild(form, "retentionConfirm").enabled);
+            activate("retentionCancel");
             activate("retentionReview");
             profile.current = false;
             activate("retentionConfirm");

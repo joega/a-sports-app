@@ -841,9 +841,10 @@ bool Profile::writeScheduleCache(const QString &json) const {
 
 // Keep recording IDs local to the library. A damaged or externally changed
 // file disables cleanup until the profile is reopened with valid preferences.
-static constexpr int retentionLimit = 160 * 1024;
+// Match the recorder's 4096 rows and 96-character IDs, including imports.
+static constexpr int retentionLimit = 4096 * (96 + 3) + 64;
 static bool validRetention(const QJsonObject &obj) {
-    static const QRegularExpression recording(R"(\A[a-f0-9]{32}\z)");
+    static const QRegularExpression recording(R"(\A[A-Za-z0-9][A-Za-z0-9_-]{0,95}\z)");
     const int days = obj["days"].toInt(-1);
     if (obj.size() != 2 || (days != 0 && days != 7 && days != 30 && days != 90)
         || !obj["keep"].isArray() || obj["keep"].toArray().size() > 4096)

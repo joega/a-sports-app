@@ -204,7 +204,9 @@ class ProfileTests : public QObject {
             QVERIFY(p.retentionCurrent());
             QCOMPARE(p.retention()["days"].toInt(), 0);
             QVERIFY(!p.saveRetention(1, {}));
-            QVERIFY(!p.saveRetention(7, {"bad"}));
+            QVERIFY(!p.saveRetention(7, {"bad/id"}));
+            QVERIFY(!p.saveRetention(7, {QString(97, 'x')}));
+            QVERIFY(p.saveRetention(7, {"imported_1-a"}));
             QVERIFY(!p.saveRetention(7, {id, id}));
             QVERIFY(p.saveRetention(30, {id}));
             QVERIFY(p.settings().isEmpty());

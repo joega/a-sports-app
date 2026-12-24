@@ -16,10 +16,15 @@ SportsDialog {
     readonly property var row: rows[current]
     property var pendingRow: null
     property string reviewed: ""
+    property bool stale: false
     property string warning: ""
     readonly property var shown: pendingRow || row
-    readonly property bool unchanged: !!pendingRow && !!row && ready
+    readonly property bool unchanged: matchesReview && !stale
+    readonly property bool matchesReview: !!pendingRow && !!row && ready
         && reviewed === Retention.fingerprint(row, dvr.state.revision, settings.days)
+    // After the target changes, stopping playback or reconnecting must not revive
+    // an earlier confirmation, even if the same recording qualifies again.
+    onMatchesReviewChanged: if (!matchesReview && pendingRow) stale = true
     function save(days, ids) {
         warning = "";
         if (!app.profile.saveRetention(days, ids))
@@ -142,6 +147,7 @@ SportsDialog {
                     objectName: "retentionReview"
                     onClicked: {
                         form.warning = "";
+                        form.stale = false;
                         form.reviewed = Retention.fingerprint(form.row, form.dvr.state.revision, form.settings.days);
                         form.pendingRow = form.row;
                         cancel.forceActiveFocus(Qt.TabFocusReason);
