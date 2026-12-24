@@ -230,6 +230,29 @@ def upgrade_library(previous, executable, library, parts):
         saved = check(rollback)
         assert saved["resumePosition"] >= 0.4
         resume(rollback, saved)
+
+    # The prior installation must be able to save the strict index while
+    # preserving the exception. Only the candidate needs the forecast API.
+    def upcoming(player):
+        return [r for r in player.library["forecast"]["occurrences"]
+                if r["scheduleId"] == scheduled["id"]]
+
+    with helper(executable, library, strict=True) as candidate:
+        windows = upcoming(candidate)
+        assert len(windows) >= 2
+        key = windows[0]["key"]
+        candidate.dvr("skipAiring", id=scheduled["id"], occurrenceKey=key)
+        assert upcoming(candidate)[0]["skipped"] and upcoming(candidate)[1:] == windows[1:]
+    with helper(previous, library, strict=True) as rollback:
+        assert rollback.library["available"] and not rollback.library["activeCount"]
+        rollback.dvr("settings", settings=settings)
+        assert read(library / "recordings.json")["seen"][key]
+    with helper(executable, library, strict=True) as candidate:
+        assert upcoming(candidate)[0]["skipped"]
+        candidate.dvr("restoreAiring", id=scheduled["id"], occurrenceKey=key)
+        assert not any(r.get("skipped") for r in upcoming(candidate))
+        check(candidate)
+    print("Verified one skipped weekly airing survives rollback and can be restored.")
     return read(library / "recordings.json")["recordings"]
 
 
