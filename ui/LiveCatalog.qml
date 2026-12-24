@@ -55,6 +55,28 @@ QtObject {
     property var watches: profile?.settings.watchedGames ?? ({})
     property string pinned: profile?.settings.gameId ?? ""
     // Share only the last normal window height for this session.
+    property var scoreboard: profile?.scoreboardSettings?.() ?? ({})
+    readonly property var scorePins: scoreboard.pins ?? []
+    function saveBoard(grid, pins) {
+        const next = {grid, pins};
+        if (profile && !profile.saveScoreboardSettings(next)) {
+            message(qsTr("Could not save scoreboard preferences."));
+            return false;
+        }
+        scoreboard = next;
+        return true;
+    }
+    function toggleScorePin(id) {
+        const next = toggle(scorePins, id);
+        if (next.length > 32) {
+            message(qsTr("Unpin a game or clear pins before adding more than 32 games."));
+            return;
+        }
+        saveBoard(!!scoreboard.grid, next);
+    }
+    function clearScorePins() {
+        saveBoard(!!scoreboard.grid, []);
+    }
     property int scoreWindowHeight: 460
     property string dateKey: ""
     // Saving an unrelated preference should not restart the scheduler.
@@ -347,6 +369,7 @@ QtObject {
             start,
             league: g.league.toUpperCase(),
             live,
+            liveDetail: live && !stale ? (g.liveDetail || "") : "",
             finished,
             result: finished && !stale ? Outcome.forTeam(g, a)?.shortLabel ?? "" : "",
             scoreSample: {id: g.id, league: g.league, providerGameId: g.providerGameId,

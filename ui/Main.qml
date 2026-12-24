@@ -103,6 +103,11 @@ ApplicationWindow {
         source: "SportsTicker.qml"
     }
     property string previewId: liveMode ? "" : session.catalog.upcoming
+    property bool scoreGridMode: liveMode && !!session.catalog.scoreboard.grid
+    onScoreGridModeChanged: {
+        if (liveMode && scoreGridMode !== !!session.catalog.scoreboard.grid)
+            session.catalog.saveBoard(scoreGridMode, session.catalog.scorePins);
+    }
     property var scoreWindows: []
     Component { id: scoreWindow; ScoreWindow {} }
     readonly property var followingWindow: scoreWindows.find(view => view.following) ?? null

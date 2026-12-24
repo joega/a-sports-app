@@ -49,6 +49,8 @@ class Profile final : public QObject {
     Q_INVOKABLE bool saveNoticeHistory(const QVariantMap &history) const;
     Q_INVOKABLE QString readScheduleCache() const;
     Q_INVOKABLE bool writeScheduleCache(const QString &json) const;
+    Q_INVOKABLE QVariantMap scoreboardSettings() const;
+    Q_INVOKABLE bool saveScoreboardSettings(const QVariantMap &settings) const;
     Q_INVOKABLE QVariantMap catchUpSettings() const;
     Q_INVOKABLE bool saveCatchUpSettings(const QVariantMap &settings) const;
     bool needsWelcome() const;

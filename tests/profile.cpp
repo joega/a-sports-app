@@ -5,6 +5,40 @@
 class ProfileTests : public QObject {
     Q_OBJECT
   private slots:
+    void scoreboard() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QVariantMap prefs{{"grid", true}, {"pins", QVariantList{"nhl:12", "mlb:12"}}};
+        {
+            Profile p(dir.path());
+            QVERIFY(p.save({{"motion", true}}));
+            QVERIFY(p.scoreboardSettings().isEmpty());
+            QVERIFY(p.saveScoreboardSettings(prefs));
+            QVERIFY(!p.settings().contains("pins"));
+            auto invalid = prefs;
+            invalid["score"] = "1-0";
+            QVERIFY(!p.saveScoreboardSettings(invalid));
+            for (const auto &ids : {QStringList{"mlb:12", "mlb:12"}, QStringList{"missing"},
+                                    QStringList{"https://invalid.example"}, QStringList{"nhl:"}}) {
+                QVERIFY(!p.saveScoreboardSettings({{"grid", false}, {"pins", ids}}));
+            }
+            QStringList pins;
+            for (int i = 0; i < 33; ++i)
+                pins.append(QStringLiteral("mlb:%1").arg(i));
+            QVERIFY(!p.saveScoreboardSettings({{"grid", true}, {"pins", pins}}));
+        }
+        Profile reopened(dir.path());
+        QCOMPARE(reopened.scoreboardSettings(), prefs);
+        QVERIFY(reopened.saveScoreboardSettings({{"grid", false}, {"pins", QVariantList{}}}));
+        QFile file(dir.filePath("scoreboard.json"));
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        file.write("damaged");
+        file.close();
+        QVERIFY(reopened.scoreboardSettings().isEmpty());
+        QVERIFY(!reopened.saveScoreboardSettings(prefs));
+        QVERIFY(reopened.save({{"motion", false}}));
+    }
+
     void recordingMatchups() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());

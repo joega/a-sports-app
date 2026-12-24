@@ -937,3 +937,44 @@ bool Profile::saveCatchUpSettings(const QVariantMap &settings) const {
     const auto bytes = QJsonDocument(obj).toJson(QJsonDocument::Compact);
     return bytes.size() <= catchUpLimit && writePrivate(path, bytes);
 }
+
+// Pins do not watch a game or opt the user into alerts. Store only identifiers
+// and the main window's layout, outside the portable preferences schema.
+namespace {
+constexpr int scoreboardLimit = 8192;
+bool validScoreboard(const QJsonObject &data) {
+    if (data.size() != 2 || !data["grid"].isBool() || !data["pins"].isArray())
+        return false;
+    const auto ids = data["pins"].toArray();
+    if (ids.size() > 32)
+        return false;
+    QSet<QString> seen;
+    for (const auto &value : ids) {
+        const auto id = value.toString();
+        if (!identifier(id) || !id.contains(':') || id.endsWith(':') || seen.contains(id))
+            return false;
+        seen.insert(id);
+    }
+    return true;
+}
+} // namespace
+
+QVariantMap Profile::scoreboardSettings() const {
+    QByteArray bytes;
+    if (!opened || !readProfile(QDir(directory()).filePath("scoreboard.json"), bytes, scoreboardLimit))
+        return {};
+    const auto data = QJsonDocument::fromJson(bytes).object();
+    return validScoreboard(data) ? data.toVariantMap() : QVariantMap{};
+}
+
+bool Profile::saveScoreboardSettings(const QVariantMap &settings) const {
+    const auto data = QJsonObject::fromVariantMap(settings);
+    if (!opened || restart || !validScoreboard(data))
+        return false;
+    const auto path = QDir(directory()).filePath("scoreboard.json");
+    QByteArray previous;
+    if (!readProfile(path, previous, scoreboardLimit)
+        || (!previous.isEmpty() && !validScoreboard(QJsonDocument::fromJson(previous).object())))
+        return false;
+    return writePrivate(path, QJsonDocument(data).toJson(QJsonDocument::Compact));
+}
