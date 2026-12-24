@@ -3,19 +3,7 @@
 // A station match verifies a listing only. No stream or listener profile is opened.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
-
-// Resolve the local QML JavaScript imports so this check runs the app's parser and resolver.
-function load(url) {
-    const scope = {};
-    const source = readFileSync(url, 'utf8').replace(/^\.pragma library$/m, '')
-        .replace(/^\.import "([^"]+)" as (\w+)$/gm, (_, path, name) => {
-            scope[name] = load(new URL(path, url));
-            return '';
-        });
-    runInNewContext(source, scope, {filename: url.pathname});
-    return scope;
-}
+import { load } from './qml-library.mjs';
 
 const stats = load(new URL('../providers/MlbStatsProvider.js', import.meta.url));
 const broadcasts = load(new URL('../../ui/BroadcastStations.js', import.meta.url));
