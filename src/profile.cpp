@@ -665,6 +665,7 @@ Profile::Profile(const QString &directory)
         preferences = doc["settings"].toObject().toVariantMap();
     }
     opened = true;
+    loadRetention();
 
     // Window preferences are local, like compact-size.json. A broken sidecar
     // must never prevent the recorder or the main app from opening a profile.
@@ -836,4 +837,57 @@ bool Profile::writeScheduleCache(const QString &json) const {
     QSaveFile file(info.filePath());
     file.setDirectWriteFallback(false);
     return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit();
+}
+
+// Keep recording IDs local to the library. A damaged or externally changed
+// file disables cleanup until the profile is reopened with valid preferences.
+static constexpr int retentionLimit = 160 * 1024;
+static bool validRetention(const QJsonObject &obj) {
+    static const QRegularExpression recording(R"(\A[a-f0-9]{32}\z)");
+    const int days = obj["days"].toInt(-1);
+    if (obj.size() != 2 || (days != 0 && days != 7 && days != 30 && days != 90)
+        || !obj["keep"].isArray() || obj["keep"].toArray().size() > 4096)
+        return false;
+    QSet<QString> ids;
+    for (const auto id : obj["keep"].toArray()) {
+        const QString key = id.toString();
+        if (!recording.match(key).hasMatch() || ids.contains(key))
+            return false;
+        ids.insert(key);
+    }
+    return true;
+}
+
+void Profile::loadRetention() {
+    if (!readProfile(QDir(directory()).filePath("retention.json"), retentionBytes, retentionLimit))
+        return;
+    if (retentionBytes.isEmpty()) {
+        retentionSettings = {{"days", 0}, {"keep", QVariantList{}}};
+        return;
+    }
+    const auto obj = QJsonDocument::fromJson(retentionBytes).object();
+    if (validRetention(obj))
+        retentionSettings = obj.toVariantMap();
+}
+
+bool Profile::retentionCurrent() const {
+    QByteArray bytes;
+    return opened && !restart && !retentionSettings.isEmpty()
+        && readProfile(QDir(directory()).filePath("retention.json"), bytes, retentionLimit)
+        && bytes == retentionBytes;
+}
+
+bool Profile::saveRetention(int days, const QStringList &keep) {
+    const QJsonObject obj{{"days", days}, {"keep", QJsonArray::fromStringList(keep)}};
+    if (!validRetention(obj) || !retentionCurrent())
+        return false;
+    QSaveFile file(QDir(directory()).filePath("retention.json"));
+    const auto bytes = QJsonDocument(obj).toJson(QJsonDocument::Compact);
+    if (!file.open(QIODevice::WriteOnly) || !file.setPermissions(QFile::ReadOwner | QFile::WriteOwner)
+        || file.write(bytes) != bytes.size() || !file.commit())
+        return false;
+    retentionBytes = bytes;
+    retentionSettings = obj.toVariantMap();
+    emit retentionChanged();
+    return true;
 }

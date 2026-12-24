@@ -168,6 +168,36 @@ class ProfileTests : public QObject {
         QVERIFY(next.broadcastFlags().isEmpty());
     }
 
+    void recordingRetention() {
+        QTemporaryDir dir;
+        const QString id(32, 'a');
+        {
+            Profile p(dir.path());
+            QVERIFY(p.retentionCurrent());
+            QCOMPARE(p.retention()["days"].toInt(), 0);
+            QVERIFY(!p.saveRetention(1, {}));
+            QVERIFY(!p.saveRetention(7, {"bad"}));
+            QVERIFY(!p.saveRetention(7, {id, id}));
+            QVERIFY(p.saveRetention(30, {id}));
+            QVERIFY(p.settings().isEmpty());
+        }
+        {
+            Profile p(dir.path());
+            QCOMPARE(p.retention()["days"].toInt(), 30);
+            QCOMPARE(p.retention()["keep"].toStringList(), QStringList{id});
+            QFile file(dir.filePath("retention.json"));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            QVERIFY(file.write("{}") == 2);
+            file.close();
+            QVERIFY(!p.retentionCurrent());
+            QVERIFY(!p.saveRetention(0, {}));
+        }
+        Profile p(dir.path());
+        QVERIFY(p.isOpen());
+        QVERIFY(p.retention().isEmpty());
+        QVERIFY(!p.saveRetention(30, {}));
+    }
+
     void noticeHistory() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());

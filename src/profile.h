@@ -13,6 +13,7 @@ class Stations;
 class Profile final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
+    Q_PROPERTY(QVariantMap retention READ retention NOTIFY retentionChanged)
     Q_PROPERTY(QString launchMode READ launchMode NOTIFY windowPreferencesChanged)
     Q_PROPERTY(bool compactOnTop READ compactOnTop NOTIFY windowPreferencesChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
@@ -31,6 +32,9 @@ class Profile final : public QObject {
     bool restored() const { return restart; }
     QString error() const { return errorText; }
     QVariantMap settings() const { return preferences; }
+    QVariantMap retention() const { return retentionSettings; }
+    Q_INVOKABLE bool retentionCurrent() const;
+    Q_INVOKABLE bool saveRetention(int days, const QStringList &keep);
     QString launchMode() const { return mode; }
     bool compactOnTop() const { return onTop; }
     bool startsCompact() const { return mode == "compact" || (mode == "last" && lastCompact); }
@@ -51,6 +55,7 @@ class Profile final : public QObject {
 
   signals:
     void settingsChanged();
+    void retentionChanged();
     void windowPreferencesChanged();
     void errorChanged();
 
@@ -60,6 +65,9 @@ class Profile final : public QObject {
     const QString path;
     QLockFile lock;
     bool opened = false;
+    void loadRetention();
+    QByteArray retentionBytes;
+    QVariantMap retentionSettings;
     QByteArray savedBytes;
     QVariantMap preferences;
     QString mode = "full";
