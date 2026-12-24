@@ -16,8 +16,21 @@ TestCase {
     readonly property double now: new Date(2030, 3, 20, 12).getTime()
     readonly property var game: ({id:"g", a:"a", b:"b", status:"scheduled", start:now + 3600000, tv:"Sports TV"})
     readonly property var session: ({catalog, radio})
+    property string target: ""
+    function openGameDay(id) { target = id; }
+    function showAgendaDetails(row, context, freshness) { target = row.id + "-" + context.date; }
+    property var schedule: QtObject {
+        property string today: "2030-04-20"
+        property int favoriteLimit: 5
+        property var games: []
+        property bool stale: false
+        function table(scope) { return {games, stale}; }
+    }
     property var catalog: QtObject {
-        property var source: ({nowMs:app.now, liveGames:[app.game]})
+        property var source: ({nowMs:app.now, liveGames:[app.game], teamCatalog:[{id:"a"}], schedule:app.schedule})
+        property var enabledLeagues: ["a"]
+        property string dateKey: ""
+        function row(g, today, status) { return Object.assign({}, g, {gameDay:status.date, stale:status.state === "stale"}); }
         property var favoriteTeams: ["a"]
         property var watches: ({})
         property var teams: ({a:{code:"ABC"}, b:{code:"DEF"}})
@@ -26,6 +39,8 @@ TestCase {
     property var radio: QtObject {
         property var liveRows: ({})
         property bool spoilerMode: false
+        property bool hidden: false
+        function standingsHidden(id) { return hidden; }
         property var feeds: []
         function reminderFeeds(id) { return feeds; }
     }
@@ -34,17 +49,24 @@ TestCase {
         property var week: ({scheduled:[], conflicts:[]})
         property var capacity: ({shortfall:0})
         property var reviews: []
-        function showLibrary(tab) { app.overlay = tab; }
+        property var recordings: []
+        property string savedId: ""
+        function title(row) { return masked ? row.stationName : row.label; }
+        function showLibrary(tab, id = "") { app.overlay = tab; app.target = id; }
     }
     Component {
         id: strip
         Ui.FollowingOverview {
             width: 660
-            onOpenAgenda: app.overlay = "DailyAgenda"
         }
     }
     function init() {
         overlay = "";
+        target = "";
+        schedule.games = [];
+        schedule.stale = false;
+        radio.hidden = false;
+        dvr.recordings = [];
         radio.liveRows = {g: game};
         radio.spoilerMode = false;
         radio.feeds = [{station:"s", reason:"Team radio"}];
@@ -66,12 +88,53 @@ TestCase {
         verify(view.summary.includes("Sports TV"));
         verify(!view.summary.includes("Sports FM"));
         findChild(view, "followingNextGame").clicked();
-        compare(overlay, "DailyAgenda");
+        compare(target, "g");
         radio.liveRows = {g:Object.assign({}, game, {masked:true})};
         compare(view.summary, "");
         radio.spoilerMode = true;
         radio.liveRows = {g:game};
         compare(view.summary, "");
+    }
+    function test_week() {
+        const upcoming = Object.assign({}, game, {id:"later", start:now + 86400000, timeKnown:true, dateKey:"2030-04-21"});
+        schedule.games = [Object.assign({}, upcoming, {id:"unknown", start:now + 7200000, timeKnown:false}), upcoming];
+        const view = createTemporaryObject(strip, app);
+        compare(view.game.id, "g");
+        radio.liveRows = {};
+        compare(view.game.id, "later");
+        verify(view.summary.includes("Sports TV"));
+        findChild(view, "followingNextGame").clicked();
+        compare(target, "later-20300421");
+        radio.hidden = true;
+        compare(view.summary, "");
+        radio.hidden = false;
+        schedule.stale = true;
+        compare(view.summary, "");
+        schedule.stale = false;
+        schedule.games = [Object.assign({}, upcoming, {dateKey:"2030-04-27"})];
+        compare(view.summary, "");
+    }
+    function test_recordings() {
+        const part = {showId:"show", label:"Sensitive", stationName:"FM", playable:true,
+            showResumeId:"p2", showResumeState:"resume"};
+        dvr.recordings = [Object.assign({}, part, {id:"p2", showPart:2}), Object.assign({}, part, {id:"p1", showPart:1}),
+            {id:"active", status:"recording", label:"Sensitive live", stationName:"AM"},
+            {id:"done", playable:true, playbackCompleted:true}, {id:"unplayed", playable:true}];
+        dvr.week = {scheduled:[{enabled:true, nextStart:new Date(now + 60000).toISOString()}], conflicts:[{}]};
+        const view = createTemporaryObject(strip, app, {width:870});
+        compare(view.count, 5);
+        verify(view.summary.includes("Sensitive live"));
+        dvr.masked = true;
+        verify(!view.summary.includes("Sensitive"));
+        verify(view.summary.includes("FM"));
+        tryVerify(() => findChild(view, "followingAttention").x > 0 && view.children.every(c => c.x + c.width <= view.width + 1));
+        findChild(view, "followingRecording").clicked();
+        compare(overlay, "Recordings");
+        compare(target, "active");
+        findChild(view, "followingContinue").clicked();
+        compare(target, "p2");
+        dvr.recordings = dvr.recordings.slice(3);
+        compare(view.count, 3);
     }
     function test_review() {
         const slot = (name, minutes) => ({enabled:true, label:"Sensitive", stationName:name,

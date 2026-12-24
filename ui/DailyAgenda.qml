@@ -16,17 +16,10 @@ Item {
     property bool weekly: false
     readonly property var service: catalog.source.schedule
     readonly property string today: service?.today ?? Dates.localDateKey(now)
-    readonly property var favorites: weekly ? catalog.favoriteTeams.filter(id =>
-        catalog.enabledLeagues.includes(id.split(":")[0]) && catalog.source.teamCatalog.some(t => t.id === id)) : []
-    readonly property var allowed: favorites.filter(id => !radio.standingsHidden(id.split(":")[0]))
-    readonly property var scope: allowed.slice(0, service?.favoriteLimit ?? 0)
+    readonly property var selection: weekly ? Agenda.teamScope(catalog, radio) : {favorites: [], allowed: [], teams: []}
+    readonly property var scope: selection.teams
     readonly property var table: scope.length ? service.table(scope) : null
-    readonly property var scheduled: (table?.games ?? []).filter(g =>
-        g.dateKey >= today && g.dateKey < Dates.addDays(today, 7)).map(g => {
-            const date = Dates.providerDateKey(g.dateKey);
-            const row = catalog.row(g, false, {date, state: table.stale ? "stale" : "fresh"});
-            return Object.assign(row, {sourceGame: g, day: g.dateKey, start: g.timeKnown ? row.start : 0});
-        })
+    readonly property var scheduled: Agenda.scheduleRows(catalog, table, today)
     readonly property var games: weekly ? Agenda.weekGames(radio.liveRows, scheduled, today) : radio.liveRows
     readonly property var entries: Agenda.timeline(games, catalog.favoriteTeams,
         catalog.watches, weekly ? (dvr.weekSchedules ?? dvr.schedules) : dvr.schedules, dvr.recordings, now, weekly)
@@ -65,17 +58,7 @@ Item {
     function matchup(game) {
         return qsTr("%1 at %2").arg(catalog.teams[game.a]?.name || game.a).arg(catalog.teams[game.b]?.name || game.b);
     }
-    function openGame(game) {
-        if (game.sourceGame) {
-            app.showAgendaDetails(game.sourceGame, {overlay: "", date: game.gameDay},
-                {stale: table.stale, partial: table.partial, updated: table.lastSuccessAt});
-            return;
-        }
-        if (catalog.dateKey)
-            app.openLiveGame(game.id, "", true);
-        else
-            app.openGameDay(game.id);
-    }
+    function openGame(game) { Agenda.openGame(app, game, table); }
     function broadcast(game) {
         if (!game || game.masked || !(game.live || game.status === "scheduled"))
             return "";
@@ -173,8 +156,8 @@ Item {
             : [qsTr("%1 – %2").arg(Dates.shortDateLabel(agenda.today)).arg(Dates.shortDateLabel(Dates.addDays(agenda.today, 6))),
                 agenda.dvr.weekSchedules == null ? qsTr("Favorites and next bookings") : qsTr("Favorites and bookings"),
                 agenda.dvr.weekComplete === false ? qsTr("Some bookings may be missing") : "",
-                agenda.allowed.length < agenda.favorites.length ? qsTr("Some schedules hidden to protect scores") : "",
-                agenda.allowed.length > agenda.scope.length ? qsTr("First %1 teams").arg(agenda.scope.length) : "",
+                agenda.selection.allowed.length < agenda.selection.favorites.length ? qsTr("Some schedules hidden to protect scores") : "",
+                agenda.selection.allowed.length > agenda.scope.length ? qsTr("First %1 teams").arg(agenda.scope.length) : "",
                 agenda.table?.message].filter(Boolean).join("  ·  ")
     }
     LabelText {

@@ -446,14 +446,13 @@ Item {
     Loader {
         id: overview
         readonly property FollowingOverview panel: item as FollowingOverview
-        active: app.liveMode && !app.welcome && !following.agenda
+        active: app.liveMode && !app.welcome
         width: parent.width
-        y: following.hero
+        y: following.agenda ? 0 : following.hero
         // Preserve the date picker, filters and at least one full score row.
-        visible: active && !!panel?.count && following.height - y >= 66 + (following.slateRows <= 1 ? 86 : 180)
-        sourceComponent: FollowingOverview {
-            onOpenAgenda: following.agenda = true
-        }
+        readonly property bool fits: following.height - following.hero >= 66 + (following.slateRows <= 1 ? 86 : 180)
+        visible: active && !!panel?.count && (fits || following.agenda)
+        sourceComponent: FollowingOverview {}
     }
     Component {
         id: liveScores
@@ -475,6 +474,7 @@ Item {
     }
     Loader {
         anchors.fill: parent
+        anchors.topMargin: overview.visible ? overview.height + 8 : 0
         active: following.agenda
         sourceComponent: GlassCard {
             DailyAgenda {

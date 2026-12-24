@@ -3,6 +3,36 @@
 .import "ListeningProgress.js" as Progress
 .import "../scores/model/NotificationModel.js" as Notifications
 
+// Both views read the cache. Only the foreground weekly agenda loads it.
+function teamScope(catalog, radio) {
+    const service = catalog.source.schedule
+    const favorites = catalog.favoriteTeams.filter(id => catalog.enabledLeagues.includes(id.split(":")[0])
+        && catalog.source.teamCatalog.some(t => t.id === id))
+    const allowed = favorites.filter(id => !radio.standingsHidden(id.split(":")[0]))
+    return {favorites, allowed, teams: allowed.slice(0, service?.favoriteLimit ?? 0)}
+}
+
+function scheduleRows(catalog, table, today) {
+    const end = Dates.addDays(today, 7)
+    return (table?.games ?? []).filter(g => g.dateKey >= today && g.dateKey < end).map(g => {
+        const date = Dates.providerDateKey(g.dateKey)
+        const row = catalog.row(g, false, {date, state: table.stale ? "stale" : "fresh"})
+        return Object.assign(row, {sourceGame: g, day: g.dateKey, start: g.timeKnown ? row.start : 0})
+    })
+}
+
+function openGame(app, game, table) {
+    if (game.sourceGame) {
+        app.showAgendaDetails(game.sourceGame, {overlay: "", date: game.gameDay},
+            {stale: table.stale, partial: table.partial, updated: table.lastSuccessAt})
+        return
+    }
+    if (app.session.catalog.dateKey)
+        app.openLiveGame(game.id, "", true)
+    else
+        app.openGameDay(game.id)
+}
+
 // Use the spoiler-safe live projection, independently of the date or league
 // currently selected in Following. A favorite on both sides is still one game.
 // The schedule may use a different MLB ID from the scoreboard. Prefer a

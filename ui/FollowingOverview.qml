@@ -1,42 +1,54 @@
 import QtQuick
 import "../scores/model/GameTime.js" as GameTime
 import "../scores/model/DateModel.js" as Dates
+import "DailyAgenda.js" as Agenda
 import "ListeningProgress.js" as Progress
 
-// Use today's in-memory projection even when Following is browsing another date.
+// Use the current week even when Following is browsing another date.
 // The agenda button also exposes this summary when the strip cannot fit.
 Row {
     id: overview
-    signal openAgenda()
     readonly property var catalog: app.session.catalog
     readonly property var radio: app.session.radio
     readonly property var dvr: app.dvr
     readonly property double now: catalog.source.nowMs
+    readonly property var service: catalog.source.schedule
+    readonly property string today: service?.today ?? Dates.localDateKey(now)
+    readonly property var scope: service && !radio.spoilerMode ? Agenda.teamScope(catalog, radio).teams : []
+    readonly property var table: scope.length ? service.table(scope) : null
+    readonly property var scheduled: Agenda.scheduleRows(catalog, table, today)
+    readonly property var games: Agenda.weekGames(radio.liveRows, scheduled, today)
     readonly property var game: {
         if (radio.spoilerMode)
             return null;
         let next = null;
-        for (const row of Object.values(radio.liveRows)) {
+        for (const row of Object.values(games)) {
             if (row.masked || row.stale || row.status !== "scheduled" || !(row.start > now)
                     || (next && row.start >= next.start))
                 continue;
             if (!catalog.favoriteTeams.includes(row.a) && !catalog.favoriteTeams.includes(row.b)
                     && !(catalog.watches[row.id] > now))
                 continue;
-            if (catalog.source.liveGames.some(g => g.id === row.id && g.timeKnown === false))
+            if (!row.sourceGame && catalog.source.liveGames.some(g => g.id === row.id && g.timeKnown === false))
                 continue;
             next = row;
         }
         return next;
     }
+    readonly property var player: app.session.player
+    readonly property bool atEnd: !!dvr.savedId && player.durationMs > 0 && player.positionMs >= player.durationMs
+    readonly property var progress: Progress.recordings(dvr.recordings, dvr.savedId, atEnd)
+    readonly property var recording: progress.active[0]?.row
+    readonly property var unfinished: progress.resume[0]?.row
     readonly property var booking: Progress.schedules(dvr.week.scheduled, now).next
     readonly property bool changed: !dvr.masked && !!dvr.reviews?.length
     readonly property bool conflict: !!dvr.week.conflicts.length
     readonly property bool shortfall: dvr.capacity?.shortfall > 0
     readonly property string attention: [changed ? qsTr("Game changed") : "",
         conflict ? qsTr("Recording conflict") : "", shortfall ? qsTr("Low storage") : ""].filter(Boolean).join(" · ")
-    readonly property string summary: [nextGame.hint, nextBooking.hint, review.hint].filter(Boolean).join("\n")
-    readonly property int count: Number(!!game) + Number(!!booking) + Number(!!attention)
+    readonly property string summary: [nextGame.hint, activeShow.hint, resumeShow.hint, nextBooking.hint, review.hint].filter(Boolean).join("\n")
+    readonly property int count: Number(!!game) + Number(!!recording) + Number(!!unfinished)
+        + Number(!!booking) + Number(!!attention)
     readonly property real cellWidth: (width - spacing * (count - 1)) / Math.max(1, count)
     spacing: 8
     function team(id) { return catalog.teams[id]?.code || catalog.teams[id]?.name || id; }
@@ -46,7 +58,7 @@ Row {
             : qsTr("%1 %2").arg(Qt.formatDate(new Date(ms), "ddd d")).arg(clock);
     }
     function broadcast(row) {
-        const option = radio.reminderFeeds(row.id).find(feed => !feed.note);
+        const option = !row.sourceGame && radio.reminderFeeds(row.id).find(feed => !feed.note);
         if (!option)
             return row.tv ? qsTr("TV · %1").arg(row.tv) : qsTr("Check broadcasts");
         const station = catalog.stations[option.station];
@@ -72,12 +84,14 @@ Row {
         Keys.onEnterPressed: clicked()
         Column {
             anchors.centerIn: parent
-            width: parent.width - 28
+            width: parent.width - (parent.width < 220 ? 14 : 28)
             spacing: 2
             LabelText {
                 width: parent.width
                 text: action.heading
                 color: action.ink
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 13
                 px: 15
                 bold: true
             }
@@ -91,10 +105,24 @@ Row {
     SummaryAction {
         id: nextGame
         objectName: "followingNextGame"
-        heading: overview.game ? qsTr("Next game · %1").arg(overview.time(overview.game.start)) : ""
+        heading: overview.game ? (width < 220 ? qsTr("Next · %1") : qsTr("Next game · %1")).arg(overview.time(overview.game.start)) : ""
         detail: overview.game ? qsTr("%1 at %2 · %3").arg(overview.team(overview.game.a))
             .arg(overview.team(overview.game.b)).arg(overview.broadcast(overview.game)) : ""
-        onClicked: overview.openAgenda()
+        onClicked: Agenda.openGame(app, overview.game, overview.table)
+    }
+    SummaryAction {
+        id: activeShow
+        objectName: "followingRecording"
+        heading: overview.recording ? qsTr("Recording now") : ""
+        detail: overview.recording ? overview.dvr.title(overview.recording) : ""
+        onClicked: overview.dvr.showLibrary("Recordings", overview.recording.id)
+    }
+    SummaryAction {
+        id: resumeShow
+        objectName: "followingContinue"
+        heading: overview.unfinished ? qsTr("Continue listening") : ""
+        detail: overview.unfinished ? overview.dvr.title(overview.unfinished) : ""
+        onClicked: overview.dvr.showLibrary("Recordings", overview.unfinished.id)
     }
     SummaryAction {
         id: nextBooking
