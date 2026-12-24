@@ -709,7 +709,28 @@ bool Profile::setError(const QString &message) {
     return false;
 }
 
+bool Profile::needsWelcome() const {
+    if (!opened || !savedBytes.isEmpty())
+        return false;
+    const QDir root(directory());
+    // A listener may have used only radio or window preferences on an older build.
+    for (const auto file : {"stations.json", "window.json", "compact-size.json", "recent-stations.json", "profile-backups"})
+        if (root.exists(file))
+            return false;
+    return true;
+}
+
+bool Profile::finishWelcome() {
+    // An empty versioned profile acknowledges the defaults without adding
+    // a setting older readers would reject, or pinning the starter teams.
+    return saveSettings({}, true);
+}
+
 bool Profile::save(const QVariantMap &changes) {
+    return saveSettings(changes, false);
+}
+
+bool Profile::saveSettings(const QVariantMap &changes, bool initialize) {
     if (!opened || restart)
         return false;
     auto next = QJsonObject::fromVariantMap(preferences);
@@ -736,7 +757,7 @@ bool Profile::save(const QVariantMap &changes) {
     QByteArray current;
     if (!readProfile(path, current) || current != savedBytes)
         return setError(tr("The profile changed or became unreadable. Reopen the app before saving."));
-    if (next == QJsonObject::fromVariantMap(preferences)) {
+    if ((!initialize || !savedBytes.isEmpty()) && next == QJsonObject::fromVariantMap(preferences)) {
         setError({});
         return true;
     }

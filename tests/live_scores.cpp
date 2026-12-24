@@ -43,7 +43,7 @@ class LiveScoreTests : public QObject {
         }
     }
 
-    void openUi(QQmlApplicationEngine &engine, Audio &audio, Profile &profile, TestDesktop *desktop = nullptr) {
+    void openUi(QQmlApplicationEngine &engine, Audio &audio, Profile &profile, TestDesktop *desktop = nullptr, bool welcome = false) {
         QVERIFY(profile.isOpen());
         connect(&engine, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
             for (const auto &e : errors)
@@ -52,6 +52,7 @@ class LiveScoreTests : public QObject {
         loadSportsWindow(engine, "following",
                       {{"liveMode", true},
                        {"initialCompact", profile.startsCompact()},
+                       {"welcome", welcome && profile.needsWelcome()},
                        {"scorePolling", false},
                        {"desktopService", QVariant::fromValue(desktop)},
                        {"audioService", QVariant::fromValue(&audio)},
@@ -254,6 +255,49 @@ class LiveScoreTests : public QObject {
         QCOMPARE(logo("college-football-9999999").width(), 1);
         QCOMPARE(logo("../scenes/boston").width(), 1);
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+    void firstVisit_data() {
+        QTest::addColumn<QString>("action");
+        QTest::newRow("teams") << QString("welcomeTeams");
+        QTest::newRow("radio") << QString("welcomeRadio");
+        QTest::newRow("defaults") << QString("welcomeDone");
+    }
+
+    void firstVisit() {
+        QFETCH(QString, action);
+        QTemporaryDir tmp;
+        {
+            Profile profile(tmp.path());
+            Audio audio(tmp.filePath("missing"), {"--live"});
+            QQmlApplicationEngine engine;
+            openUi(engine, audio, profile, nullptr, true);
+            QTRY_VERIFY(item(action) && item(action)->isVisible());
+            if (action == "welcomeTeams")
+                capture("first-visit");
+            window->resize(760, 560);
+            waitForDelegates(engine);
+            if (action == "welcomeDone") {
+                capture("first-visit-small");
+                item(action)->forceActiveFocus();
+                QTest::keyClick(window, Qt::Key_Return);
+            } else
+                click(action);
+            QTRY_VERIFY(!window->property("welcome").toBool());
+            if (action == "welcomeTeams")
+                QTRY_COMPARE(window->property("overlay").toString(), "Following");
+            else if (action == "welcomeRadio") {
+                QTRY_COMPARE(window->property("page").toInt(), 3);
+                QTRY_VERIFY(item("searchStations") && item("searchStations")->hasActiveFocus());
+            } else
+                QCOMPARE(window->property("page").toInt(), 0);
+            QVERIFY(!profile.settings().contains("favoriteTeams"));
+            QVERIFY(!profile.settings().contains("favoriteStations"));
+            QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        }
+        Profile reopened(tmp.path());
+        QVERIFY(reopened.isOpen());
+        QVERIFY(!reopened.needsWelcome());
     }
 
     void followingRadio() {

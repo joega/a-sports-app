@@ -5,6 +5,30 @@
 class ProfileTests : public QObject {
     Q_OBJECT
   private slots:
+    void newListener() {
+        QTemporaryDir dir;
+        {
+            Profile p(dir.path());
+            QVERIFY(p.needsWelcome());
+            QVERIFY(p.save({}));
+            QVERIFY(p.needsWelcome());
+            QVERIFY(p.finishWelcome());
+            QVERIFY(!p.needsWelcome());
+            QVERIFY(p.settings().isEmpty());
+        }
+        Profile p(dir.path());
+        QVERIFY(p.isOpen());
+        QVERIFY(!p.needsWelcome());
+        QVERIFY(p.settings().isEmpty());
+        QTemporaryDir existing;
+        Profile listener(existing.path());
+        QVERIFY(listener.saveWindowPreferences("compact", false, true));
+        QVERIFY(!listener.needsWelcome());
+        QVERIFY(listener.save({{"volume", 0.41}}));
+        QVERIFY(listener.finishWelcome());
+        QCOMPARE(listener.settings()["volume"].toDouble(), 0.41);
+    }
+
     void rotatePrivateSnapshots() {
         QTemporaryDir dir;
         Profile p(dir.path());

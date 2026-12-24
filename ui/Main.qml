@@ -31,6 +31,14 @@ ApplicationWindow {
     property var stationStore: null
     property string editingStation: ""
     property bool liveMode: false
+    property bool welcome: false
+    function finishWelcome() {
+        if (!welcome)
+            return;
+        welcome = false;
+        if (profile && !profile.finishWelcome())
+            notify(profile.error);
+    }
     property bool demoCapture: false
     property bool scorePolling: true
     readonly property bool sampleMode: !liveMode && audioService !== null
@@ -222,6 +230,8 @@ ApplicationWindow {
     property bool clipOpen: false
     property Item outputOrigin: null
     onOverlayChanged: {
+        if (overlay === "Following" || overlay === "Import")
+            finishWelcome();
         if (overlay !== "Health" && stationHealth?.scanning)
             stationHealth.stop();
         if (overlay !== "AgendaDetails")
@@ -444,6 +454,7 @@ ApplicationWindow {
         Qt.callLater(function() { app.focusStationSearch(); });
     }
     function navigate(to) {
+        finishWelcome();
         agendaOrigin = null;
         pendingMatch = null;
         page = to;

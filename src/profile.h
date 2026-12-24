@@ -45,6 +45,8 @@ class Profile final : public QObject {
     Q_INVOKABLE bool saveNoticeHistory(const QVariantMap &history) const;
     Q_INVOKABLE QString readScheduleCache() const;
     Q_INVOKABLE bool writeScheduleCache(const QString &json) const;
+    bool needsWelcome() const;
+    Q_INVOKABLE bool finishWelcome();
     Q_INVOKABLE bool save(const QVariantMap &changes);
 
   signals:
@@ -53,6 +55,7 @@ class Profile final : public QObject {
     void errorChanged();
 
   private:
+    bool saveSettings(const QVariantMap &changes, bool initialize);
     bool setError(const QString &message);
     const QString path;
     QLockFile lock;

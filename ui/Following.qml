@@ -31,9 +31,78 @@ Item {
         fill: "#a0102134"
         px: following.width < 1100 ? 18 : 21
     }
+    Loader {
+        active: app.welcome && !following.agenda
+        width: parent.width
+        height: following.hero
+        sourceComponent: Item {
+            Column {
+                anchors.centerIn: parent
+                width: parent.width - 48
+                spacing: 14
+                LabelText {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: qsTr("Welcome to A Sports App")
+                    color: app.mint
+                    px: 23
+                    bold: true
+                    shadow: true
+                }
+                LabelText {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    text: qsTr("Who do you follow?")
+                    px: 48
+                    bold: true
+                    shadow: true
+                }
+                LabelText {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    text: qsTr("Start with the Bruins and Red Sox, or pick your own teams and leagues.")
+                    px: 22
+                    shadow: true
+                    wrapMode: Text.Wrap
+                }
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 14
+                    component StartAction: GameAction {
+                        Keys.onShortcutOverride: event => {
+                            if (event.key === Qt.Key_Space)
+                                event.accepted = true;
+                        }
+                        Keys.onReturnPressed: clicked()
+                        Keys.onEnterPressed: clicked()
+                    }
+                    StartAction {
+                        objectName: "welcomeTeams"
+                        glyph: "heart"
+                        text: qsTr("Choose teams")
+                        fill: app.mint
+                        ink: "#10263c"
+                        onClicked: app.overlay = "Following"
+                    }
+                    StartAction {
+                        objectName: "welcomeRadio"
+                        text: qsTr("Find a station")
+                        onClicked: app.openStationSearch()
+                    }
+                    StartAction {
+                        objectName: "welcomeDone"
+                        text: qsTr("Keep these teams")
+                        onClicked: {
+                            app.finishWelcome();
+                            stage.forceActiveFocus();
+                        }
+                    }
+                }
+            }
+        }
+    }
     Column {
         width: parent.width
-        visible: following.empty && !following.agenda
+        visible: !app.welcome && following.empty && !following.agenda
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.max(8, (following.hero - height) / 2)
         spacing: 16
@@ -135,7 +204,7 @@ Item {
         y: 4
         height: 38
         px: 17
-        visible: app.liveMode && !following.agenda && !following.empty
+        visible: app.liveMode && !app.welcome && !following.agenda && !following.empty
         enabled: !app.session.followingProtected
         opacity: enabled ? 1 : 0.5
         text: enabled ? qsTr("Live only (%1)").arg(app.session.followingLive.length) : qsTr("Live only")
@@ -148,7 +217,7 @@ Item {
     }
     Item {
         id: matchup
-        visible: !following.empty && !following.agenda
+        visible: !app.welcome && !following.empty && !following.agenda
         width: parent.width
         height: following.hero
         // A fallback font can be wider than the design face. Move the badges

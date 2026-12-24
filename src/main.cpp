@@ -224,6 +224,8 @@ static int runWindow(QApplication &app, ImportService &migration, PendingUpdate 
                 if (!options.isSet("view")) {
                     view = profile->settings().value("startPage", view).toString();
                     properties.insert("initialCompact", profile->startsCompact());
+                    properties.insert("welcome", selected.isEmpty() && view == "following"
+                                                   && !profile->startsCompact() && profile->needsWelcome());
                 }
                 properties.insert("migration", QVariant::fromValue(&migration));
                 desktop = std::make_unique<Desktop>();
