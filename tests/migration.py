@@ -154,6 +154,37 @@ def verify_files(target, station, original, originals):
     return parts
 
 
+def upgrade_game(previous, executable, library, mp3):
+    """Recover a real, game-linked capture without inferring IDs for legacy audio."""
+    game = "nhl:123"
+    with stream(mp3.read_bytes()) as (url, connections):
+        with helper(previous, library, strict=True) as old:
+            old.dvr("settings", settings=dict(old.library["settings"], freeSpaceReserveBytes=0))
+            now = dt.datetime.now(dt.timezone.utc)
+            old.dvr("schedule", schedule=dict(
+                kind="once", date=now.strftime("%Y-%m-%d"), timezone="UTC", enabled=True,
+                startTime=now.strftime("%H:%M"), endTime=(now + dt.timedelta(minutes=4)).strftime("%H:%M"),
+                gameId=game, stationId="custom-recovery", stationName="Loopback", streamUrl=url))
+            old.wait(recording_ready)
+            first, = old.library["recordings"]
+            assert first["gameId"] == game
+            old.kill()
+        with helper(executable, library, strict=True) as candidate:
+            candidate.wait(recording_ready)
+            resumed, = [r for r in candidate.library["recordings"] if r["status"] == "recording"]
+            assert resumed["parentId"] == first["id"] and resumed["gameId"] == game
+            candidate.dvr("stopRecord", id=resumed["id"])
+            if candidate.library["activeCount"]:
+                candidate.wait(lambda reply: reply.get("library", {}).get("activeCount") == 0)
+        for reader in (previous, executable):
+            with helper(reader, library, strict=True) as player:
+                parts = player.library["recordings"]
+                assert {r["id"] for r in parts} == {first["id"], resumed["id"]}
+                assert all(r["playable"] and r["gameId"] == game for r in parts)
+                assert not player.library["activeCount"]
+        assert connections == ["/radio.mp3", "/radio.mp3"]
+
+
 def upgrade_stops(previous, executable, library, mp3):
     """Keep playable audio and Stop details across downgrade and reinstall."""
     expected = {}
@@ -363,6 +394,16 @@ def run(app, executable, mp3, root, previous_app=None):
     media_before = saved_audio(target / "dvr")
     assert len(media_before) == 3
     parts = upgrade_library(previous, executable, target / "dvr", parts)
+    # The candidate stores settings beside the strict profile, leaving
+    # previous installations able to open the same selected copy.
+    catch_up = target / "profile/catch-up.json"
+    retention = target / "profile/retention.json"
+    write(catch_up, dict(recordingNotifications=True, protectTeamGames=True,
+                         matchups={"nhl:123": dict(league="nhl", a="nhl:3", b="nhl:6")}))
+    write(retention, dict(days=30, keep=[parts[0]["id"]]))
+    sidecars = {path: path.read_bytes() for path in (catch_up, retention)}
+    assert cli("preview")["active"] == token
+    assert all(path.read_bytes() == data for path, data in sidecars.items())
     # Pre-output-picker packages reject unknown preferences. Exercise the new
     # fields on the active copy, keeping the original profile downgrade-safe.
     outputs = dict(defaultDelayMs=600, rememberedOutputs=[
@@ -412,12 +453,16 @@ def run(app, executable, mp3, root, previous_app=None):
         assert not cli("preview")["active"]
     assert saved_audio(target / "dvr") == media_before
     assert snapshot(target / "profile") == profile_before
+    assert all(path.read_bytes() == data for path, data in sidecars.items())
+    assert not any((profile.parent / path.name).exists() for path in sidecars)
     assert snapshot(target / "backup") == backup_before
     for path, data in originals.items():
         assert path.read_bytes() == data, path
     if previous_app:
         upgrade_stops(previous, executable, root / "Stop history", mp3)
         print("Verified saved playback and Stop reasons across rollback and reinstall.")
+    upgrade_game(previous, executable, root / "Linked game", mp3)
+    print("Verified private recording preferences and linked recovery parts across rollback.")
 
 
 if __name__ == "__main__":
