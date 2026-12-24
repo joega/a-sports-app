@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import "RecordingReliability.js" as Reliability
 
 Flickable {
     id: detail
@@ -40,6 +41,8 @@ Flickable {
     }
 
     function captureReason(r) {
+        if (Reliability.stopped(r))
+            return qsTr("Stop requested · Partial audio saved");
         // Keep the recorder's partial status. A slow connection may have
         // consumed only the early padding, or the start of the show itself.
         if (r.status !== "partial" || r.reason !== "started after capture window began")
@@ -159,7 +162,7 @@ Flickable {
             wrapMode: Text.Wrap
             maximumLineCount: 3
             px: 19
-            color: detail.active ? "#ff9898" : detail.row.reason || !detail.playable ? "#ffccaa" : app.mint
+            color: detail.active ? "#ff9898" : Reliability.stopped(detail.row) ? "#dce5f2" : detail.row.reason || !detail.playable ? "#ffccaa" : app.mint
             text: {
                 const r = detail.row;
                 if (!r.id)
@@ -178,6 +181,18 @@ Flickable {
                 const progress = (seconds ? detail.library.lengthText(seconds) + " / " : "") + detail.library.lengthText(r.durationSeconds);
                 return [status, progress, detail.captureReason(r)].filter(Boolean).join("   ·   ");
             }
+        }
+        LabelText {
+            objectName: "captureGuidance"
+            visible: !!text
+            width: parent.width
+            wrapMode: Text.Wrap
+            px: 18
+            color: "#dce5f2"
+            text: !detail.row.id || detail.library.clips ? "" : [
+                detail.active ? "" : Reliability.guidance(detail.row),
+                detail.dvr.available ? Reliability.recurring(detail.row, detail.dvr.schedules) : ""
+            ].filter(Boolean).join("  ·  ")
         }
         LabelText {
             objectName: "interruptionDetail"
@@ -235,7 +250,7 @@ Flickable {
                 text: "Stop recording"
                 dot: true
                 framed: true
-                onClicked: detail.send("stopRecord")
+                onClicked: detail.edit("stopRecord")
             }
             Repeater {
                 model: detail.active ? [15, 30] : []

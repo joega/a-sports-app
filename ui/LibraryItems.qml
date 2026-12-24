@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import "RecordingReliability.js" as Reliability
 import "ListeningProgress.js" as Progress
 
 Item {
@@ -180,6 +181,8 @@ Item {
             return "Recording";
         if (clips)
             return row.playable ? "Clip" : "Missing";
+        if (Reliability.stopped(row))
+            return qsTr("Stopped");
         return ({missed: "Missed", complete: row.playbackCompleted ? "Played" : "Saved",
             partial: "Partial", missing: "Missing", error: "Failed"})[row.status] || "";
     }
@@ -412,7 +415,7 @@ Item {
                     : entry.missing ? entry.missing + " missing"
                     : entry.progress.state === "played" ? qsTr("Played")
                     : entry.progress.state === "resume" ? qsTr("Continue")
-                    : entry.row.status === "partial" ? qsTr("Partial") : qsTr("Unplayed")
+                    : entry.row.status === "partial" ? page.stateText(entry.row) : qsTr("Unplayed")
             }
             LabelText {
                 x: 16

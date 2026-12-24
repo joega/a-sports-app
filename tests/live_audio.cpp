@@ -272,6 +272,10 @@ class LiveAudioTests : public QObject {
         click("tab4");
         QTest::qWait(1800);
         click("stopRecord");
+        click("cancelLibraryEdit");
+        QCOMPARE(audio.library()["activeCount"].toInt(), 1);
+        click("stopRecord");
+        click("confirmLibraryEdit");
         QTRY_VERIFY_WITH_TIMEOUT(item("playSaved"), 10000);
         QCOMPARE(weei, 1);
         QCOMPARE(wbz, 1);
@@ -1169,6 +1173,7 @@ class LiveAudioTests : public QObject {
         click("recordingStatus");
         QTRY_COMPARE(window->property("page").toInt(), 4);
         click("stopRecord");
+        click("confirmLibraryEdit");
         QTRY_VERIFY_WITH_TIMEOUT(item("playSaved") && !recorder, 10000);
         QCOMPARE(audio.library()["activeCount"].toInt(), 0);
         QTRY_VERIFY(!item("playerStrip"));
@@ -2616,6 +2621,7 @@ class LiveAudioTests : public QObject {
                 click("restartGrowing");
                 QTRY_COMPARE(audio.savedId(), id);
                 click("stopRecord");
+                click("confirmLibraryEdit");
                 QTRY_VERIFY_WITH_TIMEOUT(row()["playable"].toBool(), 10000);
                 QCOMPARE(audio.savedId(), id);
                 QVERIFY(audio.durationMs() >= length);

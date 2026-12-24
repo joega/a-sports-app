@@ -9,7 +9,7 @@ ListView {
     readonly property var dvr: app.dvr
     readonly property var history: Reliability.history(dvr.recordings)
     readonly property var plan: Reliability.bookings(dvr.schedules, dvr.recordings, dvr.settings.concurrency)
-    readonly property var labels: ({complete: qsTr("Successful"), partial: qsTr("Partial"),
+    readonly property var labels: ({complete: qsTr("Complete"), stopped: qsTr("Stopped"), partial: qsTr("Partial"),
         missed: qsTr("Missed"), error: qsTr("Failed"), missing: qsTr("Missing"), recording: qsTr("Active")})
     readonly property bool narrow: width < 900
     readonly property int lineWidth: width - 18
@@ -95,11 +95,11 @@ ListView {
             width: parent.width
             spacing: 6
             Repeater {
-                model: ["complete", "partial", "missed", "error", "missing", "recording"]
+                model: ["complete", "stopped", "partial", "missed", "error", "missing", "recording"]
                 Rectangle {
                     required property string modelData
                     readonly property int total: dashboard.history.counts[modelData]
-                    width: (parent.width - 30) / 6
+                    width: (parent.width - 36) / 7
                     height: 68
                     radius: 10
                     color: "#3917293f"
@@ -110,7 +110,7 @@ ListView {
                         px: 26
                         bold: true
                         horizontalAlignment: Text.AlignHCenter
-                        color: !parent.total ? "#c4d5e2" : ["complete", "recording"].includes(parent.modelData) ? app.mint : "#ffccaa"
+                        color: !parent.total || parent.modelData === "stopped" ? "#c4d5e2" : ["complete", "recording"].includes(parent.modelData) ? app.mint : "#ffccaa"
                     }
                     LabelText {
                         width: parent.width
@@ -180,7 +180,7 @@ ListView {
             Note {
                 id: heading
                 bold: true
-                color: ["recording", "complete"].includes(entry.dataRow.status) ? app.mint : "#ffccaa"
+                color: entry.dataRow.status === "stopped" ? "#dce5f2" : ["recording", "complete"].includes(entry.dataRow.status) ? app.mint : "#ffccaa"
                 text: [dashboard.labels[entry.dataRow.status], dashboard.dvr.title(entry.dataRow.row),
                     isFinite(entry.dataRow.start) ? Qt.formatDateTime(new Date(entry.dataRow.start), "MMM d HH:mm t") : ""]
                     .filter(Boolean).join("  ·  ")
@@ -189,7 +189,10 @@ ListView {
             Note {
                 id: reason
                 visible: !!text
-                text: entry.dataRow.reason
+                text: [entry.dataRow.status === "stopped" ? qsTr("Stop requested · Partial audio saved") : entry.dataRow.reason,
+                    Reliability.guidance(entry.dataRow.row),
+                    dashboard.dvr.available ? Reliability.recurring(entry.dataRow.row, dashboard.dvr.schedules) : ""]
+                    .filter(Boolean).join("  ·  ")
             }
         }
         LabelText { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; text: "›" }

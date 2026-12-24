@@ -10,15 +10,21 @@ SportsDialog {
     // Freeze the target so a remote station change cannot redirect a recording.
     property string station: ""
     property string recording: ""
+    property bool ambiguous: false
+    readonly property var target: stopping ? app.dvr.recordings.find(r => r.id === recording && r.status === "recording") : null
     property int minutes: app.dvr.recordMinutes
     property string pending: ""
     property string error: ""
-    readonly property bool ended: stopping && !app.dvr.recordings.some(r => r.id === recording && r.status === "recording")
+    readonly property bool ended: stopping && !ambiguous && !target
     Component.onCompleted: {
         station = app.session.stationId;
-        recording = app.dvr.recordings.find(r => r.stationId === station && r.status === "recording")?.id ?? "";
+        if (stopping) {
+            const matches = app.dvr.recordings.filter(r => r.stationId === station && r.status === "recording");
+            ambiguous = matches.length > 1;
+            recording = matches.length === 1 ? matches[0].id : "";
+        }
     }
-    title: sleep ? qsTr("Sleep timer") : stopping ? qsTr("Stop recording?") : qsTr("Record now")
+    title: sleep ? qsTr("Sleep timer") : ambiguous ? qsTr("Choose a recording") : stopping ? qsTr("Stop recording?") : qsTr("Record now")
     Connections {
         target: app.dvr
         function onCompleted(action, success) {
@@ -37,9 +43,24 @@ SportsDialog {
         spacing: 12
         LabelText {
             width: parent.width
-            text: form.sleep ? qsTr("Stop playback after…") : app.session.catalog.stations[form.station]?.name ?? ""
+            text: form.sleep ? qsTr("Stop playback after…") : form.target?.stationName ?? app.session.catalog.stations[form.station]?.name ?? ""
             bold: !form.sleep
             px: 17
+        }
+        LabelText {
+            width: parent.width
+            visible: !!text
+            px: 15
+            wrapMode: Text.Wrap
+            text: {
+                if (form.ambiguous)
+                    return qsTr("Multiple recordings on this station. Choose one in Library.");
+                if (!form.target)
+                    return "";
+                const end = new Date(form.target.captureEnd || form.target.plannedEnd);
+                return isFinite(end.getTime()) ? qsTr("Scheduled until %1 · Keep audio so far").arg(Qt.formatDateTime(end, "MMM d HH:mm t"))
+                                               : qsTr("Keep audio captured so far");
+            }
         }
         Row {
             width: parent.width
@@ -89,14 +110,19 @@ SportsDialog {
             }
             ActionKey {
                 objectName: "compactConfirm"
-                text: form.stopping ? qsTr("Stop recording") : qsTr("Record %1 min").arg(form.minutes)
+                text: form.ambiguous ? qsTr("Open Library") : form.stopping ? qsTr("Stop recording") : qsTr("Record %1 min").arg(form.minutes)
                 px: 16
                 height: 38
                 framed: true
-                dot: true
-                enabled: !form.pending && !app.dvr.busy && app.dvr.available && !!form.station
+                dot: !form.ambiguous
+                enabled: !form.ended && !form.pending && !app.dvr.busy && app.dvr.available && !!form.station
                 opacity: enabled ? 1 : 0.5
                 onClicked: {
+                    if (form.ambiguous) {
+                        app.overlay = "";
+                        app.dvr.showLibrary("Recordings");
+                        return;
+                    }
                     form.pending = form.stopping ? "stopRecord" : "record";
                     const fields = form.stopping ? {id: form.recording, kind: "recording"}
                         : {schedule: {stationId: form.station, label: ""}, durationMinutes: form.minutes};

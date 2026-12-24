@@ -48,9 +48,10 @@ TestCase {
         const b = Object.assign(show("b", "complete"), {showId: "retry", showPart: 2,
             durationSeconds: 2940, startedAt: stamp(11), playable: true});
         const rows = [b, a, show("c", "complete"), show("d", "missed"), show("e", "error"),
-            show("f", "missing"), show("g", "recording")];
+            show("f", "missing"), show("g", "recording"),
+            Object.assign(show("h", "partial"), {playable: true, reason: "stopped by user"})];
         const report = Reliability.history(rows);
-        compare(report.rows.length, 6);
+        compare(report.rows.length, 7);
         for (const status of Object.keys(report.counts))
             compare(report.counts[status], 1);
         compare(report.rows[0].planned, 3600);
@@ -61,6 +62,35 @@ TestCase {
         verify(isNaN(Reliability.history(rows).rows[0].gap));
         b.status = "recording";
         compare(Reliability.history(rows).counts.recording, 2);
+    }
+    function test_stopHistory() {
+        const stopped = Object.assign(show("a", "partial"), {playable: true, durationSeconds: 11,
+            scheduleId: "weekly", reason: "stopped by user"});
+        const issue = Object.assign(show("b", "missed"), {reason: "free-space reserve reached"});
+        compare(Reliability.recent([stopped, issue]).issue.row.id, "b");
+        compare(Reliability.recent([stopped]).issue, null);
+        compare(Reliability.recent([stopped]).success, null);
+        verify(Reliability.guidance(issue).includes("Storage"));
+        const ruleRow = Object.assign(rule(80, 140), {id: "weekly", kind: "weekly"});
+        verify(Reliability.recurring(stopped, [ruleRow]).includes("Next capture"));
+        ruleRow.enabled = false;
+        verify(Reliability.recurring(stopped, [ruleRow]).includes("paused"));
+        ruleRow.kind = "once";
+        compare(Reliability.recurring(stopped, [ruleRow]), "");
+        const report = Reliability.history([stopped]);
+        compare(report.rows[0].seconds, 11);
+        compare(report.rows[0].gap, 0);
+        compare(report.counts.stopped, 1);
+        compare(report.counts.partial, 0);
+        const retry = Object.assign({}, stopped, {id: "retry", showId: "a", showPart: 2, endedAt: stamp(60)});
+        stopped.reason = "stream or encoder interrupted";
+        stopped.showPart = 1;
+        const interrupted = Reliability.history([retry, stopped]).rows[0];
+        compare(interrupted.status, "partial");
+        verify(interrupted.reason.includes("stream") && interrupted.reason.includes("stopped by user"));
+        compare(Reliability.recent([retry, stopped]).issue.time, Date.parse(stamp(60)));
+        stopped.reason = "stopped by user; recording could not finish cleanly";
+        compare(Reliability.history([stopped]).counts.partial, 1);
     }
     function test_libraryHealth() {
         dvr.recordings = [];

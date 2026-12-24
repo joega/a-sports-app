@@ -24,6 +24,7 @@ TestCase {
     Item { id: stage; property real unit: 1 }
     property QtObject dvr: QtObject {
         property var draft
+        property int recordMinutes: 60
         property var state: ({activeCount: 1, usedBytes: 500000})
         property var settings: ({folder: "/shows", concurrency: 2, storageCapBytes: 5242880, freeSpaceReserveBytes: 1048576})
         property var recordings: []
@@ -36,7 +37,7 @@ TestCase {
         property string savedId: ""
         property real speed: 1
         function title(row) { return masked ? row.stationName || "" : row.title || row.label || row.stationName || ""; }
-        function edit(a, kind, row) { action = a; fields = {kind, id: row.id}; }
+        function edit(a, kind, row) { editState = {action: a, kind, row}; }
         function canPlayOriginal(row) { return false; }
         function openClip(kind, id) { action = "clip"; fields = {kind, id}; }
         property var teams: ({problem:""})
@@ -59,6 +60,7 @@ TestCase {
         function editSchedule(row) { draft = row; }
     }
     Component { id: recording; Ui.RecordDialog { anchors.fill: parent } }
+    Component { id: compactAction; Ui.CompactAction { anchors.fill: parent } }
     Component { id: editDialog; Ui.LibraryEdit { anchors.fill: parent } }
     Component { id: clipDialog; Ui.ClipDialog { anchors.fill: parent } }
     Component { id: items; Ui.LibraryItems { width: 1206; height: 575 } }
@@ -360,6 +362,37 @@ TestCase {
         compare(page.selectedId, "a");
         verify(findChild(page, "removeSaved").visible);
     }
+    function test_stopTarget() {
+        const a = {id: "first", stationId: "a", stationName: "Radio A", status: "recording",
+            label: "Private game", scheduleId: "weekly", plannedEnd: "2090-05-06T13:00:00Z"};
+        const b = Object.assign({}, a, {id: "second"});
+        dvr.masked = true;
+        dvr.recordings = [a, b];
+        dvr.edit("stopRecord", "recording", a);
+        const editor = createTemporaryObject(editDialog, app);
+        verify(editor.valid);
+        dvr.recordings = [b];
+        verify(!editor.valid);
+        editor.submit();
+        compare(dvr.action, "");
+        overlay = "CompactStop";
+        dvr.recordings = [a, b];
+        const chooser = createTemporaryObject(compactAction, app);
+        verify(chooser.ambiguous);
+        dvr.tab = "";
+        findChild(chooser, "compactConfirm").clicked();
+        compare(dvr.tab, "Recordings");
+        compare(dvr.action, "");
+        overlay = "CompactStop";
+        dvr.recordings = [a];
+        const form = createTemporaryObject(compactAction, app);
+        compare(form.recording, a.id);
+        dvr.recordings = [b];
+        verify(form.ended);
+        verify(!findChild(form, "compactConfirm").enabled);
+        compare(dvr.action, "");
+        overlay = "";
+    }
     function test_library() {
         const saved = {id: "b", label: "Some show", stationName: "Radio B", status: "partial", playable: true,
             durationSeconds: 5000, showId: "show", showPart: 1, reason: "Interrupted", resumePosition: 30,
@@ -382,6 +415,11 @@ TestCase {
         verify(interruption.text.includes("about 2:30"));
         verify(interruption.text.includes("Part 1 partial"));
         findChild(page, "stopRecord").clicked();
+        compare(dvr.action, "");
+        compare(dvr.editState.action, "stopRecord");
+        const form = createTemporaryObject(editDialog, app);
+        verify(form);
+        form.submit();
         compare(dvr.action, "stopRecord");
         compare(dvr.fields.id, "a");
         const list = findChild(page, "libraryList");
@@ -428,7 +466,8 @@ TestCase {
         compare(page.selectedId, "c");
         verify(findChild(page, "locateSaved").visible);
         findChild(page, "locateSaved").clicked();
-        compare(dvr.fields, {kind: "clip", id: "c"});
+        compare(dvr.editState.kind, "clip");
+        compare(dvr.editState.row.id, "c");
         verify(!findChild(page, "deleteSaved").visible);
         findChild(page, "searchLibrary").text = "unknown";
         compare(page.selectedId, "");
