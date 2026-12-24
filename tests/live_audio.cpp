@@ -1260,14 +1260,30 @@ class LiveAudioTests : public QObject {
         QCOMPARE(audio.state(), "idle");
         window->resize(760, 560);
         capture("missing-part");
-        click("playShow");
+        // A clipped item can still exist in the Qt Quick tree. Check
+        // activation separately from the resulting asynchronous audio state.
+        const auto clickShow = [&] {
+            QVERIFY(QQuickTest::qWaitForPolish(window));
+            auto *key = item("playShow");
+            QVERIFY(key);
+            QSignalSpy clicked(key, SIGNAL(clicked()));
+            click("playShow");
+            QCOMPARE(clicked.size(), 1);
+        };
+        QVERIFY(item("playShow"));
+        item("playShow")->forceActiveFocus(Qt::TabFocusReason);
+        clickShow();
         QTRY_COMPARE(audio.savedId(), last["id"].toString());
         QVERIFY(audio.positionMs() >= 999);
         QTRY_COMPARE(label("playShow"), "Pause show");
-        click("playShow");
+        // The new part resets the scroll offset. Restore the full viewport
+        // now that the bottom player also occupies part of the window.
+        window->resize(1120, 896);
+        QTRY_COMPARE(window->size(), QSize(1120, 896));
+        clickShow();
         QTRY_COMPARE(audio.state(), "paused");
         QTRY_COMPARE(label("playShow"), "Resume show");
-        click("playShow");
+        clickShow();
         QTRY_COMPARE_WITH_TIMEOUT(label("playShow"), "Replay show", 10000);
         QCOMPARE(audio.state(), "paused");
         QCOMPARE(audio.positionMs(), audio.durationMs());

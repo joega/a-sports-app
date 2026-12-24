@@ -128,10 +128,12 @@ def exercise_show(executable, folder, url, connections, ui):
 
     # A second crash leaves a middle file we can make unavailable later.
     with helper(executable, folder) as third:
-        # Give the Qt pause/resume checks a full second on either side of
-        # the playhead, even when the first library update arrives quickly.
-        third.wait(recording_ready)
-        time.sleep(2)
+        # The Qt client resumes near one second and must render and click
+        # Pause before EOF, even on a busy software renderer. Count playable
+        # 48 kHz frames instead of sleeping from the first file write.
+        third.wait(lambda reply: recording_ready(reply) and any(
+            r["status"] == "recording" and r.get("growingFrames", 0) >= 6 * 48000
+            for r in reply["library"]["recordings"]), timeout=20)
         rows = sorted(third.library["recordings"], key=lambda r: r["showPart"])
         first, middle, last = rows
         assert first["id"] == original["id"] and middle["id"] == active["id"]
@@ -173,7 +175,7 @@ def exercise_show(executable, folder, url, connections, ui):
     if ui:
         # Open the same disposable library in the real Qt client. The helper
         # retains exclusive ownership, so the previous client must exit first.
-        subprocess.run([ui, "recoveredShow"], check=True, timeout=30,
+        subprocess.run([ui, "recoveredShow"], check=True, timeout=45,
                        env=dict(os.environ, SPORTS_RECOVERY_FIXTURE=str(folder),
                                 SPORTS_TEST_HELPER=str(executable), QT_QPA_PLATFORM="offscreen",
                                 QT_QUICK_BACKEND="software"))
