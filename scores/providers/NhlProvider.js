@@ -1,4 +1,5 @@
 .import "../model/GameModel.js" as GameModel
+.import "../model/LiveDetail.js" as LiveDetail
 .import "../model/ResponsePolicy.js" as ResponsePolicy
 .import "../model/StandingsModel.js" as StandingsModel
 
@@ -239,6 +240,7 @@ function boundaryGame(event) {
     endTime: normalizeTimestamp(event.gameEndTimeUTC || event.endTimeUTC),
     status: normalizedStatus,
     statusDetail: detail,
+    liveDetail: LiveDetail.hockey(event.situation, awayTeam, homeTeam),
     period: descriptor ? positiveIntegerOrNull(descriptor.number) : null,
     periodLabel: periodLabel(descriptor),
     clock: clock ? cleanString(clock.timeRemaining) : null,

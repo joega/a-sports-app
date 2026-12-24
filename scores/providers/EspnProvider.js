@@ -1,4 +1,5 @@
 .import "../model/GameModel.js" as GameModel
+.import "../model/LiveDetail.js" as LiveDetail
 .import "../model/ResponsePolicy.js" as ResponsePolicy
 .import "../model/StandingsModel.js" as StandingsModel
 .import "../model/GameDetailModel.js" as GameDetailModel
@@ -379,6 +380,7 @@ function parseGame(event, leagueId) {
   var normalizedStatus = normalizeStatus(status);
   var detail = statusDetail(status);
   var period = statusPeriod(status);
+  var situation = competition.situation;
   var periodLabel = normalizedStatus === "live" || normalizedStatus === "intermission" ? detail : null;
 
   var game = {
@@ -389,6 +391,11 @@ function parseGame(event, leagueId) {
     endTime: null,
     status: normalizedStatus,
     statusDetail: detail,
+    liveDetail: leagueId === "mlb" ? LiveDetail.baseball(situation?.outs,
+      [situation?.onFirst, situation?.onSecond, situation?.onThird])
+      : leagueId === "nfl" || leagueId === "college-football" ? LiveDetail.football(situation, awayTeam, homeTeam)
+      : leagueId === "nba" || leagueId === "mens-college-basketball"
+        ? LiveDetail.basketball(leagueId, period, statusClock(status, normalizedStatus)) : "",
     period: period,
     periodLabel: periodLabel,
     clock: statusClock(status, normalizedStatus),

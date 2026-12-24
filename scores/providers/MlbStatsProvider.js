@@ -1,4 +1,5 @@
 .import "../model/GameModel.js" as GameModel
+.import "../model/LiveDetail.js" as LiveDetail
 .import "../model/GameDetailModel.js" as Details
 .import "../model/ResponsePolicy.js" as ResponsePolicy
 
@@ -158,6 +159,9 @@ function boundaryGame(game) {
     endTime: null,
     status: normalizedStatus,
     statusDetail: detail,
+    liveDetail: LiveDetail.baseball(linescore?.outs, ["first", "second", "third"].map(function(base) {
+      return positiveIntegerOrNull(linescore?.offense?.[base]?.id) ? true : null;
+    })),
     period: normalizedStatus === "scheduled" ? null
       : positiveIntegerOrNull(linescore && linescore.currentInning),
     periodLabel: normalizedStatus === "live" ? detail : null,

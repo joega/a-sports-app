@@ -16,7 +16,7 @@ function toggleReveal(revealedKeys, key) {
 }
 
 // Allow only matchup fields. Never project provider status, score, clocks,
-// period, completion flags or live indicators into a protected view.
+// period, liveDetail, completion flags or live indicators into a protected view.
 function matchup(game) {
     return {
         id: game.id, a: game.a, b: game.b, league: game.league,
