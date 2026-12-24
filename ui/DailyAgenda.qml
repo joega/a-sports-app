@@ -251,7 +251,10 @@ Item {
                     agenda.openGame(game);
                 else if (recording)
                     agenda.dvr.showLibrary("Recordings", recording.id);
-                else if (rule)
+                else if (rule?.occurrenceKey) {
+                    agenda.dvr.weekSelection = rule.occurrenceKey;
+                    app.overlay = "RecordingWeek";
+                } else if (rule)
                     agenda.dvr.showLibrary("Schedules");
             }
             LabelText {
@@ -313,7 +316,7 @@ Item {
                 height: parent.height
                 px: agenda.narrow ? 16 : 19
                 color: app.mint
-                text: item.game?.sourceGame ? qsTr("Details ›") : item.game ? qsTr("Game ›") : item.recording ? qsTr("Library ›") : qsTr("Schedules ›")
+                text: item.game?.sourceGame ? qsTr("Details ›") : item.game ? qsTr("Game ›") : item.recording ? qsTr("Library ›") : item.rule?.occurrenceKey ? qsTr("Week ›") : qsTr("Schedules ›")
             }
         }
     }

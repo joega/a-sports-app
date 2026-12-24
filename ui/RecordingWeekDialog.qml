@@ -49,7 +49,20 @@ SportsDialog {
         if (rule && !dvr.busy && dvr.available)
             dvr.editSchedule(rule);
     }
-    Component.onCompleted: if (dvr.canRefresh) dvr.refreshLibrary()
+    property string selectedKey: ""
+    Component.onCompleted: {
+        selectedKey = dvr.weekSelection;
+        dvr.weekSelection = "";
+        if (selectedKey)
+            Qt.callLater(positionSelection);
+        if (dvr.canRefresh)
+            dvr.refreshLibrary();
+    }
+    function positionSelection() {
+        const index = rows.findIndex(row => row.occurrenceKey === selectedKey);
+        if (index >= 0)
+            list.positionViewAtIndex(index, ListView.Center);
+    }
 
     component Tool: ActionKey {
         px: 17
@@ -74,8 +87,9 @@ SportsDialog {
                 bold: true
                 px: 20
                 text: !planner.ready ? qsTr("Recording forecast")
-                    : qsTr("Booked %1  ·  In conflict %2").arg(planner.week.scheduled.length)
-                        .arg(planner.week.scheduled.filter(r => r.conflict).length)
+                    : (planner.week.scheduled.length === 1 ? qsTr("1 booking")
+                        : qsTr("%1 bookings").arg(planner.week.scheduled.length)) + "  ·  "
+                        + qsTr("%1 in conflict").arg(planner.week.scheduled.filter(r => r.conflict).length)
             }
             Tool {
                 id: filter
@@ -147,6 +161,8 @@ SportsDialog {
             width: list.width - 16
             height: content.height + 22
             radius: 12
+            border.width: planner.selectedKey === modelData ? 1 : 0
+            border.color: app.mint
             color: row.conflict ? "#483e3027" : "#4216283d"
             Column {
                 id: content

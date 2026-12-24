@@ -1388,6 +1388,18 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(item("scheduleStart"));
         QCOMPARE(label("scheduleStart"), "12:00");
         click("closeSports");
+        window->resize(1120, 896);
+        QVERIFY(!engine.evaluate("feed.applyFixture('mlb', [], Date.now()); win.navigate(0)").isError());
+        QTRY_VERIFY(item("emptyDailyAgenda"));
+        click("emptyDailyAgenda");
+        click("agendaRange");
+        QTRY_VERIFY(item("agenda-schedule-" + key));
+        capture("agenda-captures");
+        click("agenda-schedule-" + key);
+        QTRY_VERIFY(item("recordingWeekDialog"));
+        QCOMPARE(item("recordingWeekDialog")->property("selectedKey").toString(), key);
+        click("closeSports");
+        QTRY_VERIFY(item("dailyAgendaList"));
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
@@ -1408,7 +1420,7 @@ class LiveAudioTests : public QObject {
             function iso(ms) { return new Date(ms).toISOString(); }
             function stamp(ms) { return iso(ms).slice(11,16); }
             var fixture = {id:"mlb:321", league:"mlb", providerGameId:"321",
-                awayTeam:{id:"mlb:2"}, homeTeam:{id:"mlb:10"}, status:"scheduled",
+                awayTeam:{id:"mlb:10"}, homeTeam:{id:"mlb:2"}, status:"scheduled",
                 startTime:iso(start), venue:"Fenway Park"};
             feed.applyFixture("mlb",[fixture],now);
             win.dvr.send("schedule", {schedule:{kind:"once",stationId:"weei-fm",

@@ -11,6 +11,7 @@ QtObject {
     id: dvr
     required property var owner
     readonly property TeamRecorder teams: TeamRecorder { controller: dvr }
+    property string weekSelection: ""
     property string teamGameId: ""
     property string recordingTeam: ""
     function openTeams(gameId = "", team = "") {
