@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import "qrc:/scores/model/CloseGamePolicy.js" as CloseGame
 import "../../ui" as UI
 import "qrc:/scores" as Scores
 import "qrc:/scores/model/TransitionDedupe.js" as Dedupe
@@ -74,6 +75,7 @@ TestCase {
         return {id: id1, league: "nhl", providerGameId: "912", isValid: true,
             awayTeam: {id: "nhl:10", abbreviation: "TOR"}, homeTeam: {id: "nhl:6", abbreviation: "BOS"},
             status, awayScore: score, homeScore: score === null ? null : 2,
+            period: status === "live" ? 3 : null, clock: status === "live" ? "4:30" : null,
             startTime: new Date(start + 16 * 60000).toISOString()};
     }
 
@@ -249,6 +251,54 @@ TestCase {
         compare(host.writes, 1);
     }
 
+    function test_closeThresholds() {
+        for (const [league, period, early, late, margin] of [
+                ["nhl", 3, "05:01", "05:00", 1],
+                ["nfl", 4, "5:01", "5:00", 8],
+                ["college-football", 4, "5:01", "5:00", 8],
+                ["nba", 4, "3:00.1", "3:00", 5],
+                ["mens-college-basketball", 2, "3:01", "23.5", 5],
+                ["eng.1", 2, "74'", "75'", 1],
+                ["usa.1", 2, "74'", "90'+3'", 1]]) {
+            const row = {league, period, status: "live", awayScore: 0, homeScore: margin, clock: late};
+            verify(CloseGame.isClose(row), league);
+            for (const patch of [{period: period - 1}, {clock: early}, {clock: null}, {clock: "1:61"},
+                                 {homeScore: margin + 1}, {awayScore: null}, {status: "final"}])
+                verify(!CloseGame.isClose(Object.assign({}, row, patch)), league);
+        }
+        verify(CloseGame.isClose(Object.assign(game(2), {period: 4, clock: null})));
+        const mlb = Object.assign(game(1), {league: "mlb", period: 7, clock: null});
+        verify(!CloseGame.isClose(mlb));
+        mlb.period = 8;
+        verify(CloseGame.isClose(mlb));
+        mlb.awayScore = 0;
+        verify(!CloseGame.isClose(mlb));
+    }
+
+    function test_clockCrossingAndSuppression() {
+        for (const mode of ["enabled", "quiet", "protected", "disabled", "override"]) {
+            const host = make();
+            host.daily.prefs = {closeAlerts: mode !== "disabled", teamAlerts: mode === "override"
+                ? {"nhl:6": {closeAlerts: false}} : {}};
+            host.daily.quietHours = mode === "quiet";
+            host.blocked = mode === "protected";
+            for (const clock of ["5:01", "5:00", "4:59"]) {
+                const snapshot = Object.assign(game(2), {clock});
+                host.feed.applyFixture("nhl", [snapshot], host.feed.nowMs + 1000, "");
+                wait(0);
+                if (clock === "5:01")
+                    compare(host.messages.length, 0);
+                if (clock === "5:00") {
+                    host.daily.quietHours = host.blocked = false;
+                    host.daily.prefs = {closeAlerts: true};
+                }
+            }
+            compare(host.messages.length, mode === "enabled" ? 1 : 0, mode);
+            if (mode === "enabled")
+                compare(host.messages[0].type, "close-game");
+        }
+    }
+
     function test_startAndClose() {
         const host = make();
         host.daily.scoreAlerts = false;
@@ -258,6 +308,8 @@ TestCase {
         compare(host.messages.length, 1);
         compare(host.messages[0].type, "game-start");
         publish(host, 1, "intermission");
+        compare(host.messages.length, 1);
+        publish(host, 1);
         compare(host.messages.length, 2);
         compare(host.messages[1].type, "close-game");
         verify(host.messages[1].text.includes("TOR 1"));
