@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import "Scenes.js" as Scenes
+import "ScoreActions.js" as ScoreActions
 import "UpdateSafety.js" as UpdateSafety
 
 ApplicationWindow {
@@ -108,6 +109,36 @@ ApplicationWindow {
         if (liveMode && scoreGridMode !== !!session.catalog.scoreboard.grid)
             session.catalog.saveBoard(scoreGridMode, session.catalog.scorePins);
     }
+    function scoreActions(id, dateKey) {
+        return ScoreActions.options(app, id, dateKey);
+    }
+    function scoreAction(action, id, dateKey) {
+        if (overlay) {
+            restoreMain();
+            notify(qsTr("Close the current dialog to open another game."));
+            return;
+        }
+        // Recheck the exact game at activation. A provider refresh or recorder
+        // update may have invalidated the button since it was drawn.
+        const options = scoreActions(id, dateKey);
+        if (!options[action])
+            return;
+        if (action === "replay") {
+            if (options.current)
+                session.player.togglePlayback();
+            else if (!dvr.busy && options.request)
+                dvr.send(options.request.action, options.request.args);
+        } else if (action === "record") {
+            restoreMain();
+            if (compact)
+                switchSize();
+            dvr.openRecord("once", "", id);
+        } else if (action === "listen") {
+            session.radio.openBroadcasts(id);
+            if (overlay)
+                restoreMain();
+        }
+    }
     property var scoreWindows: []
     Component { id: scoreWindow; ScoreWindow {} }
     readonly property var followingWindow: scoreWindows.find(view => view.following) ?? null
@@ -128,7 +159,8 @@ ApplicationWindow {
     function newScoreWindow(league = "", following = false) {
         if (!liveMode || scoreWindows.length >= 3)
             return;
-        const view = scoreWindow.createObject(app, {dateKey: following ? "" : session.catalog.dateKey, leagueFilter: league, following});
+        const view = scoreWindow.createObject(app, {dateKey: following ? "" : session.catalog.dateKey,
+            leagueFilter: league, following, gridMode: !following && scoreGridMode});
         if (view) {
             scoreWindows = scoreWindows.concat([view]);
             view.show();

@@ -78,6 +78,7 @@ QtObject {
         saveBoard(!!scoreboard.grid, []);
     }
     property int scoreWindowHeight: 460
+    property int gridWindowHeight: 690
     property string dateKey: ""
     // Saving an unrelated preference should not restart the scheduler.
     readonly property string recordSelection: JSON.stringify(Object.keys(profile?.settings.teamRecordings ?? {}))

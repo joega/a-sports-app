@@ -11,12 +11,15 @@ Window {
     title: "A Sports App  ·  " + (following ? qsTr("Following") + " · " + catalog.filterLabel(followingFilter, true)
         : list.league ? catalog.leagueName(list.league) : "Scores") + "  ·  " + dayLabel
     width: Math.min(960, Screen.width * 0.85)
-    Component.onCompleted: height = Math.min(catalog.scoreWindowHeight, Screen.height * 0.82)
+    Component.onCompleted: height = Math.min(gridMode ? catalog.gridWindowHeight : catalog.scoreWindowHeight, Screen.height * 0.82)
     minimumWidth: 660
-    minimumHeight: 310
+    // Even with wrapped filters and comfortable density, fit one whole card.
+    minimumHeight: gridMode ? Math.max(310, Math.ceil((list.topInset + 244 + 62) * canvas.scale)) : 310
     color: "#10263c"
     readonly property var catalog: app.session.catalog
     property string dateKey: ""
+    property alias gridMode: list.gridMode
+    property alias pinnedOnly: list.pinnedOnly
     property alias leagueFilter: list.selectedLeague
     property bool following: false
     property string followingFilter: ""
@@ -51,8 +54,12 @@ Window {
         dateKey = !step || key === catalog.source.today.replace(/-/g, "") ? "" : key;
     }
     onClosing: {
-        if (visibility === Window.Windowed)
-            catalog.scoreWindowHeight = height;
+        if (visibility === Window.Windowed) {
+            if (gridMode)
+                catalog.gridWindowHeight = height;
+            else
+                catalog.scoreWindowHeight = height;
+        }
         app.scoreWindows = app.scoreWindows.filter(view => view !== detached);
         detached.destroy();
     }
