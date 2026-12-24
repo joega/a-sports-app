@@ -56,7 +56,12 @@ int exerciseArtwork() {
         return report(QString("Expected at least 39 bundled scenes, found %1.").arg(ids.size()));
     ScenePhotos photos;
     for (const auto &id : ids) {
-        const QSize expected = id == "soccer" ? QSize(1467, 1072) : QSize(1402, 1122);
+        // Check the original dimensions independently from the provider.
+        // The catalog tests also verify each scene's declared aspect ratio.
+        QImageReader source(":/assets/scenes/" + id);
+        const auto expected = source.size();
+        if (expected.width() < 1200 || expected.height() < 1000)
+            return report("Missing or undersized scene resource: " + id);
         const auto request = id + "/soft-dusk";
         const auto image = photos.requestImage(request, nullptr, {});
         if (image.size() != expected || photos.sample(request).size() != QSize(380, 305))

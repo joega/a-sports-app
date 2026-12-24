@@ -2953,6 +2953,9 @@ class LiveScoreTests : public QObject {
             click("pairingClearTeam1");
             QCOMPARE(label("listenGame"), "Listen");
             QTest::keyClick(window, Qt::Key_Escape);
+            QTRY_COMPARE(label("detailScore"), "• – •");
+            QVERIFY(!item("panelBack"));
+            click("closeSports");
             click("compactButton");
             QTRY_COMPARE(window->size(), QSize(480, 480));
             QVERIFY(!item("compactScore") && !item("compactProtection") && !item("compactStatus"));

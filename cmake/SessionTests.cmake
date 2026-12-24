@@ -1,5 +1,9 @@
 target_sources(sports_core PRIVATE src/appupdater.cpp src/appupdater.h src/profile.cpp src/profile.h src/audio.cpp src/audio.h)
 if(BUILD_TESTING)
+    add_test(NAME artwork_smoke COMMAND a-sports-app --artwork-smoke-test)
+    set_tests_properties(artwork_smoke PROPERTIES TIMEOUT 60
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+
     add_executable(updater_tests tests/updater.cpp)
     target_link_libraries(updater_tests PRIVATE sports_core Qt6::Test)
     add_test(NAME updater COMMAND updater_tests)
