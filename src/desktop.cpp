@@ -13,7 +13,15 @@
 void attachMediaControls(Desktop *desktop);
 #endif
 
+#ifdef SPORTS_NATIVE_MEDIA
+void attachNativeMedia(Desktop *desktop);
+#endif
+
 Desktop::Desktop(QObject *parent) : QObject(parent) {
+    mediaClock.start();
+#ifdef SPORTS_NATIVE_MEDIA
+    attachNativeMedia(this);
+#endif
     qApp->installEventFilter(this);
     tray.setIcon(QApplication::windowIcon());
     auto action = [this](const QString &label, const QString &name) {
@@ -63,12 +71,18 @@ void Desktop::refreshAvailability() {
 }
 
 void Desktop::setPlayback(const QString &station, const QString &state, double volume,
-                          const QString &sourceKey, double rate) {
+                          const QString &sourceKey, double rate, bool controlsAllowed) {
     const QString status = state == "paused" ? "Paused"
         : state == "idle" || state == "error" || state.isEmpty() ? "Stopped" : "Playing";
     const bool newSource = sourceKey != currentSource;
-    if (!newSource && station == currentStation && currentStatus == status && currentVolume == volume && currentRate == rate)
+    const bool active = controlsAllowed && !station.isEmpty() && (state == "playing" || state == "paused");
+    const bool nativeChanged = active != nativeActive || (active && (newSource || station != currentStation
+        || status != currentStatus || rate != currentRate));
+    if (!nativeChanged && !newSource && station == currentStation && currentStatus == status && currentVolume == volume && currentRate == rate)
         return;
+    if (newSource || nativeActive != active)
+        mediaKeys = {};
+    nativeActive = active;
     currentSource = sourceKey;
     currentRate = rate;
     currentStation = station;
@@ -78,6 +92,11 @@ void Desktop::setPlayback(const QString &station, const QString &state, double v
                                                              : tr("A Sports App · %1").arg(station));
     toggle->setText(status == "Playing" ? tr("Pause") : tr("Play"));
     stop->setEnabled(status != "Stopped");
+    if (nativeChanged) {
+        const bool saved = sourceKey.startsWith("recording/") || sourceKey.startsWith("clip/");
+        const QString title = !active ? QString() : saved ? tr("Saved audio") : station;
+        emit nativePlaybackChanged(title, saved, active && state == "playing" ? (saved ? rate : 1.) : 0., newSource);
+    }
     emit playbackChanged(station, status, volume, newSource, rate);
 }
 
@@ -92,6 +111,11 @@ void Desktop::sendAlert(const QString &title, const QString &body, const QString
 
 void Desktop::clearAlerts() {
     delivery->clear();
+}
+
+void Desktop::mediaCommand(const QString &action, bool system) {
+    if ((!system || nativeActive) && mediaKeys.accept(action, system, mediaClock.elapsed()))
+        emit command(action);
 }
 
 bool Desktop::eventFilter(QObject *, QEvent *event) {
@@ -113,7 +137,7 @@ bool Desktop::eventFilter(QObject *, QEvent *event) {
     default: return false;
     }
     if (!key->isAutoRepeat())
-        emit command(action);
+        mediaCommand(action, false);
     return true;
 }
 

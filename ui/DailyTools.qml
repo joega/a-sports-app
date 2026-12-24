@@ -71,6 +71,8 @@ QtObject {
             owner.notify(text);
     }
 
+    readonly property bool allowRemote: !owner.clipOpen && owner.dvr?.pending !== "freeze"
+    onAllowRemoteChanged: if (owner.session?.player) publish()
     function publish() {
         if (!desktop || !owner.liveMode)
             return;
@@ -81,7 +83,7 @@ QtObject {
         const audio = owner.audioService;
         const key = audio.savedId ? audio.savedType + "/" + audio.savedId : audio.stationId || session.stationId;
         desktop.setPlayback(audio.savedId ? "Saved audio" : station?.name ?? "", player.state, player.volume,
-                            key, audio.savedId ? audio.speed : 1);
+                            key, audio.savedId ? audio.speed : 1, allowRemote && !audio.previewing);
     }
     function publishTimeline() {
         if (desktop && owner.liveMode)

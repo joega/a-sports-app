@@ -24,7 +24,7 @@ class TestDesktop : public QObject {
     double volume = 0, playbackRate = 1;
     QString sourceKey;
     Q_INVOKABLE void setPlayback(const QString &name, const QString &transport, double level,
-                                 const QString &key, double rate) {
+                                 const QString &key, double rate, bool = true) {
         station = name;
         state = transport;
         volume = level;

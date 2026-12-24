@@ -1,5 +1,7 @@
 #pragma once
 
+#include "mediakeys.h"
+#include <QElapsedTimer>
 #include <QMenu>
 #include <QPointer>
 #include <QSystemTrayIcon>
@@ -15,7 +17,8 @@ class Desktop final : public QObject {
     bool listenForActivation(const QString &directory);
     bool available() const { return tray.isVisible(); }
     Q_INVOKABLE void setPlayback(const QString &stationName, const QString &state, double volume,
-                                 const QString &sourceKey = {}, double rate = 1.);
+                                 const QString &sourceKey = {}, double rate = 1., bool controlsAllowed = true);
+    void mediaCommand(const QString &action, bool system);
     Q_INVOKABLE void setTimeline(int positionMs, int durationMs);
     Q_INVOKABLE void sendAlert(const QString &title, const QString &body, const QString &gameId,
                                const QString &day, const QString &type, bool banner = false,
@@ -37,6 +40,8 @@ class Desktop final : public QObject {
     void volumeRequested(double volume);
     void seekRequested(double seconds);
     void playbackChanged(const QString &station, const QString &status, double volume, bool newSource, double rate);
+    // An empty title releases the system session. The source ID stays private.
+    void nativePlaybackChanged(const QString &title, bool saved, double rate, bool newSource);
     void timelineChanged(int positionMs, int durationMs);
   private:
     bool eventFilter(QObject *target, QEvent *event) override;
@@ -48,6 +53,9 @@ class Desktop final : public QObject {
     QAction *toggle;
     QAction *stop;
     QString diagnosticPreview;
+    QElapsedTimer mediaClock;
+    MediaKeyPair mediaKeys;
+    bool nativeActive = false;
     QString currentStation;
     QString currentStatus;
     QString currentSource;

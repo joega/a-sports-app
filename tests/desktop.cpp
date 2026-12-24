@@ -195,6 +195,81 @@ class DesktopTests : public QObject {
         QCOMPARE(child.exitCode(), 0);
         QCOMPARE(commands.size(), 1);
     }
+    void hotkeys() {
+        WindowsMediaKeys keys;
+        QList<int> acquired, released;
+        auto update = [&](bool active) {
+            keys.update(active, [&](int slot, unsigned key) {
+                acquired << slot;
+                return key != 0xb1; // Previous belongs to another application.
+            }, [&](int slot) { released << slot; });
+        };
+        const auto id = WindowsMediaKeys::firstId;
+        QVERIFY(!keys.hotkey(id, 0xb0));
+        update(true);
+        update(true);
+        QCOMPARE(acquired.size(), 4);
+        QCOMPARE(QByteArray(keys.hotkey(id, 0xb0)), "next");
+        QVERIFY(!keys.hotkey(id + 1, 0xb1));
+        QVERIFY(!keys.hotkey(id + 3, 0xb0));
+        QVERIFY(!keys.hotkey(id - 1, 0xb0));
+        QVERIFY(!keys.hotkey(id + 4, 0xb4));
+        QCOMPARE(QByteArray(keys.hotkey(id + 2, 0xb2)), "stop");
+        QCOMPARE(QByteArray(keys.hotkey(id + 3, 0xb3)), "toggle");
+        update(false);
+        update(false);
+        QCOMPARE(released, QList<int>({id, id + 2, id + 3}));
+        QVERIFY(!keys.hotkey(id, 0xb0));
+        update(true);
+        QCOMPARE(acquired.size(), 8);
+        update(false);
+        QCOMPARE(QByteArray(WindowsMediaKeys::appCommand(0x800c)), "previous");
+        QCOMPARE(QByteArray(WindowsMediaKeys::appCommand(46)), "play");
+        QCOMPARE(QByteArray(WindowsMediaKeys::appCommand(47)), "pause");
+        for (unsigned command : {8, 9, 10, 15})
+            QVERIFY(!WindowsMediaKeys::appCommand(command));
+        MediaKeyPair pair;
+        QVERIFY(pair.accept("toggle", true, 0));
+        QVERIFY(!pair.accept("toggle", false, 99));
+        QVERIFY(pair.accept("toggle", false, 100));
+        QVERIFY(pair.accept("toggle", false, 101));
+        QVERIFY(!pair.accept("toggle", true, 102));
+        QVERIFY(pair.accept("next", true, 103));
+        QVERIFY(pair.accept("previous", false, 104));
+        QVERIFY(pair.accept("previous", true, 204));
+    }
+    void nativeSession() {
+        Desktop desktop;
+        QSignalSpy changes(&desktop, &Desktop::nativePlaybackChanged);
+        QSignalSpy commands(&desktop, &Desktop::command);
+        desktop.mediaCommand("next", true);
+        desktop.setPlayback("Test station", "connecting", .5, "test");
+        QCOMPARE(changes.size(), 0);
+        QCOMPARE(commands.size(), 0);
+        desktop.setPlayback("Test station", "playing", .5, "test");
+        QCOMPARE(changes.size(), 1);
+        QCOMPARE(changes.last().at(0).toString(), "Test station");
+        desktop.setPlayback("Test station", "playing", .8, "test");
+        QCOMPARE(changes.size(), 1);
+        desktop.mediaCommand("next", true);
+        QCOMPARE(commands.size(), 1);
+        desktop.setPlayback("Test station", "paused", .8, "test");
+        QCOMPARE(changes.last().at(2).toDouble(), 0.);
+        desktop.setPlayback("Private title", "playing", .8, "recording/private-id", 1.5);
+        QCOMPARE(changes.last().at(0).toString(), "Saved audio");
+        QVERIFY(changes.last().at(1).toBool());
+        QCOMPARE(changes.last().at(2).toDouble(), 1.5);
+        desktop.setPlayback("Private title", "playing", .8, "recording/private-id", 1.5, false);
+        QVERIFY(changes.last().at(0).toString().isEmpty());
+        desktop.mediaCommand("stop", true);
+        QCOMPARE(commands.size(), 1);
+        desktop.setPlayback("Private title", "playing", .8, "clip/another", 1.);
+        QCOMPARE(changes.last().at(0).toString(), "Saved audio");
+        desktop.setPlayback("Station", "error", .8);
+        QVERIFY(changes.last().at(0).toString().isEmpty());
+        desktop.setPlayback("Station", "idle", .8);
+        QCOMPARE(changes.size(), 6);
+    }
     void keys() {
         Desktop desktop;
         QWidget window;
