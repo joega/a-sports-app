@@ -105,10 +105,25 @@ ApplicationWindow {
     property string previewId: liveMode ? "" : session.catalog.upcoming
     property var scoreWindows: []
     Component { id: scoreWindow; ScoreWindow {} }
-    function newScoreWindow(league = "") {
+    readonly property var followingWindow: scoreWindows.find(view => view.following) ?? null
+    function showFollowingWindow() {
+        // Reuse a board without resetting its day, search or selected team.
+        const view = followingWindow;
+        if (!view) {
+            newScoreWindow("", true);
+            return;
+        }
+        if (view.visibility === Window.Minimized)
+            view.showNormal();
+        else if (!view.visible)
+            view.show();
+        view.raise();
+        view.requestActivate();
+    }
+    function newScoreWindow(league = "", following = false) {
         if (!liveMode || scoreWindows.length >= 3)
             return;
-        const view = scoreWindow.createObject(app, {dateKey: session.catalog.dateKey, leagueFilter: league});
+        const view = scoreWindow.createObject(app, {dateKey: following ? "" : session.catalog.dateKey, leagueFilter: league, following});
         if (view) {
             scoreWindows = scoreWindows.concat([view]);
             view.show();
@@ -462,6 +477,8 @@ ApplicationWindow {
         stage.forceActiveFocus();
     }
     function leagueShortcut(league) {
+        if (compact && liveMode)
+            switchSize();
         if (!liveMode) {
             chooseGame(league === "nhl" ? session.catalog.hockey : session.catalog.baseball);
             return;
@@ -495,7 +512,13 @@ ApplicationWindow {
         if (profile && !profile.saveWindowPreferences(mode, onTop, compact))
             notify(qsTr("Could not save the window preferences."));
     }
+    property int fullVisibility: Window.Windowed
     function switchSize(remember = true) {
+        // Hyprland may report a normal tile as maximized. Let the placement
+        // controller restore the original tile or float in that case.
+        if (!compact)
+            fullVisibility = visibility === Window.FullScreen ? Window.FullScreen
+                : !compactPlacement && visibility === Window.Maximized ? Window.Maximized : Window.Windowed;
         if (compact)
             rememberSize();
         else if ((compactPlacement || visibility !== Window.Maximized) && visibility !== Window.FullScreen)
@@ -507,7 +530,12 @@ ApplicationWindow {
         const s = compact ? fitCompact(smallSize) : fullSize;
         width = s.width;
         height = s.height;
-        show();
+        if (!compact && fullVisibility === Window.Maximized)
+            showMaximized();
+        else if (!compact && fullVisibility === Window.FullScreen)
+            showFullScreen();
+        else
+            show();
         compactPlacement?.place(compact, s);
         if (remember && liveMode && profile?.launchMode === "last")
             saveWindowPreferences("last", profile.compactOnTop);
@@ -521,6 +549,11 @@ ApplicationWindow {
         onTriggered: app.dismissNotice()
     }
     PlaybackShortcuts {}
+    Shortcut {
+        sequence: "Ctrl+Shift+N"
+        enabled: app.liveMode && !app.overlay && (!!app.followingWindow || app.scoreWindows.length < 3)
+        onActivated: app.showFollowingWindow()
+    }
     Shortcut {
         sequence: "Ctrl+N"
         enabled: app.liveMode && !app.overlay && app.scoreWindows.length < 3

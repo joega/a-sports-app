@@ -64,6 +64,20 @@ Item {
             anchors.rightMargin: 10
             y: 9
             spacing: 4
+            ActionKey {
+                objectName: "compactFollowing"
+                visible: app.liveMode
+                width: 34
+                height: width
+                iconSize: 18
+                glyph: "window"
+                ink: app.followingWindow ? app.mint : "white"
+                enabled: !!app.followingWindow || app.scoreWindows.length < 3
+                opacity: enabled ? 1 : 0.45
+                hint: enabled ? qsTr("Show Following window  ·  Ctrl+Shift+N")
+                              : qsTr("Close a scores window to open Following")
+                onClicked: app.showFollowingWindow()
+            }
             OutputButton { width: 34; iconSize: 18 }
             ActionKey {
                 width: 34

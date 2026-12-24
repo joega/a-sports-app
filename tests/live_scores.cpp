@@ -2334,6 +2334,55 @@ class LiveScoreTests : public QObject {
         }
     }
 
+    void compactFollowingWindow() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        click("compactButton");
+        window->resize(360, 240);
+        QVERIFY(QQuickTest::qWaitForPolish(window));
+        auto *heart = item("compactFollowing");
+        auto *lastTab = item("compactSchedules");
+        QVERIFY(heart && lastTab);
+        QVERIFY(lastTab->mapRectToScene(lastTab->boundingRect()).right()
+                < heart->mapRectToScene(heart->boundingRect()).left());
+        capture("compact-following");
+        click("compactFollowing");
+        auto *view = window->findChild<QQuickWindow *>("scoreWindow");
+        QVERIFY(view && view->property("following").toBool());
+        QVERIFY(view->property("dateKey").toString().isEmpty());
+        evaluate(engine, "win.scoreWindows[0].moveDay(1); win.scoreWindows[0].showMinimized()");
+        const auto day = view->property("dateKey").toString();
+        QVERIFY(!day.isEmpty());
+        click("compactFollowing");
+        QTRY_VERIFY(view->visibility() != QWindow::Minimized);
+        QCOMPARE(view->property("dateKey").toString(), day);
+        QCOMPARE(engine.evaluate("win.scoreWindows.length").toInt(), 1);
+        QVERIFY(window->property("compact").toBool());
+        QCOMPARE(window->size(), QSize(360, 240));
+        evaluate(engine, "win.scoreWindows[0].following = false; win.newScoreWindow(); win.newScoreWindow()");
+        QTRY_VERIFY(!heart->isEnabled());
+        evaluate(engine, "win.scoreWindows[1].following = true");
+        QTRY_VERIFY(heart->isEnabled());
+        evaluate(engine, "win.scoreWindows.slice().forEach(w => w.close())");
+        QTRY_COMPARE(engine.evaluate("win.scoreWindows.length").toInt(), 0);
+        evaluate(engine, "win.leagueShortcut('nhl')");
+        QTRY_VERIFY(!window->property("compact").toBool());
+        QCOMPARE(profile.compactSize(), QSize(360, 240));
+        window->showMaximized();
+        QTRY_COMPARE(window->visibility(), QWindow::Maximized);
+        click("compactButton");
+        QTRY_COMPARE(window->visibility(), QWindow::Windowed);
+        click("restore");
+        QTRY_COMPARE(window->visibility(), QWindow::Maximized);
+        window->close();
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void compactPreferences() {
         QTemporaryDir tmp;
         for (int pass = 0; pass < 2; ++pass) {
