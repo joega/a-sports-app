@@ -19,7 +19,9 @@ TestCase {
     property string overlay: ""
     property var session: ({
         stationId: "a", favorites: [], presets: [], recentStations: [], player: {positionMs: 1000, playing: true},
-        catalog: {stationIds: ["a", "b"], stations: {a: {name: "Radio A"}, b: {name: "Radio B"}}}
+        catalog: {teams: {a:{name:"Boston Bears", code:"BOS"}, b:{name:"Toronto Owls", code:"TOR"},
+            c:{name:"New York Cats", code:"NYC"}}, leagueName: id => id.toUpperCase(),
+            stationIds: ["a", "b"], stations: {a: {name: "Radio A"}, b: {name: "Radio B"}}}
     })
     Item { id: stage; property real unit: 1 }
     property QtObject dvr: QtObject {
@@ -28,6 +30,7 @@ TestCase {
         property var state: ({activeCount: 1, usedBytes: 500000})
         property var settings: ({folder: "/shows", concurrency: 2, storageCapBytes: 5242880, freeSpaceReserveBytes: 1048576})
         property var recordings: []
+        property var matchups: ({})
         property var clips: []
         property bool masked: false
         property bool previewing: false
@@ -73,6 +76,7 @@ TestCase {
         dvr.savedId = "";
         dvr.masked = false;
         dvr.recordings = [];
+        dvr.matchups = {};
         dvr.moved = 0;
         dvr.draft = {mode: "once", stationId: "b", date: "2028-02-29", label: "The game", startTime: "23:00",
             endTime: "01:00", timezone: "UTC", preRollSeconds: 30, postRollSeconds: 3600, gameId: "g", originalStartMs: Date.parse("2028-02-29T23:00:00Z")};
@@ -326,6 +330,78 @@ TestCase {
         dialog.submit();
         dvr.completed(data.action, true);
         compare(overlay, "");
+    }
+    Component {
+        id: gameFilters
+        Ui.RecordingGames {
+            width: 520
+            groups: new Map(app.dvr.recordings.map(row => [row.id, [row]]))
+        }
+    }
+    function test_gameFilters() {
+        dvr.recordings = [{id:"a", gameId:"nhl:1"}, {id:"b", gameId:"nhl:2"},
+            {id:"c", gameId:"mlb:3"}, {id:"d", gameId:"unknown"}, {id:"e", gameId:"nhl:1"}];
+        dvr.matchups = {"nhl:1":{league:"nhl", a:"a", b:"b"}, "nhl:2":{league:"nhl", a:"a", b:"c"},
+            "mlb:3":{league:"mlb", a:"c", b:"b"}};
+        const bar = createTemporaryObject(gameFilters, app);
+        const league = findChild(bar, "recordingLeague");
+        const team = findChild(bar, "recordingTeam");
+        const game = findChild(bar, "recordingMatchup");
+        const ids = () => dvr.recordings.map(row => row.id).filter(id => bar.accepts(id));
+        compare(league.count, 3);
+        compare(game.count, 4);
+        compare(ids().length, 5);
+        verify(!bar.byShow.has("d"));
+        league.activated(2);
+        compare(ids(), ["a", "b", "e"]);
+        team.activated(team.model.findIndex(item => item[0] === "b"));
+        compare(ids(), ["a", "e"]);
+        compare(game.count, 2);
+        game.activated(1);
+        compare(bar.game, "nhl:1");
+        dvr.masked = true;
+        verify(!bar.visible);
+        verify(!bar.filtered);
+        compare(bar.byShow.size, 0);
+        compare(ids().length, 5);
+        dvr.masked = false;
+        game.activated(1);
+        dvr.recordings = dvr.recordings.filter(r => r.gameId !== "nhl:1");
+        verify(!bar.filtered);
+        compare(ids(), ["b", "c", "d"]);
+    }
+    function test_gameLibrary() {
+        // The standalone QML runner has no badge image provider. Keep the
+        // source size fixed so each team requests its badge just once.
+        stage.unit = 0;
+        ignoreWarning(/.*Invalid image provider.*badges.*/);
+        ignoreWarning(/.*Invalid image provider.*badges.*/);
+        dvr.matchups = {"nhl:1":{league:"nhl", a:"a", b:"b"}};
+        dvr.recordings = [{id:"a", gameId:"nhl:1", resumePosition:60, durationSeconds:600,
+            status:"complete", playable:true, stationName:"Radio A"},
+            {id:"b", status:"recording", stationName:"Radio B"}];
+        const page = createTemporaryObject(items, app, {width:866, height:340});
+        const bar = findChild(page, "recordingGames");
+        const active = findChild(page, "shows-active");
+        tryVerify(() => bar.x > active.mapToItem(page, active.width, 0).x);
+        const entry = findChild(page, "libraryRow-a");
+        verify(entry.hint.includes("BOS at TOR"));
+        compare(entry.resumeAt, 60);
+        // Filtering replaces the list model and instantiates the row again.
+        ignoreWarning(/.*Invalid image provider.*badges.*/);
+        ignoreWarning(/.*Invalid image provider.*badges.*/);
+        findChild(page, "searchLibrary").text = "Boston Bears";
+        compare(page.ids, ["a"]);
+        findChild(page, "recordingMatchup").activated(1);
+        findChild(page, "shows-resume").clicked();
+        compare(page.ids, ["a"]);
+        dvr.masked = true;
+        verify(!bar.visible);
+        compare(page.ids.length, 0);
+        dvr.libraryOpened("b");
+        compare(page.selectedId, "b");
+        compare(page.ids.length, 2);
+        stage.unit = 1;
     }
     function test_listeningFilters() {
         const show = {playable: true, durationSeconds: 5000, status: "completed", stationName: "Radio A"};

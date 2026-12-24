@@ -35,14 +35,14 @@ Item {
     readonly property var index: shows ? filters.progress : Progress.index(rows)
     function matchesPart(row, term) {
         return !term || [rowTitle(row), row.stationName, stateText(row), row.file ? dvr.title(row.file) : "",
-            dvr.masked ? "" : row.sourceTitle].join(" ").toLowerCase().includes(term);
+            dvr.masked ? "" : row.sourceTitle, games.byShow.get(groupKey(row))?.search].join(" ").toLowerCase().includes(term);
     }
     readonly property var matches: {
         const term = search.text.trim().toLowerCase();
         const result = [];
         const keys = index.byKey ? index[filters.filter].map(entry => entry.key) : index.groups.keys();
         for (const key of keys) {
-            if (!term || index.groups.get(key)?.some(r => matchesPart(r, term)))
+            if (games.accepts(key) && (!term || index.groups.get(key)?.some(r => matchesPart(r, term))))
                 result.push(key);
         }
         return {term, keys: result};
@@ -157,20 +157,23 @@ Item {
             search.selectAll();
         }
     }
+    function resetFilters() {
+        filters.filter = "all";
+        games.reset();
+        search.clear();
+    }
     Connections {
         target: page.dvr
         ignoreUnknownSignals: true
-        function onTabChanged() { filters.filter = "all"; page.pendingRemoval = ""; search.clear(); }
+        function onTabChanged() { page.resetFilters(); page.pendingRemoval = ""; }
         function onOriginalOpened(id) {
-            filters.filter = "all";
             page.dvr.tab = "Recordings";
-            search.clear();
+            page.resetFilters();
             page.selectPart(id);
             list.forceActiveFocus();
         }
         function onLibraryOpened(id) {
-            filters.filter = "all";
-            search.clear();
+            page.resetFilters();
             page.selectPart(page.index.byId.has(id) ? id : page.initialPart(page.ids[0]));
         }
     }
@@ -261,10 +264,20 @@ Item {
     }
     RecordingFilters {
         id: filters
-        y: 73
+        small: games.visible && page.width < 1160
+        y: 73 + (38 - height) / 2
         visible: page.shows && page.rows.length > 0
         recordings: page.shows ? page.rows : []
     }
+    RecordingGames {
+        id: games
+        objectName: "recordingGames"
+        groups: filters.progress.groups
+        anchors.right: parent.right
+        width: Math.max(0, Math.min(680, page.width - filters.width - 16))
+        y: 73
+    }
+    readonly property bool filtered: filters.filtered || games.filtered
     Rectangle { y: 64; width: parent.width; height: 1; color: "#4affffff" }
     Loader {
         active: page.schedules && !page.showAvailability
@@ -291,7 +304,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             objectName: "libraryEmptyTitle"
             text: page.showAvailability ? page.dvr.availabilityText
-                : search.text || filters.filtered ? "No matches" : page.bookmarks ? "No bookmarks yet" : page.clips ? "No clips yet" : "No recordings yet"
+                : search.text || page.filtered ? "No matches" : page.bookmarks ? "No bookmarks yet" : page.clips ? "No clips yet" : "No recordings yet"
             px: 30
             bold: true
         }
@@ -303,7 +316,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             maximumLineCount: list.height < 240 ? 2 : 4
             text: page.showAvailability ? page.dvr.unavailableReason
-                : filters.filtered ? qsTr("Try another listening filter or show all recordings.")
+                : page.filtered ? qsTr("Try another filter or show all recordings.")
                 : search.text ? "Try a different title or station."
                 : page.bookmarks ? "Play a recording and press Ctrl+B to save a bookmark."
                 : page.clips ? "Save a highlight from live history or a recording."
@@ -317,9 +330,9 @@ Item {
             objectName: "libraryEmptyAction"
             visible: !page.showAvailability || (!page.dvr.loading && page.dvr.hasRecorder)
             text: page.showAvailability ? (page.dvr.reachable ? qsTr("Recording settings") : qsTr("Retry"))
-                : filters.filtered ? qsTr("Show all recordings") : search.text ? "Clear search" : page.bookmarks ? "Open Recordings" : page.clips ? "Open Radio" : "Record now"
+                : page.filtered ? qsTr("Show all recordings") : search.text ? "Clear search" : page.bookmarks ? "Open Recordings" : page.clips ? "Open Radio" : "Record now"
             enabled: page.showAvailability ? !page.dvr.busy
-                : filters.filtered || !!search.text || page.bookmarks || page.clips || (page.dvr.available && !page.dvr.busy)
+                : page.filtered || !!search.text || page.bookmarks || page.clips || (page.dvr.available && !page.dvr.busy)
             opacity: enabled ? 1 : 0.5
             onClicked: {
                 if (page.showAvailability) {
@@ -327,9 +340,8 @@ Item {
                         app.overlay = "Recorder";
                     else
                         page.dvr.refreshLibrary();
-                } else if (filters.filtered) {
-                    filters.filter = "all";
-                    search.clear();
+                } else if (page.filtered) {
+                    page.resetFilters();
                 } else if (search.text)
                     search.clear();
                 else if (page.bookmarks)
@@ -373,6 +385,7 @@ Item {
             required property int index
             required property string modelData
             readonly property var group: page.index.groups.get(modelData) ?? []
+            readonly property var game: games.byShow.get(modelData)
             readonly property var row: group[0] || ({})
             readonly property bool active: page.groupKey(page.selected) === modelData
             readonly property bool recording: group.some(r => r.status === "recording")
@@ -384,11 +397,11 @@ Item {
             readonly property real resumeAt: inPlayer ? page.player.positionMs / 1000 : progress?.position ?? 0
             objectName: "libraryRow-" + (multi ? modelData : row.id)
             width: list.width - 18
-            height: 94
+            height: game ? 126 : 94
             fill: active ? app.accentFill(0x36, "#367ae6c7") : "transparent"
             framed: list.activeFocus && active
             activeFocusOnTab: false
-            hint: page.rowTitle(row) + " · " + status.text + (multi ? " · " + group.length + " parts" : "")
+            hint: (game ? game.label + " · " : "") + page.rowTitle(row) + " · " + status.text + (multi ? " · " + group.length + " parts" : "")
             onClicked: {
                 page.selectedId = page.initialPart(modelData);
                 list.currentIndex = index;
@@ -428,10 +441,32 @@ Item {
                     entry.row.stationName !== page.dvr.title(entry.row) ? entry.row.stationName : "",
                     !entry.multi && entry.row.durationSeconds ? page.lengthText(entry.row.durationSeconds) : ""].filter(Boolean).join("   ·   ")
             }
+            Row {
+                x: 16
+                y: 75
+                spacing: 6
+                visible: !!entry.game
+                Repeater {
+                    model: entry.game ? 2 : 0
+                    TeamMark {
+                        required property int index
+                        teamId: (index ? entry.game?.b : entry.game?.a) ?? ""
+                        width: 27
+                        height: width
+                    }
+                }
+                LabelText {
+                    width: Math.max(0, entry.width - x - 32)
+                    height: 27
+                    px: 16
+                    color: app.mint
+                    text: entry.game ? app.session.catalog.leagueName(entry.game.league) + " · " + entry.game.label : ""
+                }
+            }
             Rectangle {
                 visible: !!entry.progress && entry.resumeAt > 0 && !!entry.progress.row.durationSeconds
                 x: 16
-                y: 78
+                y: parent.height - 16
                 width: parent.width - 32
                 height: 3
                 color: "#48ffffff"
