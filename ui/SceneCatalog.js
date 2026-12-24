@@ -19,8 +19,8 @@ for (const city of ["boston", "manhattan", "chicago", "los-angeles", "london",
     photo(city, "city", 0, "sport")
 // Preserve the waterfront or ridgeline above the transport. In tall players,
 // keep the landmark at the near edge instead of cropping both sides equally.
-function skyline(id, compactY, compactX) {
-    photo(id, "city", compactY, "sport")
+function skyline(id, compactY, compactX, aspect) {
+    photo(id, "city", compactY, "sport", aspect)
     scenes[id].compactX = compactX
 }
 skyline("san-francisco", 0.16, 0.05)
@@ -29,6 +29,9 @@ skyline("houston", 0.28, 0.58)
 skyline("phoenix", 0.32, 0)
 skyline("tampa", 0.18, 0.88)
 skyline("salt-lake-city", 0.34, 0.05)
+skyline("baltimore", 0.18, 0.08, 1467 / 1072)
+skyline("charlotte", 0.20, 0.85)
+skyline("kansas-city", 0.18, 0.12)
 photo("fenway", "fenway", 0, "baseball")
 photo("arena", "arena")
 photo("baseball", "default", 0.44)

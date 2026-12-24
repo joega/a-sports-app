@@ -112,8 +112,9 @@ class LiveScoreTests : public QObject {
             {"san-diego", "kpbs"}, {"denver", "kkfn-fm"}, {"pittsburgh", "kdka-fm"},
             {"columbus", "wbns-fm"}, {"cleveland", "wkrk-fm"}, {"cincinnati", "wlw-am"}, {"dublin", "off-the-ball"}, {"washington", "wjfk-fm"},
             {"boston", "weei-fm"}};
-        // These markets currently have game coverage and no bundled station.
-        for (const auto *id : {"san-francisco", "miami", "houston", "phoenix", "tampa", "salt-lake-city"})
+        // Exercise the remaining skylines directly, including game-only markets.
+        for (const auto *id : {"san-francisco", "miami", "houston", "phoenix", "tampa", "salt-lake-city",
+                               "baltimore", "charlotte", "kansas-city"})
             route.append({id, QString()});
         // Exercise the other photographs directly, without synthesizing games.
         if (qEnvironmentVariableIntValue("SPORTS_SCENE_ALL"))
@@ -523,6 +524,12 @@ class LiveScoreTests : public QObject {
             << QString("nfl") << QString("Hard Rock Stadium") << 17 << 15 << QString("miami");
         market("houston", "houston", {"kbme-am", "ktrh-am", "kprc-am", "kilt-am"})
             << QString("mlb") << QString("Daikin Park") << 2 << 18 << QString("houston");
+        market("baltimore", "baltimore", {})
+            << QString("mlb") << QString("Oriole Park at Camden Yards") << 2 << 1 << QString("baltimore");
+        market("charlotte", "charlotte", {})
+            << QString("nba") << QString("Spectrum Center") << 2 << 30 << QString("charlotte");
+        market("kansas-city", "kansas-city", {})
+            << QString("nfl") << QString("Arrowhead Stadium") << 2 << 12 << QString("kansas-city");
         market("phoenix", "phoenix", {})
             << QString("nba") << QString("Mortgage Matchup Center") << 2 << 21 << QString("phoenix");
         market("tampa", "tampa", {"wdae-fm", "wxtb-fm"})

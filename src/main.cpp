@@ -52,8 +52,8 @@ int exerciseArtwork() {
     for (const auto &file : QDir(":/assets/scenes").entryInfoList(QDir::Files))
         ids.append(file.completeBaseName());
     ids.removeDuplicates();
-    if (ids.size() < 36)
-        return report(QString("Expected at least 36 bundled scenes, found %1.").arg(ids.size()));
+    if (ids.size() < 39)
+        return report(QString("Expected at least 39 bundled scenes, found %1.").arg(ids.size()));
     ScenePhotos photos;
     for (const auto &id : ids) {
         const QSize expected = id == "soccer" ? QSize(1467, 1072) : QSize(1402, 1122);

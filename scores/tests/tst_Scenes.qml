@@ -39,8 +39,8 @@ TestCase {
     Image { id: photo; cache: false; visible: false }
 
     function test_artwork() {
-        const cities = ["atlanta", "boston", "chicago", "cincinnati", "cleveland", "columbus",
-            "dallas", "denver", "detroit", "dublin", "houston", "london", "los-angeles",
+        const cities = ["atlanta", "baltimore", "boston", "charlotte", "chicago", "cincinnati", "cleveland", "columbus",
+            "dallas", "denver", "detroit", "dublin", "houston", "kansas-city", "london", "los-angeles",
             "manhattan", "miami", "minneapolis", "montreal", "philadelphia", "phoenix",
             "pittsburgh", "salt-lake-city", "san-diego", "san-francisco", "seattle", "tampa",
             "toronto", "washington"]
@@ -234,6 +234,9 @@ TestCase {
     function test_customStationSkylines() {
         const game = {id: "1", league: "NHL", venue: "TD Garden"}
         for (const [city, scene] of [
+            ["Baltimore, MD", "baltimore"], ["Baltimore, Ohio", "neutral"],
+            ["Charlotte, North Carolina", "charlotte"], ["Charlotte, MI", "neutral"],
+            ["Kansas City, KS", "kansas-city"], ["Kansas City, MO", "kansas-city"],
             ["San Francisco Bay Area", "san-francisco"], ["Miami, FL", "miami"],
             ["Houston, Texas", "houston"], ["Phoenix, Arizona", "phoenix"],
             ["Tampa Bay", "tampa"], ["Salt Lake City, UT", "salt-lake-city"],
@@ -251,6 +254,8 @@ TestCase {
 
     function test_mlbVenueIds() {
         for (const [id, name, city, state, scene] of [
+            ["2", "Oriole Park at Camden Yards", "Baltimore", "MD", "baltimore"],
+            ["7", "Kauffman Stadium", "Kansas City", "MO", "kansas-city"],
             ["2395", "Oracle Park", "San Francisco", "CA", "san-francisco"],
             ["4169", "loanDepot park", "Miami", "FL", "miami"],
             ["2392", "Daikin Park", "Houston", "TX", "houston"],
@@ -306,6 +311,14 @@ TestCase {
             ["NHL", "Benchmark International Arena", "tampa"],
             ["NHL", "Amalie Arena", "tampa"],
             ["MENS-COLLEGE-BASKETBALL", "Yuengling Center", "tampa"],
+            ["NFL", "M&T Bank Stadium, Baltimore, MD", "baltimore"],
+            ["NFL", "Bank of America Stadium", "charlotte"],
+            ["NBA", "Spectrum Center, Charlotte, NC", "charlotte"],
+            ["USA.1", "Bank of America Stadium", "charlotte"],
+            ["NFL", "GEHA Field at Arrowhead Stadium", "kansas-city"],
+            ["NFL", "Arrowhead Stadium, Kansas City, KS", "football"],
+            ["USA.1", "Children’s Mercy Park, Kansas City, KS", "kansas-city"],
+            ["USA.1", "Sporting Park, Kansas City, MO", "soccer"],
             ["NBA", "Delta Center", "salt-lake-city"],
             ["NHL", "Delta Center, Salt Lake City, UT", "salt-lake-city"],
             ["COLLEGE-FOOTBALL", "Rice-Eccles Stadium", "salt-lake-city"],

@@ -50,9 +50,14 @@ const houston = {scene: "houston", countries: us, states: dallas.states, cities:
 const phoenix = {scene: "phoenix", countries: us, states: ["az", "arizona"], cities: ["phoenix"]}
 const tampa = {scene: "tampa", countries: us, states: miami.states, cities: ["tampa", "tampa bay"]}
 const saltLake = {scene: "salt-lake-city", countries: us, states: ["ut", "utah"], cities: ["salt lake city", "salt lake"]}
+const baltimore = {scene: "baltimore", countries: us, states: ["md", "maryland"], cities: ["baltimore"]}
+const charlotte = {scene: "charlotte", countries: us, states: ["nc", "north carolina"], cities: ["charlotte"]}
+// The two Kansas Cities share scenery. Keep their states separate for venues.
+const kansasCity = {scene: "kansas-city", countries: us, states: ["mo", "missouri"], cities: ["kansas city"]}
+const kansasCityKS = {scene: "kansas-city", countries: us, states: ["ks", "kansas"], cities: ["kansas city"]}
 const markets = [boston, chicago, ny, la, london, dallas, fortWorth, toronto, atlanta, philadelphia,
     montreal, detroit, seattle, minneapolis, sanDiego, denver, pittsburgh, columbus, cincinnati, cleveland, dublin, washington,
-    bay, miami, houston, phoenix, tampa, saltLake]
+    bay, miami, houston, phoenix, tampa, saltLake, baltimore, charlotte, kansasCity, kansasCityKS]
 
 // Keep the actual city and state for each site, including New York teams
 // playing in New Jersey. Most suburbs only identify a market for games.
@@ -217,6 +222,12 @@ const venues = [
     {site: saltLake, names: ["delta center", "vivint arena", "vivint smart home arena", "rice eccles stadium",
         "jon m huntsman center", "huntsman center"]},
     {site: sandy, names: ["america first field", "rio tinto stadium"]},
+    {site: baltimore, names: ["oriole park at camden yards", "camden yards"], mlbId: "2"},
+    {site: baltimore, names: ["m&t bank stadium", "m & t bank stadium", "m and t bank stadium"]},
+    {site: charlotte, names: ["bank of america stadium", "spectrum center", "time warner cable arena"]},
+    {site: kansasCity, names: ["kauffman stadium", "royals stadium"], mlbId: "7"},
+    {site: kansasCity, names: ["arrowhead stadium", "geha field at arrowhead stadium", "t mobile center"]},
+    {site: kansasCityKS, names: ["sporting park", "children's mercy park", "childrens mercy park"]},
     {site: dublin, names: ["aviva stadium", "croke park"]}
 ]
 
