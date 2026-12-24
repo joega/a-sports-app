@@ -92,6 +92,7 @@ jobs:
         id: compile
         run: cmake --build build --config Release --parallel 3
       - name: Run the native test suite
+        id: suite
         shell: bash
         run: |
           export QT_FORCE_STDERR_LOGGING=1
@@ -100,16 +101,26 @@ jobs:
             export QT_QPA_FONTDIR="$(cygpath -m -W)/Fonts"
             test -f "$QT_QPA_FONTDIR/segoeui.ttf"
           fi
-          ctest --test-dir build -C Release --parallel 2 --output-on-failure --no-tests=error --timeout 180
+          cd build
+          ctest -C Release --parallel 2 --output-on-failure --no-tests=error --timeout 180 \
+            --output-junit desktop-results.xml
+      - name: Report test group durations and failures
+        if: ${{ !cancelled() && (steps.suite.outcome == 'success' || steps.suite.outcome == 'failure') }}
+        shell: bash
+        run: |
+          interpreter=python3
+          if [[ "$RUNNER_OS" = Windows ]]; then interpreter=python; fi
+          "$interpreter" tools/ci_timings.py build/desktop-results.xml
       - name: Test the compatibility Linux build away from the checkout
-        if: runner.os == 'Linux' && matrix.qt == '6.8.3'
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && runner.os == 'Linux' && matrix.qt == '6.8.3' }}
         shell: bash
         run: |
           stage="$RUNNER_TEMP/A Sports App"
           cmake --install build --config Release --prefix "$stage"
           python3 bin/check-package "$stage"
       - name: Build and test the Linux AppImage without FUSE
-        if: runner.os == 'Linux' && matrix.qt == '6.12.1'
+        id: appimage
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && runner.os == 'Linux' && matrix.qt == '6.12.1' }}
         run: |
           python3 audio/check_notices.py build
           python3 audio/rehearse_shine.py build "$RUNNER_TEMP/shine-relink"
@@ -144,6 +155,7 @@ jobs:
             codesign --verify --deep --strict "$app"
           fi
       - name: Archive and test the extracted native package
+        id: native
         # Collect deployment diagnostics even if a UI test failed. A failed
         # job still blocks artifact retention below.
         if: ${{ !cancelled() && steps.compile.outcome == 'success' && (runner.os == 'Windows' || runner.os == 'macOS') }}
@@ -157,7 +169,7 @@ jobs:
           fi
           "$interpreter" bin/package-native build build/verified-package "${args[@]}"
       - name: Verify the packaged app and recorder with a disposable update key
-        if: runner.os != 'Linux' || matrix.qt == '6.12.1'
+        if: ${{ !cancelled() && (steps.native.outcome == 'success' || steps.appimage.outcome == 'success') }}
         shell: bash
         run: |
           shopt -s nullglob
@@ -178,7 +190,7 @@ jobs:
           compression-level: 0
           if-no-files-found: error
       - name: Check the demo without an audio target
-        if: runner.os == 'Linux' && matrix.qt == '6.8.3'
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && runner.os == 'Linux' && matrix.qt == '6.8.3' }}
         run: |
           cmake -S . -B build-demo -DCMAKE_BUILD_TYPE=Release -DSPORTS_BUILD_AUDIO=OFF
           cmake --build build-demo --config Release --parallel 3
