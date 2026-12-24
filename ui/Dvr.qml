@@ -1,4 +1,5 @@
 import QtQuick
+import "ScheduleChanges.js" as Changes
 import "RecordingWeek.js" as Week
 import "Overtime.js" as Overtime
 import "ListeningProgress.js" as Progress
@@ -28,6 +29,7 @@ QtObject {
     readonly property var schedulePlan: Progress.schedules(Array.from(state.schedules ?? []))
     readonly property var schedules: schedulePlan.all
     readonly property var nextSchedule: schedulePlan.next
+    readonly property var reviews: owner.liveMode && owner.page === 0 && !masked ? Changes.reviews(owner) : []
     readonly property var week: Week.plan(schedules, recordings, state.forecast, settings.concurrency)
     readonly property var weekSchedules: week.scheduled
     readonly property bool weekComplete: week.complete

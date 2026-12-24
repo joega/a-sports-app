@@ -8,7 +8,9 @@ ListView {
     objectName: "recordingReliability"
     readonly property var dvr: app.dvr
     readonly property var history: Reliability.history(dvr.recordings)
-    readonly property var plan: Reliability.bookings(dvr.schedules, dvr.recordings, dvr.settings.concurrency)
+    readonly property var plan: dvr.weekComplete
+        ? {next: dvr.nextSchedule, conflicts: dvr.week.scheduled.filter(rule => rule.conflict)}
+        : Reliability.bookings(dvr.schedules, dvr.recordings, dvr.settings.concurrency)
     readonly property var labels: ({complete: qsTr("Complete"), stopped: qsTr("Stopped"), partial: qsTr("Partial"),
         missed: qsTr("Missed"), error: qsTr("Failed"), missing: qsTr("Missing"), recording: qsTr("Active")})
     readonly property bool narrow: width < 900
@@ -149,7 +151,7 @@ ListView {
             readonly property var conflicts: dashboard.plan.conflicts
             visible: conflicts.length > 0
             color: "#ffccaa"
-            text: conflicts.length ? qsTr("Slot conflicts (%1)  ·  %2. Review timing and padding in Schedules.")
+            text: conflicts.length ? qsTr("Bookings in conflict (%1)  ·  %2. Review timing and padding in Week ahead.")
                 .arg(conflicts.length).arg(conflicts.slice(0, 3).map(rule => dashboard.booking(rule)).join("  /  ")) : ""
         }
         Note {

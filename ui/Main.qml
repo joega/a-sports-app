@@ -729,7 +729,7 @@ ApplicationWindow {
             source: ({"Updates": "Updates.qml", "Notifications": "NotificationCenter.qml", "Settings": app.liveMode ? "SettingsIndex.qml" : "Overlay.qml", "Broadcasts": "GameBroadcasts.qml", "Background": "BackgroundPicker.qml", "Personalization": "Personalization.qml", "Providers": "ProviderStatus.qml", "Outputs": "OutputPicker.qml",
                       "Recorder": "RecorderDialog.qml", "Metadata": "MetadataDialog.qml", "TeamRecord": "TeamRecordDialog.qml", "Health": "StationHealthDialog.qml",
                       "ProfileBackups": "ProfileBackups.qml",
-                      "Import": "ImportDialog.qml", "Record": "RecordDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",
+                      "Import": "ImportDialog.qml", "Record": "RecordDialog.qml", "RecordingWeek": "RecordingWeekDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",
                       "LibraryEdit": "LibraryEdit.qml", "Clip": "ClipDialog.qml", "Following": "Preferences.qml", "Details": "GameDetails.qml", "GameDay": "GameDay.qml",
                       "Schedule": "TeamSchedule.qml", "Calendar": "SportsCalendar.qml", "AgendaDetails": "GameDetails.qml",
                       "CompactSleep": "CompactAction.qml", "CompactRecord": "CompactAction.qml", "CompactStop": "CompactAction.qml",

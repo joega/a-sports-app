@@ -1322,6 +1322,60 @@ class LiveAudioTests : public QObject {
     }
 
   private slots:
+    void recordingWeek() {
+        warnings.clear();
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"motion", false}}));
+        TestDesktop desktop;
+        Audio audio(qEnvironmentVariable("SPORTS_TEST_HELPER"),
+                    {"--live", "--null-output", "--library", tmp.filePath("library")});
+        QQmlApplicationEngine engine;
+        openGameWindow(engine, desktop, profile, audio);
+        auto run = [&](const QString &code) {
+            const auto result = engine.evaluate(code);
+            QVERIFY2(!result.isError() && result.toBool(), qPrintable(result.toString()));
+            QTRY_VERIFY(!engine.evaluate("win.dvr.busy").toBool());
+            const auto error = engine.evaluate("win.dvr.problem").toString();
+            QVERIFY2(error.isEmpty(), qPrintable(error));
+        };
+        run("win.dvr.send('settings', {settings:Object.assign({}, win.dvr.settings, {concurrency:1})})");
+        run(R"JS(
+            var tomorrow = new Date(Date.now() + 86400000);
+            var show = {kind:"weekly",stationId:"wbz-fm",enabled:true,timezone:"UTC",
+                label:"Morning highlights",startTime:"12:00",endTime:"13:00",
+                weekdays:[tomorrow.getUTCDay(),(tomorrow.getUTCDay()+1)%7,(tomorrow.getUTCDay()+2)%7]};
+            win.dvr.send("schedule",{schedule:show})
+        )JS");
+        run(R"JS(
+            var match = {kind:"once",stationId:"weei-fm",enabled:true,timezone:"UTC",
+                label:"Pregame show",date:tomorrow.toISOString().slice(0,10),
+                startTime:"13:00",endTime:"14:30",preRollSeconds:300};
+            win.dvr.send("schedule",{schedule:match})
+        )JS");
+        auto value = [&](const QString &code) { return engine.evaluate("win.dvr." + code); };
+        QTRY_COMPARE(value("week.scheduled.length").toInt(), 4);
+        QCOMPARE(value("week.conflicts.length").toInt(), 1);
+        click("libraryWeek");
+        QTRY_VERIFY(item("weekList") && !value("busy").toBool());
+        QCOMPARE(item("weekList")->property("count").toInt(), 4);
+        capture("week-planner");
+        window->resize(760, 560);
+        click("weekConflicts");
+        QTRY_COMPARE(item("weekList")->property("count").toInt(), 2);
+        capture("week-conflicts");
+        click("weekConflicts");
+        QTRY_COMPARE(item("weekList")->property("count").toInt(), 4);
+        const auto key = value("week.scheduled[0].occurrenceKey").toString();
+        QVERIFY(!key.isEmpty());
+        click("weekEdit-" + key);
+        QTRY_VERIFY(item("scheduleStart"));
+        QCOMPARE(label("scheduleStart"), "12:00");
+        click("closeSports");
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void recorderAvailabilityAndSchedule() {
         warnings.clear();
         QTemporaryDir tmp;

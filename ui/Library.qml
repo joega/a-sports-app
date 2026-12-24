@@ -32,11 +32,19 @@ Item {
     }
     Row {
         id: actions
-        readonly property bool condensed: library.width < 1190
-        readonly property bool iconsOnly: library.width < 895
+        readonly property bool condensed: library.width < 1320
+        readonly property bool iconsOnly: library.width < 1070
         anchors.right: parent.right
         y: (library.header - height) / 2
         spacing: actions.condensed ? 6 : 12
+        ActionKey {
+            objectName: "libraryWeek"
+            text: qsTr("Week ahead")
+            px: actions.condensed ? 18 : 22
+            framed: true
+            ink: library.dvr.week.conflicts.length ? "#ffccaa" : "white"
+            onClicked: app.overlay = "RecordingWeek"
+        }
         ActionKey {
             id: health
             objectName: "libraryReliability"
