@@ -272,6 +272,19 @@ directory on Windows x64 and both Mac architectures. It checks the extracted
 candidate against that installation using disposable profiles and recordings.
 The current baseline is the last 0.1.0 development build at `28af3c1`.
 
+Each job summarizes native CTest durations with failures first. To reproduce
+the report locally, run `ctest --output-junit desktop-results.xml` inside the
+build directory and pass the XML path to [ci_timings.py](tools/ci_timings.py).
+The two score groups share a renderer lock. Running `live_score_tests` with
+no arguments still exercises both. Package checks run independently after a
+successful compile, and a failed suite still fails the job.
+
+Offscreen tests use substitute key registrations and exercise playback state
+without taking control of system media keys. On Windows and Mac, try a real
+headset with the app hidden. Test pause, resume, switching stations and Stop,
+then check that another player can use the keys. On Mac, inspect Now Playing
+during live radio, saved playback, a seek and clip editing.
+
 On Linux, also test the managed launcher with two trusted local AppImages
 and their adjacent inventories. This runs both packages in a disposable
 home with silent sample playback, checks the previous selection and

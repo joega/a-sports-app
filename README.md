@@ -77,6 +77,9 @@ for play-by-play, scoring, team stats and box scores when available.
 Check **Following → Daily agenda → 7 days** for upcoming games, broadcasts
 and recording plans. **Standings** covers the six non-college leagues.
 
+Use **Ctrl+N** to open a separate scores window. Switch it to **Following**
+to keep a team or league in view while you browse another date.
+
 [Schedules and team pages](USER_GUIDE.md#scores-and-standings) · [Personalization](USER_GUIDE.md#personalization)
 
 ## Listen alongside a game

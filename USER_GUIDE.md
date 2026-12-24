@@ -225,9 +225,13 @@ is a clear winner. Protected games hide those cues and disable Live only.
   While browsing another date, switch between that day and
   **Live today** without refreshing the feed.
 - **New scores window** (the window icon in narrow views) opens up to three extra
-  windows. Each has its own date and filters. Selecting a matchup opens it
-  in the main window. All windows share the player, provider queue, watches
-  and spoiler settings.
+  windows. Each starts in **Scores**. Choose **Following** in one window
+  to see your favorites, watches and followed leagues. Use **All followed**
+  to narrow the list to a team or league. Switch back to **Scores** to
+  restore that window’s previous league filter. Each window keeps its own
+  date, search and **Live only** choice. Selecting a matchup opens it in
+  the main window. All windows share the player, feeds, watches and
+  spoiler settings.
 
 ### Team pages
 
@@ -819,7 +823,18 @@ The ticker, tray mode and alerts start off for a new profile.
   alerts off to apply the listed settings. A previously disabled reminder
   stays off even if you recover a 60-minute lead. No reimport is needed.
 
-Media keys control the focused app. Linux builds with Qt D-Bus also publish
+Media keys control the focused app. While audio is playing or paused,
+Windows and macOS can also accept controls in the background. Stop playback
+to release them. The app also releases background controls during clip editing.
+
+- **Windows** tries each of Play/Pause, Stop, Previous and Next separately.
+  If another app has claimed a key, the other keys can still work. Volume
+  and mute stay with Windows.
+- **macOS** shows the station name in Now Playing. Recordings and clips show
+  **Saved audio** with playback progress when available. Use Play, Pause,
+  Play/Pause or Stop to control playback. Previous and Next change stations.
+
+Linux builds with Qt D-Bus also publish
 an MPRIS player named `ASportsApp`. It shows the station name or **Saved audio**
 and the current playback rate. Switching recordings changes the track ID
 without exposing the recording title. The optional
