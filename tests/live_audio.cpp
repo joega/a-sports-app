@@ -1369,6 +1369,17 @@ class LiveAudioTests : public QObject {
         QTRY_COMPARE(item("weekList")->property("count").toInt(), 4);
         const auto key = value("week.scheduled[0].occurrenceKey").toString();
         QVERIFY(!key.isEmpty());
+        click("weekSkip-" + key);
+        QTRY_COMPARE(value("week.scheduled.length").toInt(), 3);
+        QCOMPARE(value("week.conflicts.length").toInt(), 0);
+        QCOMPARE(label("weekSkip-" + key), "Restore");
+        QCOMPARE(value("schedules.length").toInt(), 2);
+        QVERIFY(value("week.rows[0].skipped").toBool());
+        capture("week-skipped");
+        click("weekSkip-" + key);
+        QTRY_COMPARE(value("week.scheduled.length").toInt(), 4);
+        QCOMPARE(value("week.conflicts.length").toInt(), 1);
+        QCOMPARE(label("weekSkip-" + key), "Skip once");
         click("weekEdit-" + key);
         QTRY_VERIFY(item("scheduleStart"));
         QCOMPARE(label("scheduleStart"), "12:00");

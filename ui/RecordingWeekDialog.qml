@@ -21,6 +21,13 @@ SportsDialog {
         return dateTime(row.nextCaptureStart) + " – " + Qt.formatDateTime(end,
             start.toDateString() === end.toDateString() ? "HH:mm" : "ddd HH:mm");
     }
+    function toggle(row) {
+        if (!row?.occurrenceKey || !ready || dvr.busy)
+            return;
+        if (dvr.send(row.skipped ? "restoreAiring" : "skipAiring",
+                     {id: row.id, occurrenceKey: row.occurrenceKey}))
+            conflictsOnly = false;
+    }
     function edit(row) {
         const rule = dvr.schedules.find(r => r.id === row?.id);
         if (rule && !dvr.busy && dvr.available)
@@ -127,7 +134,9 @@ SportsDialog {
                     width: parent.width
                     px: 19
                     bold: true
-                    text: entry.row.id ? planner.dvr.title(entry.row) : ""
+                    text: entry.row.id ? (entry.row.skipped ? qsTr("Skipped  ·  %1").arg(planner.dvr.title(entry.row))
+                                                            : planner.dvr.title(entry.row)) : ""
+                    color: entry.row.skipped ? "#c4d5e2" : "white"
                 }
                 Note {
                     width: parent.width
@@ -149,6 +158,16 @@ SportsDialog {
                 anchors.rightMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 8
+                Tool {
+                    objectName: "weekSkip-" + entry.modelData
+                    visible: !!entry.row.id && entry.row.kind !== "once" && !entry.row.teamGame
+                        && Date.parse(entry.row.nextCaptureStart) > Date.parse(planner.dvr.state.forecast?.from)
+                    text: entry.row.skipped ? qsTr("Restore") : qsTr("Skip once")
+                    ink: entry.row.skipped ? app.mint : "white"
+                    hint: entry.row.id ? text + " · " + planner.dvr.title(entry.row) + " · " + planner.interval(entry.row) : ""
+                    enabled: !planner.dvr.busy
+                    onClicked: planner.toggle(entry.row)
+                }
                 Tool {
                     objectName: "weekEdit-" + entry.modelData
                     text: entry.row.teamGame ? qsTr("Team rule") : entry.row.kind === "once" ? qsTr("Edit") : qsTr("Edit rule")
