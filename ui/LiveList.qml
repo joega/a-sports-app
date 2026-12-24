@@ -36,6 +36,13 @@ GlassCard {
     readonly property var ids: board ? board.ids : allGames ? dataSource.allGames : app.session.following
     readonly property bool masked: app.session.radio.spoilerMode || ids.some(id => rows[id]?.masked)
     property bool liveOnly: false
+    property bool gridMode: allGames && !board && app.scoreGridMode
+    function setGrid(enabled) {
+        if (board)
+            gridMode = enabled;
+        else
+            app.scoreGridMode = enabled;
+    }
     onMaskedChanged: if (masked) liveOnly = false
     readonly property string query: search.text.trim().toLowerCase()
     function matches(id) {
@@ -69,13 +76,6 @@ GlassCard {
         } else {
             app.chooseGame(id);
         }
-    }
-    function focusRow(index) {
-        if (!games.count)
-            return;
-        games.currentIndex = Math.min(Math.max(index, 0), games.count - 1);
-        games.positionViewAtIndex(games.currentIndex, ListView.Contain);
-        games.currentItem?.focusKey();
     }
     function moveDay(offset) {
         if (board) {
@@ -114,7 +114,7 @@ GlassCard {
         sequence: "Down"
         enabled: panel.visible && panel.enabled && games.count > 0 && !games.activeFocus && !search.activeFocus && !picker.activeFocus && !picker.popup.visible
             && (!!panel.board || !app.overlay)
-        onActivated: panel.focusRow(games.currentIndex)
+        onActivated: games.focusRow(games.currentIndex)
     }
     readonly property bool narrow: width < 1100
     readonly property bool headerOnly: !allGames && (!ids.length || (ids.length === 1 && ids[0] === app.session.gameId))
@@ -321,8 +321,36 @@ GlassCard {
         anchors.right: parent.right
         anchors.rightMargin: 25
         y: panel.wrapFilters ? 120 : 66
-        spacing: 12
-        ActionKey {
+        spacing: 10
+        Rectangle {
+            width: 152
+            height: 48
+            radius: 13
+            color: "#550a1b30"
+            border.color: "#7fffffff"
+            Row {
+                anchors.centerIn: parent
+                Repeater {
+                    model: [qsTr("List"), qsTr("Grid")]
+                    ScoreAction {
+                        required property int index
+                        required property string modelData
+                        readonly property bool selected: panel.gridMode === (index === 1)
+                        objectName: index ? "scoreGridMode" : "scoreListMode"
+                        width: 73
+                        height: 42
+                        px: 18
+                        text: modelData
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.checked: selected
+                        ink: selected ? "#10263c" : "white"
+                        fill: selected ? app.mint : "transparent"
+                        onClicked: panel.setGrid(index === 1)
+                    }
+                }
+            }
+        }
+        ScoreAction {
             id: live
             objectName: "liveOnly"
             text: "Live only"
@@ -363,8 +391,8 @@ GlassCard {
                 hint: "Clear team filter"
                 onClicked: search.clear()
             }
-            Keys.onDownPressed: panel.focusRow(0)
-            onAccepted: panel.focusRow(0)
+            Keys.onDownPressed: games.focusRow(0)
+            onAccepted: games.focusRow(0)
         }
     }
     Rectangle {
@@ -392,19 +420,17 @@ GlassCard {
             ? "No games scheduled" : panel.dataSource.status(panel.league)) : panel.allGames || !panel.dataSource.allGames.length ? panel.dataSource.emptyTitle : "Follow teams, a league or a game to see it here."
         color: "#e2ebf5"
     }
-    ListView {
+    ScoreView {
         id: games
         objectName: "scoreRows"
-        clip: true
+        gridMode: panel.gridMode
+        density: panel.density
+        rowHeight: panel.rowHeight
         x: 24
         y: panel.topInset
         width: parent.width - 48
         height: Math.max(0, parent.height - y - 14)
         model: panel.headerOnly ? [] : panel.gameIds
-        boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ScrollBar {
-            policy: games.contentHeight > games.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
-        }
         delegate: Item {
             id: row
             required property string modelData
@@ -414,7 +440,7 @@ GlassCard {
                 + (panel.dataSource.teams[game.a]?.name || "") + " at " + (panel.dataSource.teams[game.b]?.name || "")
             // As in Sportray's GameRow, never read a result or clock into a protected label.
             readonly property string announcement: game.masked ? qsTr("Score protected")
-                : [game.state, game.score].filter(Boolean).join(", ")
+                : [game.state, game.score, game.stale ? "" : game.liveDetail].filter(Boolean).join(", ")
             function focusKey() { select.forceActiveFocus(Qt.TabFocusReason); }
             readonly property bool inView: visible && y + height > games.contentY
                 && y < games.contentY + games.height && (panel.board ? panel.board.visible : app.visible && !app.overlay)
@@ -441,48 +467,64 @@ GlassCard {
             }
             Timer { id: pulse; interval: 2200 }
             Rectangle {
+                visible: panel.gridMode
+                anchors.fill: parent
+                radius: 15
+                color: "#69091c30"
+                border.color: "#55ffffff"
+            }
+            Rectangle {
                 objectName: "changed-" + row.modelData
                 visible: pulse.running && row.inView && !row.game.masked && !row.game.stale && app.motion
                 anchors.fill: parent
                 radius: 12
                 color: app.accentFill(0x32)
             }
-            width: games.width - 12
-            height: panel.rowHeight
+            width: games.cellWidth - 12
+            height: games.cellHeight - (panel.gridMode ? 12 : 0)
             ScoreAction {
                 id: select
                 Keys.onPressed: event => {
                     switch (event.key) {
-                    case Qt.Key_Down: panel.focusRow(row.index + 1); break;
-                    case Qt.Key_Up: panel.focusRow(row.index - 1); break;
-                    case Qt.Key_Home: panel.focusRow(0); break;
-                    case Qt.Key_End: panel.focusRow(games.count - 1); break;
-                    case Qt.Key_PageDown: panel.focusRow(row.index + Math.max(1, Math.floor(games.height / row.height))); break;
-                    case Qt.Key_PageUp: panel.focusRow(row.index - Math.max(1, Math.floor(games.height / row.height))); break;
+                    case Qt.Key_Down: games.focusRow(row.index + games.columns); break;
+                    case Qt.Key_Up: games.focusRow(row.index - games.columns); break;
+                    case Qt.Key_Home: games.focusRow(0); break;
+                    case Qt.Key_End: games.focusRow(games.count - 1); break;
+                    case Qt.Key_PageDown: games.focusRow(row.index + games.pageStep); break;
+                    case Qt.Key_PageUp: games.focusRow(row.index - games.pageStep); break;
                     case Qt.Key_D: details.clicked(); break;
                     case Qt.Key_W: if (watch.visible) watch.clicked(); break;
-                    case Qt.Key_Left: panel.moveDay(-1); break;
-                    case Qt.Key_Right: panel.moveDay(1); break;
+                    case Qt.Key_Left:
+                    case Qt.Key_Right: {
+                        const step = event.key === Qt.Key_Left ? -1 : 1;
+                        if (panel.gridMode && (event.modifiers & Qt.ShiftModifier))
+                            games.focusRow(row.index + step);
+                        else
+                            panel.moveDay(step);
+                        break;
+                    }
                     default: return;
                     }
                     event.accepted = true;
                 }
                 onActiveFocusChanged: if (activeFocus) games.currentIndex = row.index
                 objectName: "game-" + row.modelData
-                hint: !app.liveMode && !row.game.score ? qsTr("Preview %1").arg(row.matchup) : qsTr("Feature %1").arg(row.matchup)
+                hint: panel.gridMode ? qsTr("Game day for %1").arg(row.matchup) : !app.liveMode && !row.game.score ? qsTr("Preview %1").arg(row.matchup) : qsTr("Feature %1").arg(row.matchup)
                 Accessible.name: hint + ". " + row.announcement
-                Accessible.description: qsTr("D for game details.") + (watch.visible ? " " + qsTr("W to toggle Watch.") : "")
+                Accessible.description: (panel.gridMode ? qsTr("Enter for Game day. Shift+Left or Shift+Right for adjacent games. ") : "")
+                    + qsTr("D for game details.") + (watch.visible ? " " + qsTr("W to toggle Watch.") : "")
+                readonly property bool card: panel.gridMode
                 readonly property real leagueWidth: panel.narrow ? 77 : 98
-                readonly property real scoreWidth: panel.narrow ? 102 : 136
-                readonly property real statusWidth: Math.min(200, width * 0.19)
-                readonly property real teamWidth: (width - leagueWidth - scoreWidth - statusWidth - 14) / 2
-                width: details.x - 6
-                height: parent.height
+                readonly property real scoreWidth: card ? 112 : panel.narrow ? 102 : 136
+                readonly property real statusWidth: card ? width - leagueWidth - 24 : Math.min(200, width * 0.19)
+                readonly property real teamWidth: card ? (width - scoreWidth - 16) / 2 : (width - leagueWidth - scoreWidth - statusWidth - 14) / 2
+                width: panel.gridMode ? row.width : actions.x - 6
+                height: panel.gridMode ? row.height - 46 : row.height
                 onClicked: panel.open(row.modelData, false)
                 LabelText {
                     x: 12
                     width: select.leagueWidth - x - 6
-                    height: parent.height
+                    height: select.card ? 36 : parent.height
                     text: panel.dataSource.leagueName(row.game.league)
                     px: 21
                     fontSizeMode: Text.HorizontalFit
@@ -494,21 +536,26 @@ GlassCard {
                     Item {
                         required property int index
                         required property string modelData
-                        x: select.leagueWidth + index * (select.teamWidth + select.scoreWidth)
+                        x: (select.card ? 8 : select.leagueWidth) + index * (select.teamWidth + select.scoreWidth)
                         width: select.teamWidth
-                        height: parent.height
+                        y: select.card ? 36 : 0
+                        height: select.card ? parent.height - y - (liveDetail.visible ? 28 : 6) : parent.height
                         TeamMark {
                             id: logo
-                            width: Math.min(panel.narrow ? 38 : 52, parent.height * 0.82)
+                            width: select.card ? Math.min(68, parent.height - 32) : Math.min(panel.narrow ? 38 : 52, parent.height * 0.82)
                             height: width
-                            anchors.verticalCenter: parent.verticalCenter
+                            x: select.card ? (parent.width - width) / 2 : 0
+                            y: (parent.height - height - (select.card ? 30 : 0)) / 2
                             teamId: parent.modelData
                         }
                         LabelText {
-                            x: logo.width + (panel.narrow ? 6 : 12)
-                            width: parent.width - x - (outcome.visible ? 32 : 0)
-                            height: parent.height
-                            text: panel.dataSource.teams[parent.modelData]?.name || ""
+                            x: select.card ? 0 : logo.width + (panel.narrow ? 6 : 12)
+                            y: select.card ? parent.height - 30 : 0
+                            horizontalAlignment: select.card ? Text.AlignHCenter : Text.AlignLeft
+                            width: parent.width - x - (!select.card && outcome.visible ? 32 : 0)
+                            height: select.card ? 30 : parent.height
+                            readonly property var info: panel.dataSource.teams[parent.modelData]
+                            text: select.card ? info?.code || info?.name || "" : info?.name || ""
                             px: panel.narrow ? 18 : 23
                             wrapMode: Text.WordWrap
                             maximumLineCount: 2
@@ -520,7 +567,7 @@ GlassCard {
                             objectName: "outcome-" + row.modelData + "-" + parent.index
                             visible: !!text
                             anchors.right: parent.right
-                            height: parent.height
+                            height: select.card ? parent.height - 30 : parent.height
                             text: !row.game.result ? "" : !parent.index ? row.game.result : row.game.result === "W" ? "L" : "W"
                             color: text === "W" ? app.mint : "#ffc9b4"
                             bold: true
@@ -530,14 +577,14 @@ GlassCard {
                 }
                 LabelText {
                     objectName: "score-" + row.modelData
-                    x: select.leagueWidth + select.teamWidth
+                    x: (select.card ? 8 : select.leagueWidth) + select.teamWidth
                     width: select.scoreWidth
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: 17
                     horizontalAlignment: Text.AlignHCenter
                     height: parent.height
                     bold: !!row.game.score
-                    px: 25
+                    px: select.card && row.game.score ? 34 : 25
                     text: row.game.score || "vs"
                 }
                 Glyph {
@@ -546,57 +593,84 @@ GlassCard {
                     width: 19
                     height: width
                     x: parent.width - select.statusWidth
-                    anchors.verticalCenter: parent.verticalCenter
+                    y: select.card ? 9 : (parent.height - height) / 2
                 }
                 LabelText {
-                    x: parent.width - width
+                    x: parent.width - width - (select.card ? 12 : 0)
+                    horizontalAlignment: select.card ? Text.AlignRight : Text.AlignLeft
                     width: select.statusWidth - (row.game.masked ? 24 : 0)
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: 18
-                    height: parent.height
+                    height: select.card ? 36 : liveDetail.visible ? parent.height / 2 : parent.height
                     px: 21
                     color: row.game.stale ? "#ffcf9a" : row.game.live ? app.mint : "white"
                     objectName: "status-" + row.modelData
                     text: row.game.state || ""
                 }
+                LabelText {
+                    id: liveDetail
+                    objectName: "liveDetail-" + row.modelData
+                    text: row.game.masked || row.game.stale ? "" : row.game.liveDetail || ""
+                    visible: !!text
+                    width: select.card ? parent.width - 24 : select.statusWidth
+                    x: select.card ? 12 : parent.width - width
+                    height: select.card ? 28 : parent.height / 2
+                    anchors.bottom: parent.bottom
+                    horizontalAlignment: select.card ? Text.AlignHCenter : Text.AlignLeft
+                    color: "#d2ddea"
+                    px: 17
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 14
+                }
             }
-            ScoreAction {
-                anchors.right: parent.right
-                id: details
-                anchors.rightMargin: watch.visible ? watch.width + 4 : 0
-                anchors.verticalCenter: parent.verticalCenter
-                objectName: "details-" + row.modelData
-                text: panel.narrow ? "" : "Details"
-                glyph: panel.narrow ? "right" : ""
-                hint: qsTr("Game details (D)")
-                Accessible.name: qsTr("Game details for %1").arg(row.matchup)
-                Accessible.description: row.announcement
-                px: 20
-                width: panel.narrow ? 42 : 84
-                onClicked: panel.open(row.modelData, true)
+            Rectangle {
+                visible: panel.gridMode
+                y: select.height
+                x: 12
+                width: parent.width - 24
+                height: 1
+                color: "#43ffffff"
             }
-            ScoreAction {
+            Row {
+                id: actions
                 anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                id: watch
-                width: panel.narrow ? 44 : 130
-                height: 42
-                visible: !row.game.masked && panel.dataSource.canWatch(row.modelData, row.game)
-                objectName: "watch-" + row.modelData
-                readonly property bool watched: !!panel.dataSource.watches[row.modelData]
-                ink: watched ? app.mint : "#deeaf8"
-                text: panel.narrow ? "" : watched ? "Watching" : "Watch"
-                hint: watched ? qsTr("Stop watching this game (W)") : qsTr("Watch game (W)")
-                Accessible.name: watched ? qsTr("Stop watching %1").arg(row.matchup) : qsTr("Watch %1").arg(row.matchup)
-                px: 20
-                glyph: watched ? "watched" : "watch"
-                iconSize: 19
-                onClicked: panel.dataSource.watch(row.modelData, row.game)
+                anchors.rightMargin: panel.gridMode ? 8 : 0
+                y: panel.gridMode ? select.height + 2 : (row.height - height) / 2
+                spacing: 4
+                ScoreAction {
+                    id: details
+                    height: 42
+                    objectName: "details-" + row.modelData
+                    text: panel.narrow && !panel.gridMode ? "" : "Details"
+                    glyph: panel.narrow && !panel.gridMode ? "right" : ""
+                    hint: qsTr("Game details (D)")
+                    Accessible.name: qsTr("Game details for %1").arg(row.matchup)
+                    Accessible.description: row.announcement
+                    px: 20
+                    width: panel.narrow && !panel.gridMode ? 42 : 84
+                    onClicked: panel.open(row.modelData, true)
+                }
+                ScoreAction {
+                    id: watch
+                    width: panel.narrow || panel.gridMode ? 44 : 130
+                    height: 42
+                    visible: !row.game.masked && panel.dataSource.canWatch(row.modelData, row.game)
+                    objectName: "watch-" + row.modelData
+                    readonly property bool watched: !!panel.dataSource.watches[row.modelData]
+                    ink: watched ? app.mint : "#deeaf8"
+                    text: panel.narrow || panel.gridMode ? "" : watched ? "Watching" : "Watch"
+                    hint: watched ? qsTr("Stop watching this game (W)") : qsTr("Watch game (W)")
+                    Accessible.name: watched ? qsTr("Stop watching %1").arg(row.matchup) : qsTr("Watch %1").arg(row.matchup)
+                    px: 20
+                    glyph: watched ? "watched" : "watch"
+                    iconSize: 19
+                    onClicked: panel.dataSource.watch(row.modelData, row.game)
+                }
             }
             Rectangle {
                 width: parent.width
                 height: 1
-                visible: row.index > 0
+                visible: !panel.gridMode && row.index > 0
                 color: "#43ffffff"
             }
         }
