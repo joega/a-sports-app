@@ -241,7 +241,7 @@ func (m *Manager) Snapshot() Snapshot {
 	for _, r := range m.state.Schedules {
 		r.TeamIDs = append([]string(nil), r.TeamIDs...)
 		r.Weekdays = append([]int{}, r.Weekdays...)
-		s.Schedules = append(s.Schedules, preview(r, m.config.Now()))
+		s.Schedules = append(s.Schedules, previewSchedule(r, m.config.Now(), m.state.Seen))
 	}
 	var scan folderScan
 	defer scan.close()

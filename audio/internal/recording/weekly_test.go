@@ -72,3 +72,29 @@ func TestWeeklyRecordingAcrossRestartAndRepeatedHour(t *testing.T) {
 		}
 	}
 }
+
+func TestStopWeeklyShowsNextOccurrenceImmediately(t *testing.T) {
+	m, now, starts := engineFixture(t)
+	s := rule("monday")
+	s.Kind, s.PreRollSeconds = "weekly", 60
+	saveRule(t, m, s)
+	*now = now.Add(time.Hour - time.Minute)
+	tick(m)
+	active := m.Snapshot()
+	*now = now.Add(11 * time.Second)
+	if err := m.StopRecording(active.Revision, active.Recordings[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	waitFinished(t, m)
+	tick(m)
+	after := m.Snapshot()
+	if *starts != 1 || after.ActiveCount != 0 || after.Recordings[0].Reason != "stopped by user" ||
+		!after.Schedules[0].Enabled || after.Schedules[0].NextCaptureStart != "2026-01-12T09:59:00Z" {
+		t.Fatalf("stopping one capture changed the weekly schedule: %+v", after)
+	}
+	*now = parseTime(after.Schedules[0].NextCaptureStart)
+	tick(m)
+	if *starts != 2 || m.Snapshot().ActiveCount != 1 {
+		t.Fatal("next weekly capture did not start")
+	}
+}

@@ -231,6 +231,12 @@ func chosenDay(s Schedule, day time.Time) bool {
 }
 
 func preview(s Schedule, now time.Time) Schedule {
+	return previewSchedule(s, now, nil)
+}
+
+// A draft may include the current window. The live schedule should show
+// the next weekly occurrence even when today's capture was stopped early.
+func previewSchedule(s Schedule, now time.Time, seen map[string]bool) Schedule {
 	s.NextStart = ""
 	s.NextEnd = ""
 	s.NextCaptureStart, s.NextCaptureEnd = "", ""
@@ -261,7 +267,7 @@ func preview(s Schedule, now time.Time) Schedule {
 			continue
 		}
 		o := occurrenceOn(s, day)
-		if o.Reason == "" && o.captureEnd().After(now) {
+		if !seen[o.Key] && o.Reason == "" && o.captureEnd().After(now) {
 			s.NextStart = o.Start.In(loc).Format(time.RFC3339)
 			s.NextEnd = o.End.In(loc).Format(time.RFC3339)
 			s.NextCaptureStart = o.captureStart().In(loc).Format(time.RFC3339)
