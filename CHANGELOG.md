@@ -2,6 +2,10 @@
 
 ## 0.2.0 — in development
 
+- New listeners can choose teams, find a station or keep the starter teams on Following. Settings search distinguishes profile backups from the recording library.
+- Move a favorite team with Ctrl+Up or Ctrl+Down. The same team stays focused.
+- Five new stations bring the directory to 70. Team radio now covers the Twins, Marlins, Texans, Warriors and Florida Panthers. Actual online programming varies.
+- Eight more venues use their local skyline. Score errors explain retry timing, and R retries a disconnected station while preserving buffered playback.
 - Library shows recorder status, the next scheduled capture, recent results and storage use. Open a result to inspect the recording.
 - Settings → Profile backups keeps up to eight local copies and lets you preview changes before restoring. Recordings and recording rules stay in place.
 - Run silent station checks for favorites or retry stations with issues. Custom streams stay private.

@@ -1,8 +1,9 @@
 # A Sports App
 
 Follow games across eight leagues and listen to 70 radio stations in one
-desktop app. Rewind a play without seeing the score, record your team's
-next game or keep the compact player beside your work.
+desktop app. Pair a broadcast with a game, rewind without seeing the score
+and record your team's next game. The compact player keeps the radio
+within reach while you work.
 
 [Screenshots](#screenshots) · [Try it](#try-it) · [Game day](#listen-alongside-a-game) · [Radio](#radio) · [Recording](#record-and-replay) · [User guide](USER_GUIDE.md) · [Build and test](DEVELOPMENT.md)
 
@@ -14,7 +15,11 @@ is excluded from the code license.
 
 ## Screenshots
 
-These examples use sample games and broadcasts. Select a screenshot to see it full size.
+These screenshots use sample games and broadcasts. Select one to see it full size.
+
+| Choose your teams | Record one station while listening to another |
+| :--- | :--- |
+| [![First visit with options to choose teams, find a station or keep the starter favorites](media/welcome.png)](media/welcome.png) | [![Library recording a Boston show while WEEI plays in the dock](media/library.png)](media/library.png) |
 
 | Follow a game without spoilers | Listen to the broadcast |
 | :--- | :--- |
@@ -25,9 +30,9 @@ These examples use sample games and broadcasts. Select a screenshot to see it fu
 **Compact radio** keeps listening controls close while you work. Press **Ctrl+E**
 to switch views. Make the window shorter for the smaller layout.
 
-| Paused during a recording | Live radio in a shorter window |
+| Full controls and presets | Live radio in a shorter window |
 | :--- | :--- |
-| [![98.5 The Sports Hub paused 33 seconds behind live while recording](media/compact.png)](media/compact.png) | [![Compact live radio with the Boston skyline and 30-second replay controls](media/mini.png)](media/mini.png) |
+| [![98.5 The Sports Hub playing live in the tall player with replay, presets and sleep controls](media/compact.png)](media/compact.png) | [![Compact live radio with the Boston skyline and 30-second replay controls](media/mini.png)](media/mini.png) |
 
 <a id="build"></a>
 
@@ -59,8 +64,10 @@ See [how updates work](USER_GUIDE.md#app-updates) for signed builds and rollback
 
 ## Scores and standings
 
-The Bruins and Red Sox are the first favorites. Open **Teams** to change
-them, reorder favorites or follow a league. NHL and MLB start enabled.
+On your first live visit, choose teams, find a station or keep the Bruins
+and Red Sox. You can change your picks any time with the heart in the
+toolbar. In **Teams**, use **Ctrl+Up** or **Ctrl+Down** on a favorite to
+move it in the list. NHL and MLB start enabled.
 You can add the NBA, NFL, NCAA football, NCAA men's basketball, Premier
 League and MLS.
 
@@ -98,8 +105,9 @@ Press **Ctrl+K** to find a station or add a stream. In **Radio**, press
 **Play** to hear the selected station, initially WEEI 93.7. Drag the
 waveform to rewind, skip 30 seconds or click the delay to go live.
 **Ctrl+E** switches to the compact player without losing your place.
-Changing games keeps the station playing. Stopping or retuning clears
-your rewind history.
+Changing games keeps the station playing. If a stream drops, press **R**
+in the player to retry without losing buffered audio. Stopping or
+retuning clears your rewind history.
 
 <a id="station-health"></a>
 <a id="diagnostics"></a>
@@ -117,7 +125,8 @@ another. From a matchup, choose **Record game** to review the station,
 start time and padding. Open **Library → Schedules** for team rules or
 weekly shows.
 
-Choose **Listen from beginning** while a recording is in progress. You
+The Library shows the last saved show, next capture, recent problems
+and storage use. Choose **Listen from beginning** while a recording is in progress. You
 can bookmark a finished show or use **Clip** to export a highlight from
 saved audio or the live rewind buffer.
 
@@ -132,6 +141,10 @@ new team games and follow overtime.
 [Recording and replay guide](USER_GUIDE.md#record-and-replay) · [Library backups](USER_GUIDE.md#back-up-the-recording-library)
 
 ## Desktop and alerts
+
+The app keeps up to eight local [profile backups](USER_GUIDE.md#profile-backups).
+Preview changes before restoring favorites, custom stations or settings.
+Recordings have a separate [library backup](USER_GUIDE.md#back-up-the-recording-library).
 
 Open **Settings** and [search](USER_GUIDE.md#find-a-setting) for **ticker**,
 **tray** or **reminders**. All three start off. Linux users can also

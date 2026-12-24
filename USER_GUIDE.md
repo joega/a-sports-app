@@ -20,8 +20,14 @@ under Qt’s application configuration directory. Sample mode uses a separate
 `profile.json`. Each profile supports one writer. Captures, diagnostics and
 demo sessions leave both profiles alone. Legacy data is imported only on request.
 
-Live mode checks scores on startup. The Bruins and Red Sox are the initial
-favorites. Open **Teams** to reorder them, pick other teams, follow a whole
+On your first live visit to Following, **Choose teams** opens the team
+editor. **Find a station** takes you to Radio with search focused and
+playback stopped. **Keep these teams** starts with the Bruins and Red Sox.
+You can go straight to a game or another tab. An existing or imported
+profile opens as usual. No import is required.
+
+Live mode checks scores on startup.
+Open **Teams** to reorder favorites, pick other teams, follow a whole
 league or turn a league off. Browse dates with the arrows and click the
 date to return to today. The **Watch** star adds an individual game to
 Following. A filled star means you’re already watching it.
@@ -48,7 +54,10 @@ selection. Open Radio for the volume slider.
 
 Open the sliders button in the toolbar and start typing. Search matches
 words in any order, including alternate names. Try **Sonos**, **sleep
-timer**, **spoilers**, **recording folder** or **scroll speed**.
+timer**, **spoilers**, **recording folder** or **scroll speed**. Use **Up** or **Down** to reach
+the last or first match. Press **Enter** to open a destination. Search
+for **profile backup** for preferences or **metadata backup** for the
+recording library.
 
 | Settings group | What you can change or review |
 | --- | --- |
@@ -210,7 +219,10 @@ is a clear winner. Protected games hide those cues and disable Live only.
   team’s page. Protected leagues are excluded from standings and agendas.
 - **Provider status** on Scores and Standings
   shows the last success, next check, failures, shared pauses and MLB
-  fallback. While browsing another date, switch between that day and
+  fallback. If a feed fails, the empty view explains what happened and
+  shows the next automatic check when available. Previous results stay
+  marked stale. **Retry** respects provider pauses and rate limits.
+  While browsing another date, switch between that day and
   **Live today** without refreshing the feed.
 - **New scores window** (the window icon in narrow views) opens up to three extra
   windows. Each has its own date and filters. Selecting a matchup opens it
@@ -243,7 +255,9 @@ open. Launch screen still determines which tab you see in the full window.
 **Stay on top** applies only to compact mode. On native Wayland the desktop
 controls window stacking, so the switch is disabled.
 
-**Reorder favorites** sets the team priority used by Following. Turn on
+**Reorder favorites** sets the team priority used by Following. Focus
+a favorite in the team editor and press **Ctrl+Up** or **Ctrl+Down** to
+move it. Focus stays on that team after the move. Turn on
 **Favorites first in Scores** to apply that priority to the full slate as
 well. **Reset to defaults** restores Following, Standard spacing and the
 usual Scores order. It also restores Full at launch and turns off Stay on
@@ -521,7 +535,8 @@ contacted only when you check them individually.
   stay in memory for six hours, or 30 minutes after a failure. Closing the
   app clears them. Normal playback can also update a station's status.
 - If an established station disconnects, the player retries up to eight
-  times with increasing waits. **Retry** reconnects in place and keeps
+  times with increasing waits. Choose **Retry** or press **R** in the
+  player to reconnect in place. The app keeps
   buffered audio, volume and pause position. After the last attempt, the
   player waits for you to retry or choose another station.
 - A failed stream remains available for retry. If the same matchup has a

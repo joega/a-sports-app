@@ -14,6 +14,8 @@
 
 # Only reviewed README captures with sample data.
 !/media/following.png
+!/media/welcome.png
+!/media/library.png
 !/media/game-day.png
 !/media/record-by-team.png
 !/media/score-protection.png
