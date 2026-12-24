@@ -355,12 +355,17 @@ GlassCard {
         color: "#4affffff"
     }
     LabelText {
+        objectName: "scoreEmptyStatus"
+        readonly property string issue: !visible || !panel.allGames || !panel.problems ? ""
+            : panel.dataSource.recovery(panel.league ? [panel.league] : panel.dataSource.enabledLeagues,
+                                        panel.board ? panel.board.statuses : panel.dataSource.source.statusByLeague)
         visible: !panel.headerOnly && !games.count
         y: panel.topInset
         width: parent.width
         height: Math.max(0, parent.height - y - 12)
         horizontalAlignment: Text.AlignHCenter
-        text: panel.query ? "No teams match this filter" : panel.liveOnly ? "No live games in this view"
+        wrapMode: Text.Wrap
+        text: issue ? issue : panel.query ? "No teams match this filter" : panel.liveOnly ? "No live games in this view"
             : panel.board ? panel.board.emptyTitle
             : panel.league ? (panel.dataSource.health(panel.league).state === "fresh"
             ? "No games scheduled" : panel.dataSource.status(panel.league)) : panel.allGames || !panel.dataSource.allGames.length ? panel.dataSource.emptyTitle : "Follow teams, a league or a game to see it here."

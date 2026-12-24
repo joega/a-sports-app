@@ -300,6 +300,43 @@ class LiveScoreTests : public QObject {
         QVERIFY(!reopened.needsWelcome());
     }
 
+    void scoreRecovery() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"enabledLeagues", QStringList{"nhl"}}}));
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        evaluate(engine, R"JS(
+            var now = Date.now(), catalog = win.session.catalog;
+            feed.applyFixture("nhl", [], now, "offline");
+            var health = {nhl:{state:"paused", errorCode:"rate-limited", retryAt:now+60000}};
+            if (!catalog.recovery(["nhl"], health, true, now).includes("Next check"))
+                throw new Error("Missing retry time");
+            if (catalog.recovery(["mlb"], health, true, now))
+                throw new Error("Other league affected");
+            health.nhl.refreshing = true;
+            if (!catalog.recovery(["nhl"], health, true, now).includes("Checking now"))
+                throw new Error("Missing retry feedback");
+        )JS");
+        QTRY_COMPARE(label("emptyTitle"), "Scores unavailable");
+        QTRY_VERIFY(label("followingFeedStatus").contains("could not be reached"));
+        capture("offline-following");
+        click("tab1");
+        QTRY_VERIFY(label("scoreEmptyStatus").contains("could not be reached"));
+        click("openProviders");
+        QTRY_VERIFY(label("providerFailures-nhl").contains("Cannot reach provider"));
+        click("closeSports");
+        evaluate(engine, "feed.applyFixture('nhl', [], now+5000, 'private response text')");
+        QTRY_VERIFY(!label("scoreEmptyStatus").contains("private"));
+        evaluate(engine, "feed.applyFixture('nhl', [], now+10000)");
+        QTRY_COMPARE(label("scoreEmptyStatus"), "No games scheduled");
+        click("tab0");
+        QTRY_COMPARE(label("emptyTitle"), "No games scheduled");
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void followingRadio() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());

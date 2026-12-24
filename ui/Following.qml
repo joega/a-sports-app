@@ -15,6 +15,11 @@ Item {
     }
     readonly property bool empty: app.liveMode && !app.session.gameId
     readonly property var catalog: app.liveMode ? app.session.catalog : null
+    readonly property string filterLeague: catalog?.followingFilter?.split(":")[0] ?? ""
+    readonly property var recoveryLeagues: !empty || !catalog ? [] : filterLeague ? [filterLeague]
+        : catalog.enabledLeagues.filter(id => catalog.followingChoices.includes(id))
+    readonly property string recovery: recoveryLeagues.length
+        ? catalog.recovery(recoveryLeagues, catalog.source.statusByLeague) : ""
     readonly property bool liveOnly: !!catalog?.followingLiveOnly
     readonly property bool showSchedule: !liveOnly && !!catalog && (!catalog.followingFilter || !!catalog.followingTeam)
         && catalog.favoriteTeams.some(id => (!catalog.followingTeam || id === catalog.followingTeam)
@@ -112,7 +117,9 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             fontSizeMode: Text.HorizontalFit
             minimumPixelSize: 24
-            text: following.liveOnly ? qsTr("No live games in this view")
+            text: following.recovery ? (following.recoveryLeagues.some(id => following.catalog.health(id).state === "fresh")
+                    ? qsTr("Some scores unavailable") : qsTr("Scores unavailable"))
+                : following.liveOnly ? qsTr("No live games in this view")
                 : !following.catalog ? "" : following.catalog.followingFilter
                 && following.catalog.health(following.catalog.followingFilter.split(":")[0]).state === "fresh"
                 ? qsTr("No games for %1").arg(following.catalog.filterLabel(following.catalog.followingFilter))
@@ -128,7 +135,9 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             maximumLineCount: 2
-            text: !following.catalog ? "" : following.catalog.followingFilter
+            objectName: "followingFeedStatus"
+            text: following.recovery ? following.recovery
+                : !following.catalog ? "" : following.catalog.followingFilter
                 ? following.catalog.status(following.catalog.followingFilter.split(":")[0]) : following.catalog.summary
             px: 22
             shadow: true
@@ -169,14 +178,14 @@ Item {
                 onClicked: following.agenda = true
             }
             ActionKey {
-                visible: app.liveMode && app.session.catalog.unavailable
+                visible: !!following.recovery
                 glyph: "refresh"
                 text: "Retry"
                 framed: true
                 onClicked: app.session.catalog.source.refresh()
             }
             ActionKey {
-                visible: app.liveMode && !!app.session.catalog.enabledLeagues.length && !app.session.catalog.waiting && !app.session.catalog.unavailable
+                visible: app.liveMode && !!app.session.catalog.enabledLeagues.length && !app.session.catalog.waiting && !following.recovery
                 text: "Next day"
                 framed: true
                 onClicked: {

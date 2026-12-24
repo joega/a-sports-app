@@ -51,6 +51,11 @@ SportsDialog {
         case "partial-data": reason = qsTr("Incomplete data"); break;
         case "invalid-data": reason = qsTr("Invalid data"); break;
         case "timeout": reason = qsTr("Timed out"); break;
+        case "offline": reason = qsTr("Cannot reach provider"); break;
+        case "tls": reason = qsTr("Secure connection failed"); break;
+        case "rate-limited": reason = qsTr("Provider requested a pause"); break;
+        case "server": reason = qsTr("Server error"); break;
+        case "rejected": reason = qsTr("Response rejected"); break;
         default: reason = qsTr("Unavailable");
         }
         return qsTr("%1  ·  Failures %2").arg(reason).arg(status.failures);

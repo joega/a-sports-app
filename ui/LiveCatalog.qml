@@ -6,6 +6,7 @@ import "../scores/model/WatchPolicy.js" as WatchPolicy
 import "../scores/providers/LeagueCatalog.js" as Leagues
 import "../scores/model/GameDetailModel.js" as Details
 import "../scores/model/GameOutcomePresentation.js" as Outcome
+import "../scores/model/TransportOutcome.js" as Transport
 import "Fixtures.js" as Data
 import "TeamPlans.js" as Planner
 
@@ -279,6 +280,28 @@ QtObject {
             state: "loading",
             updatedAt: 0
         };
+    }
+    // Describe only the date and leagues in view. Keep transport details
+    // private and leave all timing, cooldowns and retries to LiveScores.
+    function recovery(ids, statuses, automatic = source.enabled, now = source.nowMs) {
+        const rows = ids.map(id => statuses[id]).filter(row => row
+            && row.state !== "fresh" && row.state !== "loading");
+        if (!rows.length)
+            return "";
+        const code = rows[0].errorCode;
+        const reason = rows.some(row => row.errorCode !== code) ? qsTr("Some scores could not be updated")
+            : code === "partial-data" ? qsTr("The provider returned incomplete scores")
+            : Transport.message(code);
+        if (rows.some(row => row.refreshing))
+            return reason + qsTr(" · Checking now…");
+        if (!automatic)
+            return reason;
+        const due = Math.min(...rows.map(row => row.retryAt || 0));
+        if (due <= now)
+            return reason + qsTr(" · Retry queued");
+        const next = new Date(due);
+        const format = next.toDateString() === new Date(now).toDateString() ? "h:mm:ss AP" : "MMM d, h:mm AP";
+        return qsTr("%1 · Next check %2").arg(reason).arg(Qt.formatDateTime(next, format));
     }
     function status(id, includeLeague = true) {
         const h = health(id);
