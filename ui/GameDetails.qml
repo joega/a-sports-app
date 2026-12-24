@@ -249,6 +249,7 @@ SportsDialog {
                 color: app.divider
             }
             GamePlayback {
+                id: catchUp
                 width: parent.width
                 gameId: detail.game.id || ""
             }
@@ -294,7 +295,7 @@ SportsDialog {
                 ActionKey {
                     objectName: "detailListen"
                     visible: detail.canListen
-                    text: "Listen"
+                    text: catchUp.visible ? qsTr("Live radio") : qsTr("Listen")
                     framed: true
                     glyph: "play"
                     px: 20
@@ -312,7 +313,7 @@ SportsDialog {
                     onClicked: app.session.radio.preferences(detail.gameId)
                 }
                 ActionKey {
-                    visible: app.dvr.available
+                    visible: app.dvr.available && !catchUp.capturing
                     objectName: "recordGame"
                     px: 21
                     text: "Record game"

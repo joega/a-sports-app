@@ -13,6 +13,7 @@ Row {
     property string choice: ""
     readonly property var entry: choices.find(v => v.key === choice) ?? choices[0]
     readonly property var row: entry?.row
+    readonly property bool capturing: choices.some(option => option.state === "active")
     readonly property bool current: !!row && row.id === dvr.savedId && !atEnd
     readonly property bool growing: row?.status === "recording"
     readonly property bool resume: entry?.state === "resume" || (growing && !!row?.resumePosition)
@@ -61,13 +62,21 @@ Row {
         px: 18
         onClicked: bar.choice = bar.choices[(bar.choices.indexOf(bar.entry) + 1) % bar.choices.length].key
     }
-    ActionKey {
-        objectName: "openGameRecording"
-        width: Math.max(0, bar.width - x)
-        hint: qsTr("Open recording in Library")
-        text: [bar.row?.stationName, qsTr("Library ›")].filter(Boolean).join("   ·   ")
-        ink: app.mint
+    LabelText {
+        width: Math.max(0, bar.width - x - libraryLink.width - bar.spacing)
+        height: bar.height
+        text: bar.row?.stationName || ""
+        horizontalAlignment: Text.AlignRight
+        color: "#d2e2ee"
         px: 18
+    }
+    ActionKey {
+        id: libraryLink
+        objectName: "openGameRecording"
+        hint: [bar.row?.stationName, qsTr("Open recording in Library")].filter(Boolean).join(" · ")
+        text: qsTr("Library ›")
+        px: 18
+        ink: app.mint
         onClicked: bar.dvr.showLibrary("Recordings", bar.row.id)
     }
 }

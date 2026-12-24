@@ -59,6 +59,10 @@ QtObject {
         target: dvr.owner.liveMode ? dvr.owner.session.radio : null
         function onPairedGamesChanged() { Qt.callLater(dvr.indexMatchups); }
     }
+    readonly property Connections teamChanges: Connections {
+        target: dvr.teams
+        function onDataChanged() { Qt.callLater(dvr.indexMatchups); }
+    }
     property string teamGameId: ""
     property string recordingTeam: ""
     function openTeams(gameId = "", team = "") {

@@ -77,6 +77,16 @@ Row {
         model: [["", caption]].concat(choices)
         currentIndex: model.findIndex(item => item[0] === selected)
         height: bar.height
+        indicator: Glyph {
+            anchors.right: parent.right
+            anchors.rightMargin: 7
+            anchors.verticalCenter: parent.verticalCenter
+            width: 18
+            height: 18
+            ink: app.mint
+            name: "down"
+        }
+        rightPadding: 28
         palette.buttonText: app.mint
         palette.window: app.dialogSurface
         palette.base: app.dialogSurface

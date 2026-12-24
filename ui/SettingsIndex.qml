@@ -322,7 +322,7 @@ SportsDialog {
                     objectName: "settingsRecorder"
                     caption: qsTr("Recorder & storage")
                     summary: qsTr("Login, limits and metadata backups")
-                    keywords: "settings dvr library scheduled capture duration folder disk space cap reserve back up restore background service sleep protection notifications alerts prevent simultaneous recordings keep free default minutes starts finishes missed"
+                    keywords: "settings dvr library scheduled capture duration folder disk space cap reserve back up restore background service sleep protection notifications alerts prevent simultaneous recordings keep free default minutes starts finishes missed cleanup retention protect spoilers catch-up"
                     panel: "Recorder"
                 }
             }

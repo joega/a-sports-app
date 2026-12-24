@@ -47,7 +47,7 @@ SportsDialog {
         }
         ActionKey {
             objectName: "dayRecord"
-            visible: app.dvr.available && page.broadcastWindow
+            visible: app.dvr.available && page.broadcastWindow && !catchUp.capturing
             dot: true
             text: qsTr("Record game")
             hint: qsTr("Review station and recording times")
@@ -240,7 +240,7 @@ SportsDialog {
                 visible: !page.linked && !!page.feed
                 objectName: "dayListen"
                 glyph: "play"
-                text: page.failed || page.feed?.failed ? qsTr("Retry") : qsTr("Listen")
+                text: page.failed || page.feed?.failed ? qsTr("Retry") : catchUp.visible ? qsTr("Live radio") : qsTr("Listen")
                 hint: page.stations.summary
                 px: 20
                 framed: true

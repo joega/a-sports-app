@@ -752,7 +752,7 @@ ApplicationWindow {
         }
         RecordingBanner {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: app.compact ? 54 : 84
+            y: app.compact ? 54 : app.page === 4 ? 164 : 84
         }
         ReminderBanner {
             id: reminder
