@@ -259,6 +259,15 @@ Rectangle {
         }
         ListView {
             id: teams
+            function moveFavorite(teamId, step) {
+                // Reordering rebuilds delegates. Follow the same team even
+                // when the active filter hides its new neighbor.
+                picker.dataSource.reorder(teamId, step);
+                currentIndex = picker.teamIds.indexOf(teamId);
+                forceLayout();
+                positionViewAtIndex(currentIndex, ListView.Contain);
+                currentItem?.focusFavorite();
+            }
             x: panel.rightX
             y: 143
             width: parent.width - x - 14
@@ -277,12 +286,21 @@ Rectangle {
                 readonly property bool favorite: picker.dataSource.favoriteTeams.includes(modelData)
                 width: teams.width - 15
                 height: teams.rowHeight
+                function focusFavorite() { favoriteButton.forceActiveFocus(Qt.ShortcutFocusReason); }
+                Keys.onPressed: event => {
+                    if (event.modifiers !== Qt.ControlModifier || !teamRow.favorite
+                            || (event.key !== Qt.Key_Up && event.key !== Qt.Key_Down))
+                        return;
+                    event.accepted = true;
+                    teams.moveFavorite(teamRow.modelData, event.key === Qt.Key_Up ? -1 : 1);
+                }
                 Rectangle {
                     width: parent.width
                     height: 1
                     color: "#40ffffff"
                 }
                 ActionKey {
+                    id: favoriteButton
                     objectName: "favorite-" + teamRow.modelData
                     hint: "Toggle favorite for " + teamRow.displayName
                     height: parent.height
@@ -352,7 +370,7 @@ Rectangle {
             x: panel.rightX
             width: parent.width - x - 24
             y: parent.height - 54
-            text: picker.favoritesOnly ? "Use the arrows to set team priority." : picker.dataSource.enabledLeagues.includes(picker.league) ? picker.dataSource.status(picker.league) : "Enable this league to see scores and schedules."
+            text: picker.favoritesOnly ? qsTr("Move favorites with Ctrl+↑ or Ctrl+↓.") : picker.dataSource.enabledLeagues.includes(picker.league) ? picker.dataSource.status(picker.league) : "Enable this league to see scores and schedules."
             px: 20
             color: "#bdcfe2"
         }
