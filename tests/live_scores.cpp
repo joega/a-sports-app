@@ -416,7 +416,7 @@ class LiveScoreTests : public QObject {
             << QString("mlb") << QString("Comerica Park") << 5 << 6 << QString("detroit");
         market("seattle", "seattle", {"kiro-am", "kuow", "kjr-fm", "kjr-am"})
             << QString("nfl") << QString("Lumen Field") << 25 << 26 << QString("seattle");
-        market("minneapolis", "minneapolis", {"kfan", "know"})
+        market("minneapolis", "minneapolis", {"kfan", "know", "wcco-am"})
             << QString("nba") << QString("Target Center") << 7 << 16 << QString("minneapolis");
         market("san-diego", "san-diego", {"kwfn-fm", "kpbs", "kgb-am"})
             << QString("mlb") << QString("Petco Park") << 19 << 25 << QString("san-diego");
@@ -434,13 +434,13 @@ class LiveScoreTests : public QObject {
 
         market("cincinnati", "cincinnati", {"wlw-am", "wcky-am", "webn-fm"})
             << QString("mlb") << QString("Great American Ball Park") << 16 << 17 << QString("cincinnati");
-        market("washington", "washington", {"wjfk-fm"})
+        market("washington", "washington", {"wjfk-fm", "wtem-am"})
             << QString("nhl") << QString("Capital One Arena") << 6 << 15 << QString("washington");
-        market("san-francisco", "san-francisco", {"knbr-am"})
+        market("san-francisco", "san-francisco", {"knbr-am", "kgmz-fm"})
             << QString("mlb") << QString("Oracle Park") << 19 << 26 << QString("san-francisco");
-        market("miami", "miami", {"wbgg-fm", "winz-am"})
+        market("miami", "miami", {"wbgg-fm", "winz-am", "wqam-am"})
             << QString("nfl") << QString("Hard Rock Stadium") << 17 << 15 << QString("miami");
-        market("houston", "houston", {"kbme-am", "ktrh-am", "kprc-am"})
+        market("houston", "houston", {"kbme-am", "ktrh-am", "kprc-am", "kilt-am"})
             << QString("mlb") << QString("Daikin Park") << 2 << 18 << QString("houston");
         market("phoenix", "phoenix", {})
             << QString("nba") << QString("Mortgage Matchup Center") << 2 << 21 << QString("phoenix");

@@ -659,7 +659,7 @@ class LiveAudioTests : public QObject {
             QCoreApplication::processEvents();
         };
         auto favorites = [&] { return profile.settings()["favoriteStations"].toStringList(); };
-        QCOMPARE(count(), 65);
+        QCOMPARE(count(), 70);
         capture("directory");
         QTest::keyClick(window, Qt::Key_K, Qt::ControlModifier);
         QTRY_VERIFY(item("searchStations")->hasActiveFocus());
@@ -686,9 +686,9 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(item("searchStations")->hasActiveFocus());
         enter("searchStations", {});
         click("filterSports");
-        QCOMPARE(count(), 46);
+        QCOMPARE(count(), 50);
         click("filterNews");
-        QCOMPARE(count(), 19);
+        QCOMPARE(count(), 20);
         // WBUR follows WBZ-AM in the catalog. F moves it to the top and
         // a second F must still target WBUR after the list reorders.
         enter("searchStations", "Boston");
@@ -872,7 +872,7 @@ class LiveAudioTests : public QObject {
         QCOMPARE(count(), 0);
         QVERIFY(!favorites().contains(id));
         QCOMPARE(profile.settings()["stationId"].toString(), "weei-fm");
-        QCOMPARE(Stations(profile.directory()).entries().size(), 65);
+        QCOMPARE(Stations(profile.directory()).entries().size(), 70);
         QCOMPARE(original, 1);
 
         // A concurrent profile replacement must not leave a phantom favorite.

@@ -3,6 +3,8 @@
 
 // Team IDs are canonical score IDs. Flagship matches cannot guarantee carriage.
 const teams = {
+    "mlb:9": "wcco-am", "mlb:28": "wqam-am", "nfl:34": "kilt-am",
+    "nba:9": "kgmz-fm", "nhl:13": "wqam-am",
     "mlb:18": "kbme-am", "mlb:26": "knbr-am", "mlb:30": "wdae-fm",
     "nfl:15": "wbgg-fm", "nfl:20": "waxq-fm", "nfl:23": "wdve-fm", "nfl:25": "knbr-am", "nfl:27": "wxtb-fm",
     "nba:10": "kbme-am", "nhl:5": "wxdx-fm",
@@ -31,6 +33,12 @@ const teams = {
 // Match whole call signs and known provider spellings. Never use a city,
 // a bare frequency, a TV label or a generic brand like "The Fan".
 const aliases = {
+    WCCO: "wcco-am", WCCOAM: "wcco-am", WCCO830: "wcco-am", "830WCCO": "wcco-am",
+    WQAM: "wqam-am", WQAMAM: "wqam-am", WQAMFM: "wqam-am", WQAM1043: "wqam-am",
+    WQAM1043FM: "wqam-am", "1043WQAM": "wqam-am", "560WQAM": "wqam-am", "560WQAMAM": "wqam-am",
+    KILTAM: "kilt-am", KILT610: "kilt-am", SPORTSRADIO610: "kilt-am", "610KILT": "kilt-am",
+    KGMZ: "kgmz-fm", KGMZFM: "kgmz-fm", "957THEGAME": "kgmz-fm",
+    WTEM: "wtem-am", WTEMAM: "wtem-am", THETEAM980: "wtem-am", THETEAM980AM: "wtem-am",
     KBME: "kbme-am", KBMEAM: "kbme-am", KBME790: "kbme-am", KBME790AM945FMHD2: "kbme-am",
     KTRH: "ktrh-am", KTRHAM: "ktrh-am", KTRH740: "ktrh-am", "740KTRH": "ktrh-am",
     KPRCAM: "kprc-am", KPRCAM950: "kprc-am", "950AMKPRC": "kprc-am", "950KPRC": "kprc-am",

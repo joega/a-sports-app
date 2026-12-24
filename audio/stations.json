@@ -205,6 +205,19 @@
     "category": "sports"
   },
   {
+    "id": "kilt-am",
+    "name": "SportsRadio 610",
+    "subtitle": "KILT-AM · Houston",
+    "city": "Houston",
+    "country": "US",
+    "streamUrl": "https://live.amperwave.net/manifest/audacy-kiltamaac-imc",
+    "websiteUrl": "https://www.audacy.com/957thefan",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#244670",
+    "category": "sports"
+  },
+  {
     "id": "klac",
     "name": "AM 570 LA Sports",
     "city": "Los Angeles",
@@ -241,6 +254,19 @@
     "icon": "󰐹",
     "artwork": "assets/radio.svg",
     "artworkBackground": "#893446",
+    "category": "sports"
+  },
+  {
+    "id": "wqam-am",
+    "name": "WQAM 104.3 & 560",
+    "subtitle": "WQAM-AM · Miami",
+    "city": "Miami",
+    "country": "US",
+    "streamUrl": "https://live.amperwave.net/manifest/audacy-wqamamaac-imc",
+    "websiteUrl": "https://www.audacy.com/wqam",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#156861",
     "category": "sports"
   },
   {
@@ -426,6 +452,19 @@
     "category": "sports"
   },
   {
+    "id": "kgmz-fm",
+    "name": "95.7 The Game",
+    "subtitle": "KGMZ-FM · San Francisco",
+    "city": "San Francisco",
+    "country": "US",
+    "streamUrl": "https://live.amperwave.net/manifest/audacy-kgmzfmaac-imc",
+    "websiteUrl": "https://www.audacy.com/957thegame",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#23477f",
+    "category": "sports"
+  },
+  {
     "id": "kiro-am",
     "name": "Seattle Sports 710",
     "city": "Seattle",
@@ -500,6 +539,19 @@
     "icon": "󰐹",
     "artwork": "assets/wjfk-fm.webp",
     "artworkBackground": "#171b23",
+    "category": "sports"
+  },
+  {
+    "id": "wtem-am",
+    "name": "The Team 980",
+    "subtitle": "WTEM-AM · Washington, DC",
+    "city": "Washington, DC",
+    "country": "US",
+    "streamUrl": "https://live.amperwave.net/manifest/audacy-wtemamaac-imc",
+    "websiteUrl": "https://www.audacy.com/theteam980",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#792643",
     "category": "sports"
   },
   {
@@ -794,6 +846,19 @@
     "icon": "󰐹",
     "artwork": "assets/radio.svg",
     "artworkBackground": "#244965",
+    "category": "news"
+  },
+  {
+    "id": "wcco-am",
+    "name": "830 WCCO",
+    "subtitle": "WCCO-AM · Minneapolis",
+    "city": "Minneapolis",
+    "country": "US",
+    "streamUrl": "https://live.amperwave.net/manifest/audacy-wccoamaac-imc",
+    "websiteUrl": "https://www.audacy.com/wccoradio",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#275775",
     "category": "news"
   },
   {

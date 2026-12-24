@@ -4,7 +4,8 @@ import "../../ui/BroadcastStations.js" as Radio
 
 TestCase {
     name: "RadioCoverage"
-    readonly property var catalog: ["espn-new-york", "kiro-am", "kfan", "tsn-690", "wbns-fm",
+    readonly property var catalog: ["kilt-am", "kgmz-fm", "wqam-am", "wcco-am", "wtem-am",
+                                    "espn-new-york", "kiro-am", "kfan", "tsn-690", "wbns-fm",
                                     "wxyt-fm", "wwj-am", "wkrk-fm", "wzgc-fm", "wbz-fm", "talksport-2",
                                     "wjfk-fm", "koa-am", "wtam-am", "wlw-am", "wcky-am", "kjr-am",
                                     "kjr-fm", "kabc-am", "wcsx-fm", "kbme-am", "kprc-am", "ktrh-am",
@@ -17,6 +18,11 @@ TestCase {
 
     function test_usualStation_data() {
         return [
+            {tag:"Twins", team:"mlb:9", station:"wcco-am"},
+            {tag:"Marlins", team:"mlb:28", station:"wqam-am"},
+            {tag:"Texans", team:"nfl:34", station:"kilt-am"},
+            {tag:"Warriors", team:"nba:9", station:"kgmz-fm"},
+            {tag:"Panthers", team:"nhl:13", station:"wqam-am"},
             {tag:"Astros", team:"mlb:18", station:"kbme-am"},
             {tag:"Rockets", team:"nba:10", station:"kbme-am"},
             {tag:"Houston football", team:"college-football:248", station:"kprc-am"},
@@ -62,6 +68,18 @@ TestCase {
         compare(feeds(game), [{station:data.station, side:"away", reason:"Team radio"}])
         game.radio = {away:["Unknown alternate"]}
         compare(feeds(game), [])
+    }
+
+    function test_sharedFrequenciesAndSplitRights() {
+        compare(Radio.listedStations(["WCCO 830", "WQAM 104.3", "560 WQAM-AM",
+            "KILT-AM", "95.7 The Game", "The Team 980 AM"], catalog),
+            ["wcco-am", "wqam-am", "kilt-am", "kgmz-fm", "wtem-am"])
+        compare(Radio.listedStations(["KILT", "KILT-FM", "95.7", "104.3", "The Game",
+            "980 AM", "WCCO-TV", "95.7 The Fan"], catalog), [])
+        const game = {id:"split", a:"nba:27", b:"other"}
+        compare(feeds(game), [])
+        game.radio = {away:["The Team 980"]}
+        compare(feeds(game).map(row => row.station), ["wtem-am"])
     }
 
     function test_flagshipLabels() {

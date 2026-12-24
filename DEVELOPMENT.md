@@ -152,7 +152,7 @@ Available views are `following`, `hockey`, `radio`, `compact`, `scores`,
 Each scene uses a single still image with a horizon-aware crop, a softened
 copy sampled under each glass panel and a separate layer of native controls.
 Radio and Library show local skylines
-for all 65 bundled stations across 26 markets. The Phoenix skyline also
+for all 70 bundled stations across 26 markets. The Phoenix skyline also
 covers games and custom stations in that market.
 For a custom station, include the region when a city name is ambiguous.
 Examples include `London, UK`, `Columbus, OH`, `Cleveland, OH` and `Dublin, Ireland`.
