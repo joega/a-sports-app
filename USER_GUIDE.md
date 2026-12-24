@@ -151,10 +151,18 @@ Scheduled game times use your system’s short time format.
 games, available broadcasts, reminders and recording schedules, plus recent
 recordings from the last 24 hours. It stays on today when you browse
 another date. Choose **7 days** to see today and the next six days. Each
-enabled schedule contributes its next booking. A booking linked to a game
-appears alongside that matchup. Open a future game for details, or choose
+enabled schedule contributes all known airings within those seven local
+dates. Select a standalone booking to open that airing in **Week ahead**.
+Game bookings appear alongside their matchups. An older recorder may
+provide only the next booking for each schedule. Open a future game for details, or choose
 **Today** to return to the daily view. The schedule can be partial while
 team data loads. **Back to Following** returns to the featured game.
+
+When there’s room below the featured game, Following shows the next
+scheduled favorite or watched game on today’s scoreboard, its broadcast,
+the next recording and any items needing review. In a shorter window,
+hover over **Daily agenda** for the summary. Open the game summary for
+the agenda or the recording summary for the weekly plan.
 
 Open **Teams** to enable the NBA, NFL, NCAA football, NCAA men’s basketball,
 Premier League or MLS alongside the default NHL and MLB. The team picker
@@ -624,7 +632,8 @@ to review your recovery options. Your library may still contain recordings.
   keeps its last deadline.
 - **Library → Reliability** groups related parts and shows actual and planned
   lengths, outcomes, storage and upcoming conflicts. The conflict review
-  covers active captures and each schedule’s next known occurrence.
+  covers active captures and the next seven local dates. Open
+  **Week ahead** to review individual overlaps.
   A single playable part that you stop early appears under **Stopped**.
   The details identify whether the Stop request came from Library or
   the compact player. **Control unknown** means the recorder saved the
@@ -641,7 +650,14 @@ to review your recovery options. Your library may still contain recordings.
   are reviewing, compare the start times.
   **Use new game time** moves the window and keeps the edited duration.
   **Keep my times** leaves it in place. Review the padded window before saving.
-  Saved schedules use the times you confirmed. Check for later postponements.
+  Saved schedules use the times you confirmed. For a linked one-time
+  booking, **Library → Schedules → Review** compares the saved time and
+  station against fresh data for today or the date you’re browsing.
+  A different start may reflect a time you chose. A reported postponement
+  or cancellation leaves the booking in place until you edit or remove it.
+  If a game is protected, missing or ambiguous, check the listing yourself.
+  Applying a new time or feed changes the draft only. Review and save
+  to confirm. Playback stays on your current station.
 - If broadcast options change during review, check the selected station.
   **Use listed station** switches only the recording draft. You can keep
   your own choice and continue listening without interruption. Review
@@ -672,6 +688,29 @@ to review your recovery options. Your library may still contain recordings.
     login recorder can carry out saved bookings after you quit the app.
     Stay signed in and keep the computer awake. Other setups need the app
     open for the recording itself.
+
+### Week ahead
+
+**Library → Week ahead** shows capture times in your local time zone for
+today and the next six days. These include early starts and extra time.
+The list covers saved bookings. Team rules can add more games as new
+listings arrive. Use the refresh button after reconnecting the recorder.
+
+- **Conflicts** shows bookings that need more recording slots than you
+  have, including overlaps with recordings already underway. The warning
+  identifies the stations and the overlap time. **Edit** changes a single
+  booking. **Edit rule** changes the recurring schedule. Adjust the time
+  or padding and review it before saving.
+- **Skip once** leaves a weekly rule enabled and skips just that show
+  on the selected date. **Restore** puts it back. Both actions are
+  available before the capture window starts, including any early start.
+  Skipped airings stay visible here and leave the weekly agenda. If
+  your login recorder predates this feature, update it while idle first.
+- The space estimate counts every requested capture with padding, plus the
+  remaining time on active recordings. It excludes skipped shows and
+  includes conflicting bookings in case you resolve them. **Storage** opens
+  the library limit and free disk reserve. Actual file sizes vary, and
+  overtime can increase the estimate.
 
 ### Schedule a show
 

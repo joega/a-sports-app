@@ -2,6 +2,10 @@
 
 ## 0.2.0 — in development
 
+- Review the next game and recording from Following. The seven-day agenda includes recurring shows and links to individual airings.
+- Use **Library → Week ahead** to check slot conflicts and storage estimates, skip one airing or restore it before recording starts.
+- Review a saved game’s time, broadcast or postponement from Schedules. Confirm changes without retuning the player.
+
 - Open Following alongside compact radio with **Ctrl+Shift+N**. Return to a matchup after checking a team or alternate feed.
 - Confirm the recording before stopping it. Reliability distinguishes stopped shows from capture failures, identifies Stop requests from Library and the compact player, and shows the next weekly airing.
 - The compact player leaves more space between the station, presets and controls.

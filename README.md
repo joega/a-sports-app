@@ -129,7 +129,9 @@ Use a trusted network. Cast and Sonos stream unencrypted audio locally.
 Press **Record** in Radio to capture one station while listening to
 another. From a matchup, choose **Record game** to review the station,
 start time and padding. Open **Library → Schedules** for team rules or
-weekly shows.
+weekly shows. [Week ahead](USER_GUIDE.md#week-ahead) shows overlaps and
+estimated space. Skip a single airing without pausing the weekly rule.
+If a game moves, review its new time or station before changing a booking.
 
 The Library shows the last saved show, next capture, recent problems
 and storage use. Choose **Listen from beginning** while a recording is in progress. You
