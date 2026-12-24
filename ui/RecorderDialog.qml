@@ -188,6 +188,15 @@ SportsDialog {
                     }
                 }
             }
+            Button {
+                objectName: "openRetention"
+                text: qsTr("Review recording cleanup…")
+                enabled: form.dvr.available && !form.dvr.busy
+                onClicked: {
+                    form.dvr.retentionId = "";
+                    app.overlay = "Retention";
+                }
+            }
             Option { key: "sleepProtection"; label: "Prevent sleep during capture" }
             Note {
                 text: !form.linux ? "Sleep protection requires Linux with systemd-inhibit."
