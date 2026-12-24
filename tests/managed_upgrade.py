@@ -28,6 +28,7 @@ def check(previous, candidate, work):
     launcher = home / ".local/bin/a-sports-app"
     files = {
         home / "config_home/a-sports-app/live/profile.json": b'{"version":1,"settings":{"volume":0.3}}',
+        home / "config_home/a-sports-app/live/scoreboard.json": b'{"grid":true,"pins":["nhl:123","mlb:123"]}',
         home / "data_home/a-sports-app/dvr/keep.opus": b"recording sentinel",
     }
     for path, data in files.items():

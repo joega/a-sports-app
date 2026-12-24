@@ -398,10 +398,12 @@ def run(app, executable, mp3, root, previous_app=None):
     # previous installations able to open the same selected copy.
     catch_up = target / "profile/catch-up.json"
     retention = target / "profile/retention.json"
+    scoreboard = target / "profile/scoreboard.json"
+    write(scoreboard, dict(grid=True, pins=["nhl:123", "mlb:123"]))
     write(catch_up, dict(recordingNotifications=True, protectTeamGames=True,
                          matchups={"nhl:123": dict(league="nhl", a="nhl:3", b="nhl:6")}))
     write(retention, dict(days=30, keep=[parts[0]["id"]]))
-    sidecars = {path: path.read_bytes() for path in (catch_up, retention)}
+    sidecars = {path: path.read_bytes() for path in (catch_up, retention, scoreboard)}
     assert cli("preview")["active"] == token
     assert all(path.read_bytes() == data for path, data in sidecars.items())
     # Pre-output-picker packages reject unknown preferences. Exercise the new
@@ -462,6 +464,7 @@ def run(app, executable, mp3, root, previous_app=None):
         upgrade_stops(previous, executable, root / "Stop history", mp3)
         print("Verified saved playback and Stop reasons across rollback and reinstall.")
     upgrade_game(previous, executable, root / "Linked game", mp3)
+    print("Verified private scoreboard layout and cross-league pins across rollback.")
     print("Verified private recording preferences and linked recovery parts across rollback.")
 
 
