@@ -104,7 +104,9 @@ Item {
         visible: compact.listening && !app.compactReminder
         anchors.horizontalCenter: parent.horizontalCenter
         width: compact.listenWidth - 44
-        readonly property real space: player.y - compact.inset - 52 - (presets.visible ? presets.height + 6 : 0)
+        // Leave room between the station and transport even at the tall
+        // layout threshold. Expanded presets split the gap on either side.
+        readonly property real space: player.y - compact.inset - 52 - 12 - (presets.visible ? presets.height : 0)
         readonly property bool tight: height < (compact.tall ? 84 : 74)
         height: Math.min(compact.tall ? 98 : 75, space)
         y: 52 + compact.inset + (space - height) * 0.32
@@ -235,7 +237,8 @@ Item {
         visible: toggle.visible && app.session.presetsExpanded
         anchors.horizontalCenter: parent.horizontalCenter
         width: compact.listenWidth - 26
-        height: Math.max(36, Math.min(48, player.y - compact.inset - 110))
+        // Preserve both 26 px station actions and the two 6 px gaps.
+        height: Math.min(48, player.y - compact.inset - 52 - 52 - 12)
         y: (identity.y + identity.height + player.y - height) / 2
     }
     CompactPlayer {

@@ -759,7 +759,8 @@ class LiveScoreTests : public QObject {
         Audio audio(tmp.filePath("missing"), {"--live"});
         QQmlApplicationEngine engine;
         openUi(engine, audio, profile);
-        for (const auto size : {QSize(1100, 734), QSize(760, 560), QSize(1440, 900)}) {
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        for (const auto size : {QSize(1100, 734), QSize(760, 560), QSize(940, 1024), QSize(1440, 900)}) {
             // Rows reposition their children in the next polish pass.
             QSignalSpy frame(window, &QQuickWindow::frameSwapped);
             window->resize(size);
@@ -792,8 +793,20 @@ class LiveScoreTests : public QObject {
             for (int page = 0; page < 5; ++page) {
                 click(QString("tab%1").arg(page));
                 QCOMPARE(window->property("page").toInt(), page);
-                if (page == 3)
-                    waitForDelegates(engine);
+                waitForDelegates(engine);
+                const QStringList panels{"followingScores", "browsePanel", "browsePanel", "radioDirectory", "libraryPanel"};
+                auto *panel = item(panels[page]);
+                QVERIFY2(panel, qPrintable(panels[page]));
+                const auto box = panel->mapRectToScene(panel->boundingRect());
+                QVERIFY(box.isValid() && QRectF(QPointF(), size).contains(box));
+                QVERIFY(box.top() >= tools.bottom());
+                if (page == 3) {
+                    auto *player = item("radioPlayer");
+                    QVERIFY(player);
+                    QVERIFY(player->mapRectToScene(player->boundingRect()).bottom() < box.top());
+                }
+                const QStringList pages{"following", "scores", "standings", "radio", "library"};
+                capture(QString("desktop-%1-%2").arg(size.width()).arg(pages[page]));
                 for (int i = 0; i < 5; ++i) {
                     const auto fill = item(QString("tab%1").arg(i))->property("fill").value<QColor>();
                     QCOMPARE(fill.alpha() > 0, i == page);
@@ -803,6 +816,7 @@ class LiveScoreTests : public QObject {
             click("scenes");
             QVERIFY(item("closeFollowing"));
             waitForDelegates(engine);
+            capture(QString("desktop-%1-teams").arg(size.width()));
             click("closeFollowing");
         }
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
@@ -2350,6 +2364,25 @@ class LiveScoreTests : public QObject {
                     QVERIFY(qAbs(box.center().x() - size.width() / 2.) <= 1);
                     auto *play = item("play");
                     QVERIFY(play->mapRectToScene(play->boundingRect()).height() <= 74);
+                    auto *station = item("compactStations");
+                    QVERIFY(station->mapRectToScene(station->boundingRect()).bottom() + 8 <= box.top());
+                    const auto key = QString("compact-%1x%2").arg(size.width()).arg(size.height());
+                    capture(key + "-listen");
+                    if (size.width() <= 480) {
+                        for (const auto &tab : {"Library", "Schedules"}) {
+                            click(QString("compact") + tab);
+                            waitForDelegates(engine);
+                            auto *manage = item("compactManage");
+                            QVERIFY(manage);
+                            const auto button = manage->mapRectToScene(manage->boundingRect());
+                            QVERIFY(QRectF(QPointF(), size).contains(button));
+                            auto *header = item("compactHeader");
+                            QVERIFY(header);
+                            QVERIFY(header->mapRectToScene(header->boundingRect()).bottom() < button.top());
+                            capture(key + "-" + tab);
+                        }
+                        click("compactListen");
+                    }
                 }
                 click("restore");
                 QTRY_COMPARE(window->size(), QSize(1120, 896));

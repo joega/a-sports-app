@@ -2683,8 +2683,11 @@ class LiveAudioTests : public QObject {
                         return target->mapRectToScene(target->boundingRect());
                     };
                     QVERIFY(item("compactPlayer") && item("compactTitle"));
-                    QVERIFY(!box("preset-wbz-fm").intersects(box("compactPlayer")));
-                    QVERIFY(!box("preset-wbz-fm").intersects(box("compactTitle")));
+                    QVERIFY(item("compactStations") && item("compactPresets"));
+                    const auto preset = box("preset-wbz-fm");
+                    QVERIFY(box("compactStations").bottom() + 4 <= preset.top());
+                    QVERIFY(box("compactPresets").bottom() + 4 <= preset.top());
+                    QVERIFY(preset.bottom() + 4 <= box("compactPlayer").top());
                     const auto deck = box("compactPlayer");
                     auto right = deck.left();
                     for (auto key : {"previousStation", "rewind", "play", "forward", "nextStation"}) {
