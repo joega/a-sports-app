@@ -15,7 +15,13 @@ GlassCard {
     readonly property bool narrow: width < 1100
     readonly property real metricWidth: Math.min(105, width * 0.078)
     // A named role lets ListView pin each division while the rows scroll.
-    readonly property var groups: table?.groups ?? []
+    property bool favoritesOnly: false
+    readonly property var groups: {
+        const all = table?.groups ?? [];
+        return favoritesOnly ? all.map(group => ({
+            label: group.label, rows: group.rows.filter(row => catalog.favoriteTeams.includes(row.team.id))
+        })) : all;
+    }
     ListModel { id: standings }
     function populate() {
         standings.clear();
@@ -74,9 +80,23 @@ GlassCard {
         px: 18
         onClicked: app.overlay = "Providers"
     }
+    ActionKey {
+        id: filter
+        objectName: "standingFavorites"
+        x: providers.x + providers.width + 12
+        y: 62
+        visible: !!page.table
+        text: qsTr("Favorites")
+        glyph: page.favoritesOnly ? "heart" : "outline"
+        checkable: true
+        checked: page.favoritesOnly
+        ink: checked ? app.mint : "white"
+        px: 18
+        onClicked: page.favoritesOnly = checked
+    }
     LabelText {
         objectName: "standingsStatus"
-        x: providers.x + providers.width + 16
+        x: filter.x + (filter.visible ? filter.width + 16 : 0)
         y: 62
         width: updated.x - x - 16
         height: 48
@@ -84,7 +104,8 @@ GlassCard {
         color: page.table?.stale ? "#ffcf9a" : "#e4efff"
         text: !page.league ? "Enable NHL, MLB, NBA, NFL, Premier League or MLS to see standings."
             : page.hidden ? "Standings hidden to protect scores in this league."
-            : page.table?.message ?? ""
+            : page.favoritesOnly && page.table?.hasData && !standings.count
+                ? qsTr("No favorites in this table.") : page.table?.message ?? ""
     }
     LabelText {
         id: updated
@@ -161,6 +182,7 @@ GlassCard {
             required property int rowIndex
             readonly property var standing: page.groups[groupIndex]?.rows[rowIndex]
             readonly property var team: standing?.team
+            readonly property string context: Presentation.context(standing)
             readonly property bool favorite: !!team && page.catalog.favoriteTeams.includes(team.id)
             width: list.width - 14
             height: page.narrow ? 58 : 66
@@ -171,7 +193,7 @@ GlassCard {
                 width: metrics.x
                 visible: !!row.team
                 objectName: "standing-" + row.team?.id
-                hint: qsTr("Open %1 team page").arg(teamName.text)
+                hint: [qsTr("Open %1 team page").arg(teamName.text), row.context].filter(Boolean).join(" · ")
                 onClicked: app.openTeam(row.team.id)
                 LabelText {
                     width: 60
@@ -194,9 +216,19 @@ GlassCard {
                     width: parent.width - x - 42
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: 18
-                    height: parent.height
+                    height: parent.height - contextLabel.height
                     text: page.catalog.teams[row.team?.id]?.name ?? row.team?.name ?? row.team?.abbreviation ?? ""
                     bold: row.favorite
+                }
+                LabelText {
+                    id: contextLabel
+                    x: teamName.x
+                    width: parent.width - x - 6
+                    height: text ? 24 : 0
+                    anchors.bottom: parent.bottom
+                    text: row.context
+                    color: "#c6d9ec"
+                    px: 16
                 }
                 Glyph {
                     name: "right"
@@ -204,7 +236,7 @@ GlassCard {
                     width: 18
                     height: width
                     x: teamName.x + Math.min(teamName.contentWidth, teamName.width) + 8
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenter: teamName.verticalCenter
                 }
             }
             Row {

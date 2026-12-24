@@ -760,6 +760,8 @@ function normalizeStandingsEntry(entry, leagueId) {
     if (rank !== null && rank > 0) rankKind = "seed";
   }
   var record = standingsStat(stats, ["overall", "record"]);
+  var lastTen = standingsStat(stats, ["Last Ten Games", "Last 10", "lastTen", "last10"]);
+  var streak = standingsStat(stats, ["streak"]);
 
   return {
     team: standingsTeam(entry.team, leagueId),
@@ -772,6 +774,11 @@ function normalizeStandingsEntry(entry, leagueId) {
     ties: ties,
     points: points,
     differential: differential,
+    lastTen: lastTen && cleanString(lastTen.displayValue),
+    streak: streak && cleanString(streak.displayValue),
+    division: cleanString(entry.divisionName),
+    divisionRank: standingsNumber(stats, ["divisionRank"]),
+    playoffSeed: standingsNumber(stats, ["playoffSeed"]),
     recordLabel: record ? standingsText(record.displayValue, 64) : null
   };
 }

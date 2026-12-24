@@ -493,6 +493,11 @@ function normalizeStandingsEntry(entry) {
     points: integerOrNull(entry.points),
     differential: numberOrNull(entry.goalDifferential),
     recordLabel: standingsRecordLabel(entry),
+    lastTen: [entry.l10Wins, entry.l10Losses, entry.l10OtLosses].join("-"),
+    streak: (standingsText(entry.streakCode) || "") + (positiveIntegerOrNull(entry.streakCount) || ""),
+    division: standingsText(entry.divisionName),
+    divisionRank: positiveIntegerOrNull(entry.divisionSequence),
+    clinch: standingsText(entry.clinchIndicator),
     conferenceId: conferenceId(entry),
     conferenceLabel: conferenceLabel(entry)
   };

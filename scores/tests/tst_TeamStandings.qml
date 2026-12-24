@@ -1,5 +1,8 @@
 import QtQuick
 import QtTest
+import "../providers/NhlProvider.js" as Nhl
+import "../providers/EspnProvider.js" as Espn
+import "../../ui/StandingsPresentation.js" as Presentation
 import "../../ui" as Ui
 
 TestCase {
@@ -46,6 +49,22 @@ TestCase {
         service.calls = [];
         service.groups = [];
         radio.protectedLeague = false;
+    }
+    function test_providerContext() {
+        const nhl = {teamAbbrev: "BOS", conferenceName: "East", l10Wins: 7,
+            l10Losses: 2, l10OtLosses: 1, streakCode: "W", streakCount: 3,
+            divisionName: "Atlantic", divisionSequence: 2, clinchIndicator: "x"};
+        const project = () => Presentation.context(Nhl.parseStandingsResponse({standings: [nhl]}).rows[0]);
+        compare(project(), "Last 10: 7-2-1 · Streak: W3 · Atlantic #2 · Playoffs clinched");
+        Object.assign(nhl, {l10Wins: 3, streakCount: -1, divisionName: null, clinchIndicator: "?"});
+        compare(project(), "");
+        const entry = {team: {id: "1"}, rank: 3, stats: [
+            {name: "Last Ten Games", displayValue: "6-4"}, {name: "streak", displayValue: "L 2"},
+            {name: "playoffSeed", value: 5}
+        ]};
+        const row = Espn.parseStandingsResponse({standings: [{entries: [entry]}]}, "nba").rows[0];
+        compare(row.rank, 3);
+        compare(Presentation.context(row), "Last 10: 6-4 · Streak: L2 · Seed 5");
     }
     function test_selection() {
         const rows = Array.from({length: 10}, (_, i) => ({

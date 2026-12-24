@@ -65,6 +65,12 @@ function normalizeEntry(entry, leagueId, groupId, sourceIndex) {
   var points = numberOrNull(entry.points);
   var differential = numberOrNull(entry.differential);
   var recordLabel = cleanString(entry.recordLabel);
+  var lastTen = cleanString(entry.lastTen) || "";
+  var streak = (cleanString(entry.streak) || "").toUpperCase().replace(/\s+/g, "");
+  var division = cleanString(entry.division);
+  var divisionRank = integerOrNull(entry.divisionRank);
+  var seed = integerOrNull(entry.playoffSeed);
+  var clinch = cleanString(entry.clinch);
 
   return {
     id: "standings:" + groupId + ":" + team.id,
@@ -81,6 +87,14 @@ function normalizeEntry(entry, leagueId, groupId, sourceIndex) {
     points: points,
     differential: differential,
     recordLabel: recordLabel,
+    lastTen: /^\d{1,2}-\d{1,2}(-\d{1,2})?$/.test(lastTen)
+      && lastTen.split("-").reduce(function(sum, value) { return sum + Number(value); }, 0) === 10
+      ? lastTen : null,
+    streak: /^(W|L|OT|OTL|D|T)[1-9]\d{0,2}$/.test(streak) ? streak : null,
+    division: division && division.length <= 64 ? division : null,
+    divisionRank: divisionRank > 0 ? divisionRank : null,
+    playoffSeed: seed > 0 ? seed : null,
+    clinch: leagueId === "nhl" && /^[xyzp]$/.test(clinch) ? clinch : null,
     sourceIndex: sourceIndex
   };
 }

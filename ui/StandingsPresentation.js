@@ -23,3 +23,14 @@ function metricValue(standing, key) {
   var value = standing ? standing[key] : null;
   return typeof value === "number" && isFinite(value) ? String(value) : "—";
 }
+
+function context(row) {
+  if (!row) return "";
+  var parts = [];
+  if (row.lastTen) parts.push(qsTr("Last 10: %1").arg(row.lastTen));
+  if (row.streak) parts.push(qsTr("Streak: %1").arg(row.streak));
+  if (row.division) parts.push(row.division + (row.divisionRank ? " #" + row.divisionRank : ""));
+  if (row.playoffSeed) parts.push(qsTr("Seed %1").arg(row.playoffSeed));
+  if (row.clinch) parts.push(qsTr("Playoffs clinched"));
+  return parts.join(" · ");
+}

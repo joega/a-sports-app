@@ -131,7 +131,7 @@ Item {
             readonly property bool selected: teamId === page.team
             objectName: "teamStanding-" + teamId
             width: list.width - 14
-            height: Math.max(46, Math.min(60, Math.floor(list.height / Math.max(list.count, 1))))
+            height: contextLabel.text ? 64 : Math.max(46, Math.min(60, Math.floor(list.height / Math.max(list.count, 1))))
             radius: 9
             color: selected ? app.accentFill(0x36) : index % 2 ? "#12ffffff" : "transparent"
             border.color: selected ? app.mint : "transparent"
@@ -152,9 +152,10 @@ Item {
                 abbreviation: row.modelData.team.abbreviation ?? ""
             }
             LabelText {
+                id: teamLabel
                 x: 60 + row.height
                 width: metrics.x - x - 8
-                height: row.height
+                height: row.height - contextLabel.height
                 text: page.catalog.teams[row.teamId]?.name ?? row.modelData.team.name
                     ?? row.modelData.team.abbreviation ?? row.teamId
                 color: row.selected ? app.mint : "#fcfdff"
@@ -162,6 +163,16 @@ Item {
                 px: 21
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 16
+            }
+            LabelText {
+                id: contextLabel
+                x: teamLabel.x
+                width: teamLabel.width
+                anchors.bottom: parent.bottom
+                height: text ? 25 : 0
+                text: Presentation.context(row.modelData)
+                color: "#c6d9ec"
+                px: 16
             }
             Row {
                 id: metrics
