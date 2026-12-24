@@ -35,6 +35,7 @@ GlassCard {
     readonly property var rows: board ? board.rows : app.session.radio.rows
     readonly property var ids: board ? board.ids : allGames ? dataSource.allGames : app.session.following
     readonly property bool masked: app.session.radio.spoilerMode || ids.some(id => rows[id]?.masked)
+    property bool pinnedOnly: false
     property bool liveOnly: false
     property bool gridMode: allGames && !board && app.scoreGridMode
     function setGrid(enabled) {
@@ -55,6 +56,7 @@ GlassCard {
         const filtered = ids.filter(id => {
             const g = rows[id];
             return g && (!league || id.startsWith(league + ":"))
+                && (!pinnedOnly || dataSource.scorePins.includes(id))
                 && (!liveOnly || masked || (g.live && !g.stale))
                 && (!query || matches(g.a) || matches(g.b));
         });
@@ -351,6 +353,30 @@ GlassCard {
             }
         }
         ScoreAction {
+            objectName: "pinnedOnly"
+            text: qsTr("Pinned")
+            hint: qsTr("Show pinned games only")
+            glyph: "pin"
+            iconSize: 18
+            framed: true
+            px: 18
+            Accessible.role: Accessible.CheckBox
+            Accessible.checked: panel.pinnedOnly
+            ink: panel.pinnedOnly ? "#10263c" : "white"
+            fill: panel.pinnedOnly ? app.mint : "transparent"
+            onClicked: panel.pinnedOnly = !panel.pinnedOnly
+        }
+        ScoreAction {
+            objectName: "clearScorePins"
+            visible: panel.pinnedOnly
+            enabled: panel.dataSource.scorePins.length > 0
+            opacity: enabled ? 1 : 0.55
+            text: qsTr("Clear pins")
+            hint: qsTr("Clear all game pins across dates and windows")
+            px: 18
+            onClicked: panel.dataSource.clearScorePins()
+        }
+        ScoreAction {
             id: live
             objectName: "liveOnly"
             text: "Live only"
@@ -397,7 +423,7 @@ GlassCard {
     }
     Rectangle {
         x: 24
-        visible: !panel.headerOnly
+        visible: !panel.headerOnly && !panel.gridMode
         y: panel.topInset - 1
         width: parent.width - 48
         height: 1
@@ -414,7 +440,10 @@ GlassCard {
         height: Math.max(0, parent.height - y - 12)
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
-        text: issue ? issue : panel.query ? "No teams match this filter" : panel.liveOnly ? "No live games in this view"
+        text: issue ? issue : panel.pinnedOnly && !panel.dataSource.scorePins.length
+            ? qsTr("No pinned games. Turn off Pinned to see all games.")
+            : panel.pinnedOnly ? qsTr("No pinned games match this date and filters.")
+            : panel.query ? "No teams match this filter" : panel.liveOnly ? "No live games in this view"
             : panel.board ? panel.board.emptyTitle
             : panel.league ? (panel.dataSource.health(panel.league).state === "fresh"
             ? "No games scheduled" : panel.dataSource.status(panel.league)) : panel.allGames || !panel.dataSource.allGames.length ? panel.dataSource.emptyTitle : "Follow teams, a league or a game to see it here."
@@ -427,7 +456,7 @@ GlassCard {
         density: panel.density
         rowHeight: panel.rowHeight
         x: 24
-        y: panel.topInset
+        y: panel.topInset + (panel.gridMode ? 4 : 0)
         width: parent.width - 48
         height: Math.max(0, parent.height - y - 14)
         model: panel.headerOnly ? [] : panel.gameIds
@@ -471,7 +500,7 @@ GlassCard {
                 anchors.fill: parent
                 radius: 15
                 color: "#69091c30"
-                border.color: "#55ffffff"
+                border.color: pin.pinned ? app.mint : "#55ffffff"
             }
             Rectangle {
                 objectName: "changed-" + row.modelData
@@ -555,12 +584,12 @@ GlassCard {
                             width: parent.width - x - (!select.card && outcome.visible ? 32 : 0)
                             height: select.card ? 30 : parent.height
                             readonly property var info: panel.dataSource.teams[parent.modelData]
-                            text: select.card ? info?.code || info?.name || "" : info?.name || ""
+                            text: select.card && logo.hasLogo ? info?.code || info?.name || "" : info?.name || ""
                             px: panel.narrow ? 18 : 23
                             wrapMode: Text.WordWrap
-                            maximumLineCount: 2
+                            maximumLineCount: select.card ? 1 : 2
                             fontSizeMode: Text.Fit
-                            minimumPixelSize: 18
+                            minimumPixelSize: select.card ? 14 : 18
                         }
                         LabelText {
                             id: outcome
@@ -665,6 +694,22 @@ GlassCard {
                     glyph: watched ? "watched" : "watch"
                     iconSize: 19
                     onClicked: panel.dataSource.watch(row.modelData, row.game)
+                }
+                ScoreAction {
+                    id: pin
+                    visible: panel.allGames
+                    objectName: "pin-" + row.modelData
+                    readonly property bool pinned: panel.allGames && panel.dataSource.scorePins.includes(row.modelData)
+                    width: 42
+                    height: 42
+                    glyph: pinned ? "pinned" : "pin"
+                    iconSize: 21
+                    ink: pinned ? app.mint : "#deeaf8"
+                    hint: pinned ? qsTr("Unpin game") : qsTr("Pin game")
+                    Accessible.name: pinned ? qsTr("Unpin %1").arg(row.matchup) : qsTr("Pin %1").arg(row.matchup)
+                    Accessible.role: Accessible.CheckBox
+                    Accessible.checked: pinned
+                    onClicked: panel.dataSource.toggleScorePin(row.modelData)
                 }
             }
             Rectangle {

@@ -72,6 +72,11 @@ Canvas {
             line([2, 9, 22, 9]);
             line([5, 6.5, 6, 6.5]);
             break;
+        case "pin":
+        case "pinned":
+            line([8, 3, 16, 3, 15, 10, 19, 14, 19, 15, 5, 15, 5, 14, 9, 10, 8, 3], name === "pinned");
+            line([12, 15, 12, 22]);
+            break;
         case "watch":
         case "watched":
             line([12, 2, 15.2, 8.5, 22.5, 9.5, 17.2, 14.6, 18.5, 22,
