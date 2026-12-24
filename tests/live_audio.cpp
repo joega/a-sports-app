@@ -2539,12 +2539,24 @@ class LiveAudioTests : public QObject {
                 click("pairingStation1");
                 click("submitRecording");
                 const auto row = [&] { return audio.library()["recordings"].toList().value(0).toMap(); };
+                // Listen enables after a single Opus page (about 200 ms).
+                // Leave room to advance past 250 ms and pause behind the
+                // writer without first running into the uncommitted edge.
+                QTRY_VERIFY_WITH_TIMEOUT(row()["growingFrames"].toLongLong() >= 2 * 48000, 15000);
                 QTRY_VERIFY_WITH_TIMEOUT(item("listenGrowing") && item("listenGrowing")->isEnabled(), 15000);
                 const auto id = row()["id"].toString();
                 QVERIFY(!id.isEmpty());
                 QCOMPARE(row()["stationId"].toString(), "wbz-fm");
+                QSignalSpy listened(item("listenGrowing"), SIGNAL(clicked()));
+                QSignalSpy replies(&audio, &Audio::libraryResult);
                 click("listenGrowing");
-                QTRY_VERIFY2(audio.playing() && audio.savedId() == id, qPrintable(label("libraryStatus")));
+                QCOMPARE(listened.count(), 1);
+                QTRY_VERIFY_WITH_TIMEOUT(!replies.isEmpty(), 10000);
+                const auto reply = replies.first().first().toMap();
+                QCOMPARE(reply["action"].toString(), "playGrowing");
+                QVERIFY2(reply["error"].toString().isEmpty(), qPrintable(reply["error"].toString()));
+                QTRY_COMPARE(audio.savedId(), id);
+                QTRY_VERIFY2_WITH_TIMEOUT(audio.playing(), qPrintable(audio.state() + " " + audio.error()), 10000);
                 QTRY_VERIFY(audio.positionMs() > 250);
                 const int length = audio.durationMs();
                 click("play");
