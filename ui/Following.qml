@@ -3,6 +3,8 @@ import QtQuick
 Item {
     id: following
     property bool agenda: false
+    readonly property string agendaHint: !overview.visible && overview.panel?.summary
+        ? qsTr("Daily agenda") + "\n" + overview.panel.summary : qsTr("Daily agenda")
     // Size the matchup against the window so starting or stopping audio
     // only changes how many scores fit below it.
     readonly property real standardHero: Math.max(316, stage.height * 0.34)
@@ -173,6 +175,7 @@ Item {
             GameAction {
                 id: emptyAgendaButton
                 objectName: "emptyDailyAgenda"
+                hint: following.agendaHint
                 text: qsTr("Daily agenda")
                 ink: app.mint
                 onClicked: following.agenda = true
@@ -263,6 +266,7 @@ Item {
             y: 4
             px: 17
             text: qsTr("Daily agenda")
+            hint: following.agendaHint
             onClicked: following.agenda = true
         }
         Row {
@@ -439,6 +443,18 @@ Item {
             }
         }
     }
+    Loader {
+        id: overview
+        readonly property FollowingOverview panel: item as FollowingOverview
+        active: app.liveMode && !app.welcome && !following.agenda
+        width: parent.width
+        y: following.hero
+        // Preserve the date picker, filters and at least one full score row.
+        visible: active && !!panel?.count && following.height - y >= 66 + (following.slateRows <= 1 ? 86 : 180)
+        sourceComponent: FollowingOverview {
+            onOpenAgenda: following.agenda = true
+        }
+    }
     Component {
         id: liveScores
         Item {
@@ -454,7 +470,7 @@ Item {
         objectName: "followingScores"
         visible: !following.agenda
         width: parent.width
-        y: following.hero
+        y: following.hero + (overview.visible ? overview.height + 8 : 0)
         height: parent.height - y
     }
     Loader {
