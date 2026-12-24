@@ -20,6 +20,8 @@ GridView {
     }
 
     function keepSelectionVisible() {
+        // Qt 6.8 defers cell geometry until polish after a List/Grid change.
+        forceLayout();
         if (currentIndex >= 0)
             positionViewAtIndex(currentIndex, GridView.Contain);
     }
