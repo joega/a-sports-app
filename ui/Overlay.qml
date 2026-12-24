@@ -27,8 +27,17 @@ Rectangle {
             width: parent.width - 56
             spacing: 16
             Row {
+                ActionKey {
+                    id: back
+                    visible: overlayLayer.pairing && !!app.gameBack
+                    objectName: "pairingBack"
+                    width: 48
+                    glyph: "left"
+                    hint: qsTr("Back")
+                    onClicked: app.backFromPanel()
+                }
                 LabelText {
-                    width: body.width - 50
+                    width: body.width - 50 - (back.visible ? back.width : 0)
                     height: 48
                     text: overlayLayer.pairing ? "Game radio settings" : app.overlay
                     px: 31

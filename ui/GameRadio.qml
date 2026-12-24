@@ -321,8 +321,7 @@ QtObject {
         if (feeds.length === 1 && !feeds[0].failed && !feeds[0].review)
             playBroadcast(id, feeds[0].station);
         else if (feeds.length) {
-            pairingId = id;
-            app.overlay = "Broadcasts";
+            app.openRelatedPanel("Broadcasts", id);
         }
     }
     function playBroadcast(id, station) {
@@ -332,8 +331,7 @@ QtObject {
             app.overlay = "";
     }
     function preferences(id) {
-        pairingId = id;
-        app.overlay = "Pairing";
+        app.openRelatedPanel("Pairing", id);
     }
     function withoutOverride(id) {
         const copy = Object.assign({}, overrides);

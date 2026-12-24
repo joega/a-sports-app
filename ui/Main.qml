@@ -139,16 +139,14 @@ ApplicationWindow {
     }
     function openGameDay(id) {
         if (liveMode && session.radio.rows[id]) {
-            previewId = id;
-            overlay = "GameDay";
+            openRelatedPanel("GameDay", id);
         }
     }
     function openTeam(team) {
         if (!liveMode || !team || !session.catalog.enabledLeagues.includes(team.split(":")[0]))
             return;
-        previewId = team;
         agendaReturn = null;
-        overlay = "Schedule";
+        openRelatedPanel("Schedule", team);
     }
     function showAgendaDetails(game, context, freshness) {
         agendaDetail = {game, context, freshness};
@@ -233,7 +231,44 @@ ApplicationWindow {
         fromSettings = true;
         overlay = panel;
     }
+    // Dialog loaders are destroyed between views. Retain only navigation
+    // choices. Scores, rights and feeds must be projected again on return.
+    property var gameTrail: []
+    readonly property var gameBack: gameTrail[gameTrail.length - 1] ?? null
+    function openRelatedPanel(to, id) {
+        const current = panelLoader.item;
+        if (gameBack?.panel === to && gameBack.id === id) {
+            backFromPanel();
+            return;
+        }
+        if (["Details", "GameDay", "Broadcasts"].includes(overlay) && current?.gameId) {
+            gameTrail = gameTrail.concat([{panel: overlay, destination: to, id: current.gameId,
+                section: current.section ?? "", choice: current.choice ?? ""}]);
+        }
+        if (to === "Broadcasts" || to === "Pairing")
+            session.radio.pairingId = id;
+        else
+            previewId = id;
+        overlay = to;
+    }
     function backFromPanel() {
+        if (gameBack) {
+            const back = gameBack;
+            gameTrail = gameTrail.slice(0, -1);
+            if (back.panel === "Broadcasts")
+                session.radio.pairingId = back.id;
+            else
+                previewId = back.id;
+            overlay = back.panel;
+            const restored = panelLoader.item;
+            if (restored && back.panel === "GameDay") {
+                restored.choice = back.choice;
+                restored.section = back.section;
+            } else if (restored && back.panel === "Details" && restored.reports.eligible) {
+                restored.section = back.section;
+            }
+            return;
+        }
         if (overlay === "AgendaDetails" && agendaDetail) {
             agendaReturn = agendaDetail.context;
             previewId = agendaReturn.team || "";
@@ -245,6 +280,8 @@ ApplicationWindow {
     property bool clipOpen: false
     property Item outputOrigin: null
     onOverlayChanged: {
+        if (gameBack && gameBack.destination !== overlay)
+            gameTrail = [];
         if (overlay === "Following" || overlay === "Import")
             finishWelcome();
         if (overlay !== "Health" && stationHealth?.scanning)
@@ -686,6 +723,7 @@ ApplicationWindow {
             source: app.compact ? "Compact.qml" : "Desktop.qml"
         }
         Loader {
+            id: panelLoader
             anchors.fill: parent
             active: app.overlay !== ""
             source: ({"Updates": "Updates.qml", "Notifications": "NotificationCenter.qml", "Settings": app.liveMode ? "SettingsIndex.qml" : "Overlay.qml", "Broadcasts": "GameBroadcasts.qml", "Background": "BackgroundPicker.qml", "Personalization": "Personalization.qml", "Providers": "ProviderStatus.qml", "Outputs": "OutputPicker.qml",

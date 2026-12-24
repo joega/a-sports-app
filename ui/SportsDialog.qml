@@ -41,9 +41,11 @@ Rectangle {
             MouseArea { anchors.fill: parent }
             ActionKey {
                 id: back
-                visible: !!app.fromSettings || dialog.agendaBack
+                visible: !!app.fromSettings || dialog.agendaBack || !!app.gameBack
                 objectName: "panelBack"
-                hint: dialog.agendaBack ? qsTr("Back to agenda") : "Back to Settings"
+                hint: app.gameBack ? (app.gameBack.panel === "GameDay" ? qsTr("Back to game day")
+                    : app.gameBack.panel === "Broadcasts" ? qsTr("Back to broadcasts") : qsTr("Back to details"))
+                    : dialog.agendaBack ? qsTr("Back to agenda") : "Back to Settings"
                 x: 14
                 y: 14
                 width: 48

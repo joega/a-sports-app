@@ -60,10 +60,7 @@ SportsDialog {
             visible: page.linked && page.stations.feeds.length > 0
             text: qsTr("Broadcasts")
             px: 20
-            onClicked: {
-                page.radio.pairingId = page.gameId;
-                app.overlay = "Broadcasts";
-            }
+            onClicked: app.openRelatedPanel("Broadcasts", page.gameId)
         }
         ActionKey {
             objectName: "dayRadioSettings"
@@ -77,7 +74,7 @@ SportsDialog {
             text: qsTr("Details")
             px: 20
             ink: app.mint
-            onClicked: app.overlay = "Details"
+            onClicked: app.openRelatedPanel("Details", page.gameId)
         }
     }
 

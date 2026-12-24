@@ -98,6 +98,7 @@ SportsDialog {
             wrapMode: Text.Wrap
         }
         ActionKey {
+            objectName: "broadcastSettings"
             text: "Game radio settings"
             visible: !!dialog.game
             px: 20
