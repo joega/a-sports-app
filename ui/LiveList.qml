@@ -71,10 +71,12 @@ GlassCard {
             app.restoreMain();
             app.notify("Close the current dialog to open another game.");
         } else if (board) {
-            app.openLiveGame(id, board.dateKey, details);
+            app.openLiveGame(id, board.dateKey, gridMode && !details ? "gameDay" : details);
         } else if (details) {
             app.previewId = id;
             app.overlay = "Details";
+        } else if (gridMode) {
+            app.openGameDay(id);
         } else {
             app.chooseGame(id);
         }
@@ -465,11 +467,19 @@ GlassCard {
             required property string modelData
             required property int index
             readonly property var game: panel.rows[modelData] || panel.dataSource.empty
+            readonly property string dateKey: panel.board ? panel.board.dateKey : panel.dataSource.dateKey
+            readonly property var available: panel.gridMode
+                ? app.scoreActions(modelData, dateKey) : ({})
             readonly property string matchup: panel.dataSource.leagueName(game.league) + ", "
                 + (panel.dataSource.teams[game.a]?.name || "") + " at " + (panel.dataSource.teams[game.b]?.name || "")
+            // Basketball's normalized clock replaces the provider clock. Other
+            // sports add context such as runners or possession below the clock.
+            readonly property string liveText: game.masked || game.stale ? "" : game.liveDetail || ""
+            readonly property bool replacesClock: !!liveText && ["NBA", "MENS-COLLEGE-BASKETBALL"].includes(game.league)
+            readonly property string statusText: replacesClock ? liveText : game.state || ""
             // As in Sportray's GameRow, never read a result or clock into a protected label.
             readonly property string announcement: game.masked ? qsTr("Score protected")
-                : [game.state, game.score, game.stale ? "" : game.liveDetail].filter(Boolean).join(", ")
+                : [statusText, game.score, replacesClock ? "" : liveText].filter(Boolean).join(", ")
             function focusKey() { select.forceActiveFocus(Qt.TabFocusReason); }
             readonly property bool inView: visible && y + height > games.contentY
                 && y < games.contentY + games.height && (panel.board ? panel.board.visible : app.visible && !app.overlay)
@@ -586,9 +596,9 @@ GlassCard {
                             readonly property var info: panel.dataSource.teams[parent.modelData]
                             text: select.card && logo.hasLogo ? info?.code || info?.name || "" : info?.name || ""
                             px: panel.narrow ? 18 : 23
-                            wrapMode: Text.WordWrap
+                            wrapMode: select.card ? Text.NoWrap : Text.WordWrap
                             maximumLineCount: select.card ? 1 : 2
-                            fontSizeMode: Text.Fit
+                            fontSizeMode: select.card ? Text.HorizontalFit : Text.Fit
                             minimumPixelSize: select.card ? 14 : 18
                         }
                         LabelText {
@@ -611,10 +621,23 @@ GlassCard {
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: 17
                     horizontalAlignment: Text.AlignHCenter
-                    height: parent.height
+                    y: select.card ? 36 : 0
+                    height: select.card ? parent.height - y - (liveDetail.visible ? 58 : 36) : parent.height
                     bold: !!row.game.score
                     px: select.card && row.game.score ? 34 : 25
                     text: row.game.score || "vs"
+                }
+                LabelText {
+                    visible: select.card
+                    objectName: "dayLabel-" + row.modelData
+                    text: qsTr("Game day ›")
+                    color: app.mint
+                    horizontalAlignment: Text.AlignHCenter
+                    width: select.scoreWidth
+                    x: (parent.width - width) / 2
+                    y: parent.height - (liveDetail.visible ? 58 : 36)
+                    height: 30
+                    px: 17
                 }
                 Glyph {
                     visible: !!row.game.masked
@@ -634,12 +657,12 @@ GlassCard {
                     px: 21
                     color: row.game.stale ? "#ffcf9a" : row.game.live ? app.mint : "white"
                     objectName: "status-" + row.modelData
-                    text: row.game.state || ""
+                    text: row.statusText
                 }
                 LabelText {
                     id: liveDetail
                     objectName: "liveDetail-" + row.modelData
-                    text: row.game.masked || row.game.stale ? "" : row.game.liveDetail || ""
+                    text: row.replacesClock ? "" : row.liveText
                     visible: !!text
                     width: select.card ? parent.width - 24 : select.statusWidth
                     x: select.card ? 12 : parent.width - width
@@ -665,7 +688,7 @@ GlassCard {
                 anchors.right: parent.right
                 anchors.rightMargin: panel.gridMode ? 8 : 0
                 y: panel.gridMode ? select.height + 2 : (row.height - height) / 2
-                spacing: 4
+                spacing: panel.gridMode ? 2 : 4
                 ScoreAction {
                     id: details
                     height: 42
@@ -675,9 +698,25 @@ GlassCard {
                     hint: qsTr("Game details (D)")
                     Accessible.name: qsTr("Game details for %1").arg(row.matchup)
                     Accessible.description: row.announcement
-                    px: 20
-                    width: panel.narrow && !panel.gridMode ? 42 : 84
+                    px: panel.gridMode ? 17 : 20
+                    width: panel.gridMode ? 66 : panel.narrow ? 42 : 84
                     onClicked: panel.open(row.modelData, true)
+                }
+                Repeater {
+                    model: panel.gridMode ? ["listen", "record", "replay"] : []
+                    ScoreAction {
+                        required property string modelData
+                        visible: !!row.available[modelData]
+                        objectName: modelData + "-" + row.modelData
+                        width: modelData === "listen" ? 60 : modelData === "record" ? 68 : 76
+                        height: 42
+                        px: 17
+                        ink: app.mint
+                        text: modelData === "listen" ? qsTr("Listen") : modelData === "record" ? qsTr("Record")
+                            : row.available.replayLabel || qsTr("Replay")
+                        hint: qsTr("%1 · %2").arg(text).arg(row.matchup)
+                        onClicked: app.scoreAction(modelData, row.modelData, row.dateKey)
+                    }
                 }
                 ScoreAction {
                     id: watch
