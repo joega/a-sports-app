@@ -7,7 +7,20 @@ import (
 	"time"
 )
 
+func (m *Manager) availableDiskLocked() (int64, bool) {
+	parent, err := writableRecordingParent(m.state.Settings.Folder)
+	if err != nil {
+		return 0, false
+	}
+	free, err := m.freeBytes(parent)
+	if err != nil {
+		return 0, false
+	}
+	return max(0, free-m.state.Settings.FreeSpaceReserveBytes), true
+}
+
 func (m *Manager) readinessLocked(now time.Time) string {
+	m.diskBytes, m.diskChecked = 0, false
 	switch {
 	case m.closed:
 		return "unavailable"
@@ -25,6 +38,9 @@ func (m *Manager) readinessLocked(now time.Time) string {
 			break
 		}
 	}
+	if upcoming || len(m.jobs) > 0 {
+		m.diskBytes, m.diskChecked = m.availableDiskLocked()
+	}
 	if !upcoming {
 		return "idle"
 	}
@@ -37,15 +53,10 @@ func (m *Manager) readinessLocked(now time.Time) string {
 	if m.usedLocked() >= m.state.Settings.StorageCapBytes {
 		return "cap"
 	}
-	parent, err := writableRecordingParent(m.state.Settings.Folder)
-	if err != nil {
+	if !m.diskChecked {
 		return "folder"
 	}
-	free, err := m.freeBytes(parent)
-	if err != nil {
-		return "folder"
-	}
-	if free <= m.state.Settings.FreeSpaceReserveBytes {
+	if m.diskBytes == 0 {
 		return "space"
 	}
 	if len(m.jobs) >= m.state.Settings.Concurrency {

@@ -72,6 +72,8 @@ type Manager struct {
 	freeBytes          func(string) (int64, error)
 	persist            func(string, diskState) error
 	schedulerReadiness string
+	diskBytes          int64
+	diskChecked        bool
 	readinessAt        time.Time
 }
 
@@ -229,7 +231,12 @@ func (m *Manager) Snapshot() Snapshot {
 	defer m.mu.Unlock()
 	s := Snapshot{Revision: m.state.Revision, Settings: m.state.Settings, Schedules: []Schedule{}, Recordings: make([]Recording, 0, len(m.state.Recordings)), Available: !m.readOnly && !m.closed, Error: m.err, ActiveCount: len(m.jobs), LocalTimezone: machineTimezone()}
 	m.protectionSnapshotLocked(&s)
-	m.refreshReadinessLocked(m.config.Now())
+	now := m.config.Now()
+	m.refreshReadinessLocked(now)
+	s.Forecast = scheduleForecast(m.state.Schedules, m.state.Seen, now, s.LocalTimezone)
+	if s.Forecast != nil {
+		s.Forecast.DiskBytes, s.Forecast.DiskChecked = m.diskBytes, m.diskChecked
+	}
 	s.SchedulerReadiness = m.schedulerReadiness
 	s.Metadata = m.metadata
 	s.Metadata.Writable = s.Available
@@ -241,7 +248,7 @@ func (m *Manager) Snapshot() Snapshot {
 	for _, r := range m.state.Schedules {
 		r.TeamIDs = append([]string(nil), r.TeamIDs...)
 		r.Weekdays = append([]int{}, r.Weekdays...)
-		s.Schedules = append(s.Schedules, previewSchedule(r, m.config.Now(), m.state.Seen))
+		s.Schedules = append(s.Schedules, previewSchedule(r, now, m.state.Seen))
 	}
 	var scan folderScan
 	defer scan.close()
@@ -249,6 +256,9 @@ func (m *Manager) Snapshot() Snapshot {
 	for _, i := range m.order.indices {
 		r := m.state.Recordings[i]
 		rec := r.Recording
+		if job := m.jobs[rec.ID]; s.Forecast != nil && job != nil && !job.stopping {
+			s.Forecast.ActiveBytes += estimatedCaptureBytes(max(0, rec.captureEnd().Sub(now)))
+		}
 		rec.Bookmarks = append([]Bookmark(nil), rec.Bookmarks...)
 		rec.ShowID = m.order.shows[i]
 		rec.Playable = false

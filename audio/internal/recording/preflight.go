@@ -40,7 +40,7 @@ func captureOccurrences(rule Schedule, from, to time.Time) []occurrence {
 		if err != nil {
 			return nil
 		}
-		o := occurrenceOn(rule, day)
+		o := resolveOccurrence(rule, day, loc)
 		if o.Reason == "" && o.captureStart().Before(to) && o.captureEnd().After(from) {
 			return []occurrence{o}
 		}
@@ -54,7 +54,7 @@ func captureOccurrences(rule Schedule, from, to time.Time) []occurrence {
 	var occurrences []occurrence
 	for ; !day.After(last); day = day.AddDate(0, 0, 1) {
 		if chosenDay(rule, day) {
-			o := occurrenceOn(rule, day)
+			o := resolveOccurrence(rule, day, loc)
 			if o.Reason == "" && o.captureStart().Before(to) && o.captureEnd().After(from) {
 				occurrences = append(occurrences, o)
 			}
@@ -107,6 +107,10 @@ func firstCaptureConflict(start, end time.Time, windows []captureWindow, limit i
 	return nil
 }
 
+func estimatedCaptureBytes(duration time.Duration) int64 {
+	return int64(duration/time.Second) * (captureBitsPerSecond / 8)
+}
+
 func (m *Manager) SchedulePreflight(draft Schedule) (*SchedulePreflight, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -139,18 +143,12 @@ func (m *Manager) schedulePreflightLocked(draft Schedule, now time.Time) (*Sched
 	}
 	through = drafts[len(drafts)-1].captureEnd()
 	settings := m.state.Settings
-	padded := drafts[0].captureEnd().Sub(drafts[0].captureStart())
 	result := &SchedulePreflight{
-		EstimatedBytes: int64(padded/time.Second) * (captureBitsPerSecond / 8),
+		EstimatedBytes: estimatedCaptureBytes(drafts[0].captureEnd().Sub(drafts[0].captureStart())),
 		LibraryBytes:   max(0, settings.StorageCapBytes-m.usedLocked()),
 		Concurrency:    settings.Concurrency,
 	}
-	if parent, err := writableRecordingParent(settings.Folder); err == nil {
-		if free, err := m.freeBytes(parent); err == nil {
-			result.DiskBytes = max(0, free-settings.FreeSpaceReserveBytes)
-			result.DiskChecked = true
-		}
-	}
+	result.DiskBytes, result.DiskChecked = m.availableDiskLocked()
 
 	windows := m.captureWindowsLocked(from, through, draft.ID, "")
 	for _, o := range drafts {

@@ -164,6 +164,10 @@ func (o occurrence) captureEnd() time.Time {
 
 func occurrenceOn(s Schedule, date time.Time) occurrence {
 	loc, _ := time.LoadLocation(s.Timezone)
+	return resolveOccurrence(s, date, loc)
+}
+
+func resolveOccurrence(s Schedule, date time.Time, loc *time.Location) occurrence {
 	a, _ := clockMinutes(s.StartTime)
 	b, _ := clockMinutes(s.EndTime)
 	y, m, d := date.Date()

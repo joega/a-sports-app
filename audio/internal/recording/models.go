@@ -117,6 +117,7 @@ type Snapshot struct {
 	LocalTimezone        string          `json:"localTimezone"`
 	Revision             int64           `json:"revision"`
 	Settings             Settings        `json:"settings"`
+	Forecast             *Forecast       `json:"forecast,omitempty"`
 	Schedules            []Schedule      `json:"schedules"`
 	Recordings           []Recording     `json:"recordings"`
 	Clips                []Clip          `json:"clips,omitempty"`
