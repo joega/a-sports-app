@@ -2912,5 +2912,27 @@ class LiveScoreTests : public QObject {
     }
 };
 
-QTEST_MAIN(LiveScoreTests)
+int main(int argc, char **argv) {
+    QGuiApplication app(argc, argv);
+    app.setAttribute(Qt::AA_Use96Dpi);
+    LiveScoreTests tests;
+    auto args = app.arguments();
+    // Keep the normal Qt Test CLI (including running everything with no
+    // arguments). Only CTest needs the complement of the marketScenes run.
+    if (args.removeOne("--exclude-market-scenes")) {
+        const auto &meta = LiveScoreTests::staticMetaObject;
+        for (int i = meta.methodOffset(); i < meta.methodCount(); ++i) {
+            const auto method = meta.method(i);
+            if (method.methodType() != QMetaMethod::Slot || method.access() != QMetaMethod::Private ||
+                method.parameterCount() || method.returnType() != QMetaType::Void)
+                continue;
+            const auto name = method.name();
+            if (name == "marketScenes" || name.endsWith("_data") || name == "initTestCase" ||
+                name == "cleanupTestCase" || name == "init" || name == "cleanup")
+                continue;
+            args.append(QString::fromLatin1(name));
+        }
+    }
+    return QTest::qExec(&tests, args);
+}
 #include "live_scores.moc"

@@ -63,14 +63,11 @@ if(BUILD_TESTING)
 
     add_executable(live_score_tests tests/live_scores.cpp tests/TestDesktop.h)
     target_link_libraries(live_score_tests PRIVATE sports_core Qt6::Test Qt6::QuickTest)
-    add_test(NAME live_scores COMMAND live_score_tests)
-    # This is the budget for the entire software-rendered suite. Each UI
-    # interaction still has its own much shorter Qt Test deadline.
-    set_tests_properties(live_scores PROPERTIES TIMEOUT 120
+    # The market matrix creates a new software-rendered window for every
+    # row. Give it a separate deadline without running both suites at once.
+    add_test(NAME live_scores COMMAND live_score_tests -v1 --exclude-market-scenes)
+    add_test(NAME live_scores_market_scenes COMMAND live_score_tests -v1 marketScenes)
+    set_tests_properties(live_scores live_scores_market_scenes PROPERTIES
+        TIMEOUT 120 RESOURCE_LOCK live_score_renderer
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
-    if(APPLE AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
-        # Intel hosted runners can spend over two minutes rendering this
-        # suite. Match live_audio without relaxing individual Qt waits.
-        set_tests_properties(live_scores PROPERTIES TIMEOUT 180)
-    endif()
 endif()
