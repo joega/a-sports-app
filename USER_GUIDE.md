@@ -159,9 +159,10 @@ provide only the next booking for each schedule. Open a future game for details,
 team data loads. **Back to Following** returns to the featured game.
 
 When there’s room below the featured game, Following shows the next
-scheduled favorite or watched game on today’s scoreboard, its broadcast,
-the next recording and any items needing review. In a shorter window,
-hover over **Daily agenda** for the summary. Open the game summary for
+scheduled favorite or watched game from today and the available week,
+a recording in progress, your most recently unfinished show, the next
+booking and items needing review. Open **Daily agenda** in a shorter
+window to see the summary. Open the game summary for
 the agenda or the recording summary for the weekly plan.
 
 Open **Teams** to enable the NBA, NFL, NCAA football, NCAA men’s basketball,
@@ -669,7 +670,7 @@ to review your recovery options. Your library may still contain recordings.
   three hours of game time, five minutes early and 30 extra minutes.
   The default duration is fixed. Enable **Auto overtime** to follow game status.
   You can have up to 16 team rules. Favoriting a team alone never records it.
-  - The app checks today and the next two days while running. It uses saved
+  - The app checks today and the next six local dates while running. It uses saved
     game or team choices and published game listings, including alternate
     stations. If only the usual station is known, it waits unless you turn on
     **Allow usual station** for that team. A station can substitute other
@@ -688,6 +689,28 @@ to review your recovery options. Your library may still contain recordings.
     login recorder can carry out saved bookings after you quit the app.
     Stay signed in and keep the computer awake. Other setups need the app
     open for the recording itself.
+
+### Catch up on a game
+
+Open **Game day** or **Details** for a matchup with a recording. Choose
+**Listen from beginning**, **Resume recording** or **Replay recording**.
+If you have more than one recording, **Next recording** changes the
+selection without interrupting playback. **Start over** returns to the
+first playable part. **Live radio** tunes the station instead.
+The **Library** link opens the selected recording.
+
+A new one-time game booking offers spoiler protection in the recording
+form. For team rules, enable **Library → Recording settings → Protect new
+team bookings** before the app books the game. Existing bookings keep
+their settings. Protection survives restarts, playback and schedule
+updates until you choose **Reveal score**. For an existing booking, use
+**Hide score** on its matchup.
+
+When the app knows both teams, **Library → Recordings** offers league,
+team and matchup filters. Search also accepts team names and codes.
+Game filters and marks disappear while scores are protected. The app
+links broadcasts by game ID. A manually recorded station or an old file
+without that ID remains available in Library.
 
 ### Week ahead
 
@@ -792,6 +815,28 @@ Qt’s local application data directory
 holds `dvr/recordings.json` and, by default, `dvr/Audio`. Keep this directory
 private. Schedules can contain plain-text stream addresses. The recorder
 has its own single-writer lock and leaves Yakker's library alone.
+
+### Review recording cleanup
+
+Under **Recording settings → Review recording cleanup**, select 7, 30
+or 90 days to preview older, fully played shows. The age starts at the
+later of recording end or last playback. This feature defaults to off.
+**Each deletion requires your confirmation.** Review removes no files
+on its own.
+
+Select **Keep** on a recording to exclude it. Cleanup also skips current
+playback, incomplete or missing recordings, multipart shows, bookmarked
+audio and recordings used by clips. Keep applies to this cleanup list.
+You can still delete a recording manually. Keep choices, cleanup settings
+and the local game index remain on this device across profile restores.
+
+### Recording alerts
+
+Enable **In-app recording alerts** in **Library → Recording settings** for
+a banner when a capture starts or ends or needs attention. Open the banner
+to inspect the recording or Reliability. Banners work while the app runs.
+They omit game and station names. On Linux, the app skips categories
+already handled by the recorder's enabled system notifications.
 
 ### Unattended recording
 

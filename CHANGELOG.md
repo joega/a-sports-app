@@ -2,6 +2,11 @@
 
 ## 0.2.0 — in development
 
+- Start or resume a recorded broadcast from Game day or Details. Library can filter known matchups by team and league.
+- Team recording now checks seven local dates. Optionally protect new team bookings from spoilers.
+- Following surfaces active recordings, unfinished shows and upcoming games. In-app recording alerts open the relevant recording or Reliability.
+- Mark recordings to keep and review older played shows. Cleanup is off by default and asks before deleting each recording.
+
 - Review the next game and recording from Following. The seven-day agenda includes recurring shows and links to individual airings.
 - Use **Library → Week ahead** to check slot conflicts and storage estimates, skip one airing or restore it before recording starts.
 - Review a saved game’s time, broadcast or postponement from Schedules. Confirm changes without retuning the player.
