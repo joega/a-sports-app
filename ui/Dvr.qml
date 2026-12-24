@@ -1,4 +1,5 @@
 import QtQuick
+import "CatchUp.js" as CatchUp
 import "ScheduleChanges.js" as Changes
 import "RecordingWeek.js" as Week
 import "Overtime.js" as Overtime
@@ -12,6 +13,52 @@ QtObject {
     required property var owner
     readonly property TeamRecorder teams: TeamRecorder { controller: dvr }
     property string weekSelection: ""
+    property string retentionId: ""
+    signal reliabilityOpened()
+    function showReliability() {
+        showLibrary("Recordings");
+        reliabilityOpened();
+    }
+
+    property var catchUp: owner.liveMode && owner.profile?.catchUpSettings ? owner.profile.catchUpSettings() : ({})
+    readonly property bool recordingNotifications: !!catchUp.recordingNotifications
+    readonly property bool protectTeamGames: !!catchUp.protectTeamGames
+    readonly property var matchups: catchUp.matchups ?? ({})
+    function saveCatchUp(patch) {
+        const next = Object.assign({matchups, recordingNotifications, protectTeamGames}, patch);
+        if (!owner.profile?.saveCatchUpSettings(next)) {
+            problem = qsTr("Could not save recording preferences. Check the profile folder.");
+            return false;
+        }
+        catchUp = next;
+        return true;
+    }
+    function setRecordingNotifications(value) {
+        return saveCatchUp({recordingNotifications: value});
+    }
+    function indexMatchups() {
+        if (!owner.liveMode || !owner.profile?.saveCatchUpSettings || !available)
+            return;
+        const ids = [...new Set(schedules.map(r => r.gameId || r.teamGame).concat(recordings.map(r => r.gameId)).filter(Boolean))];
+        if (!ids.some(id => !matchups[id]))
+            return;
+        const catalog = owner.session.catalog;
+        const games = new Map();
+        for (const game of Object.values(owner.session.radio.pairedGames))
+            games.set(game.id, game);
+        if (teams.enabled)
+            for (const game of catalog.recordingData.games)
+                if (game.key) games.set(game.key, game);
+        const next = CatchUp.remember(matchups, games, ids);
+        if (Object.keys(next).some(key => !matchups[key]))
+            saveCatchUp({matchups: next});
+    }
+    onSchedulesChanged: Qt.callLater(indexMatchups)
+    onRecordingsChanged: Qt.callLater(indexMatchups)
+    readonly property Connections gameChanges: Connections {
+        target: dvr.owner.liveMode ? dvr.owner.session.radio : null
+        function onPairedGamesChanged() { Qt.callLater(dvr.indexMatchups); }
+    }
     property string teamGameId: ""
     property string recordingTeam: ""
     function openTeams(gameId = "", team = "") {
@@ -257,7 +304,11 @@ QtObject {
             problem = "Could not reach the recorder. Try again.";
             return false;
         }
-        protection = fields.protectGame ? Identity.key(draft.gameId, owner.session.catalog.games) : "";
+        // Only a new booking can arm protection. A schedule refresh must
+        // respect a listener who already revealed that game's score.
+        const teamId = action === "teamSchedule" && protectTeamGames ? fields.schedule?.teamGame : "";
+        protection = fields.protectGame ? Identity.key(draft.gameId, owner.session.catalog.games)
+            : teamId && !schedules.some(r => r.teamGame === teamId) ? teamId : "";
         pending = action;
         return true;
     }

@@ -205,11 +205,24 @@ SportsDialog {
                       + "  ·  Protection only runs during recording. It cannot wake a sleeping computer."
             }
             Rectangle { width: parent.width; height: 1; color: "#50ffffff" }
-            LabelText { text: "Recording notifications"; bold: true }
+            LabelText { text: qsTr("Game catch-up"); bold: true }
+            Button {
+                objectName: "protectTeamGames"
+                text: form.dvr.protectTeamGames ? qsTr("Protect new team bookings · On") : qsTr("Protect new team bookings · Off")
+                onClicked: form.dvr.saveCatchUp({protectTeamGames: !form.dvr.protectTeamGames})
+            }
+            Note { text: qsTr("Hide scores for games booked by a team rule until you reveal them. Existing bookings keep their settings.") }
+            LabelText { text: qsTr("Recording notifications"); bold: true }
+            Button {
+                objectName: "recordingNotifications"
+                text: form.dvr.recordingNotifications ? qsTr("In-app recording alerts · On") : qsTr("In-app recording alerts · Off")
+                onClicked: form.dvr.setRecordingNotifications(!form.dvr.recordingNotifications)
+            }
+            Note { text: qsTr("Open a recording or review a problem from the alert while the app is running.") }
             Option { key: "notifyStarts"; label: "When recording starts" }
             Option { key: "notifyOutcomes"; label: "When recording finishes, fails or is missed" }
             Note {
-                text: !form.linux ? "Recording notifications require a Linux desktop with notify-send."
+                text: !form.linux ? "System notifications require a Linux desktop with notify-send. In-app alerts work on all platforms."
                     : form.snapshot.notifications === "unavailable" ? "Notifications unavailable. Check notify-send and the desktop notification service."
                     : "These desktop notices are independent of game alerts. They never include titles, station names or scores."
             }

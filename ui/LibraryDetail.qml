@@ -434,6 +434,15 @@ Flickable {
             width: parent.width
             visible: !detail.active
             spacing: 8
+            Button {
+                objectName: "keepSaved"
+                visible: !detail.library.clips && !!detail.row.id
+                text: app.profile?.retention?.keep?.includes(detail.row.id) ? qsTr("Kept · Change…") : qsTr("Keep…")
+                onClicked: {
+                    detail.dvr.retentionId = detail.row.id;
+                    app.overlay = "Retention";
+                }
+            }
             Button { objectName: "renameSaved"; text: "Rename"; onClicked: detail.edit("rename") }
             Button {
                 objectName: "revealSaved"
