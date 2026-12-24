@@ -133,8 +133,8 @@ Checked December 22, 2026. The same identification-only terms apply.
 - [98ROCK Tampa Bay WXTB](https://98rock.iheart.com/) in Tampa
 - [950 KPRC](https://kprcradio.iheart.com/) in Houston
 - [NewsRadio 740 KTRH](https://ktrh.iheart.com/) in Houston
-- [Houston Texans Radio on 610 AM](https://www.houstontexans.com/podcasts/radio-networks) and [Audacy Houston](https://www.audacy.com/957thefan)
+- [KILT 610 AM](https://www.audacy.com/957thefan) in Houston
 - [WQAM 104.3 & 560](https://www.audacy.com/wqam) in Miami
-- [95.7 The Game](https://www.audacy.com/957thegame) in San Francisco
-- [The Team 980](https://www.audacy.com/theteam980) in Washington, DC
+- [95.7 The Game KGMZ](https://www.audacy.com/957thegame) in San Francisco
+- [The Team 980 WTEM](https://www.audacy.com/theteam980) in Washington, DC
 - [830 WCCO](https://www.audacy.com/wccoradio) in Minneapolis
