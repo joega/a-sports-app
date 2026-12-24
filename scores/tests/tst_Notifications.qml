@@ -126,8 +126,8 @@ TestCase {
         dvr.managed = true;
         dvr.snapshotTime = Date.now();
         const view = createTemporaryObject(banner, app);
-        const native = {notifications:"ready", options:{notifyOutcomes:true}};
-        publish([recording("b", "missed", Date.now())], native);
+        const nativeOptions = {notifications:"ready", options:{notifyOutcomes:true}};
+        publish([recording("b", "missed", Date.now())], nativeOptions);
         compare(view.event, null);
         const active = recording("a", "recording", Date.now());
         active.startedAt = active.endedAt;
@@ -144,7 +144,7 @@ TestCase {
         publish([recording("e", "error", Date.now())]);
         compare(view.event, null);
         app.compact = true;
-        publish([recording("f", "error", Date.now())], {notifications:"unavailable", options:native.options});
+        publish([recording("f", "error", Date.now())], {notifications:"unavailable", options:nativeOptions.options});
         tryVerify(() => view.event?.type === "error");
         compare(view.event.id, "f".repeat(32));
         publish([recording("a", "complete", Date.now())], {revision:1});
