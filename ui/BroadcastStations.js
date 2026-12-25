@@ -4,6 +4,8 @@
 
 // Team IDs are canonical score IDs. Flagship matches cannot guarantee carriage.
 const teams = {
+    "mlb:1": "wbal-am", "nfl:33": "wbal-am", "nhl:16": "wgn-am",
+    "mlb:8": "wtmj-am", "nba:15": "wtmj-am", "nba:13": "kspn-am", "nfl:14": "kspn-am",
     "college-football:164": "wfan", "mens-college-basketball:164": "wfan",
     "college-football:120": "wtem-am", "mens-college-basketball:120": "wtem-am",
     "nba:14": "wqam-am", "college-football:2390": "wqam-am", "mens-college-basketball:2390": "wqam-am",
@@ -38,6 +40,11 @@ const teams = {
 // Match whole call signs and known provider spellings. Never use a city,
 // a bare frequency, a TV label or a generic brand like "The Fan".
 const aliases = {
+    WBALAM: "wbal-am", WBAL1090: "wbal-am", WBAL1090AM: "wbal-am", WBALNEWSRADIO1090: "wbal-am",
+    WIYY: "wiyy-fm", WIYYFM: "wiyy-fm", "98ROCK979FM": "wiyy-fm",
+    WGNAM: "wgn-am", WGN720: "wgn-am", WGN720AM: "wgn-am", WGNRADIO720: "wgn-am", WGNRADIO: "wgn-am",
+    WTMJAM: "wtmj-am", WTMJ620: "wtmj-am", WTMJ620AM: "wtmj-am", "620WTMJ": "wtmj-am",
+    KSPN: "kspn-am", KSPNAM: "kspn-am", ESPNLA710: "kspn-am", ESPNLA710AM: "kspn-am", "710ESPNLA": "kspn-am",
     WFAN660: "wfan", WFAN660AM: "wfan", WFAN1019FM660AM: "wfan", TEAM980AM: "wtem-am",
     FM1043WQAM: "wqam-am", WQAMFM1043: "wqam-am", TEAM980: "wtem-am", "980THETEAM": "wtem-am",
     "850AMKOA": "koa-am", WEEI937FM: "weei-fm", KNBR1045FM: "knbr-am",

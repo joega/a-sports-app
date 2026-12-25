@@ -25,6 +25,19 @@
     "category": "sports"
   },
   {
+    "id": "wiyy-fm",
+    "name": "98 Rock 97.9 FM",
+    "subtitle": "WIYY-FM · Baltimore",
+    "city": "Baltimore",
+    "country": "US",
+    "streamUrl": "https://playerservices.streamtheworld.com/api/livestream-redirect/WIYYFMAAC.aac",
+    "websiteUrl": "https://www.98online.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#783824",
+    "category": "sports"
+  },
+  {
     "id": "weei-fm",
     "name": "WEEI 93.7",
     "subtitle": "WEEI-FM · Boston",
@@ -228,6 +241,19 @@
     "icon": "󰐹",
     "artwork": "assets/klac.png",
     "artworkBackground": "#ffffff",
+    "category": "sports"
+  },
+  {
+    "id": "kspn-am",
+    "name": "ESPN LA 710",
+    "subtitle": "KSPN-AM · Los Angeles",
+    "city": "Los Angeles",
+    "country": "US",
+    "streamUrl": "https://live.amperwave.net/manifest/goodkarma-kspnamaac-hlsc.m3u8",
+    "websiteUrl": "https://goodkarmasports.com/espn-la/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#9d2235",
     "category": "sports"
   },
   {
@@ -641,6 +667,19 @@
     "category": "sports"
   },
   {
+    "id": "wbal-am",
+    "name": "WBAL NewsRadio 1090",
+    "subtitle": "WBAL-AM · Baltimore",
+    "city": "Baltimore",
+    "country": "US",
+    "streamUrl": "https://playerservices.streamtheworld.com/api/livestream-redirect/WBALAMAAC.aac",
+    "websiteUrl": "https://www.wbal.com/audio",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#154565",
+    "category": "news"
+  },
+  {
     "id": "wbz-am",
     "name": "WBZ NewsRadio 1030",
     "subtitle": "WBZ-AM · Boston",
@@ -745,6 +784,19 @@
     "artworkBackground": "#ffffff"
   },
   {
+    "id": "wgn-am",
+    "name": "WGN Radio 720",
+    "subtitle": "WGN-AM · Chicago",
+    "city": "Chicago",
+    "country": "US",
+    "streamUrl": "https://live.amperwave.net/manifest/wgnam-wgnamaac-hlsc2.m3u8",
+    "websiteUrl": "https://wgnradio.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#214571",
+    "category": "news"
+  },
+  {
     "id": "kyw-am",
     "name": "KYW Newsradio",
     "subtitle": "KYW-AM / WPHI-FM · Philadelphia",
@@ -846,6 +898,19 @@
     "icon": "󰐹",
     "artwork": "assets/radio.svg",
     "artworkBackground": "#244965",
+    "category": "news"
+  },
+  {
+    "id": "wtmj-am",
+    "name": "Newsradio 620 WTMJ",
+    "subtitle": "WTMJ-AM · Milwaukee",
+    "city": "Milwaukee",
+    "country": "US",
+    "streamUrl": "https://live.amperwave.net/manifest/goodkarma-wtmjamaac-hlsc.m3u8",
+    "websiteUrl": "https://wtmj.com/",
+    "icon": "󰐹",
+    "artwork": "assets/radio.svg",
+    "artworkBackground": "#29546b",
     "category": "news"
   },
   {
