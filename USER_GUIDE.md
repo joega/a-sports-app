@@ -344,6 +344,17 @@ Pausing or rewinding a linked broadcast hides the score and all four
 report tabs. Resume or go live when ready. Only **Reveal score** brings
 the result and reports back.
 
+**Radio → On air now** shows today's live games with matching feeds, even
+when Scores is on another date. Use the arrows to browse, then choose
+**Listen** or **Game day**. Games with hidden scores stay out of this row.
+**Scores → Listen** filters the current board to games with available feeds.
+Protected games keep their place even after the game ends.
+
+Pin matchups in Scores and open **Pinned games** in Radio or the compact
+player with the pin button or **Ctrl+Shift+P**. Pick a station to switch
+once without changing saved choices. This picker hides scores and shows
+only today’s pins with a usable broadcast.
+
 1. Feature a matchup from Following or Scores. **Listen** starts the station
    immediately for a single match with no failure, conflict or local flag.
    With multiple matches, pick a feed by
@@ -358,7 +369,7 @@ the result and reports back.
    **Club schedule** means the home or away team published a station for
    that matchup and start time. Listings with multiple matching stations
    keep the alternatives available. The app checks schedules for
-   12 NFL clubs, including the Jets, Steelers, 49ers and Buccaneers.
+   14 NFL clubs, including the Ravens and Rams.
    For example, Columbus can switch from
    97.1 The Fan to 93.3 The Bus. **Bundled team listing** identifies a
    saved assignment for an exact matchup and start time. The Toronto
@@ -374,6 +385,8 @@ the result and reports back.
    as long as it remains available for this game. A flag applies only to
    this game and this device. The app prefers another
    available feed and leaves current playback and existing bookings alone.
+   If the paired station is blocked or carrying a different program, flag
+   it and choose **Other feeds** in the player to review available alternatives.
    Select **Clear flag** to undo it. Flags expire after seven days, and
    the app keeps at most 64. No report is sent to the broadcaster.
    **Listen** tunes the current stream, even before kickoff. It leaves preferences

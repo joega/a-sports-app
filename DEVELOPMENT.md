@@ -161,6 +161,14 @@ The check exercises each bundled Raptors listing against the station catalog
 and verifies that moving tipoff invalidates the assignment. The coverage
 counts say nothing about online carriage. See the [station sources](assets/stations/SOURCES.md#team-and-game-radio-references).
 
+Run `python3 -B tools/radio_audit.py` with Node available for an offline
+report of station artwork, team gaps, broken mappings and dated listings
+that expire in the next 30 days. Use `--as-of YYYY-MM-DD` for a repeatable
+UTC date. Pass `--checks FILE` to summarize saved output from
+`bin/check-stations`. The audit makes no network requests. Broken mappings
+or assets fail the check. Coverage gaps and saved stream failures are
+reported for review.
+
 ### Screenshot capture
 
 Set `SPORTS_TEST_CAPTURES` to an existing absolute directory and run
@@ -188,9 +196,9 @@ Available views are `following`, `hockey`, `radio`, `compact`, `scores`,
 `standings` and `library`.
 Each scene uses a single still image with a horizon-aware crop, a softened
 copy sampled under each glass panel and a separate layer of native controls.
-Radio and Library show local skylines
-for all 70 bundled stations across 26 markets. Baltimore, Charlotte, Kansas City and
-Phoenix also cover games and custom stations.
+Radio and Library show local skylines for 74 of the 75 bundled stations.
+Milwaukee uses the neutral fallback. Charlotte, Kansas City and Phoenix
+also cover games and custom stations.
 For a custom station, include the region when a city name is ambiguous.
 Examples include `London, UK`, `Columbus, OH`, `Cleveland, OH` and `Dublin, Ireland`.
 Other markets keep the gradient. You can listen to a station from another

@@ -2,6 +2,10 @@
 
 ## 0.2.0 — in development
 
+- Find games under **On air now** in Radio or filter Scores with **Listen**. Switch between pinned broadcasts in either player with Ctrl+Shift+P.
+- Check the source of a station match and review alternatives when a paired feed is blocked or carrying another program.
+- Added WGN, ESPN Los Angeles, WTMJ, WBAL and 98 Rock. Game listings now cover the Rams, Ravens and additional college basketball matchups.
+
 - Switch Scores between List and Grid. Pin games across leagues and keep a separate scoreboard alongside compact radio.
 - Scorecards show live situations when available and offer broadcast, recording and playback actions. Close-game alerts now use sport-specific margins and game progress.
 - Filter standings to favorites and see recent form, upcoming opponents and relevant recordings on team pages.

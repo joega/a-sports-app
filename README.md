@@ -1,6 +1,6 @@
 # A Sports App
 
-Follow games across eight leagues and listen to 70 radio stations in one
+Follow games across eight leagues and listen to 75 radio stations in one
 desktop app. Pair a broadcast with a game, rewind without seeing the score
 and record your team's next game. The compact player keeps the radio
 within reach while you work.
@@ -88,6 +88,10 @@ while browsing another date in the main window.
 [Schedules and team pages](USER_GUIDE.md#scores-and-standings) · [Personalization](USER_GUIDE.md#personalization)
 
 ## Listen alongside a game
+
+Find live matchups in **Radio → On air now**, or turn on **Listen** in Scores
+to see games with a matching station. Pin games in Scores and use
+**Ctrl+Shift+P** to switch broadcasts from the full or compact player.
 
 Choose **Listen** on a matchup to pair its broadcast with the game. If
 there are several feeds, pick a side or station. If there's no match, use
