@@ -92,6 +92,23 @@ TestCase {
         compare(host.saved.gameId, "mlb:1")
     }
 
+    function test_listenFilter() {
+        const host = make()
+        const radio = host.radio
+        const ids = () => Object.keys(radio.listenable(["mlb:1"], radio.rows, radio.games))
+        compare(ids(), ["mlb:1"])
+        host.stationHealth.failures = ["wfan", "weei-fm"]
+        compare(ids(), [])
+        host.stationHealth.failures = []
+        radio.spoilerMode = true
+        host.catalog.liveGames = {"mlb:1":Object.assign({}, host.catalog.liveGames["mlb:1"],
+            {live:false, finished:true, status:"final"})}
+        compare(ids(), ["mlb:1"])
+        radio.spoilerMode = false
+        compare(ids(), [])
+        compare(host.player.tuned, "")
+    }
+
     function test_sourceConfidence() {
         const radio = make().radio
         compare(radio.confidence({reason:"Saved for team"}), "Saved choice")

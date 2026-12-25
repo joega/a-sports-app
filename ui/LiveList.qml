@@ -36,6 +36,9 @@ GlassCard {
     readonly property var ids: board ? board.ids : allGames ? dataSource.allGames : app.session.following
     readonly property bool masked: app.session.radio.spoilerMode || ids.some(id => rows[id]?.masked)
     property bool pinnedOnly: false
+    property bool listenOnly: false
+    readonly property var listenable: listenOnly
+        ? app.session.radio.listenable(ids, rows, board ? board.slate : dataSource.games) : ({})
     property bool liveOnly: false
     property bool gridMode: allGames && !board && app.scoreGridMode
     function setGrid(enabled) {
@@ -57,6 +60,7 @@ GlassCard {
             const g = rows[id];
             return g && (!league || id.startsWith(league + ":"))
                 && (!pinnedOnly || dataSource.scorePins.includes(id))
+                && (!listenOnly || listenable[id])
                 && (!liveOnly || masked || (g.live && !g.stale))
                 && (!query || matches(g.a) || matches(g.b));
         });
@@ -402,6 +406,20 @@ GlassCard {
             fill: panel.liveOnly ? app.mint : "transparent"
             onClicked: panel.liveOnly = !panel.liveOnly
         }
+        ScoreAction {
+            objectName: "listenOnly"
+            text: qsTr("Listen")
+            glyph: panel.narrow ? "" : "headphones"
+            iconSize: 18
+            px: 18
+            framed: true
+            hint: qsTr("Only games with a matching station. Online programming may differ.")
+            Accessible.role: Accessible.CheckBox
+            Accessible.checked: panel.listenOnly
+            ink: panel.listenOnly ? "#10263c" : "white"
+            fill: panel.listenOnly ? app.mint : "transparent"
+            onClicked: panel.listenOnly = !panel.listenOnly
+        }
         TextField {
             id: search
             objectName: "searchScores"
@@ -453,6 +471,7 @@ GlassCard {
         wrapMode: Text.Wrap
         text: issue ? issue : panel.pinnedOnly && !panel.dataSource.scorePins.length
             ? qsTr("No pinned games. Turn off Pinned to see all games.")
+            : panel.listenOnly ? qsTr("No matching broadcasts. Turn off Listen to see more games.")
             : panel.pinnedOnly ? qsTr("No pinned games match this date and filters.")
             : panel.query ? "No teams match this filter" : panel.liveOnly ? "No live games in this view"
             : panel.board ? panel.board.emptyTitle
@@ -477,7 +496,7 @@ GlassCard {
             required property int index
             readonly property var game: panel.rows[modelData] || panel.dataSource.empty
             readonly property string dateKey: panel.board ? panel.board.dateKey : panel.dataSource.dateKey
-            readonly property var available: panel.gridMode
+            readonly property var available: panel.gridMode || panel.listenOnly
                 ? app.scoreActions(modelData, dateKey) : ({})
             readonly property string matchup: panel.dataSource.leagueName(game.league) + ", "
                 + (panel.dataSource.teams[game.a]?.name || "") + " at " + (panel.dataSource.teams[game.b]?.name || "")
@@ -712,7 +731,7 @@ GlassCard {
                     onClicked: panel.open(row.modelData, true)
                 }
                 Repeater {
-                    model: panel.gridMode ? ["listen", "record", "replay"] : []
+                    model: panel.gridMode ? ["listen", "record", "replay"] : panel.listenOnly ? ["listen"] : []
                     ScoreAction {
                         required property string modelData
                         visible: !!row.available[modelData]

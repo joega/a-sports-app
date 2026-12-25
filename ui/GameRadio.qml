@@ -278,6 +278,26 @@ QtObject {
         return result.feeds.find(row => !row.issue && !result.shared.includes(row.station)
             && !result.conflicts.includes(row.station) && !failed(row.station))?.station ?? "";
     }
+    // Resolve one slate at a time, including a detached board on another day.
+    // A protected game must keep the same eligibility after the final whistle.
+    function listenable(ids, publicRows, source) {
+        const result = {};
+        const all = Object.values(source);
+        const listings = catalog.source.clubs.matches(all);
+        const keys = Object.keys(overrides);
+        for (const id of ids) {
+            const game = publicRows[id];
+            if (!game || (!game.masked && (game.stale || game.state === "Partial"
+                    || (!game.live && game.status !== "scheduled"))))
+                continue;
+            const key = keys.length ? Identity.matchingKeys(id, source, keys)[0] : "";
+            const match = resolveOn(source[id], all, listings, overrides[key]);
+            if (match.feeds.some(feed => !feed.issue && !failed(feed.station)
+                    && !match.shared.includes(feed.station) && !match.conflicts.includes(feed.station)))
+                result[id] = true;
+        }
+        return result;
+    }
     function confidence(feed) {
         return Discovery.confidence(feed);
     }
