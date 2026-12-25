@@ -9,32 +9,40 @@ GlassCard {
     readonly property var leagues: service.leagues
     property string selection: ""
     readonly property string league: leagues.includes(selection) ? selection : leagues[0] ?? ""
-    readonly property bool hidden: app.session.radio.standingsHidden(league)
+    readonly property bool hidden: service.masked || app.session.radio.standingsHidden(league)
     readonly property var table: league && !hidden ? service.table(league) : null
-    readonly property var columns: Presentation.columnsForLeague(league)
+    readonly property var columns: Presentation.tableColumns(league, table?.groups ?? [])
     readonly property bool narrow: width < 1100
-    readonly property real metricWidth: Math.min(105, width * 0.078)
+    readonly property real metricWidth: Presentation.unitWidth(columns, width * (narrow ? 0.47 : 0.52))
     // A named role lets ListView pin each division while the rows scroll.
     property bool favoritesOnly: false
     readonly property var groups: {
         const all = table?.groups ?? [];
         return favoritesOnly ? all.map(group => ({
-            label: group.label, rows: group.rows.filter(row => catalog.favoriteTeams.includes(row.team.id))
+            label: group.label, rows: group.rows.filter(row => catalog.favoriteTeams.includes(row.team?.id))
         })) : all;
     }
     ListModel { id: standings }
     function populate() {
-        standings.clear();
+        // Keep delegates and keyboard focus when only freshness or values change.
+        let index = 0;
         groups.forEach((group, g) => group.rows.forEach((row, r) => {
-            if (row.team)
-                standings.append({groupName: group.label || "Standings", groupIndex: g, rowIndex: r});
+            if (!row.team)
+                return;
+            const name = group.label || qsTr("Standings");
+            const previous = index < standings.count ? standings.get(index) : null;
+            if (!previous || previous.groupName !== name || previous.groupIndex !== g || previous.rowIndex !== r)
+                standings.set(index, {groupName: name, groupIndex: g, rowIndex: r});
+            ++index;
         }));
+        if (standings.count > index)
+            standings.remove(index, standings.count - index);
     }
     onGroupsChanged: populate()
     Connections {
         target: app
         function onLeavingPage() {
-            app.pageState.standings = app.saveView(list, null, {league: page.league, favorites: page.favoritesOnly});
+            app.pageState.standings = app.saveView(list, null, {league: page.league, favorites: page.favoritesOnly, team: list.currentItem?.team?.id});
         }
     }
     Component.onCompleted: {
@@ -49,7 +57,15 @@ GlassCard {
             Qt.callLater(restoreStandings);
     }
     function restoreStandings() {
-        app.restoreView(list, null, app.pageState.standings);
+        const state = app.pageState.standings;
+        for (let i = 0; state.team && i < standings.count; ++i) {
+            const ref = standings.get(i);
+            if (groups[ref.groupIndex]?.rows[ref.rowIndex]?.team?.id === state.team) {
+                list.currentIndex = i;
+                break;
+            }
+        }
+        app.restoreView(list, null, state);
     }
     function load() {
         service.release(page);
@@ -76,7 +92,12 @@ GlassCard {
                 Accessible.checked: selected
                 text: page.catalog.leagueName(modelData)
                 emphatic: selected
-                onClicked: page.selection = modelData
+                onClicked: {
+                    page.selection = modelData;
+                    list.positionViewAtBeginning();
+                }
+                Keys.onDownPressed: list.focusRow(0)
+                Keys.onReturnPressed: click()
             }
         }
     }
@@ -112,7 +133,12 @@ GlassCard {
         checked: page.favoritesOnly
         ink: checked ? app.mint : "white"
         px: 18
-        onClicked: page.favoritesOnly = checked
+        onClicked: {
+            page.favoritesOnly = checked;
+            list.positionViewAtBeginning();
+        }
+        Keys.onDownPressed: list.focusRow(0)
+        Keys.onReturnPressed: click()
     }
     LabelText {
         id: status
@@ -190,6 +216,17 @@ GlassCard {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {}
+        function focusRow(index, heart = false) {
+            if (!count || page.hidden)
+                return;
+            if (index < 0) {
+                filter.forceActiveFocus(Qt.BacktabFocusReason);
+                return;
+            }
+            currentIndex = Math.min(index, count - 1);
+            positionViewAtIndex(currentIndex, ListView.Contain);
+            currentItem?.focusAction(heart);
+        }
         model: standings
         section.property: "groupName"
         section.labelPositioning: ViewSection.InlineLabels | ViewSection.CurrentLabelAtStart
@@ -215,9 +252,11 @@ GlassCard {
                     model: page.columns
                     LabelText {
                         required property var modelData
-                        width: page.metricWidth
+                        width: Math.round(page.metricWidth * (modelData.weight || 1))
                         height: parent.height
                         text: modelData.label
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: 15
                         horizontalAlignment: Text.AlignHCenter
                         color: app.mint
                         px: 19
@@ -228,32 +267,53 @@ GlassCard {
         }
         delegate: Rectangle {
             id: row
+            required property int index
             required property int groupIndex
             required property int rowIndex
             readonly property var standing: page.groups[groupIndex]?.rows[rowIndex]
             readonly property var team: standing?.team
-            readonly property string context: Presentation.context(standing)
+            readonly property string context: Presentation.context(standing, false)
             readonly property bool favorite: !!team && page.catalog.favoriteTeams.includes(team.id)
+            function focusAction(heart) {
+                (heart ? favoriteKey : openKey).forceActiveFocus(Qt.TabFocusReason);
+            }
+            Keys.onUpPressed: list.focusRow(index - 1, favoriteKey.activeFocus)
+            Keys.onDownPressed: list.focusRow(index + 1, favoriteKey.activeFocus)
+            Keys.onLeftPressed: focusAction(false)
+            Keys.onRightPressed: focusAction(true)
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_Home || event.key === Qt.Key_End) {
+                    list.focusRow(event.key === Qt.Key_Home ? 0 : list.count - 1, favoriteKey.activeFocus);
+                    event.accepted = true;
+                }
+            }
             width: list.width - 14
             height: page.narrow ? 58 : 66
             radius: 10
             color: favorite ? app.design.selected : rowIndex % 2 ? "#0dffffff" : "transparent"
             ActionKey {
+                id: openKey
                 height: parent.height
-                width: metrics.x
+                width: parent.width - 64
+                onActiveFocusChanged: if (activeFocus) list.currentIndex = row.index
+                Keys.onReturnPressed: click()
+                Keys.onEnterPressed: click()
                 visible: !!row.team
                 objectName: "standing-" + row.team?.id
-                hint: [qsTr("Open %1 team page").arg(teamName.text), row.context].filter(Boolean).join(" · ")
+                hint: [qsTr("Open %1 team page").arg(teamName.text), Presentation.context(row.standing)]
+                    .filter(Boolean).join(" · ")
+                Accessible.description: page.columns.map(c =>
+                    c.label + " " + Presentation.metricValue(row.standing, c.key)).join(", ")
                 onClicked: app.openTeam(row.team.id)
                 LabelText {
-                    width: 60
+                    width: page.narrow ? 46 : 60
                     height: parent.height
                     horizontalAlignment: Text.AlignHCenter
                     text: row.standing?.rank ?? "–"
                     color: "#cbdcea"
                 }
                 TeamMark {
-                    x: 62
+                    x: page.narrow ? 48 : 62
                     anchors.verticalCenter: parent.verticalCenter
                     width: page.narrow ? 40 : 50
                     height: width
@@ -262,10 +322,10 @@ GlassCard {
                 }
                 LabelText {
                     id: teamName
-                    x: page.narrow ? 114 : 128
-                    width: parent.width - x - 42
+                    x: page.narrow ? 102 : 128
+                    width: metrics.x - x - 33
                     fontSizeMode: Text.HorizontalFit
-                    minimumPixelSize: 18
+                    minimumPixelSize: 17
                     height: parent.height - contextLabel.height
                     text: page.catalog.teams[row.team?.id]?.name ?? row.team?.name ?? row.team?.abbreviation ?? ""
                     bold: row.favorite
@@ -273,7 +333,7 @@ GlassCard {
                 LabelText {
                     id: contextLabel
                     x: teamName.x
-                    width: parent.width - x - 6
+                    width: metrics.x - x - 6
                     height: text ? 24 : 0
                     anchors.bottom: parent.bottom
                     text: row.context
@@ -297,16 +357,21 @@ GlassCard {
                     model: page.columns
                     LabelText {
                         required property var modelData
-                        width: page.metricWidth
+                        width: Math.round(page.metricWidth * (modelData.weight || 1))
                         height: parent.height
                         text: row.standing ? Presentation.metricValue(row.standing, modelData.key) : ""
                         horizontalAlignment: Text.AlignHCenter
-                        px: page.narrow ? 21 : 24
+                        px: page.narrow ? 19 : 23
                         bold: modelData.key === "points"
                     }
                 }
             }
             ActionKey {
+                id: favoriteKey
+                objectName: "standingFavorite-" + row.team?.id
+                onActiveFocusChanged: if (activeFocus) list.currentIndex = row.index
+                Keys.onReturnPressed: click()
+                Keys.onEnterPressed: click()
                 anchors.right: parent.right
                 anchors.rightMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
@@ -314,7 +379,17 @@ GlassCard {
                 glyph: row.favorite ? "heart" : "outline"
                 ink: row.favorite ? app.mint : "#cfdeeb"
                 hint: "Toggle favorite for " + teamName.text
-                onClicked: page.catalog.favorite(row.team.id)
+                onClicked: {
+                    const index = row.index;
+                    const restore = activeFocus && page.favoritesOnly;
+                    page.catalog.favorite(row.team.id);
+                    if (restore) {
+                        if (standings.count)
+                            list.focusRow(index, true);
+                        else
+                            filter.forceActiveFocus(Qt.TabFocusReason);
+                    }
+                }
             }
         }
     }

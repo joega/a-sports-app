@@ -66,6 +66,17 @@ TestCase {
         compare(row.rank, 3);
         compare(Presentation.context(row), "Last 10: 6-4 · Streak: L2 · Seed 5");
     }
+    function test_formColumns() {
+        const rows = [{lastTen: "7-2-1", division: "Atlantic"}, {streak: "W3"}];
+        const columns = Presentation.tableColumns("nhl", [{rows}]);
+        compare(columns.map(c => c.label), ["GP", "W", "L", "OTL", "PTS", "Last 10", "Streak"]);
+        compare(Presentation.metricValue(rows[0], "lastTen"), "7-2-1");
+        compare(Presentation.metricValue(rows[0], "streak"), "—");
+        compare(Presentation.context(rows[0], false), "Atlantic");
+        compare(Presentation.tableColumns("nba", [{rows: [{wins: 0}]}]).map(c => c.label), ["W", "L"]);
+        compare(Presentation.metricValue({wins: 0}, "wins"), "0");
+        compare(Presentation.tableColumns("nba", [{rows: [{streak: "L2"}]}]).map(c => c.label), ["W", "L", "Streak"]);
+    }
     function test_selection() {
         const rows = Array.from({length: 10}, (_, i) => ({
             team: {id: "nhl:" + i, name: "Team " + i}, rank: null, wins: i

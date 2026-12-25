@@ -14,8 +14,8 @@ Item {
     readonly property var table: requestedLeague ? service.table(requestedLeague) : null
     readonly property var group: table?.groups.find(g => g.rows.some(row => row.team.id === team)) ?? null
     readonly property int selectedIndex: group?.rows.findIndex(row => row.team.id === team) ?? -1
-    readonly property var columns: Presentation.columnsForLeague(league)
-    readonly property int metricWidth: Math.min(94, Math.floor(width * 0.091))
+    readonly property var columns: Presentation.tableColumns(league, table?.groups ?? [])
+    readonly property int metricWidth: Presentation.unitWidth(columns, width * 0.56)
 
     function load() {
         if (requestedLeague)
@@ -94,9 +94,11 @@ Item {
                 model: page.columns
                 LabelText {
                     required property var modelData
-                    width: page.metricWidth
+                    width: Math.round(page.metricWidth * (modelData.weight || 1))
                     height: parent.height
                     text: modelData.label
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 15
                     color: app.mint
                     bold: true
                     px: 18
@@ -170,7 +172,7 @@ Item {
                 width: teamLabel.width
                 anchors.bottom: parent.bottom
                 height: text ? 25 : 0
-                text: Presentation.context(row.modelData)
+                text: Presentation.context(row.modelData, false)
                 color: "#c6d9ec"
                 px: 16
             }
@@ -182,7 +184,7 @@ Item {
                     model: page.columns
                     LabelText {
                         required property var modelData
-                        width: page.metricWidth
+                        width: Math.round(page.metricWidth * (modelData.weight || 1))
                         height: parent.height
                         text: Presentation.metricValue(row.modelData, modelData.key)
                         horizontalAlignment: Text.AlignHCenter
