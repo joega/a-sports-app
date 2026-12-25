@@ -29,8 +29,9 @@ const seen = new Set();
 // Only reviewed alternates can be reported by name when the player lacks
 // a station. Unrecognized provider labels stay out of the exported inventory.
 const alternates = new Map([
-    ['KTLK (103.5FM & AM 1130)', 'ktlk-am'],
-    ['Bloomberg 99.1', 'wdch-fm']
+    ['nhl:30:KFAN PLUS FM 96.7', 'kfan-plus-967'],
+    ['mens-college-basketball:135:KTLK (103.5FM & AM 1130)', 'ktlk-am'],
+    ['mens-college-basketball:46:Bloomberg 99.1', 'wdch-fm']
 ]);
 function schedule(league, source, rows) {
     if (!Object.keys(rows).length)
@@ -66,7 +67,7 @@ function schedule(league, source, rows) {
             }
             const station = radio.listed(radio.stationLabels(game, side, listing), stations);
             // These published alternates intentionally prevent a flagship fallback.
-            const missing = league.includes('college') ? alternates.get(label) : undefined;
+            const missing = alternates.get(team + ':' + label);
             if (!station && (!missing || stations.includes(missing)))
                 broken.push('station ' + id + ' ' + side);
             dated.push({team, utc, source, station, missing: station ? undefined : missing});
