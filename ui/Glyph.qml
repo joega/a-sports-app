@@ -6,6 +6,7 @@ Canvas {
     property color ink: "white"
     property real pen: 1.8
     onInkChanged: requestPaint()
+    onPenChanged: requestPaint()
     onNameChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
@@ -108,9 +109,8 @@ Canvas {
             }
             break;
         case "compact":
-            c.strokeRect(2, 4, 20, 14);
-            line([9, 21, 15, 21]);
-            line([10, 8, 15, 11, 10, 14], true);
+            c.strokeRect(2, 4, 20, 16);
+            c.fillRect(11, 11, 8, 6);
             break;
         case "expand":
             line([4, 9, 4, 4, 9, 4]);

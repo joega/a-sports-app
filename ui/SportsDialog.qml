@@ -35,9 +35,9 @@ Rectangle {
             readonly property real availableHeight: Math.max(1, parent.height - 16) / scale
             height: Math.min(availableHeight, dialog.panelHeight)
             readonly property int header: dialog.compactHeader ? 48 : 76
-            radius: 24
+            radius: app.design?.dialogRadius ?? 24
             color: app.dialogSurface
-            border.color: "#65ffffff"
+            border.color: app.design?.stroke ?? "#63d9eaff"
             MouseArea { anchors.fill: parent }
             ActionKey {
                 id: back
@@ -47,10 +47,11 @@ Rectangle {
                     : app.gameBack.panel === "Broadcasts" ? qsTr("Back to broadcasts") : qsTr("Back to details"))
                     : dialog.agendaBack ? qsTr("Back to agenda") : "Back to Settings"
                 x: 14
-                y: 14
+                y: (surface.header - height) / 2
                 width: 48
-                text: "‹"
-                px: 32
+                height: dialog.compactHeader ? 36 : 48
+                glyph: "left"
+                iconSize: dialog.compactHeader ? 20 : 24
                 onClicked: app.backFromPanel()
             }
             Loader {
@@ -66,7 +67,7 @@ Rectangle {
                 width: parent.width - x - 84
                 height: surface.header
                 bold: true
-                px: dialog.compactHeader ? 20 : 31
+                px: dialog.compactHeader ? 20 : app.design?.title ?? 30
                 text: dialog.title
             }
             ActionKey {
@@ -75,7 +76,9 @@ Rectangle {
                 anchors.rightMargin: dialog.compactHeader ? 12 : 24
                 height: dialog.compactHeader ? 36 : 48
                 y: (surface.header - height) / 2
-                framed: true
+                width: height
+                fill: app.design?.surface ?? "#9213263d"
+                iconSize: dialog.compactHeader ? 18 : 22
                 glyph: "close"
                 hint: "Dismiss"
                 onClicked: dialog.dismiss()

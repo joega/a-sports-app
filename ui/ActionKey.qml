@@ -9,36 +9,50 @@ AbstractButton {
     property int px: 23
     property bool framed: false
     property bool round: false
-    property color ink: "white"
-    property color fill: "transparent"
+    property bool highlighted: checked
+    property bool emphatic: false
+    property color ink: highlighted ? app.mint : app.design?.text ?? "#f8fbff"
+    property color fill: highlighted ? app.design?.selected ?? "#2b7df4d2" : "transparent"
+    // A mint outline disappears on a solid primary action. Invert the
+    // ring for light fills, including the user's desktop accent.
+    readonly property bool lightFill: fill.a > 0.75 && fill.hslLightness > 0.55
     property bool dot: false
     property string hint: text
-    implicitWidth: Math.max(42, content.implicitWidth + (framed ? 36 : 12))
+    readonly property real leadingWidth: (glyph ? iconSize : 0) + (dot ? statusDot.width : 0)
+        + content.spacing * ((glyph && (dot || text) ? 1 : 0) + (dot && text ? 1 : 0))
+    implicitWidth: Math.max(42, leadingWidth + caption.implicitWidth + (framed ? 36 : 12))
     implicitHeight: 48
+    opacity: enabled || !parent?.enabled ? 1 : 0.52
     hoverEnabled: true
     Accessible.name: hint
     HoverTip {
-        active: key.hovered && key.hint !== "" && key.hint !== key.text
+        active: key.enabled && key.hovered && !key.down && !!key.hint && (key.hint !== key.text || caption.truncated)
         label: key.hint
     }
     background: Rectangle {
         antialiasing: true
         border.pixelAligned: false
-        radius: key.round ? height / 2 : Math.min(14, height * 0.29)
-        color: key.fill.a ? key.fill : key.framed ? "#29192e45" : "transparent"
-        border.width: key.visualFocus ? 2 : (key.framed ? 1.4 : 0)
-        border.color: key.visualFocus ? app.mint : "#88ffffff"
+        radius: key.round ? height / 2 : Math.min(app.design?.controlRadius ?? 12, height * 0.25)
+        color: key.fill.a ? key.fill : key.framed ? app.design?.surface ?? "#9213263d" : "transparent"
+        border.width: key.visualFocus ? 2.5 : key.framed && !key.lightFill ? 1.25 : 0
+        border.color: key.visualFocus ? (key.lightFill ? "#091d30" : app.mint)
+            : app.design?.stroke ?? "#63d9eaff"
         Rectangle {
             anchors.fill: parent
             radius: parent.radius
-            color: key.down ? "#44ffffff" : key.hovered ? "#22ffffff" : "transparent"
+            color: key.lightFill ? "#092134" : "white"
+            opacity: !key.enabled ? 0 : key.down ? 0.22 : key.hovered ? 0.10 : 0
+            Behavior on opacity {
+                enabled: key.enabled && !key.down && !!app.design?.hoverMs
+                NumberAnimation { duration: app.design?.hoverMs ?? 0; easing.type: Easing.OutQuad }
+            }
         }
     }
     contentItem: Item {
         Row {
             id: content
             anchors.centerIn: parent
-            spacing: key.px * 0.5
+            spacing: Math.round(key.px * 0.42)
             Glyph {
                 visible: key.glyph !== ""
                 name: key.glyph
@@ -48,15 +62,19 @@ AbstractButton {
                 anchors.verticalCenter: parent.verticalCenter
             }
             Rectangle {
+                id: statusDot
                 visible: key.dot
-                width: key.px * 0.74
+                width: Math.round(key.px * 0.5)
                 height: width
                 radius: width
                 color: "#ff7477"
                 anchors.verticalCenter: parent.verticalCenter
             }
             LabelText {
+                id: caption
                 visible: key.text !== ""
+                width: Math.max(0, Math.min(implicitWidth, key.availableWidth - key.leadingWidth))
+                bold: key.emphatic
                 text: key.text
                 color: key.ink
                 px: key.px
@@ -65,6 +83,7 @@ AbstractButton {
         }
     }
     HoverHandler {
+        enabled: key.enabled
         cursorShape: Qt.PointingHandCursor
     }
 }

@@ -14,15 +14,20 @@ Item {
         width: implicitWidth + navigation.tabPadding
         height: header.height
         px: navigation.tabSize
-        fill: current ? (app.highContrast ? "#ef112438" : "#38ffffff") : "transparent"
-        ink: current && app.highContrast ? app.mint : "white"
+        highlighted: current
+        fill: current ? app.design.surface : "transparent"
+        ink: current ? app.mint : app.design.text
+        Behavior on fill {
+            enabled: app.motion
+            ColorAnimation { duration: app.design.hoverMs; easing.type: Easing.OutQuad }
+        }
         onClicked: app.navigate(pageIndex)
     }
 
     component ToolKey: ActionKey {
         width: stage.narrow ? 48 : 54
         height: header.height - 6
-        iconSize: 26
+        iconSize: stage.narrow ? 24 : 25
     }
 
     Item {
@@ -45,7 +50,7 @@ Item {
             TextMetrics {
                 id: normalTabs
                 font.family: app.typeface
-                font.pixelSize: stage.narrow ? 22 : 25
+                font.pixelSize: stage.narrow ? 22 : app.design.section
                 text: following.text + scores.text + standings.text
             }
             readonly property int tabSize: Math.max(16, Math.floor(normalTabs.font.pixelSize
@@ -58,7 +63,7 @@ Item {
             Row {
                 id: sports
                 x: parent.width * 0.25 - width / 2
-                spacing: stage.narrow ? 4 : 8
+                spacing: stage.narrow ? 4 : app.design.gap
                 PageTab { id: following; pageIndex: 0; text: "Following" }
                 PageTab { id: scores; pageIndex: 1; text: "Scores" }
                 PageTab { id: standings; pageIndex: 2; text: "Standings" }
@@ -77,11 +82,11 @@ Item {
             anchors.right: parent.right
             width: tools.width + 8
             height: header.height
-            radius: 16
+            radius: app.design.controlRadius + 4
             antialiasing: true
-            color: app.highContrast ? "#ef112438" : "#50102134"
+            color: app.design.surface
             border.pixelAligned: false
-            border.color: "#55ffffff"
+            border.color: app.design.divider
             border.width: 1.2
             Row {
                 id: tools

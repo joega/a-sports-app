@@ -4,7 +4,7 @@ import Sports 1.0
 Frost {
     id: card
     property SceneBackdrop backdrop: app.backdrop
-    radius: app.compact ? 11 : 21
+    radius: app.compact ? 11 : app.design.panelRadius
     tint: app.highContrast ? "#ef112438" : backdrop.cardTint
     frostSample: backdrop.current.sample
     incoming: backdrop.incoming.sample

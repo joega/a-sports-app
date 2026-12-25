@@ -16,24 +16,25 @@ Column {
     LabelText {
         text: field.caption
         width: field.width
-        color: "#c4d5e2"
-        px: 18
+        color: app.design?.muted ?? "#d3e1ed"
+        px: app.design?.body ?? 18
     }
     TextField {
         id: input
         width: field.width
         height: 48
-        color: "white"
+        color: app.design?.text ?? "white"
         selectByMouse: true
         leftPadding: 12
         font.family: app.typeface
-        font.pixelSize: 21
-        placeholderTextColor: "#a7bdd5"
+        font.pixelSize: app.design?.action ?? 20
+        placeholderTextColor: app.design?.subtle ?? "#b6c9da"
         Accessible.name: field.caption
         background: Rectangle {
-            color: "#32172232"
-            radius: 12
-            border.color: input.activeFocus ? app.mint : "#6cffffff"
+            color: "#5808192d"
+            radius: app.design?.controlRadius ?? 12
+            border.width: input.activeFocus ? 2 : 1
+            border.color: input.activeFocus ? app.mint : app.design?.stroke ?? "#63d9eaff"
         }
     }
 }

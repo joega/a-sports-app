@@ -14,9 +14,9 @@ Rectangle {
         width: overlayLayer.pairing ? 740 : 540
         height: body.height + 56
         scale: Math.min(1, (parent.height - 24) / height)
-        radius: 24
+        radius: app.design.dialogRadius
         color: app.dialogSurface
-        border.color: "#65ffffff"
+        border.color: app.design.stroke
         MouseArea {
             anchors.fill: parent
         }
@@ -40,12 +40,14 @@ Rectangle {
                     width: body.width - 50 - (back.visible ? back.width : 0)
                     height: 48
                     text: overlayLayer.pairing ? "Game radio settings" : app.overlay
-                    px: 31
+                    px: app.design.title
                     bold: true
                 }
                 ActionKey {
                     glyph: "close"
-                    framed: true
+                    width: 48
+                    iconSize: 22
+                    fill: app.design.surface
                     hint: "Dismiss"
                     onClicked: app.overlay = ""
                 }
