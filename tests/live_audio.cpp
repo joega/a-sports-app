@@ -1722,6 +1722,48 @@ class LiveAudioTests : public QObject {
         QCOMPARE(audio.stationId(), "weei-fm");
         QCOMPARE(requests, 9);
         QVERIFY(audio.library()["schedules"].toList().isEmpty());
+        click("closeSports");
+        // Switch between two pinned broadcasts from the small player. This
+        // exercises the real helper with a local fixture and no speaker output.
+        const auto pins = engine.evaluate(R"JS(
+            feed.applyFixture("mlb", [{id:"mlb:456", providerGameId:"456", league:"mlb",
+                isValid:true, status:"live", startTime:new Date(now-180000).toISOString(),
+                awayTeam:{id:"mlb:7"}, homeTeam:{id:"mlb:2"}, awayScore:2, homeScore:1,
+                radio:{home:["WEEI"]}}], Date.now());
+            win.session.catalog.toggleScorePin("nhl:123");
+            win.session.catalog.toggleScorePin("mlb:456");
+            win.session.radio.toggleScore("nhl:123");
+            win.switchSize();
+        )JS");
+        QVERIFY2(!pins.isError(), qPrintable(pins.toString()));
+        QTRY_VERIFY(item("compactPinnedRadio"));
+        click("compactPinnedRadio");
+        QTRY_VERIFY(item("pinFeed-nhl:123-wbz-fm"));
+        // The initial hockey fixture claims WEEI too. Do not offer either
+        // shared assignment until a corrected listing resolves the overlap.
+        QVERIFY(!item("pinFeed-mlb:456-weei-fm"));
+        const auto corrected = engine.evaluate(R"JS(
+            feed.applyFixture("nhl", [{id:"nhl:123", providerGameId:"123", league:"nhl",
+                isValid:true, status:"live", startTime:new Date(now-60000).toISOString(),
+                awayTeam:{id:"nhl:10"}, homeTeam:{id:"nhl:6"}, awayScore:1, homeScore:1,
+                radio:{home:["WBZ-FM"]}}], Date.now());
+        )JS");
+        QVERIFY(!corrected.isError());
+        QTRY_VERIFY(item("pinFeed-mlb:456-weei-fm"));
+        QCOMPARE(requests, 9);
+        capture("pinned-radio-compact");
+        click("pinFeed-nhl:123-wbz-fm");
+        QTRY_VERIFY_WITH_TIMEOUT(audio.playing() && audio.stationId() == "wbz-fm", 6000);
+        QTRY_COMPARE(engine.evaluate("win.session.radio.linkedId").toString(), "nhl:123");
+        QVERIFY(engine.evaluate("win.session.radio.rows['nhl:123'].masked").toBool());
+        QTest::keyClick(window, Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_VERIFY(item("pinFeed-mlb:456-weei-fm"));
+        click("pinFeed-mlb:456-weei-fm");
+        QTRY_VERIFY_WITH_TIMEOUT(audio.playing() && audio.stationId() == "weei-fm", 6000);
+        QTRY_COMPARE(engine.evaluate("win.session.radio.linkedId").toString(), "mlb:456");
+        QCOMPARE(profile.settings()["gameStations"].toMap(), saved);
+        QVERIFY(window->property("compact").toBool());
+        QVERIFY(audio.library()["schedules"].toList().isEmpty());
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         window->close();
     }
