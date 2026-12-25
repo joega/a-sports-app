@@ -203,7 +203,44 @@ Item {
         width: parent.width
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        model: panel.rows
+        // Compare only the visible section, once per projection. Provider
+        // timestamps and unrelated stats must not rebuild a reader's list.
+        property var incoming: panel.rows
+        property string displayedKey: ""
+        model: []
+        onIncomingChanged: {
+            const next = incoming;
+            const key = JSON.stringify([panel.report.identity, panel.section, panel.side, panel.showMoments]);
+            const sameView = displayedKey === key;
+            displayedKey = key;
+            if (sameView && (model === next || JSON.stringify(model) === JSON.stringify(next)))
+                return;
+
+            // An open live timeline grows at the top. Follow the head only
+            // there. Elsewhere keep the same play, even for wrapped text.
+            const keep = sameView && !atYBeginning && !moving && next.length > 0;
+            const index = keep ? indexAt(2, contentY + 1) : -1;
+            const anchor = index >= 0 ? itemAtIndex(index) : null;
+            const inset = anchor ? contentY - anchor.y : 0;
+            let target = index;
+            if (anchor && panel.timed && !panel.showMoments) {
+                const old = model[index];
+                // Return to the newest play if the provider drops the anchor.
+                target = next.findIndex(row => row.period === old.period && row.time === old.time
+                    && row.side === old.side && row.text === old.text && row.atMs === old.atMs);
+            }
+            model = next;
+            if (target < 0) {
+                positionViewAtBeginning();
+                return;
+            }
+            target = Math.min(target, next.length - 1);
+            forceLayout();
+            positionViewAtIndex(target, ListView.Beginning);
+            const current = itemAtIndex(target);
+            if (current)
+                contentY = Math.max(originY, Math.min(current.y + inset, originY + contentHeight - height));
+        }
         ScrollBar.vertical: ScrollBar {}
         delegate: ReportLine {}
         LabelText {
@@ -331,6 +368,7 @@ Item {
         id: eventLine
         Stripe {
             id: event
+            objectName: "reportEvent-" + position
             Row {
                 id: actions
                 anchors.right: parent.right

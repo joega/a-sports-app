@@ -2503,7 +2503,7 @@ class LiveScoreTests : public QObject {
             }};
             feed.enabled = true;
             feed.timer.stop();
-            function respond() {
+            function respond(extraPlays = 0) {
                 feed.nowMs += 4000;
                 feed.browse.advance();
                 const job = requests[requests.length - 1];
@@ -2531,6 +2531,9 @@ class LiveScoreTests : public QObject {
                             typeDescKey:"shot-on-goal",details:{eventOwnerTeamId:10,shootingPlayerId:4,shotType:"slap"}},
                         {periodDescriptor:{number:2},timeInPeriod:"12:50",typeDescKey:"penalty",
                             details:{eventOwnerTeamId:6,committedByPlayerId:5,descKey:"tripping",duration:2}}];
+                    for (let i = 0; i < extraPlays; ++i)
+                        data.plays.push({periodDescriptor:{number:2},timeInPeriod:"13:" + (10+i),
+                            typeDescKey:"faceoff",details:{eventOwnerTeamId:6}});
                 }
                 job.done({body:JSON.stringify(data),exitCode:0,completedAt:feed.nowMs});
             }
@@ -2597,6 +2600,32 @@ class LiveScoreTests : public QObject {
         QTRY_VERIFY(rows->property("contentY").toReal() > rows->property("originY").toReal());
         QTest::keyClick(window, Qt::Key_PageUp);
         QTRY_COMPARE(rows->property("contentY").toReal(), rows->property("originY").toReal());
+        // Follow the newest play only when the reader is already at the top.
+        const auto refresh = [&](int extra) {
+            evaluate(engine, "feed.nowMs += 61000");
+            click("reportRefresh");
+            QTRY_COMPARE(engine.evaluate("feed.browse.pending.length").toInt(), 1);
+            evaluate(engine, QString("respond(%1)").arg(extra));
+            QTRY_COMPARE(count(), 5 + extra);
+        };
+        refresh(10);
+        QTRY_COMPARE(rows->property("contentY").toReal(), rows->property("originY").toReal());
+        QTest::keyClick(window, Qt::Key_PageDown);
+        const auto offset = [&] { return rows->property("contentY").toReal() - rows->property("originY").toReal(); };
+        QTRY_VERIFY(offset() > 0);
+        const qreal before = offset();
+        QPointer<QQuickItem> retained = item("reportEvent-4");
+        QVERIFY(retained);
+        const auto oldY = retained->mapToScene({}).y();
+        refresh(10);
+        QCOMPARE(offset(), before);
+        QCOMPARE(item("reportEvent-4"), retained.data());
+        QVERIFY(retained);
+        refresh(12);
+        QTRY_VERIFY(item("reportEvent-6"));
+        QTRY_VERIFY(qAbs(item("reportEvent-6")->mapToScene({}).y() - oldY) < 2);
+        refresh(0);
+        QTRY_COMPARE(offset(), 0); // A corrected feed removed the anchor.
         window->resize(1120, 896);
         capture("day-plays");
         item("dayTab-plays")->forceActiveFocus(Qt::TabFocusReason);
@@ -2614,7 +2643,7 @@ class LiveScoreTests : public QObject {
         click("dayProtection");
         QTRY_COMPARE(label("dayScore"), "• – •");
         QVERIFY(!item("reportRows"));
-        QCOMPARE(engine.evaluate("requests.length").toInt(), 4);
+        QCOMPARE(engine.evaluate("requests.length").toInt(), 8);
         evaluate(engine, "feed.enabled = false; feed.applyFixture('nhl', [other], fixtureTime)");
         QTRY_VERIFY(!item("dayProtection") && !item("reportRows") && !item("dayListen"));
         click("closeSports");
