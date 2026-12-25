@@ -147,9 +147,11 @@ ahead. In **Recording settings**, you can hide scores for new team
 bookings, turn on in-app alerts or [review older played shows](USER_GUIDE.md#review-recording-cleanup).
 
 The Library shows the last saved show, next capture, recent problems
-and storage use. Choose **Listen from beginning** while a recording is in progress. You
-can bookmark a finished show or use **Clip** to export a highlight from
-saved audio or the live rewind buffer.
+and storage use. Choose **Listen from beginning** while a recording is in progress. Press **B**
+to bookmark what you're hearing, even while the recorder is running.
+Open **Game day → Moments** to revisit bookmarks, timed scoring plays
+and game chapters on a saved broadcast. Adjust the radio delay if the call
+comes later. [Replay and clips](USER_GUIDE.md#game-moments) stay on your computer.
 
 <a id="unattended-recording"></a>
 <a id="back-up-the-recording-library"></a>

@@ -437,8 +437,9 @@ in the stream. The featured game and its score stay in the full window.
   **Sleep** sets or cancels the sleep timer.
 - **Library** opens recordings and clips. Choose a saved item to play it
   in the compact player. The dot on Library indicates an active recording.
-  Click the playback rate to cycle through speeds. On a finished recording,
-  **Bookmark** saves your place and **Clip** opens the full editor at the
+  Click the playback rate to cycle through speeds. **Bookmark** saves your
+  place while a recording is growing or finished. On finished audio,
+  **Clip** opens the full editor at the
   current position. For an existing clip, choose **Trim a copy**.
 - **Schedules** shows the next program in the schedule’s time zone.
   **Capture** shows the actual recording window when it includes extra
@@ -658,8 +659,9 @@ to review your recovery options. Your library may still contain recordings.
   recording station while capture is in progress. In compact Library, select
   the active row to start or resume. Use **Manage** for more controls.
   The recorder holds your position in memory until it saves the finished
-  recording. A recorder crash can lose that position. Clips and bookmarks
-  become available after the file is finalized.
+  recording. A recorder crash can lose that position. Press **B** in Radio, Library or the compact player to save a bookmark.
+  The recording continues. Replay a saved mark from Library once that
+  part of the audio is available. Clips require a finalized file.
 - **+15 min** and **+30 min** move the deadline for this capture only. The
   recorder checks capacity and upcoming bookings before extending it.
 - **Auto overtime** is optional on individual game schedules and team rules.
@@ -749,6 +751,36 @@ team and matchup filters. Search also accepts team names and codes.
 Game filters and marks disappear while scores are protected. The app
 links broadcasts by game ID. A manually recorded station or an old file
 without that ID remains available in Library.
+
+### Game moments
+
+Open **Game day → Moments** for a recorded matchup, or select the
+recording in **Library** and choose **Game moments**. For older games
+the app may need to load the original date in Scores. Choose **Next
+recording** to switch between broadcasts of the same game.
+
+- **Play** beside a scoring play or chapter starts up to 12 seconds before
+  its estimated position. Playback continues until you pause or stop.
+  **Play-by-play** and **Scoring** also offer jumps beside timed events.
+- **Radio +0 s** adjusts the position of the call in this broadcast. If the
+  announcer is 20 seconds behind the event, tap **+** four times. This
+  adjustment lasts for this view and leaves speaker delay alone.
+- **Clip** opens the editor with up to 12 seconds before and 18 seconds
+  after the moment selected. Adjust either handle and preview before saving.
+- Bookmarks jump directly to the saved position. The radio adjustment
+  does not move them. If a recording was interrupted, each mark stays
+  with its original file.
+
+Chapters start at the first timed play available for a period, quarter,
+half or half inning. The app requires a provider timestamp and a matching
+finished recording with reliable timing. Gaps, overlapping parts and
+large timing discrepancies can leave a play without a button. The NHL
+feed gives game clocks only. Use **B** for hockey and for any call you
+want to find again. **Library → Bookmarks** works without a game report.
+
+Hiding the score removes event navigation until you reveal it. While
+score protection is active, the Library hides the link and uses generic
+bookmark names.
 
 ### Week ahead
 
@@ -1100,7 +1132,8 @@ Use these keyboard shortcuts in the full window unless a view is specified.
 | P / M | Play or pause / mute in Radio, Library and compact mode |
 | Left / Right, [ / ] | Adjust volume by 5% or skip 30 seconds in the player views |
 | G / R | Go live / start or retry a stopped or failed station in Radio, Library or compact mode |
-| Ctrl+R / Ctrl+B | Review a new recording / add a bookmark while playing a recording in full view |
+| B | Save a bookmark during recording playback in Radio, Library or the compact player |
+| Ctrl+R / Ctrl+B | Review a new recording / name a bookmark while playing a finished recording in full view |
 | C or Ctrl+Shift+C | Clip buffered radio or trim a playing recording or clip |
 | I / O | Set clip start / end at the cursor or preview playhead |
 | Left / Right in clip editor | Nudge a focused handle or cursor by 50 ms. Hold Shift for one second |

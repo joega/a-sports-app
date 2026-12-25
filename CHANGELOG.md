@@ -2,6 +2,10 @@
 
 ## 0.2.0 — in development
 
+- Jump to timed scoring plays and chapters in saved games. Adjust for radio delay or open a clip around a play. Protected games keep their events hidden.
+- Press **B** while listening to a recording to bookmark the current position, even before the recording finishes.
+- Give wider team abbreviations more room in Radio’s **On air now** strip.
+
 - Find games under **On air now** in Radio or filter Scores with **Listen**. Switch between pinned broadcasts in either player with Ctrl+Shift+P.
 - Check the source of a station match and review alternatives when a paired feed is blocked or carrying another program.
 - Added WGN, ESPN Los Angeles, WTMJ, WBAL and 98 Rock. Game listings now cover the Rams, Ravens and additional college basketball matchups.
