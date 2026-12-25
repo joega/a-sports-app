@@ -92,6 +92,7 @@ GlassCard {
     ActionKey {
         id: providers
         objectName: "openProviders"
+        visible: !recovery.visible || !recovery.opensProviders
         x: 24
         y: 62
         text: "Providers"
@@ -104,7 +105,7 @@ GlassCard {
         objectName: "standingFavorites"
         x: providers.x + providers.width + 12
         y: 62
-        visible: !!page.table
+        visible: !!page.table?.hasData
         text: qsTr("Favorites")
         glyph: page.favoritesOnly ? "heart" : "outline"
         checkable: true
@@ -149,17 +150,22 @@ GlassCard {
         text: "Refresh"
         glyph: "refresh"
         px: 20
-        visible: !!page.table
+        visible: !!page.table?.hasData
         enabled: !!page.table?.canRefresh
         opacity: enabled ? 1 : 0.5
         onClicked: page.service.load(page.league, true, page)
     }
     ActionKey {
+        id: recovery
         objectName: "standingsRecovery"
-        visible: status.empty && y + height < page.height && !page.hidden
+        readonly property bool opensProviders: !!page.league && !(page.favoritesOnly && page.table?.hasData)
+            && !page.table?.canRefresh
+        visible: status.empty && y + height < page.height && !page.hidden && !page.table?.loading
         anchors.horizontalCenter: parent.horizontalCenter
         y: status.y + status.height + 4
         framed: true
+        fill: app.mint
+        ink: app.design.ink
         px: app.design.body
         text: !page.league ? qsTr("Choose leagues") : page.favoritesOnly && page.table?.hasData
             ? qsTr("Show all teams") : page.table?.canRefresh ? qsTr("Try again") : qsTr("Check providers")

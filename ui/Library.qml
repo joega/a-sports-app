@@ -29,12 +29,14 @@ Item {
         y: title.y + title.height + 6
         width: Math.max(0, actions.x - 14)
         px: library.header < 95 ? 17 : 19
-        color: healthSummary.warning ? "#ffccaa" : app.design.muted
+        color: healthSummary.warning && !library.dvr.loading && !items.showAvailability ? "#ffccaa" : app.design.muted
         wrapMode: Text.Wrap
         maximumLineCount: library.header < 110 ? 1 : 2
         shadow: true
         objectName: "libraryStatus"
-        text: healthSummary.status
+        // The empty panel already explains connection problems.
+        text: items.visible && items.showAvailability
+            ? qsTr("Recordings and schedules") : healthSummary.status
     }
     Row {
         id: actions
@@ -121,7 +123,9 @@ Item {
             x: 22
             y: 14
             width: parent.width - 44
-            visible: !library.reliability && (library.dvr.available || !!library.dvr.recordings.length)
+            // Keep the tabs and search field stationary as the index arrives.
+            visible: !library.reliability
+            enabled: !placeholder
         }
         LibraryItems {
             id: items

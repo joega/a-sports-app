@@ -347,7 +347,7 @@ Item {
         y: list.y + Math.max(0, (list.height - height) / 2)
         spacing: list.height < 240 ? 8 : 14
         Glyph {
-            visible: list.height >= 220 && !page.showAvailability
+            visible: list.height >= 220 && (!page.showAvailability || page.dvr.loading)
             anchors.horizontalCenter: parent.horizontalCenter
             name: page.clips ? "clip" : "bars"
             ink: app.mint
@@ -369,6 +369,7 @@ Item {
         LabelText {
             anchors.horizontalCenter: parent.horizontalCenter
             objectName: "libraryEmptyReason"
+            visible: !page.showAvailability || !page.dvr.loading
             width: parent.width
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter

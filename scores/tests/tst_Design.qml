@@ -17,7 +17,8 @@ TestCase {
     readonly property bool liveMode: false
     readonly property var session: QtObject {
         readonly property bool ready: true
-        readonly property bool playing: false
+        property bool playing: false
+        readonly property QtObject player: QtObject { property bool hasSession: false }
         property real volume: 0.5
         function setVolume(value) { volume = value; }
     }
@@ -114,6 +115,13 @@ TestCase {
         verify(row);
         const play = findChild(row, "play");
         verify(play);
+        compare(play.hint, "Play");
+        app.session.player.hasSession = true;
+        compare(play.hint, "Resume");
+        app.session.playing = true;
+        compare(play.hint, "Pause");
+        app.session.playing = false;
+        app.session.player.hasSession = false;
         compare(play.iconSize, 37);
         play.forceActiveFocus(Qt.TabFocusReason);
         tryCompare(play, "visualFocus", true);

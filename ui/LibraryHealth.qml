@@ -7,6 +7,7 @@ Row {
     readonly property var dvr: app.dvr
     readonly property var recent: Reliability.recent(dvr.recordings)
     readonly property var next: dvr.nextSchedule
+    readonly property bool placeholder: !dvr.available && !dvr.recordings.length && !dvr.schedules.length
     readonly property bool narrow: width < 1060
     property var unfinished: null
     readonly property var recording: dvr.recordings.find(r => r.status === "recording")
@@ -54,7 +55,8 @@ Row {
         height: summary.height
         fill: highlighted ? app.design.selected : app.design.surface
         opacity: 1
-        hint: caption + " · " + value
+        hint: caption + " · " + displayedValue
+        readonly property string displayedValue: summary.placeholder ? "—" : value
         Keys.onReturnPressed: clicked()
         Keys.onEnterPressed: clicked()
         Keys.onShortcutOverride: event => {
@@ -76,7 +78,7 @@ Row {
                 width: parent.width
                 px: summary.narrow ? 16 : 19
                 bold: true
-                text: metric.value
+                text: metric.displayedValue
             }
         }
     }
@@ -121,7 +123,7 @@ Row {
         alert: !!issue
         caption: issue ? labels[issue.status] + " · " + summary.time(issue.time) : qsTr("Last issue")
         value: issue ? issue.reason || qsTr("Reason unknown") : qsTr("None reported")
-        hint: issue ? caption + " · " + summary.dvr.title(issue.row) + " · " + value : caption + " · " + value
+        hint: issue && !summary.placeholder ? caption + " · " + summary.dvr.title(issue.row) + " · " + value : caption + " · " + displayedValue
         enabled: !!issue
         onClicked: summary.dvr.showLibrary("Recordings", issue.row.id)
     }

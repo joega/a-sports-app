@@ -1567,6 +1567,10 @@ class LiveAudioTests : public QObject {
         QVERIFY(QTest::qWaitForWindowExposed(window));
         QTRY_COMPARE(label("libraryEmptyTitle"), "Loading library…");
         QVERIFY(!item("libraryEmptyAction"));
+        QVERIFY(!item("libraryEmptyReason"));
+        QVERIFY(!label("libraryStatus").contains("Loading"));
+        const auto recordingsTab = [this] { return item("libraryRecordings")->mapToScene(QPointF()); };
+        const auto startingTab = recordingsTab();
         capture("library-loading");
         audio.retry();
         QTRY_COMPARE(label("libraryEmptyTitle"), "Recorder unavailable");
@@ -1574,6 +1578,8 @@ class LiveAudioTests : public QObject {
         QVERIFY(!label("libraryEmptyReason").isEmpty());
         QVERIFY(item("recordNow") && !item("recordNow")->isEnabled());
         QCOMPARE(label("libraryEmptyAction"), "Retry");
+        QCOMPARE(recordingsTab(), startingTab);
+        QVERIFY(label("libraryStatus") != label("libraryEmptyTitle"));
         capture("library-unavailable");
         click("librarySchedules");
         QTRY_COMPARE(label("libraryEmptyTitle"), "Recorder unavailable");
@@ -1585,6 +1591,7 @@ class LiveAudioTests : public QObject {
         QTRY_COMPARE(label("libraryEmptyTitle"), "No recordings yet");
         QCOMPARE(label("libraryEmptyAction"), "Record now");
         QVERIFY(item("libraryEmptyAction")->isEnabled());
+        QCOMPARE(recordingsTab(), startingTab);
         capture("library-restored");
 
         QVariantMap rule{{"kind", "once"}, {"stationId", "weei-fm"}, {"stationName", "WEEI"},
@@ -3462,8 +3469,19 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(qAbs(audio.positionMs() - (edge - 30000)) < 2);
         QTest::keyClick(window, Qt::Key_BracketRight);
         QTRY_VERIFY(qAbs(audio.positionMs() - edge) < 2);
-        click("waveform");
+        auto *replayTrack = item("waveform");
+        QVERIFY(replayTrack);
+        const auto startDrag = replayTrack->mapToScene(QPointF(replayTrack->width() / 4, replayTrack->height() / 2)).toPoint();
+        const auto middle = replayTrack->mapToScene(replayTrack->boundingRect().center()).toPoint();
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, startDrag);
+        QTest::mouseMove(window, middle);
+        QTRY_VERIFY(label("seekPreview").startsWith("−"));
+        capture("replay-preview");
+        QCOMPARE(audio.positionMs(), edge);
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, middle);
         QTRY_VERIFY(qAbs(audio.positionMs() - audio.durationMs() / 2) < 1000);
+        QCOMPARE(audio.state(), "paused");
+        QCOMPARE(weei, 1);
         QTest::keyClick(window, Qt::Key_Left);
         QTRY_COMPARE(audio.volume(), 0.27);
         QTest::keyClick(window, Qt::Key_Right);
