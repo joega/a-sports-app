@@ -19,9 +19,14 @@ Item {
     readonly property real orderWidth: ordering ? (compact ? 78 : 96) : 0
     readonly property var orderedIds: favoritesOnly ? app.session.presets
         : app.session.presets.concat(catalog.stationIds.filter(id => !app.session.favorites.includes(id)))
-    readonly property var matches: recent
-        ? StationSearch.matches(catalog.stations, app.session.recentStations, "All", search.text)
-        : StationSearch.matches(catalog.stations, orderedIds, filter, search.text, app.session.favorites, favoritesOnly)
+    readonly property var usualTeams: StationSearch.teamsByStation(catalog.teams)
+    readonly property var teamHits: search.text.trim() ? StationSearch.teamMatches(catalog.teams, usualTeams, search.text,
+        !pairing && !compact && app.session.radio?.showContext ? app.session.radio.onAir : []) : ({})
+    // Keep the current delegate and its keyboard focus across score refreshes.
+    readonly property string matchKeys: JSON.stringify(recent
+        ? StationSearch.matches(catalog.stations, app.session.recentStations, "All", search.text, [], false, teamHits)
+        : StationSearch.matches(catalog.stations, orderedIds, filter, search.text, app.session.favorites, favoritesOnly, teamHits))
+    readonly property var matches: JSON.parse(matchKeys)
     function choose(id) {
         if (id)
             chosen(id);
@@ -135,7 +140,7 @@ Item {
             color: "white"
             placeholderTextColor: "#cfdfec"
             placeholderText: directory.recent ? (width < 150 ? qsTr("Search") : qsTr("Search recent"))
-                : directory.narrow ? "Search stations" : "Station, city or country"
+                : directory.narrow ? qsTr("Station or team") : qsTr("Station, team or location")
             background: null
             onAccepted: directory.choose(directory.matches[list.currentIndex])
             Keys.onDownPressed: if (list.count) list.forceActiveFocus()
@@ -220,6 +225,7 @@ Item {
             required property int index
             required property string modelData
             readonly property var info: directory.catalog.stations[modelData]
+            readonly property string teamHit: directory.teamHits[modelData] || ""
             readonly property string problem: app.stationHealth?.failed(modelData) ? app.stationHealth.label(modelData) : ""
             readonly property bool selected: modelData === directory.selected
             width: list.width - 16
@@ -235,9 +241,10 @@ Item {
             }
             ActionKey {
                 objectName: directory.pairing ? "pairingStation" + row.index : "station-" + row.modelData
-                width: parent.width - directory.orderWidth - (directory.compact ? 50 : directory.pairing ? 0 : 156)
+                width: parent.width - directory.orderWidth - (directory.compact ? 50 : directory.pairing ? 0 : row.info?.custom ? 212 : 148)
                 height: parent.height
                 hint: (directory.pairing || app.session.player.state === "idle" ? "Choose " : "Listen to ") + (row.info?.name ?? "")
+                    + (row.teamHit ? "  ·  " + row.teamHit : "")
                     + (row.problem ? "  ·  " + row.problem : "")
                 onClicked: directory.choose(row.modelData)
                 Artwork {
@@ -259,7 +266,7 @@ Item {
                     minimumPixelSize: 17
                 }
                 LabelText {
-                    visible: !directory.pairing && !directory.compact
+                    visible: !directory.pairing && !directory.compact && !row.teamHit
                     x: parent.width * 0.42
                     width: parent.width * 0.25
                     height: parent.height
@@ -268,12 +275,12 @@ Item {
                     px: 20
                 }
                 LabelText {
-                    x: directory.compact ? 62 : parent.width * (directory.pairing ? 0.63 : 0.685)
+                    x: directory.compact ? 62 : parent.width * (directory.pairing ? 0.63 : row.teamHit ? 0.42 : 0.685)
                     y: directory.compact ? 27 : 0
                     height: directory.compact ? 21 : parent.height
                     width: parent.width - x - 10
                     objectName: "stationContext-" + row.modelData
-                    text: row.problem || [directory.ordering ? qsTr("Preset %1").arg(row.index + 1) : "",
+                    text: row.problem || row.teamHit || [directory.ordering ? qsTr("Preset %1").arg(row.index + 1) : "",
                         directory.compact ? row.info?.call : "", row.info?.location || row.info?.city].filter(Boolean).join("   ·   ")
                     color: row.problem ? "#ffccaa" : "#fcfdff"
                     fontSizeMode: Text.HorizontalFit
@@ -284,7 +291,8 @@ Item {
             ActionKey {
                 visible: !directory.pairing && !directory.compact && !!row.info?.custom
                 objectName: "edit-" + row.modelData
-                x: parent.width - 150 - directory.orderWidth
+                x: parent.width - 208 - directory.orderWidth
+                width: 60
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Edit"
                 px: 19
@@ -292,6 +300,25 @@ Item {
                     app.editingStation = row.modelData;
                     app.overlay = "Station";
                 }
+            }
+            ActionKey {
+                visible: !directory.pairing && !directory.compact
+                objectName: "stationInfo-" + row.modelData
+                anchors.right: parent.right
+                anchors.rightMargin: 52 + directory.orderWidth
+                anchors.verticalCenter: parent.verticalCenter
+                width: 92
+                text: qsTr("Details")
+                hint: qsTr("Station details for %1").arg(row.info?.name || "")
+                px: 18
+                ink: app.mint
+                Keys.onShortcutOverride: event => {
+                    if (event.key === Qt.Key_Space)
+                        event.accepted = true;
+                }
+                Keys.onReturnPressed: clicked()
+                Keys.onEnterPressed: clicked()
+                onClicked: app.openStationInfo(row.modelData)
             }
             Row {
                 visible: directory.ordering

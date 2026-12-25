@@ -1,9 +1,66 @@
 .pragma library
+.import "BroadcastStations.js" as Broadcasts
+.import "BroadcastDiscovery.js" as Discovery
 
 // Match Yakker's picker across fields, regardless of word order.
 const countries = {US: "United States USA", CA: "Canada", GB: "United Kingdom UK England", IE: "Ireland"};
 
-function matches(stations, ids, filter, query, favorites = [], favoritesOnly = false) {
+function teamsByStation(teams) {
+    const result = {};
+    for (const id of Object.keys(teams)) {
+        const station = Broadcasts.usualStation(id);
+        if (!station)
+            continue;
+        if (!result[station])
+            result[station] = [];
+        result[station].push(id);
+    }
+    return result;
+}
+
+function words(text) {
+    return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f.]/g, "").split(/[^a-z0-9]+/).filter(Boolean);
+}
+
+function matchesTeam(team, terms) {
+    const name = words(team.name);
+    const code = (team.code || "").toLowerCase();
+    const league = (team.league || "").toLowerCase();
+    // A city alone stays a station search. Require a nickname or an exact
+    // code and keep every qualifier on the same team, even at shared stations.
+    const nickname = name.filter(word => !["fc", "sc", "cf"].includes(word)).pop();
+    const matchesWord = (term, word) => term === word || (term.length >= 3 && word.startsWith(term));
+    return !!nickname && terms.some(term => term === code || matchesWord(term, nickname))
+        && terms.every(term => term === code || term === league || name.some(word => matchesWord(term, word)));
+}
+
+function teamMatches(teams, usual, query, onAir = []) {
+    const terms = words(query);
+    const result = {};
+    if (!terms.length)
+        return result;
+    function add(station, id, listed) {
+        const team = teams[id];
+        if (team && matchesTeam(team, terms) && !result[station])
+            result[station] = listed ? qsTr("%1 · Listed").arg(team.name) : qsTr("%1 · Usual station").arg(team.name);
+    }
+    // Only public, side-specific listings can supplement the usual mappings.
+    for (const {game, feeds} of onAir) {
+        if (!Discovery.live(game))
+            continue;
+        for (const feed of feeds) {
+            if (Discovery.usable(feed) && ["Game listing", "Club schedule", "MLB listing", "Team listing"].includes(feed.reason)
+                    && ["home", "away"].includes(feed.side))
+                add(feed.station, feed.side === "home" ? game.b : game.a, true);
+        }
+    }
+    for (const [station, ids] of Object.entries(usual))
+        for (const id of ids)
+            add(station, id, false);
+    return result;
+}
+
+function matches(stations, ids, filter, query, favorites = [], favoritesOnly = false, teamHits = {}) {
     const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const first = [], rest = [];
     for (const id of ids) {
@@ -11,7 +68,7 @@ function matches(stations, ids, filter, query, favorites = [], favoritesOnly = f
         if (!s || (filter !== "All" && s.category !== filter.toLowerCase()))
             continue;
         const detail = [s.name, s.call, s.city, s.country, countries[(s.country || "").toUpperCase()], s.category, s.website?.split(/[?#]/)[0]].join(" ").toLowerCase();
-        if (!terms.every(term => detail.includes(term)))
+        if (!teamHits[id] && !terms.every(term => detail.includes(term)))
             continue;
         if (favorites.includes(id))
             first.push(id);
