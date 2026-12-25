@@ -47,6 +47,11 @@ class CandidateTests(unittest.TestCase):
         logos = {p.name for p in folder.iterdir() if p.suffix != ".md"}
         credits = (folder / "SOURCES.md").read_text(encoding="utf-8")
         rows = audit(stations, logos, credits)
+        for station in ("wbal-am", "wiyy-fm", "wgn-am", "kspn-am", "wtmj-am"):
+            page = next(s["websiteUrl"] for s in stations if s["id"] == station)
+            self.assertIn((station, station + ".svg", "original", page, ""), rows)
+        with self.assertRaises(SystemExit):
+            audit(stations, logos, credits.replace("Original station tile", "Unknown", 1))
         self.assertEqual([row[0] for row in rows], sorted(s["id"] for s in stations))
         with self.assertRaisesRegex(SystemExit, "Duplicate station ID"):
             audit(stations + stations[:1], logos, credits)

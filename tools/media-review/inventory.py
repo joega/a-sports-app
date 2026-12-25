@@ -36,6 +36,11 @@ def station_sources(stations, logos, notes):
         check(link, f"Missing station page for {name}")
         key = (name, link[1])
         check(key not in credits, f"Duplicate credit for {key}")
+        if source == "Original station tile":
+            check(name.endswith(".svg") and name not in sources, f"Invalid original tile: {name}")
+            credits[key] = "original"
+            sources[name] = ""
+            continue
         if name == "espn-new-york.png" and source.startswith("Same ESPN New York wordmark"):
             credits[key] = "shared"
             continue
@@ -69,6 +74,8 @@ def station_sources(stations, logos, notes):
             page = station["websiteUrl"]
             kind = credits.pop((name, page), None)
             check(kind and name in sources, f"Check station source for {station_id}: {name}, {page}")
+            if kind == "original":
+                check(name == station_id + ".svg", f"Wrong station tile for {station_id}")
             result.append((station_id, name, kind, page, sources[name]))
     check(not credits and not pages, f"Unused station credits: {list(credits)} {pages}")
     return result

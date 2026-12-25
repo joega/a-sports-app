@@ -33,8 +33,8 @@
     "streamUrl": "https://playerservices.streamtheworld.com/api/livestream-redirect/WIYYFMAAC.aac",
     "websiteUrl": "https://www.98online.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
-    "artworkBackground": "#783824",
+    "artwork": "assets/wiyy-fm.svg",
+    "artworkBackground": "#713e36",
     "category": "sports"
   },
   {
@@ -252,8 +252,8 @@
     "streamUrl": "https://live.amperwave.net/manifest/goodkarma-kspnamaac-hlsc.m3u8",
     "websiteUrl": "https://goodkarmasports.com/espn-la/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
-    "artworkBackground": "#9d2235",
+    "artwork": "assets/kspn-am.svg",
+    "artworkBackground": "#57416b",
     "category": "sports"
   },
   {
@@ -675,8 +675,8 @@
     "streamUrl": "https://playerservices.streamtheworld.com/api/livestream-redirect/WBALAMAAC.aac",
     "websiteUrl": "https://www.wbal.com/audio",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
-    "artworkBackground": "#154565",
+    "artwork": "assets/wbal-am.svg",
+    "artworkBackground": "#244659",
     "category": "news"
   },
   {
@@ -792,8 +792,8 @@
     "streamUrl": "https://live.amperwave.net/manifest/wgnam-wgnamaac-hlsc2.m3u8",
     "websiteUrl": "https://wgnradio.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
-    "artworkBackground": "#214571",
+    "artwork": "assets/wgn-am.svg",
+    "artworkBackground": "#2b466b",
     "category": "news"
   },
   {
@@ -909,8 +909,8 @@
     "streamUrl": "https://live.amperwave.net/manifest/goodkarma-wtmjamaac-hlsc.m3u8",
     "websiteUrl": "https://wtmj.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
-    "artworkBackground": "#29546b",
+    "artwork": "assets/wtmj-am.svg",
+    "artworkBackground": "#23554e",
     "category": "news"
   },
   {

@@ -122,6 +122,39 @@ These sources identify broadcasts on existing stations. A local radio listing do
 - Maryland lists [The Team 980](https://umterps.com/sports/2018/6/18/maryland-sports-radio-network) in Washington for [football](https://umterps.com/documents/download/2026/11/24/Game_12_Penn_State.pdf#page=1) and [men’s basketball](https://umterps.com/documents/download/2026/11/14/111626-ALCORN-NOTES.pdf#page=7).
 - The [Toronto Raptors](https://www.nba.com/raptors/schedule) and [Seattle Sounders](https://www.soundersfc.com/matchday/television-and-radio) split games between stations. Require an explicit listing for each feed. The Raptors snapshot pairs the club’s radio listing with [scoreboard IDs and start times](https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/28/schedule?season=2027&seasontype=2) for December 26, 2026 through April 11, 2027. Newer game listings take priority.
 
+## Baltimore, Chicago, Los Angeles and Milwaukee
+
+Checked December 24, 2026. These five station tiles are original drawings
+for the app. The call letters, frequencies and tuning marks use local vector
+paths, with no external fonts, broadcaster logos or network resources.
+
+| File | Official station page | Artwork source |
+| --- | --- | --- |
+| `wbal-am.svg` | [WBAL 1090 AM](https://www.wbal.com/audio) | Original station tile |
+| `wiyy-fm.svg` | [WIYY 97.9 FM](https://www.98online.com/) | Original station tile |
+| `wgn-am.svg` | [WGN 720 AM](https://wgnradio.com/) | Original station tile |
+| `kspn-am.svg` | [KSPN 710 AM](https://goodkarmasports.com/espn-la/) | Original station tile |
+| `wtmj-am.svg` | [WTMJ 620 AM](https://wtmj.com/) | Original station tile |
+
+The official listings below establish local coverage. The bundled stream URLs
+in `audio/stations.json` each passed `bin/check-stations` without playback or
+recording. A working station feed does not establish online game rights.
+
+- [WBAL NewsRadio 1090](https://www.wbal.com/audio) and [98 Rock WIYY](https://www.98online.com/) are both listed for the [Orioles](https://www.mlb.com/orioles/schedule/watch) and [Ravens](https://www.baltimoreravens.com/schedule/). Use WBAL as the usual station and offer WIYY when listed. The 98 Rock brand and frequency also occur in Tampa.
+- [WGN Radio 720](https://wgnradio.com/) carries [Chicago Blackhawks games](https://www.nhl.com/blackhawks/news/release-blackhawks-and-wgn-radio-agree-to-multi-year-radio-rights-extension).
+- [ESPN LA 710 KSPN](https://goodkarmasports.com/espn-la/) is the [Lakers flagship](https://www.nba.com/lakers/broadcast/watch-listen). The [Rams schedule](https://www.therams.com/schedule/2026/) lists it alongside additional local outlets.
+- [Newsradio 620 WTMJ](https://wtmj.com/about-us/) identifies itself as the flagship for both the Bucks and [Brewers](https://www.mlb.com/brewers/schedule/brewers-radio-network).
+
+[MLB’s June 19 schedule](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2026-06-19&hydrate=team,linescore,broadcasts)
+supplies the reviewed Baltimore and Milwaukee labels. Radio Browser provided
+[WGN](https://de1.api.radio-browser.info/json/stations/byname/WGN),
+[WTMJ](https://de1.api.radio-browser.info/json/stations/byname/WTMJ),
+[WBAL](https://de1.api.radio-browser.info/json/stations/byname/WBAL) and
+[WIYY](https://de1.api.radio-browser.info/json/stations/byname/WIYY) endpoint
+leads. The catalog uses the broadcasters’ AmperWave and StreamTheWorld feeds
+directly, including the Good Karma KSPN call-sign manifest. The app makes
+no directory lookup.
+
 ## Shared radio icon
 
 `radio.svg` is an original, unbranded receiver drawing for this app. The following stations use it with distinct background colors.
@@ -150,25 +183,3 @@ These sources identify broadcasts on existing stations. A local radio listing do
 - [95.7 The Game KGMZ](https://www.audacy.com/957thegame) in San Francisco
 - [The Team 980 WTEM](https://www.audacy.com/theteam980) in Washington, DC
 - [830 WCCO](https://www.audacy.com/wccoradio) in Minneapolis
-
-## Baltimore, Chicago, Los Angeles and Milwaukee
-
-Checked December 24, 2026. All five stations use the shared radio icon above.
-The official listings below establish local coverage. The bundled stream URLs
-in `audio/stations.json` each passed `bin/check-stations` without playback or
-recording. A working station feed does not establish online game rights.
-
-- [WBAL NewsRadio 1090](https://www.wbal.com/audio) and [98 Rock WIYY](https://www.98online.com/) are both listed for the [Orioles](https://www.mlb.com/orioles/schedule/watch) and [Ravens](https://www.baltimoreravens.com/schedule/). Use WBAL as the usual station and offer WIYY when listed. The 98 Rock brand and frequency also occur in Tampa.
-- [WGN Radio 720](https://wgnradio.com/) carries [Chicago Blackhawks games](https://www.nhl.com/blackhawks/news/release-blackhawks-and-wgn-radio-agree-to-multi-year-radio-rights-extension).
-- [ESPN LA 710 KSPN](https://goodkarmasports.com/espn-la/) is the [Lakers flagship](https://www.nba.com/lakers/broadcast/watch-listen). The [Rams schedule](https://www.therams.com/schedule/2026/) lists it alongside additional local outlets.
-- [Newsradio 620 WTMJ](https://wtmj.com/about-us/) identifies itself as the flagship for both the Bucks and [Brewers](https://www.mlb.com/brewers/schedule/brewers-radio-network).
-
-[MLB’s June 19 schedule](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2026-06-19&hydrate=team,linescore,broadcasts)
-supplies the reviewed Baltimore and Milwaukee labels. Radio Browser provided
-[WGN](https://de1.api.radio-browser.info/json/stations/byname/WGN),
-[WTMJ](https://de1.api.radio-browser.info/json/stations/byname/WTMJ),
-[WBAL](https://de1.api.radio-browser.info/json/stations/byname/WBAL) and
-[WIYY](https://de1.api.radio-browser.info/json/stations/byname/WIYY) endpoint
-leads. The catalog uses the broadcasters’ AmperWave and StreamTheWorld feeds
-directly, including the Good Karma KSPN call-sign manifest. The app makes
-no directory lookup.
