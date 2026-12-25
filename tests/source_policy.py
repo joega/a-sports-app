@@ -19,7 +19,7 @@ LOCAL = {
 SOURCES = {
     "src/macmedia.mm", "src/windowsmedia.cpp", "src/mediakeys.h", "src/nowplaying.h",
     "README.md", "USER_GUIDE.md", "DEVELOPMENT.md",
-    "media/welcome.png", "media/library.png",
+    "media/welcome.png", "media/library.png", "media/vancouver.png", "media/station-info.png",
     "media/following.png", "media/game-day.png", "media/record-by-team.png",
     "media/score-protection.png", "media/radio.png", "media/compact.png", "media/mini.png",
     ".github/workflows/desktop.yml", "LICENSE", "CMakeLists.txt", "src/main.cpp", "ui/Main.qml",

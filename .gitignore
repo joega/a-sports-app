@@ -22,6 +22,8 @@
 !/media/radio.png
 !/media/compact.png
 !/media/mini.png
+!/media/vancouver.png
+!/media/station-info.png
 
 !/cmake/*.cmake
 !/src/*.cpp

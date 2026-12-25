@@ -3,7 +3,9 @@
 ## 0.2.0 — in development
 
 - Find a station by team name or code. Open station details for current games, usual teams, regional limits and a silent stream check.
-- Choose from 94 stations in 36 markets. Every bundled station now has a local skyline and a station mark.
+- Choose from 121 stations with local artwork across 50 skyline scenes. The directory includes usual stations for all NFL and MLB teams, 29 NHL teams and 28 NBA teams. Online game availability varies.
+- See why a game has no matching station and browse other stations without starting playback.
+- See how early a scheduled recording ended separately from gaps between parts.
 - Added alternate broadcasts for Minnesota and Georgetown, along with new college and professional radio assignments.
 
 - Jump to timed scoring plays and chapters in saved games. Adjust for radio delay or open a clip around a play. Protected games keep their events hidden.

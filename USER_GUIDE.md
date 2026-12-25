@@ -360,7 +360,10 @@ only today’s pins with a usable broadcast.
    With multiple matches, pick a feed by
    team or station. Hover over **Listen** or open **Details** to see the
    station, side and reason for the match. If no station matches, the button
-   stays hidden. Details flags any listed side missing from the player.
+   stays hidden. Check **Details** or **Game day** to see why. A listed
+   station may be missing from the player, or a usual station may have
+   another game at the same time. **Browse stations** opens the directory
+   without starting playback. A manual choice does not confirm coverage.
 2. The app checks saved choices, game-specific radio listings and then
    documented team stations and UK rights.
    An unconfirmed suggestion comes from a usual team station or a UK time
@@ -687,6 +690,8 @@ to review your recovery options. Your library may still contain recordings.
   covers active captures and the next seven local dates. Open
   **Week ahead** to review individual overlaps.
   A single playable part that you stop early appears under **Stopped**.
+  If the final part ended before the scheduled finish, the details show
+  how early it ended separately from any gaps between parts.
   The details identify whether the Stop request came from Library or
   the compact player. **Control unknown** means the recorder saved the
   request without its source, as can happen with an older recording

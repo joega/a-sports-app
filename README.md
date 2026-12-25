@@ -1,6 +1,6 @@
 # A Sports App
 
-Follow games across eight leagues and listen to 94 radio stations in one
+Follow games across eight leagues and listen to 121 radio stations in one
 desktop app. Pair a broadcast with a game, rewind without seeing the score
 and record your team's next game. The compact player keeps the radio
 within reach while you work.
@@ -26,6 +26,10 @@ These screenshots use sample games and broadcasts. Select one to see it full siz
 | [![Red Sox and Yankees at Fenway Park with the score hidden while WEEI is paused](media/score-protection.png)](media/score-protection.png) | [![WEEI 93.7 in Boston with the rewind buffer, station list and recording indicator](media/radio.png)](media/radio.png) |
 | **See each play** | **Record your team** |
 | [![Maple Leafs and Bruins play-by-play with a home radio option](media/game-day.png)](media/game-day.png) | [![Bruins recording rule with an early start and automatic overtime](media/record-by-team.png)](media/record-by-team.png) |
+
+| Explore a city | Check a station’s coverage |
+| :--- | :--- |
+| [![KiSS West Coast 104.9 on Radio against Vancouver’s waterfront and mountains](media/vancouver.png)](media/vancouver.png) | [![WEEI station details with today’s matchup, usual team, regional limits and a stream check](media/station-info.png)](media/station-info.png) |
 
 **Compact radio** keeps listening controls close while you work. Press **Ctrl+E**
 to switch views. Make the window shorter for the smaller layout.
