@@ -347,6 +347,41 @@ TestCase {
             groups: new Map(app.dvr.recordings.map(row => [row.id, [row]]))
         }
     }
+    Component {
+        id: longFilter
+        Ui.FilterPicker {
+            width: 168
+            height: 48
+            popup.width: 320
+            x: 200
+            y: 20
+            optionText: value => value
+            model: Array.from({length: 32}, (_, i) => "Team " + i + " with an unusually long name")
+        }
+    }
+    function test_filterMenu() {
+        const picker = createTemporaryObject(longFilter, app);
+        picker.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_Space);
+        tryCompare(picker.popup, "visible", true);
+        const list = picker.popup.contentItem;
+        tryCompare(list, "count", 32);
+        verify(picker.popup.background.antialiasing);
+        verify(!picker.popup.background.border.pixelAligned);
+        verify(picker.popup.padding > picker.popup.background.border.width);
+        verify(list.height < list.contentHeight);
+        tryVerify(() => !!list.currentItem);
+        compare(list.currentItem.width, list.width);
+        verify(list.currentItem.contentItem.truncated);
+        for (let i = 0; i < 18; ++i)
+            keyClick(Qt.Key_Down);
+        tryVerify(() => list.contentY > 0);
+        compare(picker.highlightedIndex, 18);
+        keyClick(Qt.Key_Return);
+        tryCompare(picker.popup, "visible", false);
+        compare(picker.currentIndex, 18);
+        tryCompare(list, "count", 0);
+    }
     function test_gameFilters() {
         dvr.recordings = [{id:"a", gameId:"nhl:1"}, {id:"b", gameId:"nhl:2"},
             {id:"c", gameId:"mlb:3"}, {id:"d", gameId:"unknown"}, {id:"e", gameId:"nhl:1"}];

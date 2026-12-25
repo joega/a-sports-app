@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls.Basic
 
 Row {
     id: bar
@@ -80,15 +79,7 @@ Row {
         px: app.design.caption
         ink: selected ? app.mint : app.design.text
         displayText: model[currentIndex]?.[1] ?? caption
-        delegate: ItemDelegate {
-            required property var modelData
-            required property int index
-            width: picker.popup.width - 2
-            leftPadding: picker.leftPadding
-            height: 40
-            highlighted: picker.highlightedIndex === index
-            contentItem: LabelText { text: modelData[1]; px: 17 }
-        }
+        optionText: value => value[1]
         popup.width: 330
     }
     Picker {

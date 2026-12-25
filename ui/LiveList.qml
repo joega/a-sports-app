@@ -248,18 +248,7 @@ GlassCard {
             width: panel.narrow || app.agendaOrigin ? 168 : 210
             height: 48
             displayText: panel.dataSource.filterLabel(panel.followingFilter, true)
-            delegate: ItemDelegate {
-                required property string modelData
-                required property int index
-                width: picker.popup.width - 2
-                leftPadding: picker.leftPadding
-                height: 44
-                highlighted: picker.highlightedIndex === index
-                contentItem: LabelText {
-                    text: panel.dataSource.filterLabel(modelData)
-                    px: 18
-                }
-            }
+            optionText: value => panel.dataSource.filterLabel(value)
             popup.width: 320
         }
         ActionKey {
