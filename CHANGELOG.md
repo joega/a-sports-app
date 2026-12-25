@@ -2,6 +2,10 @@
 
 ## 0.2.0 — in development
 
+- Buttons, filters and menus keep their outlines in narrow windows and on scaled displays. Game day and the main tabs share keyboard focus and reduced-motion feedback.
+- Following groups game actions and removes the empty calendar until you follow a team, league or game. Empty Standings and Library views leave more of the scene visible.
+- Radio centers the station name under its artwork. Switching between the desktop and compact players builds fewer controls, and live MP3 playback allocates less memory per frame.
+
 - Choose teams, find a station or browse scores on your first visit. Following now starts without preselected teams.
 - Scoreboards adapt to a single pinned game or a busy slate. Compact radio keeps the tabs, station and controls together in a large tile.
 - The player identifies a recording even when you’re listening to another station. Library distinguishes paused playback from a stopped recording and keeps bookmark actions in reach.
