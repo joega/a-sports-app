@@ -196,6 +196,7 @@ shows the HD channel shared by [93.5 and 107.5 FM](https://1075thefan.com/58503/
 | `wfnz-fm.svg` | [WFNZ 92.7 FM](https://wfnz.com/) | Original station tile |
 | `wgfx-fm.svg` | [WGFX 104.5 FM](https://www.1045thezone.com/) | Original station tile |
 | `wgr-am.svg` | [WGR 550 AM](https://www.audacy.com/wgr550) | Original station tile |
+| `wgrf-fm.svg` | [WGRF 96.9 FM](https://www.97rock.com/) | Original station tile |
 | `wibc-hd2.svg` | [WIBC HD2](https://1075thefan.com/) | Original station tile |
 | `winz-am.svg` | [WINZ 940 AM](https://foxsports940.iheart.com/) | Original station tile |
 | `wlw-am.svg` | [WLW 700 AM](https://700wlw.iheart.com/) | Original station tile |

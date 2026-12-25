@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <title>WGRF 96.9 FM</title>
+  <rect width="96" height="96" rx="16" fill="#823f2a"/>
+  <g fill="none" stroke="#baf6e1" stroke-linecap="round">
+    <path stroke-width="2.5" d="M12 14v-6m9 6v-3m9 3V8m9 6v-3m9 3V8m9 6v-3m9 3V8m9 6v-3m9 3V8"/>
+    <path stroke-width="5" d="M48 6v11"/>
+  </g>
+  <g fill="none" stroke="#fffaf2" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path transform="translate(8 28)" d="M0 0 3 22 8 12 13 22 16 0"/>
+    <path transform="translate(30 28)" d="M15 5Q14 0 8 0Q0 0 0 8V14Q0 22 8 22Q15 22 15 16V12H9"/>
+    <path transform="translate(52 28)" d="M0 22V0H8Q15 0 15 6T8 12H0M7 12L15 22"/>
+    <path transform="translate(74 28)" d="M14 0H0V22M0 11H11"/>
+  </g>
+  <g fill="none" stroke="#baf6e1" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path transform="translate(13 62)" d="M1 20Q3 22 6 22Q14 22 14 11V7Q14 0 7 0T0 7Q0 13 7 13T14 7"/>
+    <path transform="translate(35 62)" d="M13 2Q11 0 8 0Q0 0 0 11V15Q0 22 7 22T14 15Q14 9 7 9T0 15"/>
+    <circle cx="56" cy="83" r="1"/>
+    <path transform="translate(66 62)" d="M1 20Q3 22 6 22Q14 22 14 11V7Q14 0 7 0T0 7Q0 13 7 13T14 7"/>
+  </g>
+</svg>
