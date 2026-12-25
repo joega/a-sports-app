@@ -94,7 +94,8 @@ GlassCard {
             objectName: "compactItem-" + row.id
             width: list.width - 12
             height: panel.schedules ? Math.max(panel.tight ? 64 : 78, lines.height + (panel.tight ? 8 : 16)) : panel.tight ? 50 : 62
-            fill: "#16ffffff"
+            fill: current ? app.design.selected : "#16ffffff"
+            Accessible.selected: current
             enabled: !panel.dvr.busy
             hint: [title.text, status.text, detail.text, capture.text, zone.text].filter(Boolean).join(" · ")
             onClicked: {
@@ -135,7 +136,8 @@ GlassCard {
                     LabelText {
                         id: status
                         visible: panel.schedules
-                        color: app.mint
+                        color: entry.row.skipped || !entry.row.enabled || !entry.row.nextStart ? app.design.muted : app.mint
+                        bold: true
                         px: 14
                         text: !panel.schedules ? "" : entry.row.skipped ? qsTr("Skipped")
                             : !entry.row.enabled ? qsTr("Paused") : !entry.row.nextStart ? qsTr("No upcoming capture")
@@ -195,6 +197,20 @@ GlassCard {
                     fontSizeMode: Text.HorizontalFit
                     color: "#c8dae9"
                     text: panel.schedules ? entry.row.timezone || "" : ""
+                }
+            }
+            Rectangle {
+                readonly property real position: entry.current ? app.session.player.positionMs / 1000 : entry.show?.position || 0
+                visible: !panel.schedules && position > 0 && !!entry.row.durationSeconds
+                x: lines.x
+                width: lines.width
+                y: entry.height - 4
+                height: 2
+                color: app.design.divider
+                Rectangle {
+                    height: parent.height
+                    width: parent.width * Math.min(1, parent.position / (entry.row.durationSeconds || 1))
+                    color: app.mint
                 }
             }
             Glyph {

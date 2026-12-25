@@ -87,8 +87,9 @@ Item {
         spacing: 6
         model: app.dvr.schedules.concat(page.missed)
         ScrollBar.vertical: ScrollBar {}
-        delegate: Rectangle {
+        delegate: Item {
             id: line
+            required property int index
             required property var modelData
             readonly property var row: modelData
             readonly property bool missed: row.status === "missed"
@@ -100,29 +101,33 @@ Item {
                 ? app.dvr.listedStations(row.teamGame) : info?.listings ?? []
             readonly property bool differentStation: listings.length > 0 && !listings.includes(row.stationId)
             readonly property bool confirming: page.confirming === row.id
+            readonly property bool stacked: width - controls.width < 490
             width: list.width - 20
-            height: Math.max(112, details.height + 24)
-            radius: app.design?.controlRadius ?? 12
-            color: app.design?.surface ?? "#2717293f"
+            height: heading.height + surface.height
+            LabelText {
+                id: heading
+                visible: line.index === 0 || line.index === app.dvr.schedules.length
+                height: visible ? 40 : 0
+                px: 19
+                bold: true
+                color: line.missed ? "#ffccaa" : app.design?.text ?? "white"
+                text: line.missed ? qsTr("Missed recordings  ·  %1").arg(page.missed.length)
+                    : qsTr("Schedules  ·  %1").arg(app.dvr.schedules.length)
+            }
+            Rectangle {
+                id: surface
+                y: heading.height
+                width: parent.width
+                height: Math.max(112, details.height + 24 + (line.stacked ? controls.height + 10 : 0))
+                radius: app.design?.controlRadius ?? 12
+                color: app.design?.surface ?? "#2717293f"
+            }
             Column {
                 id: details
                 x: 18
-                width: parent.width - controls.width - 54
-                anchors.verticalCenter: parent.verticalCenter
+                y: surface.y + (line.stacked ? 12 : (surface.height - height) / 2)
+                width: parent.width - (line.stacked ? 36 : controls.width + 54)
                 spacing: 3
-                LabelText {
-                    width: parent.width
-                    wrapMode: Text.Wrap
-                    px: 21
-                    bold: true
-                    color: line.missed ? "#ffccaa" : app.mint
-                    objectName: "scheduleStatus-" + line.row.id
-                    text: line.missed ? [line.help[0], line.row.reason || "No reason reported"].filter(Boolean).join("  ·  ")
-                        : !line.row.enabled ? "Paused"
-                        : !line.row.nextCaptureStart ? "No upcoming capture"
-                        : (Date.parse(line.row.nextCaptureStart) > Date.now() ? "Next   " : "Started   ")
-                          + page.captureRange(line.row.nextCaptureStart, line.row.nextCaptureEnd)
-                }
                 Row {
                     width: parent.width
                     spacing: 8
@@ -134,13 +139,28 @@ Item {
                     }
                     LabelText {
                         width: parent.width - (app.dvr.masked ? 30 : 0)
-                        px: 20
+                        px: 21
+                        bold: true
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
                         objectName: "scheduleTitle-" + line.row.id
                         text: {
                             const title = app.dvr.masked ? "Protected game" : app.dvr.title(line.row);
                             return title === line.row.stationName ? title : title + "   ·   " + line.row.stationName;
                         }
                     }
+                }
+                LabelText {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    px: 19
+                    color: line.missed ? "#ffccaa" : app.mint
+                    objectName: "scheduleStatus-" + line.row.id
+                    text: line.missed ? [line.help[0], line.row.reason || "No reason reported"].filter(Boolean).join("  ·  ")
+                        : !line.row.enabled ? "Paused"
+                        : !line.row.nextCaptureStart ? "No upcoming capture"
+                        : (Date.parse(line.row.nextCaptureStart) > Date.now() ? "Next   " : "Started   ")
+                          + page.captureRange(line.row.nextCaptureStart, line.row.nextCaptureEnd)
                 }
                 LabelText {
                     objectName: "scheduleChange-" + line.row.id
@@ -184,7 +204,7 @@ Item {
                 opacity: enabled ? 1 : 0.5
                 anchors.right: parent.right
                 anchors.rightMargin: 16
-                anchors.verticalCenter: parent.verticalCenter
+                y: line.stacked ? details.y + details.height + 10 : surface.y + (surface.height - height) / 2
                 spacing: 10
                 ActionKey {
                     objectName: "missedAction-" + line.row.id

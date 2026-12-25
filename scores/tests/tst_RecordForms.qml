@@ -545,7 +545,9 @@ TestCase {
         compare(dvr.fields.speed, 1.25);
         const marks = findChild(page, "savedBookmarks");
         tryVerify(() => !!marks.itemAtIndex(0));
-        findChild(marks.itemAtIndex(0), "jumpBookmark-mark").clicked();
+        const jump = findChild(marks.itemAtIndex(0), "jumpBookmark-mark");
+        verify(jump.hint.includes("0:31") && jump.hint.includes("Goal"));
+        jump.clicked();
         compare(dvr.fields.positionMs, 31500);
         const remove = findChild(marks.itemAtIndex(0), "removeBookmark-mark");
         remove.clicked();
@@ -556,7 +558,10 @@ TestCase {
         compare(dvr.fields.bookmarkId, "mark");
         dvr.recordings = [saved];
         compare(page.selectedId, "b");
+        tryVerify(() => !!findChild(page, "libraryState-b"));
+        compare(findChild(page, "libraryState-b").text, "Playing");
         findChild(page, "libraryClips").clicked();
+        compare(page.unfinished.id, "b");
         compare(page.selectedId, "c");
         verify(findChild(page, "locateSaved").visible);
         findChild(page, "locateSaved").clicked();
@@ -627,6 +632,18 @@ TestCase {
         compare(list.count, 1);
         verify(!findChild(page, "playBookmark").enabled);
         const remove = findChild(page, "deleteBookmark");
+        // A short tile may wrap the actions to three rows. Tab focus must
+        // bring the last action inside the scrolling detail pane.
+        const detail = findChild(page, "bookmarkDetail");
+        page.height = 230;
+        tryVerify(() => detail.contentHeight > detail.height);
+        remove.forceActiveFocus(Qt.TabFocusReason);
+        tryVerify(() => remove.mapToItem(detail, 0, remove.height).y <= detail.height + 1);
+        const offset = detail.contentY;
+        verify(offset > 0);
+        dvr.recordings = dvr.recordings.slice();
+        compare(detail.contentY, offset);
+        page.height = 350;
         remove.clicked();
         compare(remove.text, "Confirm removal");
         compare(dvr.action, "");
@@ -845,7 +862,12 @@ TestCase {
         findChild(list.itemAtIndex(0), "editSchedule-r").clicked();
         compare(dvr.draft.id, "r");
         const remove = findChild(list.itemAtIndex(0), "removeSchedule-r");
+        page.width = 580;
         remove.clicked();
+        const row = list.itemAtIndex(0);
+        const status = findChild(row, "scheduleStatus-r");
+        tryVerify(() => remove.mapToItem(row, 0, 0).y >= status.mapToItem(row, 0, status.height).y);
+        tryVerify(() => remove.mapToItem(row, remove.width, remove.height).x <= row.width);
         compare(dvr.action, "");
         remove.clicked();
         compare(dvr.action, "deleteSchedule");

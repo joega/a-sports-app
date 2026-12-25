@@ -33,7 +33,7 @@ Item {
     function groupKey(row) { return Progress.groupKey(row); }
     readonly property bool shows: dvr.tab === "Recordings"
     readonly property var index: shows ? filters.progress : Progress.index(rows)
-    readonly property var unfinished: shows ? filters.progress.resume[0]?.row ?? null : null
+    readonly property var unfinished: filters.progress.resume[0]?.row ?? null
     function matchesPart(row, term) {
         return !term || [rowTitle(row), row.stationName, stateText(row), row.file ? dvr.title(row.file) : "",
             dvr.masked ? "" : row.sourceTitle, games.byShow.get(groupKey(row))?.search].join(" ").toLowerCase().includes(term);
@@ -321,12 +321,12 @@ Item {
         small: games.visible && page.width < 1160
         y: 73 + (38 - height) / 2
         visible: page.shows && page.rows.length > 0
-        recordings: page.shows ? page.rows : []
+        recordings: page.dvr.recordings
     }
     RecordingGames {
         id: games
         objectName: "recordingGames"
-        groups: filters.progress.groups
+        groups: page.shows ? filters.progress.groups : []
         anchors.right: parent.right
         width: Math.max(0, Math.min(680, page.width - filters.width - 16))
         y: 73
@@ -494,6 +494,8 @@ Item {
             readonly property bool multi: group.length > 1
             readonly property var progress: page.shows ? page.index.byKey?.get(modelData) : null
             readonly property real resumeAt: inPlayer ? page.player.positionMs / 1000 : progress?.position ?? 0
+            readonly property string stationId: (row.file || row).stationId || ""
+            readonly property int inset: artwork.active ? 84 : 16
             objectName: "libraryRow-" + (multi ? modelData : row.id)
             width: list.width - 18
             height: game ? 126 : 94
@@ -507,11 +509,20 @@ Item {
                 list.currentIndex = index;
                 list.forceActiveFocus();
             }
+            Loader {
+                id: artwork
+                active: entry.width >= 470 && !!app.session.catalog.stations[entry.stationId]?.art
+                x: 14
+                y: 12
+                width: 56
+                height: width
+                sourceComponent: Artwork { stationId: entry.stationId }
+            }
             LabelText {
-                x: 16
+                x: entry.inset
                 y: 10
                 width: Math.max(0, parent.width - x - status.width - 33)
-                px: 22
+                px: entry.width < 400 ? 19 : 22
                 bold: true
                 color: entry.active ? app.mint : app.design.text
                 text: page.rowTitle(entry.row)
@@ -521,9 +532,12 @@ Item {
                 anchors.right: parent.right
                 anchors.rightMargin: 16
                 y: 12
-                px: 18
-                color: entry.recording ? "#ff9898" : entry.missing || !entry.playable ? "#ffccaa" : "#d2e2f0"
-                text: entry.recording ? "Recording" : entry.inPlayer ? "In player"
+                objectName: "libraryState-" + entry.row.id
+                px: entry.width < 400 ? 16 : 18
+                bold: entry.inPlayer || !!entry.row.mark
+                color: entry.recording ? "#ff9898" : entry.missing || !entry.playable ? "#ffccaa"
+                    : bold ? app.mint : app.design.muted
+                text: entry.recording ? "Recording" : entry.inPlayer ? (page.player.playing ? qsTr("Playing") : qsTr("Paused"))
                     : !entry.progress || !entry.playable ? page.stateText(entry.row)
                     : entry.missing ? entry.missing + " missing"
                     : entry.progress.state === "played" ? qsTr("Played")
@@ -531,15 +545,16 @@ Item {
                     : entry.row.status === "partial" ? page.stateText(entry.row) : qsTr("Unplayed")
             }
             LabelText {
-                x: 16
+                x: entry.inset
                 y: 46
                 width: parent.width - x - 16
-                px: 18
+                px: entry.width < 560 ? 16 : 18
                 color: app.design.muted
                 text: entry.row.file ? page.dvr.title(entry.row.file) + "   ·   " + page.dateText(entry.row.file)
-                    : [entry.multi ? entry.group.length + " parts" : "", page.dateText(entry.row),
+                    : [entry.multi ? entry.group.length + " parts" : "",
                     entry.row.stationName !== page.dvr.title(entry.row) ? entry.row.stationName : "",
-                    !entry.multi && entry.row.durationSeconds ? page.lengthText(entry.row.durationSeconds) : ""].filter(Boolean).join("   ·   ")
+                    !entry.multi && entry.row.durationSeconds ? page.lengthText(entry.row.durationSeconds) : "",
+                    page.dateText(entry.row)].filter(Boolean).join("  ·  ")
             }
             Row {
                 x: 16
@@ -594,7 +609,7 @@ Item {
         height: list.height
         library: page
     }
-    Column {
+    Flickable {
         id: bookmarkDetail
         readonly property var entry: page.selected?.mark ? page.selected : null
         readonly property var file: entry?.file
@@ -602,61 +617,92 @@ Item {
         x: list.width + 30
         y: list.y
         width: parent.width - x
-        spacing: 12
-        LabelText {
-            width: parent.width
-            objectName: "bookmarkTitle"
-            text: bookmarkDetail.entry?.label || ""
-            px: 26
-            bold: true
-        }
-        LabelText {
-            width: parent.width
-            text: bookmarkDetail.file ? page.dvr.title(bookmarkDetail.file) : ""
-            px: 21
-        }
-        LabelText {
-            width: parent.width
-            color: app.design.muted
-            text: {
-                const f = bookmarkDetail.file;
-                return f ? [f.stationName, f.showPart ? "Part " + f.showPart : "",
-                    page.lengthText(bookmarkDetail.entry.mark.position)].filter(Boolean).join("   ·   ") : "";
+        objectName: "bookmarkDetail"
+        height: list.height
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        contentWidth: width
+        contentHeight: bookmarkContent.height
+        ScrollBar.vertical: ScrollBar {}
+        // Recorder checkpoints can republish the same mark while its actions have focus.
+        readonly property string markId: entry?.id || ""
+        onMarkIdChanged: contentY = 0
+
+        component BookmarkAction: ActionKey {
+            onVisualFocusChanged: {
+                if (!visualFocus)
+                    return;
+                const top = mapToItem(bookmarkContent, 0, 0).y;
+                if (top < bookmarkDetail.contentY)
+                    bookmarkDetail.contentY = top;
+                else if (top + height > bookmarkDetail.contentY + bookmarkDetail.height)
+                    bookmarkDetail.contentY = top + height - bookmarkDetail.height;
             }
-            px: 18
         }
-        Flow {
-            width: parent.width
-            spacing: 8
-            ActionKey {
-                objectName: "playBookmark"
-                text: bookmarkDetail.entry?.playable ? "Play from here" : "Audio unavailable"
-                enabled: !!bookmarkDetail.entry?.playable && !page.dvr.busy
-                opacity: enabled ? 1 : 0.6
-                fill: app.mint
-                framed: true
-                ink: "#11243a"
-                px: 18
-                onClicked: page.playSelection()
+        Column {
+            id: bookmarkContent
+            width: bookmarkDetail.width - 16
+            spacing: 12
+            LabelText {
+                width: parent.width
+                objectName: "bookmarkTitle"
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                text: bookmarkDetail.entry?.label || ""
+                px: 26
+                bold: true
             }
-            ActionKey {
-                objectName: "showBookmarkRecording"
-                text: "Show recording"
-                px: 18
-                onClicked: {
-                    const id = bookmarkDetail.file.id;
-                    page.dvr.tab = "Recordings";
-                    page.selectPart(id);
-                    list.forceActiveFocus();
+            LabelText {
+                width: parent.width
+                text: bookmarkDetail.file ? page.dvr.title(bookmarkDetail.file) : ""
+                px: 21
+            }
+            LabelText {
+                width: parent.width
+                color: app.design.muted
+                text: {
+                    const f = bookmarkDetail.file;
+                    return f ? [f.stationName, f.showPart ? "Part " + f.showPart : "",
+                        page.lengthText(bookmarkDetail.entry.mark.position)].filter(Boolean).join("   ·   ") : "";
                 }
-            }
-            ActionKey {
-                objectName: "deleteBookmark"
-                text: page.pendingRemoval === bookmarkDetail.entry?.id ? "Confirm removal" : "Remove bookmark"
                 px: 18
-                ink: "#ff9898"
-                enabled: !page.dvr.busy
-                onClicked: page.removeBookmark(bookmarkDetail.file.id, bookmarkDetail.entry.mark.id)
+            }
+            Flow {
+                width: parent.width
+                spacing: 8
+                BookmarkAction {
+                    objectName: "playBookmark"
+                    text: bookmarkDetail.entry?.playable ? "Play from here" : "Audio unavailable"
+                    enabled: !!bookmarkDetail.entry?.playable && !page.dvr.busy
+                    opacity: enabled ? 1 : 0.6
+                    fill: app.mint
+                    framed: true
+                    glyph: enabled ? "play" : ""
+                    iconSize: 17
+                    ink: app.design.ink
+                    px: 18
+                    onClicked: page.playSelection()
+                }
+                BookmarkAction {
+                    objectName: "showBookmarkRecording"
+                    text: "Show recording"
+                    framed: true
+                    px: 18
+                    onClicked: {
+                        const id = bookmarkDetail.file.id;
+                        page.dvr.tab = "Recordings";
+                        page.selectPart(id);
+                        list.forceActiveFocus();
+                    }
+                }
+                BookmarkAction {
+                    objectName: "deleteBookmark"
+                    text: page.pendingRemoval === bookmarkDetail.entry?.id ? "Confirm removal" : "Remove bookmark"
+                    px: 18
+                    ink: "#ff9898"
+                    enabled: !page.dvr.busy
+                    onClicked: page.removeBookmark(bookmarkDetail.file.id, bookmarkDetail.entry.mark.id)
+                }
             }
         }
     }

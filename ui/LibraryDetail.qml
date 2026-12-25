@@ -172,7 +172,7 @@ Flickable {
                         + (detail.dvr.managed ? ". Stay signed in and keep the computer awake."
                                               : ". Keep the app running and the computer awake.");
                 }
-                const status = detail.library.stateText(r);
+                const status = Reliability.stopped(r) ? qsTr("Recording stopped") : detail.library.stateText(r);
                 if (!detail.playable)
                     return status + "   ·   " + (Reliability.outcome(r) || "Audio unavailable");
                 const seconds = detail.current ? detail.player.positionMs / 1000 : r.resumePosition;
@@ -279,6 +279,9 @@ Flickable {
                 visible: detail.playable && (detail.current || !!detail.row.resumePosition)
                 text: detail.part ? "Restart part" : "Restart"
                 objectName: "restartSaved"
+                framed: detail.current
+                glyph: detail.current ? "refresh" : ""
+                iconSize: 17
                 onClicked: detail.send("playSaved", {positionMs: 0, speed: detail.current ? detail.dvr.speed : 1})
             }
             Button {
@@ -308,6 +311,7 @@ Flickable {
             Button {
                 visible: detail.current && !detail.active && !detail.library.clips
                 objectName: "addBookmark"
+                framed: true
                 text: "Bookmark"
                 glyph: "plus"
                 iconSize: 18
@@ -340,6 +344,9 @@ Flickable {
                     text: modelData + "×"
                     framed: true
                     highlighted: detail.dvr.speed === modelData
+                    px: content.width < 435 ? 15 : 18
+                    fill: highlighted ? app.mint : app.design.surface
+                    ink: highlighted ? app.design.ink : app.design.text
                     Accessible.checked: highlighted
                     onClicked: detail.dvr.send("speed", {speed: modelData})
                 }
@@ -347,7 +354,7 @@ Flickable {
         }
         LabelText {
             visible: bookmarks.count > 0
-            text: "Bookmarks"
+            text: qsTr("Bookmarks  ·  %1").arg(bookmarks.count)
             bold: true
             px: 20
         }
@@ -369,15 +376,31 @@ Flickable {
                 Button {
                     objectName: "jumpBookmark-" + mark.modelData.id
                     width: parent.width - removeMark.width
-                    hint: "Play from " + mark.label
+                    hint: qsTr("Play from %1 · %2").arg(stamp.text).arg(mark.label)
                     enabled: !detail.dvr.busy && detail.library.canPlayBookmark(detail.row, mark.modelData)
                     onClicked: detail.library.playBookmark(detail.row, mark.modelData)
+                    Glyph {
+                        x: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "play"
+                        width: 15
+                        height: width
+                        ink: app.mint
+                    }
                     LabelText {
-                        x: 10
-                        width: parent.width - 20
+                        id: stamp
+                        x: 32
                         height: parent.height
-                        px: 19
-                        text: detail.library.lengthText(mark.modelData.position) + "    " + mark.label
+                        px: 17
+                        color: app.mint
+                        text: detail.library.lengthText(mark.modelData.position)
+                    }
+                    LabelText {
+                        x: Math.max(100, stamp.x + stamp.width + 12)
+                        width: Math.max(0, parent.width - x - 8)
+                        height: parent.height
+                        px: 18
+                        text: mark.label
                     }
                 }
                 Button {
