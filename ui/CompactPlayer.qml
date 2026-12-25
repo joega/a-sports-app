@@ -3,6 +3,9 @@ import QtQuick
 GlassCard {
     id: deck
     readonly property bool tall: app.tallRadio
+    function playerControl(name) {
+        return [wave, mute, volume, ...transport.children].find(key => key.objectName === name);
+    }
     readonly property var source: app.session.player
     readonly property bool saved: app.dvr.saved
     readonly property bool editable: saved && !app.dvr.chasing && !!app.dvr.playingRow?.playable
@@ -25,6 +28,7 @@ GlassCard {
         y: deck.tall ? 14 : 8
         height: deck.tall ? 40 : 26
         Waveform {
+            id: wave
             objectName: "waveform"
             visible: deck.seekable
             x: deck.alternatives ? feeds.width + 8 : 0
@@ -72,6 +76,7 @@ GlassCard {
         }
     }
     TransportRow {
+        id: transport
         anchors.horizontalCenter: parent.horizontalCenter
         stations: !deck.saved && !app.sampleMode
         stationSize: deck.tall ? 28 : 25
@@ -176,6 +181,7 @@ GlassCard {
         enabled: app.session.ready
         opacity: enabled ? 1 : 0.5
         ActionKey {
+            id: mute
             objectName: "mute"
             glyph: app.session.volume > 0 ? "volume" : "mute"
             hint: app.session.volume > 0 ? qsTr("Mute") : qsTr("Unmute")
@@ -185,6 +191,7 @@ GlassCard {
             onClicked: app.session.toggleMute()
         }
         VolumeSlider {
+            id: volume
             objectName: "volume"
             width: deck.width - 116
             height: deck.tall ? 36 : 29

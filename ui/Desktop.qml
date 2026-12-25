@@ -6,6 +6,7 @@ Item {
     readonly property bool condensed: stage.narrow || stage.shortWindow
     readonly property Item activeSubview: page.item?.hasSubview ? page.item : null
 
+    readonly property Item activePlayer: app.page === 3 ? page.item?.activePlayer ?? null : dock.item
     readonly property int currentTab: app.page
     readonly property list<Item> pageTabs: [following, scores, standings, radio, library]
     function selectTab(index) {

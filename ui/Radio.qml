@@ -4,6 +4,7 @@ import "StationSearch.js" as StationSearch
 
 Item {
     id: radio
+    readonly property alias activePlayer: fullPlayer
     readonly property bool shortPage: height < 810
     readonly property real playerHeight: fullPlayer.idle ? (shortPage ? 112 : 134)
         : Math.min(268, Math.max(166, stage.height * 0.216))

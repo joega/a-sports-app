@@ -209,6 +209,26 @@ class DemoWindowTests : public QObject {
         QVERIFY(session->property("hiddenScore").toBool());
         click("hideScore");
     }
+    void keyboardPlayerResize() {
+        click("tab3");
+        const auto full = window->size();
+        const auto volume = session->property("volume");
+        const auto playing = session->property("playing");
+        for (const auto &name : {"play", "rewind", "waveform", "mute", "volume"}) {
+            auto *control = find(name);
+            QVERIFY2(control && control->isEnabled(), name);
+            control->forceActiveFocus(Qt::TabFocusReason);
+            for (bool small : {true, false}) {
+                QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
+                QTRY_COMPARE(state("compact").toBool(), small);
+                QTRY_VERIFY2(find(name) && find(name)->hasActiveFocus(), name);
+                QCOMPARE(window->size(), small ? QSize(480, 480) : full);
+                QCOMPARE(session->property("volume"), volume);
+                QCOMPARE(session->property("playing"), playing);
+            }
+        }
+        click("tab0");
+    }
     void radioAndCompact() {
         const auto fullSize = window->size();
         click("tab3");

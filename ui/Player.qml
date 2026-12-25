@@ -3,6 +3,9 @@ import QtQuick
 GlassCard {
     id: player
     required property string mode
+    function playerControl(name) {
+        return [wave, mute, volume, ...transport.children].find(key => key.objectName === name);
+    }
     readonly property var source: app.session.player
     readonly property bool sample: app.sampleMode
     readonly property bool saved: app.dvr.saved
@@ -220,6 +223,7 @@ GlassCard {
         y: player.center - height / 2
         spacing: player.narrow ? 4 : 12
         ActionKey {
+            id: mute
             objectName: "mute"
             glyph: app.session.volume > 0 ? "volume" : "mute"
             iconSize: 30
@@ -230,6 +234,7 @@ GlassCard {
         }
         VolumeSlider {
             visible: !(player.radio && player.strip && player.width < 1030)
+            id: volume
             objectName: "volume"
             anchors.verticalCenter: parent.verticalCenter
             width: player.strip ? (player.narrow ? 66 : Math.min(160, player.width * 0.09)) : player.narrow ? 108 : 220

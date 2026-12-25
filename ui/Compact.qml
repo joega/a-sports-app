@@ -2,6 +2,7 @@ import QtQuick
 
 Item {
     id: compact
+    readonly property alias activePlayer: player
     property string tab: "Listen"
     readonly property int currentTab: tabKeys.model.indexOf(tab)
     function selectTab(index) {

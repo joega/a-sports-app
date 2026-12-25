@@ -719,9 +719,15 @@ ApplicationWindow {
             notify(qsTr("Could not save the window preferences."));
     }
     property int fullVisibility: Window.Windowed
-    function focusAfterResize() {
-        // A restored search or score row takes precedence over the tab.
-        if (!overlay && (compact || !pageLoader.activeFocus || activeFocusItem === pageLoader))
+    function focusAfterResize(name) {
+        if (overlay || !pageLoader.item)
+            return;
+        // Resolve the equivalent control on the new surface. Never retain
+        // the old player or jump to a control that is no longer available.
+        const key = name ? pageLoader.item.activePlayer?.playerControl(name) : null;
+        if (key?.visible && key.enabled)
+            key.forceActiveFocus(Qt.TabFocusReason);
+        else if (compact || !pageLoader.activeFocus || activeFocusItem === pageLoader)
             moveTab(pageLoader.item.currentTab);
     }
     function switchSize(remember = true) {
@@ -740,10 +746,14 @@ ApplicationWindow {
         overlay = "";
         if (!compact)
             leavingPage();
+        // Tear down the outgoing page before the stage changes scale. Its
+        // lists and canvases should never lay out at the other mode's size.
+        pageLoader.active = false;
         compact = !compact;
         const s = compact ? fitCompact(smallSize) : fullSize;
         width = s.width;
         height = s.height;
+        pageLoader.active = true;
         if (!compact && fullVisibility === Window.Maximized)
             showMaximized();
         else if (!compact && fullVisibility === Window.FullScreen)
@@ -800,8 +810,9 @@ ApplicationWindow {
         enabled: !app.overlay
         autoRepeat: false
         onActivated: {
+            const name = app.activeFocusItem?.objectName;
             app.switchSize();
-            Qt.callLater(app.focusAfterResize);
+            Qt.callLater(app.focusAfterResize, name);
         }
     }
     Shortcut {

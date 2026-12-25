@@ -14,7 +14,7 @@ Window {
     Component.onCompleted: height = Math.min(gridMode ? catalog.gridWindowHeight : catalog.scoreWindowHeight, Screen.height * 0.82)
     minimumWidth: 660
     // Even with wrapped filters and comfortable density, fit one whole card.
-    minimumHeight: gridMode ? Math.max(310, Math.ceil((list.topInset + 244 + 62) * canvas.scale)) : 310
+    minimumHeight: gridMode ? Math.max(310, Math.ceil((list.topInset + 244 + 62) * stage.unit)) : 310
     color: "#10263c"
     readonly property var catalog: app.session.catalog
     property string dateKey: ""
@@ -75,9 +75,12 @@ Window {
     }
     Rectangle { anchors.fill: parent; color: boardPhotos.shade("#58081527") }
     Item {
-        id: canvas
+        // Descendant team marks and glyphs use the scale of this scoreboard,
+        // independent of the main window switching to compact mode.
+        id: stage
         transformOrigin: Item.TopLeft
-        scale: Math.min(1, detached.width / 960)
+        readonly property real unit: Math.min(1, detached.width / 960)
+        scale: unit
         width: detached.width / scale
         height: detached.height / scale
         LiveList {
