@@ -251,19 +251,29 @@ is a clear winner. Protected games hide those cues and disable Live only.
 - **Details** offers favorite and watch actions,
   provider links, period or inning summaries and available statistics.
   Pregame NHL and NBA records and the last five verified results use data
-  already available to the app. Odds start off.
+  already available to the app. Read each team’s results from left to
+  right, starting with the latest. A dash means the app couldn’t verify a
+  complete run of five results for that side. Odds start off.
 - For a live or completed game, choose **Box score** to switch between the
   two teams’ players, **Team stats** to compare totals, or **Scoring** and
   **Play-by-play** to read recent events. Coverage varies by game. These
   tabs stay hidden while the score is protected. **Overview** keeps the
   listening, recording and score controls together.
+  With a report tab focused, press **Left** or **Right** to switch tabs.
+  **Home** and **End** jump to the first and last tabs. **Page Up** and
+  **Page Down** scroll the report in Details and Game day.
 - Opening a report requests that game from its score provider. The open
   live report refreshes about once a minute. If an update fails, its last
   successful time stays visible. Closing Details clears the report. The
   event lists show up to 50 scoring events and 80 plays, newest first.
+  Stay at the top to follow new plays. Scroll down to keep reading the
+  same play as updates arrive. If that play leaves the feed, the view
+  returns to the newest play. Highlighted scores mark scoring events.
   MLB Stats provides at-bat summaries. NHL times are elapsed in the period.
 - **Standings** covers the six non-college leagues. Choose a row for that
-  team’s page. Protected leagues are excluded from standings and agendas.
+  team’s page. **Up** and **Down** move between teams. Press **Right**
+  to reach a team’s favorite button and **Left** to return to the team.
+  Protected leagues are excluded from standings and agendas.
 - **Provider status** on Scores and Standings
   shows the last success, next check, failures, shared pauses and MLB
   fallback. If a feed fails, the empty view explains what happened and
@@ -294,7 +304,9 @@ the team’s group and highlights its row. **Record by team** opens the
 recording form with that team selected.
 
 Team pages can show a season record from current standings, up to five
-recent results and three upcoming opponents from the loaded schedule.
+recent results (newest first) and three upcoming opponents from the loaded schedule.
+Select **Recent** to jump to the latest result or **Next** to go to the
+next scheduled game. Underlined dates mark days with games.
 Broadcast choices and matching recordings link to the player and Library.
 Standings can filter to favorites and display recent form, streaks,
 division ranks and playoff information when supplied.

@@ -2,6 +2,10 @@
 
 ## 0.2.0 — in development
 
+- Following puts start times and live situations above the matchup. Scores pairs each team with its points in Grid and keeps filters within reach in narrower windows.
+- Navigate standings with the arrow keys and jump from a team’s summary to recent results or its next scheduled game.
+- Compare pregame records and recent results side by side. Follow scoring plays in Details or Game day and keep your place as new plays arrive.
+
 - Compare home and away radio feeds by team and station. Listen, Retry and regional restrictions appear together.
 - Preview a position on the timeline before releasing to seek. Quick 30-second skips now add up even while the player is catching up with earlier commands.
 - See when playback is paused or behind live across Radio, the dock and both compact layouts. Library tabs stay in place while the recorder connects.

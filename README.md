@@ -82,6 +82,8 @@ listen to an available broadcast or resume a recording with the score hidden.
 Select the **Watch** star to add a game to **Following**. Click a matchup to
 feature it or **Auto-select** to let the app choose. Open **Game day**
 for play-by-play, scoring, team stats and box scores when available.
+Stay at the top to follow the game live, or scroll back to read a play
+while new ones arrive. Select a team to see its recent results and next game.
 Check **Following → Daily agenda → 7 days** for upcoming games, broadcasts
 and recording plans. **Standings** covers the six non-college leagues.
 
