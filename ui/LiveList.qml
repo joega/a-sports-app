@@ -742,7 +742,8 @@ GlassCard {
                         ink: app.mint
                         text: modelData === "listen" ? qsTr("Listen") : modelData === "record" ? qsTr("Record")
                             : row.available.replayLabel || qsTr("Replay")
-                        hint: qsTr("%1 · %2").arg(text).arg(row.matchup)
+                        hint: [qsTr("%1 · %2").arg(text).arg(row.matchup),
+                               modelData === "listen" ? row.available.listenHint : ""].filter(Boolean).join("\n")
                         onClicked: app.scoreAction(modelData, row.modelData, row.dateKey)
                     }
                 }

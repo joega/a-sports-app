@@ -14,11 +14,13 @@ function options(app, id, dateKey) {
     const dvr = app.dvr
     const player = session.player
     const broadcast = game.masked || game.live || game.status === "scheduled"
-    const listen = broadcast && session.radio.report(id).feeds.length > 0
+    const report = broadcast ? session.radio.report(id) : null
+    const listen = !!report?.feeds.length
+    const listenHint = report?.summary || ""
     if (!dvr.available)
-        return {listen}
+        return {listen, listenHint}
     if (!dvr.recordings.length && !dvr.schedules.length)
-        return {listen, record: broadcast}
+        return {listen, listenHint, record: broadcast}
     const ids = CatchUp.aliases(id, catalog.games)
     const atEnd = app.scorePlaybackEnded
     const choices = CatchUp.options(ids, dvr.recordings, dvr.savedId, atEnd)
@@ -26,7 +28,7 @@ function options(app, id, dateKey) {
     const current = !!entry && entry.row.id === dvr.savedId && !atEnd
     const booked = dvr.schedules.some(row => row.enabled && ids.includes(row.teamGame || row.gameId))
     return {
-        listen,
+        listen, listenHint,
         record: broadcast && !booked && !choices.some(option => option.state === "active"),
         replay: !!entry,
         replayLabel: current && player.playing ? qsTr("Pause")

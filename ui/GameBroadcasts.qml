@@ -32,7 +32,7 @@ SportsDialog {
                 width: body.width
                 height: Math.max(104, info.height + 30)
                 framed: true
-                hint: [actionLabel, modelData.description, modelData.note].filter(Boolean).join("\n")
+                hint: [actionLabel, evidence.text, modelData.description, modelData.note].filter(Boolean).join("\n")
                 onClicked: dialog.radio.playBroadcast(dialog.gameId, station)
                 Artwork {
                     stationId: option.station
@@ -47,11 +47,23 @@ SportsDialog {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - x - 60
                     spacing: 5
-                    LabelText {
+                    Row {
                         width: parent.width
-                        text: option.actionLabel
-                        px: 25
-                        bold: true
+                        spacing: 12
+                        LabelText {
+                            width: parent.width - evidence.width - parent.spacing
+                            text: option.actionLabel
+                            px: 25
+                            bold: true
+                        }
+                        LabelText {
+                            id: evidence
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: dialog.radio.confidence(option.modelData)
+                            color: option.modelData.failed || option.modelData.review ? "#f8dcb1" : app.mint
+                            px: 18
+                            bold: true
+                        }
                     }
                     LabelText {
                         width: parent.width
