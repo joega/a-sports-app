@@ -141,6 +141,14 @@ def exercise(app, root, stack):
     close()
     require(json.loads(size.read_text()) == [480, 320], "Close saved a tile")
 
+    player = spawn(app, "--mode", "live", "--null-output")
+    check("reopen before quick re-tile", True, [480, 320])
+    time.sleep(.25)
+    dispatch('float({action="off"})')
+    check("immediate re-tile", False)
+    close()
+    require(json.loads(size.read_text()) == [480, 320], "Immediate close saved a tile")
+
     preferences.write_text(json.dumps(dict(launchMode="last", lastCompact=True, compactOnTop=True)))
     player = spawn(app, "--mode", "live", "--null-output")
     check("remembered compact mode", True, [480, 320])

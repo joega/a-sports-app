@@ -67,12 +67,23 @@ void CompactPlacement::place(bool small, QSize size) {
 
 void CompactPlacement::resized() {
     // A manual re-tile must not replace the last floating preference.
-    if (compact && !positioning)
+    if (compact && !positioning) {
+        // Closing or restoring immediately after a re-tile must not commit
+        // its geometry using the previous floating confirmation.
+        confirmedFloat = false;
         retry.start(150);
+    }
 }
 
 void CompactPlacement::inspect() {
-    if (process.state() != QProcess::NotRunning || (!compact && !positioning))
+    if (process.state() != QProcess::NotRunning) {
+        // A slow query can outlast the resize debounce. Keep the newer
+        // request pending so its predecessor cannot confirm stale bounds.
+        if (compact && !positioning)
+            retry.start(60);
+        return;
+    }
+    if (!compact && !positioning)
         return;
     dispatching = false;
     timeout.start(1000);
@@ -97,7 +108,8 @@ void CompactPlacement::finished(int code) {
     }
     const bool floating = client["floating"].toBool();
     if (!positioning) {
-        confirmedFloat = compact && floating && client["fullscreen"].toInt() == 0;
+        // A newer resize can land while this query is in flight.
+        confirmedFloat = !retry.isActive() && compact && floating && client["fullscreen"].toInt() == 0;
         return;
     }
 

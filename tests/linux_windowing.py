@@ -197,6 +197,15 @@ def exercise(app, root, stack):
         if view == "compact":
             # A manual resize should change only the small window. Switch twice
             # to catch stale sizes, decoration drift, and an accidental reset.
+            for height in (413, 414, 390):
+                action(target, f"resize set width 480 px height {height} px")
+                target = geometry(f"responsive {height}", lambda n: n["window_rect"]["width"] == 480
+                                  and n["window_rect"]["height"] == height)
+            switch_size()
+            geometry("full from intermediate size", lambda n: n["window_rect"]["height"] >= 560)
+            switch_size()
+            target = geometry("intermediate restored", lambda n: n["window_rect"]["width"] == 480
+                              and n["window_rect"]["height"] == 390)
             action(target, "resize set width 480 px height 320 px")
             def mini(node):
                 return node["window_rect"]["width"] == 480 and node["window_rect"]["height"] == 320
