@@ -19,6 +19,7 @@ GlassCard {
     readonly property bool tight: full && (narrow || height < 205)
     // Recording jobs run independently of the station queued for Play.
     readonly property bool recordingOnly: strip && !source.hasSession && app.dvr.activeCount > 0
+    readonly property bool recordingAlongside: strip && !recordingOnly && app.dvr.activeCount > 0
     readonly property var job: app.dvr.activeCount ? app.dvr.recordings.find(row => row.status === "recording") : null
     readonly property string recordingStation: app.session.catalog.stations[job?.stationId]?.shortName || job?.stationName || ""
     readonly property bool savedClip: saved && app.dvr.service.savedType === "clip"
@@ -37,22 +38,27 @@ GlassCard {
         id: identity
         visible: !player.full
         x: player.gutter
-        y: (parent.height - height - (recording.visible && !player.recordingOnly ? recording.height : 0)) / 2
+        y: (parent.height - height) / 2
         spacing: player.narrow ? 12 : 18
         Artwork {
             id: cover
             sample: player.sample
-            width: player.narrow ? 48 : 68
+            objectName: "dockArtwork"
+            width: player.narrow ? 66 : 80
             anchors.verticalCenter: parent.verticalCenter
             height: width
         }
         Column {
+            id: captions
             anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: player.recordingAlongside ? -recording.height / 2 : 0
             spacing: 3
             LabelText {
+                id: title
+                objectName: "dockTitle"
                 text: player.saved ? app.dvr.title(app.dvr.playingRow) : player.sample ? (player.source.silent ? "Silent sample" : "Ballpark") : app.session.station.name
-                bold: true
-                px: app.design.section
+                prominent: true
+                px: player.narrow ? app.design.lead : 26
                 width: player.titleWidth
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 17
@@ -69,7 +75,7 @@ GlassCard {
                         return player.savedKind + "  ·  " + live.savedTime;
                     }
                     if (player.recordingOnly)
-                        return "Ready to play";
+                        return qsTr("Ready to play");
                     if (player.showWave && !player.sample)
                         return [live.status, player.radio ? app.session.radio.matchup : app.session.station.call].filter(Boolean).join("  ·  ");
                     if (player.sample)
@@ -80,7 +86,7 @@ GlassCard {
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 16
                 width: player.titleWidth
-                color: live.paused && player.showWave ? app.mint : app.design.muted
+                color: (live.paused || live.delayed) && player.showWave ? app.mint : app.design.muted
             }
         }
         ActionKey {
@@ -89,9 +95,10 @@ GlassCard {
             x: identity.x - 6
             y: identity.y - 3
             width: identity.width + 12
-            height: identity.height + 6
+            height: player.recordingAlongside ? recording.y - y : identity.height + 6
             visible: identity.visible
             hint: qsTr("Open Radio")
+            Accessible.description: title.text
             Keys.onReturnPressed: clicked()
             onClicked: app.navigate(3)
         }
@@ -99,6 +106,7 @@ GlassCard {
     Waveform {
         id: wave
         objectName: "waveform"
+        step: player.strip ? (width < 190 ? 3 : width < 320 ? 4 : 5) : width > 700 ? 7 : 5
         z: 1 // Keep the seek preview above the status row.
         visible: player.showWave && !(player.strip && alternatives.visible)
         x: player.strip ? transport.x + transport.width + (player.narrow ? 12 : 24) : player.gutter
@@ -115,13 +123,25 @@ GlassCard {
         parent: player.strip ? player : player.parent
         visible: player.visible && app.dvr.activeCount > 0
         readonly property int limit: player.narrow ? 9 : 20
-        width: Math.min(implicitWidth, player.full ? player.width * 0.32 : player.recordingOnly ? wave.width : identity.width)
+        // The selected station can differ from the one the recorder is capturing.
+        leftPadding: player.recordingOnly ? 56 : 0
+        width: Math.min(implicitWidth + leftPadding, player.full ? player.width * 0.32
+            : player.recordingOnly ? wave.width : player.titleWidth)
+        Artwork {
+            visible: player.recordingOnly
+            stationId: player.recordingOnly ? player.job?.stationId ?? "" : ""
+            width: 46
+            height: width
+            x: 8
+            anchors.verticalCenter: parent.verticalCenter
+        }
         text: "Recording " + player.abbreviated(player.recordingStation, limit)
               + (app.dvr.activeCount > 1 ? " +" + (app.dvr.activeCount - 1) : "")
         hint: "Open recording in Library · " + player.recordingStation
-        x: player.recordingOnly ? wave.x + (wave.width - width) / 2 : player.strip ? identity.x : 0
-        y: player.recordingOnly ? (parent.height - height) / 2 : player.strip ? identity.y + identity.height : 16
-        height: player.full || player.recordingOnly ? 46 : 30
+        x: player.recordingOnly ? wave.x + (wave.width - width) / 2 : player.strip ? identity.x + captions.x - 6 : 0
+        y: player.recordingOnly ? (parent.height - height) / 2 : player.strip ? identity.y + captions.y + captions.height : 16
+        height: player.recordingOnly ? 62 : player.full ? 46 : 32
+        emphatic: player.strip
         framed: player.full || player.recordingOnly
         dot: true
         px: player.strip ? 17 : 20
@@ -201,17 +221,31 @@ GlassCard {
         id: live
         mode: player.mode
         visible: needsAction || (player.showWave && (player.strip || !player.sample))
-        width: Math.min(implicitWidth + 16, player.strip ? 175 : player.width * 0.42)
+        width: player.strip ? Math.max(92, Math.min(implicitWidth + 16, 175))
+            : Math.min(implicitWidth + 16, player.width * 0.42)
         height: player.full ? (player.tight ? 32 : 38) : 40
         x: player.strip ? volumeRow.x - width - (player.narrow ? 10 : 18) : parent.width - width - player.gutter
-        y: player.full ? player.statusTop : (parent.height - height) / 2
+        y: player.full ? player.statusTop : (parent.height - height) / 2 + (lag.visible ? 14 : 0)
+    }
+    // Give the time its own line so a growing delay never shrinks the seek target.
+    LabelText {
+        id: lag
+        objectName: "dockDelay"
+        visible: player.strip && live.visible && live.delayed && !live.needsAction
+        x: live.x
+        width: live.width
+        y: live.y - height - 5
+        horizontalAlignment: Text.AlignHCenter
+        text: live.offset
+        px: app.design.body
+        bold: true
     }
     TransportRow {
         id: transport
         stations: player.full && !player.sample && !player.saved
         playSize: player.tight ? 62 : player.full ? 80 : player.narrow ? 56 : 68
         skipSize: player.tight ? 32 : player.full ? 44 : player.narrow ? 32 : 36
-        x: player.strip ? Math.max(276, Math.min(480, parent.width * 0.28)) : (parent.width - width) / 2
+        x: player.strip ? Math.max(296, Math.min(480, parent.width * 0.30)) : (parent.width - width) / 2
         y: player.center - height / 2
         spacing: player.tight ? 10 : player.full ? 31 : player.narrow ? 9 : 18
     }

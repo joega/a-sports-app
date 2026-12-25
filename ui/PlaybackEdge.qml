@@ -47,9 +47,9 @@ ActionKey {
         if (app.liveMode && !app.session.playing && !paused)
             return source.status;
         if (paused || delayed) {
-            if (!dock && !mini)
+            if (!mini)
                 return qsTr("Go live");
-            return [mini && paused ? qsTr("Paused") : "", offset, qsTr("Go live")].filter(Boolean).join(" · ");
+            return [paused ? qsTr("Paused") : "", offset, qsTr("Go live")].filter(Boolean).join(" · ");
         }
         if (app.liveMode && app.outputs.delayMs)
             return qsTr("Output −%1 s").arg((app.outputs.delayMs / 1000).toFixed(1));
@@ -60,6 +60,7 @@ ActionKey {
         : failed ? qsTr("Retry · %1").arg(source.error)
         : app.sampleMode ? text
         : saved ? qsTr("Go live on %1").arg(targetStation)
+        : dock && delayed ? qsTr("%1 behind live · Go live").arg(app.clock(app.session.delay))
         : paused || delayed ? qsTr("Return to live") : text
     onClicked: {
         if (outputError) {

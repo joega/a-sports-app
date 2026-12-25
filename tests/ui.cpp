@@ -327,7 +327,19 @@ class DemoWindowTests : public QObject {
         QCOMPARE(find("play")->property("hint").toString(), "Resume");
         click("tab0");
         QVERIFY(label("playerContext").startsWith("Paused"));
-        QVERIFY(label("liveButton").contains("Go live"));
+        QCOMPARE(label("liveButton"), "Go live");
+        QVERIFY(label("dockDelay").startsWith("−0:3"));
+        QVERIFY(bounds("dockDelay").bottom() < bounds("liveButton").top());
+        const auto pausedWave = bounds("waveform");
+        click("play");
+        QVERIFY(label("playerContext").startsWith("Delayed"));
+        QCOMPARE(bounds("waveform"), pausedWave);
+        click("liveButton");
+        QVERIFY(!find("dockDelay"));
+        QCOMPARE(label("liveButton"), "●  LIVE");
+        QCOMPARE(bounds("waveform"), pausedWave);
+        click("rewind");
+        click("play");
         click("compactButton");
         for (const auto size : {QSize(360, 240), QSize(480, 480)}) {
             window->resize(size);
@@ -373,6 +385,9 @@ class DemoWindowTests : public QObject {
                     checkStack({"browsePanel", "playerStrip"});
                     QCOMPARE(bounds("playerStrip"), dock);
                 }
+                QVERIFY(!find("dockTitle")->property("text").toString().isEmpty());
+                QVERIFY(bounds("playerStrip").contains(bounds("dockArtwork")));
+                QVERIFY(bounds("dockArtwork").right() < bounds("dockTitle").left());
                 QVERIFY(bounds("playerContext").right() < bounds("rewind").left());
                 QVERIFY(bounds("forward").right() < bounds("waveform").left());
                 QVERIFY(bounds("waveform").right() < bounds("liveButton").left());
