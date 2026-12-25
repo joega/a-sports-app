@@ -5,6 +5,11 @@
 
 // Team IDs are canonical score IDs. Flagship matches cannot guarantee carriage.
 const teams = {
+    "mlb:7": "kfnz-fm", "mlb:24": "kmox-am", "mlb:29": "kmvp-fm",
+    "nfl:2": "wgrf-fm", "nfl:10": "wgfx-fm", "nfl:11": "wibc-hd2", "nfl:12": "kfnz-fm",
+    "nfl:13": "krlv-am", "nfl:22": "kmvp-fm", "nfl:29": "wrfx-fm",
+    "nba:11": "wibc-hd2", "nba:21": "kmvp-fm", "nba:30": "wfnz-fm",
+    "nhl:7": "wgr-am", "nhl:18": "wprt-fm", "nhl:19": "wxos-fm", "nhl:54": "kvgs-fm",
     "mlb:1": "wbal-am", "nfl:33": "wbal-am", "nhl:16": "wgn-am",
     "mlb:8": "wtmj-am", "nba:15": "wtmj-am", "nba:13": "kspn-am", "nfl:14": "kspn-am",
     "college-football:164": "wfan", "mens-college-basketball:164": "wfan",
@@ -41,6 +46,23 @@ const teams = {
 // Match whole call signs and known provider spellings. Never use a city,
 // a bare frequency, a TV label or a generic brand like "The Fan".
 const aliases = {
+    KFNZFM: "kfnz-fm", KFNZ965: "kfnz-fm", "965THEFAN": "kfnz-fm",
+    KMOX: "kmox-am", KMOXAM: "kmox-am", KMOX1120AM: "kmox-am", KMOX1120AM1041FM: "kmox-am",
+    KMVPFM: "kmvp-fm", ARIZONASPORTS987: "kmvp-fm", ARIZONASPORTS987FM: "kmvp-fm", AZSPORTS987FM: "kmvp-fm",
+    WGFX: "wgfx-fm", WGFXFM: "wgfx-fm", "1045THEZONE": "wgfx-fm",
+    WIBCHD2: "wibc-hd2", "9351075THEFAN": "wibc-hd2", "935FM1075FMTHEFAN": "wibc-hd2",
+    KRLV: "krlv-am", KRLVAM: "krlv-am", RAIDERNATIONRADIO920AM: "krlv-am", KRLV920AM: "krlv-am",
+    KOMP: "komp-fm", KOMPFM: "komp-fm", KOMP923FM: "komp-fm", KOMP923: "komp-fm",
+    WRFX: "wrfx-fm", WRFXFM: "wrfx-fm", "997THEFOX": "wrfx-fm", "997FMTHEFOX": "wrfx-fm",
+    WFNZFM: "wfnz-fm", "927FMWFNZ": "wfnz-fm", WFNZ927FM: "wfnz-fm",
+    WGRF: "wgrf-fm", WGRFFM: "wgrf-fm", "97ROCKWGRFFM": "wgrf-fm", "97ROCK969FM": "wgrf-fm",
+    WGR: "wgr-am", WGRAM: "wgr-am", WGR550: "wgr-am", WGR550AM: "wgr-am", WGRSPORTSRADIO550: "wgr-am",
+    WPRTFM: "wprt-fm", "1025THEGAME": "wprt-fm", ESPN1025THEGAME: "wprt-fm",
+    WXOS: "wxos-fm", WXOSFM: "wxos-fm", "101ESPN": "wxos-fm", "101ESPN1011FM": "wxos-fm",
+    KVGS: "kvgs-fm", KVGSFM: "kvgs-fm", X1079: "kvgs-fm", X1079FM: "kvgs-fm",
+    KOAS: "koas-fm", KOASFM: "koas-fm", "1057MAXIMA": "koas-fm",
+    KTLKAM: "ktlk-am", KTLK1035FMAM1130: "ktlk-am", KTLK1130AM: "ktlk-am",
+    WDCHFM: "wdch-fm", BLOOMBERG991: "wdch-fm", BLOOMBERG991FM: "wdch-fm",
     WBALAM: "wbal-am", WBAL1090: "wbal-am", WBAL1090AM: "wbal-am", WBALNEWSRADIO1090: "wbal-am",
     WIYY: "wiyy-fm", WIYYFM: "wiyy-fm",
     WGNAM: "wgn-am", WGN720: "wgn-am", WGN720AM: "wgn-am", WGNRADIO720: "wgn-am", WGNRADIO: "wgn-am",
@@ -212,6 +234,10 @@ function stationLabels(game, key, listing) {
     // Baltimore and Tampa both have 98 Rock at 97.9 FM. Require team context.
     if (team === "nfl:33" || team === "mlb:1")
         return listing.labels.map(label => /^98 Rock (?:97\.9 FM|\(97\.9 FM\))$/i.test(label) ? "WIYY-FM" : label);
+    if (team === "nfl:2")
+        return listing.labels.map(label => /^97 Rock$/i.test(label) ? "WGRF-FM" : label);
+    if (team === "nhl:54")
+        return listing.labels.map(label => /^105\.7 Máxima$/i.test(label) ? "KOAS-FM" : label);
     if (team === "nfl:27" && listing.reason === "Club schedule")
         return listing.labels.map(label => label === "98ROCK" ? "WXTB-FM" : label);
     // A frequency alone cannot distinguish New York and Toronto.

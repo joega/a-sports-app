@@ -64,6 +64,19 @@
     "category": "sports"
   },
   {
+    "id": "wgrf-fm",
+    "name": "97 Rock 96.9 FM",
+    "subtitle": "WGRF-FM · Buffalo",
+    "city": "Buffalo",
+    "country": "US",
+    "streamUrl": "https://playerservices.streamtheworld.com/api/livestream-redirect/WGRFFMAAC.aac",
+    "websiteUrl": "https://www.97rock.com/",
+    "icon": "󰐹",
+    "artwork": "assets/wgrf-fm.svg",
+    "artworkBackground": "#823f2a",
+    "category": "sports"
+  },
+  {
     "id": "wrfx-fm",
     "name": "99.7 The Fox",
     "subtitle": "WRFX-FM · Charlotte",
