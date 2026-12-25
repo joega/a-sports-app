@@ -3,9 +3,11 @@
 
 // Only reviewed club schedules. Never follow links embedded in a schedule.
 const clubs = {
-    "nfl:3": "chicagobears", "nfl:5": "clevelandbrowns", "nfl:6": "dallascowboys", "nfl:16": "vikings",
+    "nfl:3": "chicagobears", "nfl:5": "clevelandbrowns", "nfl:6": "dallascowboys", "nfl:14": "therams",
+    "nfl:16": "vikings",
     "nfl:17": "patriots", "nfl:19": "giants", "nfl:20": "newyorkjets", "nfl:21": "philadelphiaeagles",
-    "nfl:23": "steelers", "nfl:25": "49ers", "nfl:26": "seahawks", "nfl:27": "buccaneers"
+    "nfl:23": "steelers", "nfl:25": "49ers", "nfl:26": "seahawks", "nfl:27": "buccaneers",
+    "nfl:33": "baltimoreravens"
 };
 
 function buildUrl(teamId) {

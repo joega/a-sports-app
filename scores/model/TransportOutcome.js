@@ -6,7 +6,8 @@ var DEFAULT_RATE_LIMIT_MS = 60 * 1000;
 var HOSTS = ["site.api.espn.com", "api-web.nhle.com", "statsapi.mlb.com",
              "www.nhl.com", "www.chicagobears.com", "www.clevelandbrowns.com", "www.dallascowboys.com", "www.vikings.com",
              "www.patriots.com", "www.giants.com", "www.newyorkjets.com", "www.philadelphiaeagles.com",
-             "www.steelers.com", "www.49ers.com", "www.seahawks.com", "www.buccaneers.com"];
+             "www.steelers.com", "www.49ers.com", "www.seahawks.com", "www.buccaneers.com",
+             "www.therams.com", "www.baltimoreravens.com"];
 var CODES = ["timeout", "offline", "tls", "rate-limited", "server", "unavailable", "invalid-data", "rejected"];
 var MESSAGES = {
   timeout: "The update timed out",

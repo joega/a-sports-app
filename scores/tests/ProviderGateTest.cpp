@@ -1,4 +1,5 @@
 #include "../ProviderGate.h"
+#include "../ClubRadio.h"
 
 #include <QProcess>
 #include <QStandardPaths>
@@ -44,13 +45,30 @@ private slots:
 
     void clubOrigins()
     {
-        for (const auto &host : {"www.nhl.com", "www.patriots.com"}) {
+        for (const auto &host : {"www.nhl.com", "www.patriots.com", "www.therams.com", "www.baltimoreravens.com"}) {
             ProviderGate gate(host);
             QCOMPARE(gate.tryAcquire(), Result::Ready);
             gate.finish(200, 0);
         }
         ProviderGate unknown("www.nhl.com.invalid");
         QCOMPARE(unknown.tryAcquire(), Result::Error);
+    }
+
+    void clubScheduleRoutes()
+    {
+        for (const auto &route : ClubRadio::routes) {
+            const QString host = route.host;
+            const QString team = route.team;
+            const QString league = team.section(':', 0, 0);
+            const QString url = "https://" + host + route.path;
+            QVERIFY(ClubRadio::allowed(league, team, host, url));
+            QVERIFY(!ClubRadio::allowed(league, team, host, url + "?redirect"));
+            QVERIFY(!ClubRadio::allowed(league, team, host + ".invalid", url));
+            QVERIFY(!ClubRadio::allowed(league, "nfl:999", host, url));
+            QVERIFY(!ClubRadio::allowed("nba", team, host, url));
+        }
+        QVERIFY(ClubRadio::allowed("nfl", "nfl:14", "www.therams.com", "https://www.therams.com/schedule/"));
+        QVERIFY(ClubRadio::allowed("nfl", "nfl:33", "www.baltimoreravens.com", "https://www.baltimoreravens.com/schedule/"));
     }
 
     void contentionAndCompletionGap()

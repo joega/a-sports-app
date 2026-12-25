@@ -41,7 +41,7 @@ const teams = {
 // a bare frequency, a TV label or a generic brand like "The Fan".
 const aliases = {
     WBALAM: "wbal-am", WBAL1090: "wbal-am", WBAL1090AM: "wbal-am", WBALNEWSRADIO1090: "wbal-am",
-    WIYY: "wiyy-fm", WIYYFM: "wiyy-fm", "98ROCK979FM": "wiyy-fm",
+    WIYY: "wiyy-fm", WIYYFM: "wiyy-fm",
     WGNAM: "wgn-am", WGN720: "wgn-am", WGN720AM: "wgn-am", WGNRADIO720: "wgn-am", WGNRADIO: "wgn-am",
     WTMJAM: "wtmj-am", WTMJ620: "wtmj-am", WTMJ620AM: "wtmj-am", "620WTMJ": "wtmj-am",
     KSPN: "kspn-am", KSPNAM: "kspn-am", ESPNLA710: "kspn-am", ESPNLA710AM: "kspn-am", "710ESPNLA": "kspn-am",
@@ -207,7 +207,9 @@ function assignments(game, schedule, currentClubs = []) {
 
 function stationLabels(game, key, listing) {
     const team = key === "home" ? game.b : key === "away" ? game.a : "";
-    // Baltimore also uses 98 Rock. Only the Tampa club page identifies WXTB.
+    // Baltimore and Tampa both have 98 Rock at 97.9 FM. Require team context.
+    if (team === "nfl:33" || team === "mlb:1")
+        return listing.labels.map(label => /^98 Rock (?:97\.9 FM|\(97\.9 FM\))$/i.test(label) ? "WIYY-FM" : label);
     if (team === "nfl:27" && listing.reason === "Club schedule")
         return listing.labels.map(label => label === "98ROCK" ? "WXTB-FM" : label);
     // A frequency alone cannot distinguish New York and Toronto.

@@ -16,6 +16,7 @@ inline constexpr Route routes[] = {
     {"nfl:3", "www.chicagobears.com"},
     {"nfl:5", "www.clevelandbrowns.com"},
     {"nfl:6", "www.dallascowboys.com"},
+    {"nfl:14", "www.therams.com"},
     {"nfl:16", "www.vikings.com"},
     {"nfl:17", "www.patriots.com"},
     {"nfl:19", "www.giants.com"},
@@ -24,7 +25,8 @@ inline constexpr Route routes[] = {
     {"nfl:23", "www.steelers.com"},
     {"nfl:25", "www.49ers.com"},
     {"nfl:26", "www.seahawks.com"},
-    {"nfl:27", "www.buccaneers.com"}
+    {"nfl:27", "www.buccaneers.com"},
+    {"nfl:33", "www.baltimoreravens.com"}
 };
 
 inline bool hasHost(const QString &host)

@@ -31,6 +31,10 @@ TestCase {
 
     function test_reviewedClubSchedules_data() {
         return [
+            {tag:"Rams", team:"nfl:14", name:"Los Angeles Rams", club:"therams",
+                label:"ESPN LA 710 AM | La Primera 1330 AM | 93.1 JACK FM | SiriusXM", station:"kspn-am"},
+            {tag:"Ravens", team:"nfl:33", name:"Baltimore Ravens", club:"baltimoreravens",
+                label:"98 Rock (97.9 FM) &bull; WBAL (1090 AM)", station:"wbal-am"},
             {tag:"Jets", team:"nfl:20", name:"New York Jets", club:"newyorkjets",
                 label:"Q104.3", station:"waxq-fm"},
             {tag:"Steelers", team:"nfl:23", name:"Pittsburgh Steelers", club:"steelers",
@@ -59,6 +63,22 @@ TestCase {
         rows[0].start += 60000
         compare(choices(), [{station:data.station, side:"away", reason:"Team radio"}])
         compare(Provider.parse(data.team, card.replace(host, host + ".invalid")), null)
+    }
+
+    function test_ravensSimulcast() {
+        const card = Fixture.card("98 Rock (97.9 FM) &bull; WBAL (1090 AM)")
+            .replace("giants.com", "baltimoreravens.com").replace("New York Giants", "Baltimore Ravens")
+        const row = Provider.parse("nfl:33", card)[0]
+        row.id = "nfl:fixture"
+        const game = {league:"NFL", id:row.id, a:row.a, b:row.b, start:row.start}
+        const stations = ["wxtb-fm", "wiyy-fm", "wbal-am"]
+        const other = {league:"MLB", id:"mlb:other", a:"mlb:1", b:"mlb:2", start:game.start,
+                       radio:{away:["98 Rock 97.9 FM"]}}
+        const result = Broadcasts.resolve(game, [game, other], [row], stations, [], {}, "")
+        compare(result.shared, ["wiyy-fm"])
+        compare(result.feeds, [{station:"wbal-am", side:"away", reason:"Club schedule"},
+                               {station:"wiyy-fm", side:"away", reason:"Club schedule"}])
+        compare(Broadcasts.listedStations(["98 Rock (97.9 FM)", "98 Rock 97.9 FM"], stations), [])
     }
 
     function test_rejectAmbiguousOrMalformed() {
