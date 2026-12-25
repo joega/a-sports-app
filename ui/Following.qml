@@ -247,6 +247,16 @@ Item {
         visible: !app.welcome && !following.empty && !following.agenda
         width: parent.width
         height: following.hero
+        readonly property var game: app.session.game
+        readonly property bool fresh: app.liveMode && !app.session.hiddenScore && !game.stale
+        readonly property bool upcoming: fresh && game.status === "scheduled"
+        readonly property bool inPlay: fresh && !!game.live
+        // Basketball's normalized clock supersedes the provider clock. Other
+        // leagues use this field for extra context such as runners or possession.
+        readonly property string liveText: inPlay ? game.liveDetail || "" : ""
+        readonly property bool clockOverride: !!liveText && ["NBA", "MENS-COLLEGE-BASKETBALL"].includes(game.league)
+        readonly property real teamWidth: Math.min(width * 0.294, 460)
+        readonly property real centerWidth: 2 * teamOffset - teamWidth - 20
         // A fallback font can be wider than the design face. Move the badges
         // only as far as needed, keeping the full team labels inside the page.
         readonly property real badgeGap: width < 1000 ? 12 : 48
@@ -258,7 +268,7 @@ Item {
             font.pixelSize: venueRow.minimumPixelSize
             text: venueRow.text
         }
-        readonly property real markSize: Math.min(width < 1000 ? 128 : 178, height * 0.405)
+        readonly property real markSize: Math.min(width < 1000 ? 128 : 178, height * 0.39, markBottom - 48)
         readonly property real markBottom: Math.min(height * 0.575, height - 114)
         // Shade the busy skyline behind the small type without dimming the sky.
         Rectangle {
@@ -286,22 +296,36 @@ Item {
         }
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height * 0.058
-            spacing: 14
+            y: 4
+            height: 38
+            spacing: 12
+            LabelText {
+                objectName: "heroLeague"
+                anchors.verticalCenter: parent.verticalCenter
+                text: app.liveMode ? app.session.catalog.leagueName(matchup.game.league || "")
+                    : app.sampleMode ? qsTr("DEMO") : app.session.hiddenScore ? matchup.game.league
+                    : matchup.game.score ? qsTr("LIVE") : qsTr("UPCOMING")
+                color: matchup.inPlay ? app.design.muted : app.mint
+                shadow: true
+                px: app.design.action
+                bold: true
+            }
             Rectangle {
-                width: 16
-                height: 16
+                objectName: "heroLive"
+                visible: matchup.inPlay
+                anchors.verticalCenter: parent.verticalCenter
+                width: liveLabel.implicitWidth + 22
+                height: 30
                 radius: 8
                 color: app.mint
-                visible: app.liveMode ? !!app.session.game.live && !app.session.game.stale : !!app.session.game.score
-                anchors.verticalCenter: parent.verticalCenter
-            }
-            LabelText {
-                text: app.liveMode ? (app.session.game.live && !app.session.game.stale ? "LIVE" : app.session.catalog.leagueName(app.session.game.league)) : app.sampleMode ? "DEMO" : app.session.game.score ? "LIVE" : "UPCOMING"
-                bold: true
-                color: app.liveMode && app.session.game.stale ? "#ffcf9a" : app.mint
-                shadow: true
-                px: 24
+                LabelText {
+                    id: liveLabel
+                    anchors.centerIn: parent
+                    text: qsTr("LIVE")
+                    px: app.design.caption
+                    bold: true
+                    color: app.design.ink
+                }
             }
             Glyph {
                 visible: app.session.hiddenScore
@@ -311,11 +335,23 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
             }
             LabelText {
-                objectName: "heroDetail"
-                text: "·   " + (app.liveMode && app.session.game.stale ? app.session.catalog.status(app.session.game.league.toLowerCase(), false) : app.session.game.detail || app.session.game.time)
+                objectName: matchup.upcoming ? "heroDate" : "heroDetail"
+                anchors.verticalCenter: parent.verticalCenter
+                text: {
+                    const game = matchup.game;
+                    if (app.session.hiddenScore)
+                        return "·   " + qsTr("Score protected");
+                    if (matchup.upcoming)
+                        return game.start ? "·   " + Qt.formatDate(new Date(game.start), "ddd, MMM d") : "";
+                    const detail = app.liveMode && game.stale ? app.session.catalog.status(game.league.toLowerCase(), false)
+                        : matchup.clockOverride ? matchup.liveText : game.detail || game.time;
+                    return detail ? "·   " + detail : "";
+                }
                 width: Math.min(implicitWidth, app.liveMode ? Math.max(60,
                     matchup.width - 2 * (Math.max(agendaButton.width, liveButton.width) + 14) - x) : 650)
-                px: 24
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: app.design.caption
+                px: app.design.section
                 shadow: true
             }
         }
@@ -324,7 +360,7 @@ Item {
             Item {
                 required property int index
                 required property string modelData
-                width: Math.min(parent.width * 0.294, 460)
+                width: matchup.teamWidth
                 height: parent.height
                 x: parent.width / 2 + (index ? 1 : -1) * matchup.teamOffset - width / 2
                 ActionKey {
@@ -360,16 +396,33 @@ Item {
         }
         LabelText {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height * 0.152
+            y: 44
             height: venueRow.y - y - 6
-            width: Math.min(parent.width * 0.39, 560)
+            width: Math.min(venueRow.width, 560)
             horizontalAlignment: Text.AlignHCenter
             fontSizeMode: Text.Fit
-            minimumPixelSize: 58
-            px: Math.min(126, parent.height * 0.34)
+            minimumPixelSize: 36
+            px: Math.min(matchup.upcoming ? 86 : 126, parent.height * 0.34)
+            bold: true
             shadow: true
-            objectName: "heroScore"
-            text: app.session.game.score ? (app.session.hiddenScore ? "• – •" : app.session.game.score) : "vs"
+            objectName: matchup.upcoming ? "heroDetail" : "heroScore"
+            text: matchup.upcoming ? matchup.game.detail : matchup.game.score ? (app.session.hiddenScore ? "• – •" : matchup.game.score) : "vs"
+        }
+        LabelText {
+            objectName: matchup.upcoming ? "heroScore" : "heroSituation"
+            visible: !!text
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: matchup.markBottom + 6
+            width: matchup.centerWidth
+            height: 36
+            horizontalAlignment: Text.AlignHCenter
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: app.design.caption
+            px: app.design.action
+            bold: true
+            color: matchup.upcoming ? app.design.muted : app.mint
+            shadow: true
+            text: matchup.upcoming ? qsTr("vs") : matchup.clockOverride ? "" : matchup.liveText
         }
         LabelText {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -405,7 +458,9 @@ Item {
                 fill: app.mint
                 ink: app.design.ink
                 framed: true
-                text: paired ? "Listening on " + (app.session.station.shortName || "").slice(0, following.width < 1100 ? 9 : 17) : "Listen"
+                width: Math.min(implicitWidth, following.width < 1100 ? 225 : 350)
+                emphatic: true
+                text: paired ? qsTr("Listening on %1").arg(app.session.station.shortName) : qsTr("Listen")
                 hint: paired ? "Change station preferences for this game"
                     : report?.summary ?? ""
                 onClicked: paired ? radio.preferences(gameId) : radio.openBroadcasts(gameId)
@@ -465,7 +520,8 @@ Item {
                         objectName: "watchGame"
                         glyph: watching ? "watched" : "watch"
                         ink: watching ? app.mint : app.design.text
-                        width: 58
+                        text: following.width >= 1100 ? (watching ? qsTr("Watching") : qsTr("Watch")) : ""
+                        width: text ? implicitWidth + 18 : 58
                         hint: watching ? qsTr("Remove from Following") : qsTr("Watch game · Add to Following")
                         Accessible.role: Accessible.CheckBox
                         Accessible.checked: watching

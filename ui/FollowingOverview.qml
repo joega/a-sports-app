@@ -70,6 +70,10 @@ Row {
         id: action
         required property string heading
         required property string detail
+        // Keep complete names, times and broadcast evidence in the agenda,
+        // accessible name and tooltip even when all five actions share a row.
+        property string displayHeading: heading
+        property string displayDetail: detail
         property var matchup: null
         property string symbol: ""
         readonly property bool wide: width >= 620
@@ -107,7 +111,7 @@ Row {
         }
         Glyph {
             id: symbol
-            visible: !!action.symbol && action.width >= 312
+            visible: !!action.symbol && action.width >= 280
             x: action.inset
             anchors.verticalCenter: parent.verticalCenter
             width: 24
@@ -133,14 +137,14 @@ Row {
             TextMetrics {
                 id: headingMetrics
                 font: title.font
-                text: action.heading
+                text: action.displayHeading
             }
             LabelText {
                 id: title
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.verticalCenterOffset: action.wide ? 0 : -11
                 width: action.wide ? Math.min(Math.ceil(headingMetrics.advanceWidth) + 2, parent.width * 0.48) : parent.width
-                text: action.heading
+                text: action.displayHeading
                 color: action.ink
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 13
@@ -160,7 +164,9 @@ Row {
                 width: Math.max(0, parent.width - x)
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.verticalCenterOffset: action.wide ? 0 : 11
-                text: action.detail
+                text: action.displayDetail
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: action.wide ? 16 : 14
                 px: action.wide ? 20 : 17
             }
         }
@@ -169,9 +175,13 @@ Row {
         id: nextGame
         matchup: overview.game
         objectName: "followingNextGame"
-        heading: overview.game ? (width < 220 ? qsTr("Next · %1") : qsTr("Next game · %1")).arg(overview.time(overview.game.start)) : ""
-        detail: overview.game ? qsTr("%1 at %2 · %3").arg(overview.team(overview.game.a))
-            .arg(overview.team(overview.game.b)).arg(overview.broadcast(overview.game)) : ""
+        readonly property string start: overview.game ? overview.time(overview.game.start) : ""
+        readonly property string teams: overview.game ? qsTr("%1 at %2").arg(overview.team(overview.game.a))
+            .arg(overview.team(overview.game.b)) : ""
+        heading: start ? qsTr("Next game · %1").arg(start) : ""
+        detail: overview.game ? qsTr("%1 · %2").arg(teams).arg(overview.broadcast(overview.game)) : ""
+        displayHeading: width < 220 ? qsTr("Next · %1").arg(start) : heading
+        displayDetail: width < 280 ? teams : detail
         onClicked: Agenda.openGame(app, overview.game, overview.table)
     }
     SummaryAction {
@@ -179,6 +189,7 @@ Row {
         symbol: "pulse"
         objectName: "followingRecording"
         heading: overview.recording ? qsTr("Recording now") : ""
+        displayHeading: width < 180 ? qsTr("Recording") : heading
         detail: overview.recording ? overview.dvr.title(overview.recording) : ""
         onClicked: overview.dvr.showLibrary("Recordings", overview.recording.id)
     }
@@ -187,6 +198,7 @@ Row {
         symbol: "headphones"
         objectName: "followingContinue"
         heading: overview.unfinished ? qsTr("Continue listening") : ""
+        displayHeading: width < 200 ? qsTr("Continue") : heading
         detail: overview.unfinished ? overview.dvr.title(overview.unfinished) : ""
         onClicked: overview.dvr.showLibrary("Recordings", overview.unfinished.id)
     }
@@ -194,8 +206,10 @@ Row {
         id: nextBooking
         symbol: "clock"
         objectName: "followingNextBooking"
-        heading: !overview.booking ? "" : (width < 290 ? qsTr("Booked · %1") : qsTr("Next recording · %1"))
-            .arg(overview.time(Date.parse(overview.booking.nextCaptureStart || overview.booking.nextStart)))
+        readonly property string start: overview.booking
+            ? overview.time(Date.parse(overview.booking.nextCaptureStart || overview.booking.nextStart)) : ""
+        heading: start ? qsTr("Next recording · %1").arg(start) : ""
+        displayHeading: width < 290 ? qsTr("Booked · %1").arg(start) : heading
         detail: overview.booking?.stationName || (overview.booking ? qsTr("Recording schedule") : "")
         onClicked: app.overlay = "RecordingWeek"
     }
@@ -204,6 +218,7 @@ Row {
         symbol: "alert"
         objectName: "followingAttention"
         heading: overview.attention
+        displayDetail: width < 190 && overview.changed ? qsTr("Review") : detail
         detail: overview.changed ? qsTr("Review schedules") : qsTr("Review week")
         ink: "#ffcf9a"
         onClicked: {
