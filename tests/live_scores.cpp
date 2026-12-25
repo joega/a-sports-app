@@ -1684,6 +1684,18 @@ class LiveScoreTests : public QObject {
             win.session.catalog.toggleScorePin("mlb:789");
             win.session.catalog.toggleScorePin("nhl:123");
         )JS");
+        click("tab0");
+        QTRY_VERIFY(item("listen-nhl:123") && item("listen-mlb:789"));
+        capture("following-radio-rows");
+        click("tab1");
+        QTRY_VERIFY(item("listen-mlb:789"));
+        QVERIFY(item("listen-mlb:789")->property("hint").toString().contains("WEEI"));
+        QVERIFY(!item("listen-nhl:456")); // Postponed
+        capture("score-radio-rows");
+        click("listen-mlb:789");
+        QTRY_VERIFY(item("broadcast-weei-fm") && item("broadcast-wfan"));
+        QCOMPARE(audio.state(), "idle");
+        click("closeSports");
         click("tab3");
         QTRY_VERIFY(item("onAirNow") && item("onAirNext"));
         QTRY_COMPARE(label("onAirConfidence"), "Listed");
@@ -1735,6 +1747,9 @@ class LiveScoreTests : public QObject {
         evaluate(engine, "win.session.radio.toggleScore('nhl:123')");
         QTRY_VERIFY(!item("onAirNow"));
         click("tab1");
+        QTRY_VERIFY(item("listen-mlb:789"));
+        QCOMPARE(label("score-mlb:789"), "• – •");
+        QVERIFY(!item("listen-mlb:789")->property("hint").toString().contains("Top 5th"));
         click("listenOnly");
         QTRY_COMPARE(item("scoreRows")->property("count").toInt(), 2);
         QVERIFY(item("listen-mlb:789"));

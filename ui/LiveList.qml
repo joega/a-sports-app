@@ -549,8 +549,11 @@ GlassCard {
             required property int index
             readonly property var game: panel.rows[modelData] || panel.dataSource.empty
             readonly property string dateKey: panel.board ? panel.board.dateKey : panel.dataSource.dateKey
-            readonly property var available: panel.gridMode || panel.listenOnly
-                ? app.scoreActions(modelData, dateKey) : ({})
+            readonly property var available: app.scoreActions(modelData, dateKey, !panel.gridMode)
+            function openRadio() {
+                if (available.listen)
+                    app.scoreAction("listen", modelData, dateKey, !panel.gridMode);
+            }
             readonly property string matchup: panel.dataSource.leagueName(game.league) + ", "
                 + (panel.dataSource.teams[game.a]?.name || "") + " at " + (panel.dataSource.teams[game.b]?.name || "")
             // Basketball's normalized clock replaces the provider clock. Other
@@ -794,20 +797,39 @@ GlassCard {
                     width: panel.gridMode ? 66 : panel.narrow ? 42 : 84
                     onClicked: panel.open(row.modelData, true)
                 }
+                // Reserve the same column even for games without radio so that
+                // the score and both teams line up as listings arrive.
+                Item {
+                    visible: !panel.gridMode || !!row.available.listen
+                    width: panel.gridMode ? 60 : panel.narrow ? 44 : 108
+                    height: 42
+                    ScoreAction {
+                        objectName: "listen-" + row.modelData
+                        anchors.fill: parent
+                        visible: !!row.available.listen
+                        readonly property string label: row.available.linked ? qsTr("Radio") : qsTr("Listen")
+                        glyph: panel.gridMode ? "" : row.available.linked ? "bars" : "headphones"
+                        iconSize: 22
+                        px: panel.gridMode ? 17 : app.design.body
+                        text: panel.gridMode || !panel.narrow ? label : ""
+                        ink: row.available.linked ? app.design.ink : app.mint
+                        fill: row.available.linked ? app.mint : panel.gridMode ? "transparent" : app.design.selected
+                        hint: [qsTr("%1 · %2").arg(label).arg(row.matchup), row.available.listenHint].filter(Boolean).join("\n")
+                        onClicked: row.openRadio()
+                    }
+                }
                 Repeater {
-                    model: panel.gridMode ? ["listen", "record", "replay"] : panel.listenOnly ? ["listen"] : []
+                    model: panel.gridMode ? ["record", "replay"] : []
                     ScoreAction {
                         required property string modelData
                         visible: !!row.available[modelData]
                         objectName: modelData + "-" + row.modelData
-                        width: modelData === "listen" ? 60 : modelData === "record" ? 68 : 76
+                        width: modelData === "record" ? 68 : 76
                         height: 42
                         px: 17
                         ink: app.mint
-                        text: modelData === "listen" ? qsTr("Listen") : modelData === "record" ? qsTr("Record")
-                            : row.available.replayLabel || qsTr("Replay")
-                        hint: [qsTr("%1 · %2").arg(text).arg(row.matchup),
-                               modelData === "listen" ? row.available.listenHint : ""].filter(Boolean).join("\n")
+                        text: modelData === "record" ? qsTr("Record") : row.available.replayLabel || qsTr("Replay")
+                        hint: qsTr("%1 · %2").arg(text).arg(row.matchup)
                         onClicked: app.scoreAction(modelData, row.modelData, row.dateKey)
                     }
                 }

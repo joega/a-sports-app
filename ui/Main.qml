@@ -120,10 +120,10 @@ ApplicationWindow {
     // Avoid resolving every card's broadcast on every playback position tick.
     readonly property bool scorePlaybackEnded: session.player.durationMs > 0
         && session.player.positionMs >= session.player.durationMs
-    function scoreActions(id, dateKey) {
-        return ScoreActions.options(app, id, dateKey);
+    function scoreActions(id, dateKey, listOnly = false) {
+        return ScoreActions.options(app, id, dateKey, listOnly);
     }
-    function scoreAction(action, id, dateKey) {
+    function scoreAction(action, id, dateKey, listOnly = false) {
         if (overlay) {
             restoreMain();
             notify(qsTr("Close the current dialog to open another game."));
@@ -131,7 +131,7 @@ ApplicationWindow {
         }
         // Recheck the exact game at activation. A provider refresh or recorder
         // update may have invalidated the button since it was drawn.
-        const options = scoreActions(id, dateKey);
+        const options = scoreActions(id, dateKey, listOnly);
         if (!options[action])
             return;
         if (action === "replay") {
@@ -144,6 +144,11 @@ ApplicationWindow {
             if (compact)
                 switchSize();
             dvr.openRecord("once", "", id);
+        } else if (action === "listen" && options.linked) {
+            if (compact)
+                switchSize();
+            navigate(3);
+            restoreMain();
         } else if (action === "listen") {
             session.radio.openBroadcasts(id);
             if (overlay)

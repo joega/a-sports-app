@@ -1007,7 +1007,15 @@ class LiveAudioTests : public QObject {
         QCOMPARE(label("listenGame"), hockey ? "Listening on 98.5" : "Listening on WEEI");
         // Listening and recording the paired station open independent streams.
         const auto listener = latest;
-        click("tab3");
+        click("tab1");
+        const auto listenRow = "listen-" + league + ":321";
+        QTRY_VERIFY(item(listenRow));
+        QVERIFY(item(listenRow)->property("hint").toString().contains("Open the current game in Radio"));
+        capture(league + "-linked-scores");
+        click(listenRow);
+        QTRY_COMPARE(window->property("page").toInt(), 3);
+        QCOMPARE(audio.stationId(), station);
+        QVERIFY(audio.durationMs() > 38000);
         QCOMPARE(requests, 1);
         QTest::keyClick(window, Qt::Key_R, Qt::ControlModifier);
         QTRY_VERIFY(item("submitRecording"));
