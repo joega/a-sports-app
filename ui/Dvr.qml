@@ -149,6 +149,29 @@ QtObject {
     readonly property bool saved: !!savedId
     readonly property var playingRow: saved ? (service.savedType === "clip" ? clips : recordings).find(r => r.id === savedId) : null
     readonly property bool chasing: saved && playingRow?.status === "recording"
+    readonly property bool bookmarkable: saved && service.savedType === "recording"
+        && (chasing ? playingRow.growingFrames > 0 : !!playingRow?.playable)
+    readonly property bool canBookmark: bookmarkable && available && !busy && !previewing
+    readonly property bool bookmarkSaved: bookmarkFeedback.running
+    readonly property Timer bookmarkFeedback: Timer { interval: 1600 }
+    property string markingId: ""
+    onSavedIdChanged: bookmarkFeedback.stop()
+    function bookmarkNow() {
+        if (!canBookmark)
+            return;
+        // The helper samples the audio head, including any sub-second offset.
+        if (send("bookmark", {kind: "recording", id: savedId}))
+            markingId = savedId;
+        else
+            owner.notify(error);
+    }
+    onCompleted: (action, success) => {
+        if (action === "bookmark" && markingId) {
+            if (success && savedId === markingId)
+                bookmarkFeedback.restart();
+            markingId = "";
+        }
+    }
     readonly property var returnStation: chasing ? owner.session.catalog.stations[playingRow.stationId] : null
     function listenGrowing(row, restart = false) {
         if (!row || row.status !== "recording" || !row.growingFrames)
