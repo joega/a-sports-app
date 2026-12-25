@@ -10,7 +10,7 @@ Window {
     transientParent: null
     title: "A Sports App  ·  " + (following ? qsTr("Following") + " · " + catalog.filterLabel(followingFilter, true)
         : list.league ? catalog.leagueName(list.league) : "Scores") + "  ·  " + dayLabel
-    width: Math.min(960, Screen.width * 0.85)
+    width: Math.max(minimumWidth, Math.min(960, Screen.width * 0.85))
     Component.onCompleted: height = Math.min(gridMode ? catalog.gridWindowHeight : catalog.scoreWindowHeight, Screen.height * 0.82)
     minimumWidth: 660
     // Even with wrapped filters and comfortable density, fit one whole card.
