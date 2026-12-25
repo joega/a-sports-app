@@ -26,13 +26,16 @@ GlassCard {
     property bool allGames: false
     readonly property var dataSource: app.session.catalog
     readonly property string density: app.profile?.settings.scoreDensity ?? "standard"
+    property real availableHeight: height
     readonly property real rowHeight: {
+        if (allGames)
+            return 0;
         const available = games.height / Math.min(3, Math.max(1, games.count));
         if (density === "compact")
-            return allGames ? 64 : Math.max(52, Math.min(64, available));
+            return Math.max(52, Math.min(64, available));
         if (density === "comfortable")
-            return allGames ? 96 : Math.max(88, Math.min(96, available));
-        return allGames ? 82 : Math.max(52, Math.min(88, available));
+            return Math.max(88, Math.min(96, available));
+        return Math.max(52, Math.min(88, available));
     }
     readonly property string stateKey: allGames ? "scores" : "following"
     Connections {
@@ -176,7 +179,13 @@ GlassCard {
     readonly property int headerGap: narrow ? app.design.inset : 16
     readonly property int filterY: 2 * headerGap + 48
     readonly property int topInset: allGames ? filterY + (wrapFilters ? 2 : 1) * (48 + headerGap) : 70
-    readonly property int preferredHeight: topInset + (headerOnly ? 0 : 14 + gameIds.length * (density === "compact" ? 64 : density === "comfortable" ? 96 : 88))
+    readonly property int preferredHeight: {
+        if (headerOnly)
+            return topInset;
+        if (!allGames)
+            return topInset + 14 + gameIds.length * (density === "compact" ? 64 : density === "comfortable" ? 96 : 88);
+        return games.y + 14 + (games.count ? games.rowCount * games.cellHeight : 208);
+    }
     readonly property bool problems: board ? board.unavailable : dataSource.unavailable
     Row {
         id: tools
@@ -492,10 +501,10 @@ GlassCard {
         }
     }
     Rectangle {
-        x: 24
+        x: games.x
         visible: !panel.headerOnly && !panel.gridMode
         y: panel.topInset - 1
-        width: parent.width - 48
+        width: games.width
         height: 1
         color: app.design.divider
     }
@@ -553,9 +562,10 @@ GlassCard {
         gridMode: panel.gridMode
         density: panel.density
         rowHeight: panel.rowHeight
-        x: 24
+        availableHeight: Math.max(0, panel.availableHeight - y - 14)
+        anchors.horizontalCenter: parent.horizontalCenter
         y: panel.topInset + (panel.gridMode ? 4 : 0)
-        width: parent.width - 48
+        width: Math.min(parent.width - 48, panel.gridMode ? Math.max(1, count) * 640 : 1520)
         height: Math.max(0, parent.height - y - 14)
         model: panel.headerOnly ? [] : panel.gameIds
         // Keep the active button focused when GridView changes currentIndex.

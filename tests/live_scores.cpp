@@ -2092,9 +2092,46 @@ class LiveScoreTests : public QObject {
         qInfo() << "Six long grid jumps (ms)" << clock.elapsed();
         QVERIFY(!item("changed-nhl:1001"));
         QVERIFY(content->childItems().size() < 60);
+
+        // Reflow around a focused game well below the first viewport.
+        evaluate(engine, "slate.focusRow(72)");
+        QPointer<QQuickItem> selected = rows->property("currentItem").value<QQuickItem *>();
+        QVERIFY(selected);
+        const auto key = "game-" + selected->property("modelData").toString();
+        for (const QSize size : {QSize(760, 560), QSize(1000, 900), QSize(1400, 1120)}) {
+            window->resize(size);
+            waitForDelegates(engine);
+            QTRY_COMPARE(rows->property("currentIndex").toInt(), 72);
+            QTRY_VERIFY(item(key) && item(key)->hasActiveFocus());
+            QVERIFY(selected);
+            const auto rect = selected->mapRectToItem(rows, selected->boundingRect());
+            QVERIFY(rect.top() >= -1 && rect.bottom() <= rows->height() + 1);
+        }
+        const auto busyHeight = rows->property("cellHeight").toReal();
+        capture("scores-busy-grid");
         click("pinnedOnly");
         QTRY_COMPARE(rows->property("count").toInt(), 1);
         QVERIFY(item("game-nhl:1000"));
+        QTRY_COMPARE(rows->property("columns").toInt(), 1);
+        QTRY_VERIFY(rows->property("cellHeight").toReal() > busyHeight);
+        QTRY_COMPARE(rows->height(), rows->property("cellHeight").toReal());
+        QVERIFY(rows->width() < rows->parentItem()->width() / 2);
+        capture("scores-one-grid");
+        click("scoreListMode");
+        QTRY_COMPARE(rows->height(), 96.);
+        capture("scores-one-list");
+        click("pinnedOnly");
+        QTRY_COMPARE(rows->property("count").toInt(), 121);
+        QTRY_VERIFY(rows->property("cellHeight").toReal() < 82);
+        capture("scores-busy-list");
+        QVERIFY(profile.save({{"scoreDensity", "comfortable"}}));
+        QTRY_COMPARE(rows->property("cellHeight").toReal(), 96.);
+        click("scoreGridMode");
+        QTRY_COMPARE(rows->property("cellHeight").toReal(), 244.);
+        QVERIFY(profile.save({{"scoreDensity", "compact"}}));
+        QTRY_COMPARE(rows->property("cellHeight").toReal(), 196.);
+        click("scoreListMode");
+        QTRY_COMPARE(rows->property("cellHeight").toReal(), 64.);
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 

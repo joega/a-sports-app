@@ -14,6 +14,18 @@ Item {
         anchors.fill: parent
         sourceComponent: app.page === 2 ? standings : scoreboard
     }
-    Component { id: scoreboard; LiveList { allGames: true } }
+    Component {
+        id: scoreboard
+        Item {
+            readonly property alias league: scores.league
+            LiveList {
+                id: scores
+                allGames: true
+                width: parent.width
+                availableHeight: parent.height
+                height: Math.min(availableHeight, preferredHeight)
+            }
+        }
+    }
     Component { id: standings; LiveStandings {} }
 }

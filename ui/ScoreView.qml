@@ -7,18 +7,26 @@ GridView {
     id: view
     property bool gridMode: false
     property string density: "standard"
-    property real rowHeight: 82
-    readonly property int columns: gridMode ? Math.max(1, Math.floor(width / 390)) : 1
+    property real availableHeight: height
+    property real rowHeight: 0
+    readonly property int columns: gridMode ? Math.max(1, Math.min(count, Math.floor(width / 390))) : 1
+    readonly property int rowCount: Math.ceil(count / columns)
     readonly property int pageStep: columns * Math.max(1, Math.floor(height / cellHeight))
     cellWidth: Math.max(1, Math.floor(width / columns))
     cellHeight: {
-        if (!gridMode)
+        if (rowHeight > 0)
             return rowHeight;
-        if (density === "compact" || density === "comfortable")
-            return density === "compact" ? 196 : 244;
-        // At the minimum window, make room for the full second action bar.
-        const half = Math.floor(height / 2);
-        return half >= 204 && half < 220 ? half : 220;
+        if (density === "compact")
+            return gridMode ? 196 : 64;
+        if (density === "comfortable")
+            return gridMode ? 244 : 96;
+        // Fit whole rows when possible, without stretching a short slate or
+        // squeezing the status and action lines on a busy day.
+        const minimum = gridMode ? 204 : 70;
+        const maximum = gridMode ? 244 : 96;
+        const fit = Math.max(1, Math.floor(availableHeight / minimum));
+        const rows = Math.max(1, Math.min(rowCount, fit));
+        return Math.max(minimum, Math.min(maximum, Math.floor(availableHeight / rows)));
     }
     clip: true
     keyNavigationEnabled: false
@@ -35,6 +43,8 @@ GridView {
             positionViewAtIndex(currentIndex, GridView.Contain);
     }
     onGridModeChanged: Qt.callLater(keepSelectionVisible)
+    onHeightChanged: if (activeFocus) Qt.callLater(keepSelectionVisible)
+    onCellHeightChanged: if (activeFocus) Qt.callLater(keepSelectionVisible)
     onColumnsChanged: if (activeFocus) Qt.callLater(keepSelectionVisible)
 
     function focusRow(index) {
