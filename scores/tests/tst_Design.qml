@@ -154,6 +154,16 @@ TestCase {
             }
         }
     }
+    function test_highContrastOverBrightSky() {
+        const normal = design.photoLabelShade.a;
+        app.highContrast = true;
+        verify(design.photoLabelShade.a > normal);
+        for (const shade of [design.photoLabelShade, design.photoActionShade]) {
+            const sky = Qt.tint("white", shade);
+            for (const ink of [design.text, design.muted, app.mint])
+                verify((luminance(ink) + 0.05) / (luminance(sky) + 0.05) >= 4.5);
+        }
+    }
     function test_palette() {
         const normalStroke = design.stroke.a;
         const selected = design.selected.toString();

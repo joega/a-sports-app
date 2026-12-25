@@ -24,8 +24,8 @@ Item {
         height: identity.y + identity.height + 44 - y
         gradient: Gradient {
             GradientStop { position: 0; color: "#00081324" }
-            GradientStop { position: 0.42; color: "#54081324" }
-            GradientStop { position: 0.70; color: "#80081324" }
+            GradientStop { position: 0.30; color: app.design.photoActionShade }
+            GradientStop { position: 0.72; color: app.design.photoLabelShade }
             GradientStop { position: 1; color: "#00081324" }
         }
     }

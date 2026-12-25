@@ -940,11 +940,11 @@ ApplicationWindow {
             gradient: Gradient {
                 GradientStop {
                     position: 0
-                    color: app.backdrop.shade(app.compact ? "#a00a1324" : "#55091122")
+                    color: app.highContrast ? app.design.photoActionShade : app.backdrop.shade(app.compact ? "#a00a1324" : "#55091122")
                 }
                 GradientStop {
                     position: 0.15
-                    color: app.backdrop.shade(app.compact ? "#6b081726" : "#18081120")
+                    color: app.highContrast ? app.design.photoActionShade : app.backdrop.shade(app.compact ? "#6b081726" : "#18081120")
                 }
                 GradientStop {
                     position: 0.30

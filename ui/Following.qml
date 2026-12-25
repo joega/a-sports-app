@@ -56,8 +56,8 @@ Item {
         sourceComponent: Rectangle {
             gradient: Gradient {
                 GradientStop { position: 0; color: "#0009182b" }
-                GradientStop { position: 0.35; color: "#6809182b" }
-                GradientStop { position: 0.62; color: "#9009182b" }
+                GradientStop { position: 0.35; color: app.design.photoActionShade }
+                GradientStop { position: 0.62; color: app.design.photoLabelShade }
                 GradientStop { position: 1; color: "#0009182b" }
             }
         }
@@ -298,8 +298,8 @@ Item {
             height: matchup.height - y
             gradient: Gradient {
                 GradientStop { position: 0; color: "#00081324" }
-                GradientStop { position: 0.34; color: "#78081324" }
-                GradientStop { position: 0.75; color: "#64081324" }
+                GradientStop { position: 0.34; color: app.design.photoLabelShade }
+                GradientStop { position: 0.75; color: app.design.photoActionShade }
                 GradientStop { position: 1; color: "#00081324" }
             }
         }

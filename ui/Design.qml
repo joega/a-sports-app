@@ -17,6 +17,10 @@ QtObject {
     readonly property color dialog: app.highContrast ? "#0c1e32" : "#fc11263d"
     readonly property color shade: app.highContrast ? "#d4061020" : "#a6071223"
 
+    // Limit the extra shade to the strip under labels over photography.
+    readonly property color photoLabelShade: app.highContrast ? "#bd081324" : "#82081324"
+    readonly property color photoActionShade: app.highContrast ? "#bd081324" : "#74081324"
+
     // Qt 6.5 predates font.features. Newer versions can keep scores and clocks
     // steady with tabular digits, including times embedded in action captions.
     readonly property var numberFeatures: Qt.font({ pixelSize: body }).features === undefined ? null : ({ tnum: 1 })
