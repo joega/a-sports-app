@@ -27,7 +27,7 @@ Item {
     // Materialize the Qt sequence once per update, not once per bar.
     readonly property var peaks: paused && frozen ? frozen.levels
         : presenting && decoded && !app.dvr.saved ? app.session.player.peaks : []
-    readonly property var values: Array.from(peaks)
+    readonly property var values: paused && frozen ? frozen.levels : Array.from(peaks)
     readonly property real scalePeaks: 0.94 / Math.max(0.01, Math.max.apply(null, values))
     readonly property real head: paused && frozen ? frozen.cursor : presenting ? app.session.player.progress : 0
     Timer {
@@ -50,64 +50,47 @@ Item {
             radius: 3
         }
     }
-    // Paint the live peaks as one strip instead of
-    // resizing and repositioning every bar on each audio update.
+    // The cursor can move within a bar without changing the strip. Keep
+    // its subpixel position independent of the painted color boundary.
+    readonly property int playedBars: Math.max(0, Math.min(Math.floor(width / step),
+        Math.ceil(width * head / step)))
     Canvas {
         anchors.fill: parent
-        visible: app.liveMode && wave.presenting && !app.dvr.saved
+        visible: wave.presenting && !app.dvr.saved
         readonly property var levels: wave.values
-        readonly property real cursor: wave.head
+        readonly property int boundary: wave.playedBars
         readonly property color played: app.mint
-        readonly property color buffered: app.accentFill(0x99, "#9983e3cc")
+        readonly property color buffered: wave.decoded ? app.accentFill(0x99, "#9983e3cc") : "#60bdc9d4"
         readonly property int spacing: wave.step
+        readonly property int phase: wave.decoded ? 0 : wave.tick
         onVisibleChanged: if (visible) requestPaint()
         onLevelsChanged: if (visible) requestPaint()
-        onCursorChanged: if (visible) requestPaint()
+        onBoundaryChanged: if (visible) requestPaint()
+        onPhaseChanged: if (visible) requestPaint()
         onPlayedChanged: if (visible) requestPaint()
         onBufferedChanged: if (visible) requestPaint()
         onSpacingChanged: if (visible) requestPaint()
         onPaint: {
+            if (!visible)
+                return;
             const ctx = getContext("2d");
             ctx.clearRect(0, 0, width, height);
-            // Read QML properties once before drawing the strip. A single
-            // complex path is more expensive on Qt's software renderer.
             const stride = spacing, data = levels, scale = height * wave.scalePeaks;
             const count = Math.floor(width / stride);
-            const bar = stride / 2, middle = height / 2;
-            const boundary = width * cursor;
+            const bar = stride / 2, middle = height / 2, cutoff = boundary;
+            const demo = !wave.decoded, offset = phase;
             for (let i = 0; i < count; ++i) {
-                const x = i * stride;
-                const peak = data[Math.floor(i * data.length / count)] ?? 0;
-                const h = Math.max(2, peak * scale);
+                const sample = i + offset;
+                const h = demo ? middle * 2 * (0.19 + 0.22 * Math.abs(Math.sin(sample * 0.24))
+                    + 0.56 * Math.pow(Math.sin(sample * 9.3 + Math.cos(sample * 2.51) * 8.4), 2))
+                    : Math.max(2, (data[Math.floor(i * data.length / count)] ?? 0) * scale);
                 const radius = Math.min(bar, h) / 2;
-                if (!i || (x >= boundary && x - stride < boundary))
-                    ctx.fillStyle = x < boundary ? played : buffered;
+                if (!i || i === cutoff)
+                    ctx.fillStyle = i < cutoff ? played : buffered;
                 ctx.beginPath();
-                ctx.roundedRect(x, middle - h / 2, bar, h, radius, radius);
+                ctx.roundedRect(i * stride, middle - h / 2, bar, h, radius, radius);
                 ctx.fill();
             }
-        }
-    }
-    // Keep demo animation and the fixed local sample on their original path.
-    Repeater {
-        id: bars
-        model: app.liveMode || !wave.presenting || app.dvr.saved ? 0 : Math.max(0, Math.floor(wave.width / wave.step))
-        Rectangle {
-            required property int index
-            property real sample: index + wave.tick
-            x: index * wave.step
-            width: wave.step * 0.50
-            height: {
-                if (wave.decoded) {
-                    const peak = wave.values[Math.floor(index * wave.values.length / bars.count)] ?? 0;
-                    return Math.max(2, wave.height * peak * wave.scalePeaks);
-                }
-                return wave.height * (0.19 + 0.22 * Math.abs(Math.sin(sample * 0.24)) + 0.56 * Math.pow(Math.sin(sample * 9.3 + Math.cos(sample * 2.51) * 8.4), 2));
-            }
-            anchors.verticalCenter: parent.verticalCenter
-            color: x < wave.width * wave.head ? app.mint : wave.decoded ? app.accentFill(0x99, "#9983e3cc") : "#60bdc9d4"
-            radius: width / 2
-            antialiasing: true
         }
     }
     Rectangle {

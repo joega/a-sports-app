@@ -88,6 +88,21 @@ TestCase {
         compare(wave.values, [])
         app.dvr.savedId = ""
     }
+    function test_cursorAndBarBoundary() {
+        const player = app.session.player;
+        player.progress = 0.501;
+        compare(wave.playedBars, 51);
+        player.progress = 0.509;
+        compare(wave.playedBars, 51);
+        compare(wave.head, 0.509);
+        player.progress = 0.511;
+        compare(wave.playedBars, 52);
+        player.progress = 1;
+        compare(wave.playedBars, 100);
+        app.audioService.presenting = false;
+        compare(wave.playedBars, 0);
+        app.audioService.presenting = true;
+    }
     function test_drag() {
         mouseMove(wave, 100, 20);
         tryVerify(() => !!findChild(wave, "seekPreview"));
