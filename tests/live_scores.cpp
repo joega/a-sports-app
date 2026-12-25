@@ -1686,12 +1686,26 @@ class LiveScoreTests : public QObject {
         )JS");
         click("tab0");
         QTRY_VERIFY(item("listen-nhl:123") && item("listen-mlb:789"));
+        QTRY_VERIFY(item("featured-nhl:123"));
+        click("game-mlb:789");
+        QTRY_VERIFY(item("featured-mlb:789") && !item("featured-nhl:123"));
+        click("game-nhl:123");
+        click("automatic");
         capture("following-radio-rows");
         click("tab1");
         QTRY_VERIFY(item("listen-mlb:789"));
         QVERIFY(item("listen-mlb:789")->property("hint").toString().contains("WEEI"));
         QVERIFY(!item("listen-nhl:456")); // Postponed
         capture("score-radio-rows");
+        item("game-nhl:456")->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Return, Qt::ShiftModifier);
+        QCOMPARE(window->property("page").toInt(), 1);
+        QVERIFY(window->property("overlay").toString().isEmpty());
+        item("game-mlb:789")->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Return, Qt::ShiftModifier);
+        QTRY_VERIFY(item("broadcast-weei-fm") && item("broadcast-wfan"));
+        QCOMPARE(audio.state(), "idle");
+        click("closeSports");
         click("listen-mlb:789");
         QTRY_VERIFY(item("broadcast-weei-fm") && item("broadcast-wfan"));
         QCOMPARE(audio.state(), "idle");

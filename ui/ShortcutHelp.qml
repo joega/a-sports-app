@@ -59,6 +59,7 @@ SportsDialog {
             ["Shift+← / →", "Move between cards in Grid"],
             ["Enter / Space", "Feature a game in List or open Game day in Grid"],
             ["D / W", "Open details / toggle Watch from a score row"],
+            ["Shift+Enter", "Listen to a game or return to its radio player"],
             ["Radio, Library and compact"],
             ["P / Space", "Play or pause"],
             ["M   ·   ← / →", "Mute   ·   Volume ±5%"],

@@ -11,8 +11,16 @@ GlassCard {
             if (event.key === Qt.Key_Space)
                 event.accepted = true;
         }
-        Keys.onReturnPressed: clicked()
-        Keys.onEnterPressed: clicked()
+        property bool gameRow: false
+        signal listenRequested()
+        function handleEnter(event) {
+            if (gameRow && (event.modifiers & Qt.ShiftModifier))
+                listenRequested();
+            else
+                clicked();
+        }
+        Keys.onReturnPressed: event => handleEnter(event)
+        Keys.onEnterPressed: event => handleEnter(event)
     }
 
     property bool allGames: false
@@ -434,7 +442,7 @@ GlassCard {
         }
         ScoreAction {
             objectName: "listenOnly"
-            text: qsTr("Listen")
+            text: qsTr("Has radio")
             glyph: panel.narrow ? "" : "headphones"
             iconSize: 18
             px: 18
@@ -501,7 +509,7 @@ GlassCard {
         wrapMode: Text.Wrap
         text: issue ? issue : panel.pinnedOnly && !panel.dataSource.scorePins.length
             ? qsTr("No pinned games. Turn off Pinned to see all games.")
-            : panel.listenOnly ? qsTr("No matching broadcasts. Turn off Listen to see more games.")
+            : panel.listenOnly ? qsTr("No matching broadcasts. Turn off Has radio to see more games.")
             : panel.pinnedOnly ? qsTr("No pinned games match this date and filters.")
             : panel.query ? "No teams match this filter" : panel.liveOnly ? "No live games in this view"
             : panel.board ? panel.board.emptyTitle
@@ -543,13 +551,15 @@ GlassCard {
         width: parent.width - 48
         height: Math.max(0, parent.height - y - 14)
         model: panel.headerOnly ? [] : panel.gameIds
-        delegate: Item {
+        // Keep the active button focused when GridView changes currentIndex.
+        delegate: FocusScope {
             id: row
             required property string modelData
             required property int index
             readonly property var game: panel.rows[modelData] || panel.dataSource.empty
             readonly property string dateKey: panel.board ? panel.board.dateKey : panel.dataSource.dateKey
             readonly property var available: app.scoreActions(modelData, dateKey, !panel.gridMode)
+            readonly property bool featured: !panel.allGames && app.session.gameId === modelData
             function openRadio() {
                 if (available.listen)
                     app.scoreAction("listen", modelData, dateKey, !panel.gridMode);
@@ -597,6 +607,16 @@ GlassCard {
                 border.color: pin.pinned ? app.mint : "#55ffffff"
             }
             Rectangle {
+                objectName: "featured-" + row.modelData
+                visible: row.featured
+                width: parent.width
+                height: parent.height - 8
+                anchors.verticalCenter: parent.verticalCenter
+                radius: app.design.controlRadius
+                color: app.accentFill(app.highContrast ? 48 : 23)
+                border.color: app.accentFill(app.highContrast ? 160 : 55)
+            }
+            Rectangle {
                 // Only use the public row. Protected games have no live marker.
                 visible: !panel.gridMode && !row.game.masked && !row.game.stale && !!row.game.live
                 width: 4
@@ -616,6 +636,8 @@ GlassCard {
             height: games.cellHeight - (panel.gridMode ? 12 : 0)
             ScoreAction {
                 id: select
+                gameRow: true
+                onListenRequested: row.openRadio()
                 Keys.onPressed: event => {
                     switch (event.key) {
                     case Qt.Key_Down: games.focusRow(row.index + games.columns); break;
@@ -642,9 +664,12 @@ GlassCard {
                 onActiveFocusChanged: if (activeFocus) games.currentIndex = row.index
                 objectName: "game-" + row.modelData
                 hint: panel.gridMode ? qsTr("Game day for %1").arg(row.matchup) : !app.liveMode && !row.game.score ? qsTr("Preview %1").arg(row.matchup) : qsTr("Feature %1").arg(row.matchup)
-                Accessible.name: hint + ". " + row.announcement
+                Accessible.name: (row.featured ? qsTr("Featured game. ") : "") + hint + ". " + row.announcement
+                Accessible.selected: row.featured
                 Accessible.description: (panel.gridMode ? qsTr("Enter for Game day. Shift+Left or Shift+Right for adjacent games. ") : "")
                     + qsTr("D for game details.") + (watch.visible ? " " + qsTr("W to toggle Watch.") : "")
+                    + (!row.available.listen ? "" : row.available.linked
+                        ? qsTr(" Shift+Enter to return to Radio.") : qsTr(" Shift+Enter to listen."))
                 readonly property bool card: panel.gridMode
                 readonly property real leagueWidth: panel.narrow ? 77 : 98
                 readonly property real scoreWidth: card ? 112 : panel.narrow ? 102 : 136
@@ -814,7 +839,7 @@ GlassCard {
                         text: panel.gridMode || !panel.narrow ? label : ""
                         ink: row.available.linked ? app.design.ink : app.mint
                         fill: row.available.linked ? app.mint : panel.gridMode ? "transparent" : app.design.selected
-                        hint: [qsTr("%1 · %2").arg(label).arg(row.matchup), row.available.listenHint].filter(Boolean).join("\n")
+                        hint: [qsTr("%1 · %2 (Shift+Enter)").arg(label).arg(row.matchup), row.available.listenHint].filter(Boolean).join("\n")
                         onClicked: row.openRadio()
                     }
                 }
@@ -848,6 +873,12 @@ GlassCard {
                     glyph: watched ? "watched" : "watch"
                     iconSize: 19
                     onClicked: panel.dataSource.watch(row.modelData, row.game)
+                }
+                Item {
+                    // Suppressing Watch on protected rows must not shift the score.
+                    visible: !panel.gridMode && !watch.visible
+                    width: watch.width
+                    height: watch.height
                 }
                 ScoreAction {
                     id: pin

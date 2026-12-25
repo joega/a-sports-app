@@ -2,6 +2,8 @@
 
 ## 0.2.0 — in development
 
+- Listen directly from Following and Scores, or press **Shift+Enter** on a game. Return to a linked stream without losing the rewind buffer. Use **Has radio** to filter the board.
+
 - Keep your place across tabs and compact mode. Escape returns from the daily agenda and recording reliability to their parent screens.
 - Find live games at a glance, reset empty score or station searches and open Radio from the dock with the keyboard.
 - Reach unfinished, active and upcoming recordings from the top of Library. Expand recording details to inspect timing and files.

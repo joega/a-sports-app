@@ -32,7 +32,11 @@ league or turn a league off. Browse dates with the arrows and click the
 date to return to today. The **Watch** star adds an individual game to
 Following. A filled star means you’re already watching it.
 Click a matchup or press **Enter** or **Space** on its row to feature it.
-Press **D** for details or **W** to toggle Watch.
+A tinted row in Following marks the featured game. Press **D** for details
+or **W** to toggle Watch. When the row shows **Listen** or the headphones,
+click it or press **Shift+Enter** on the matchup to hear the broadcast.
+For the game already paired to your player, **Radio** takes you back to the
+existing stream, keeping your position and rewind history.
 Choose **Auto-select** to let the app pick the featured game again.
 On the featured matchup, **Game day** opens plays, stats and radio controls.
 **Details** opens the matchup information, broadcasts and reminders.
@@ -358,7 +362,7 @@ the result and reports back.
 **Radio → On air now** shows today's live games with matching feeds, even
 when Scores is on another date. Use the arrows to browse, then choose
 **Listen** or **Game day**. Games with hidden scores stay out of this row.
-**Scores → Listen** filters the current board to games with available feeds.
+**Scores → Has radio** filters the current board to games with available feeds.
 Protected games keep their place even after the game ends.
 
 Pin matchups in Scores and open **Pinned games** in Radio or the compact
@@ -1155,6 +1159,7 @@ Use these keyboard shortcuts in the full window unless a view is specified.
 | Shift+Left / Shift+Right | Move between adjacent cards in Grid |
 | Enter or Space | Feature the focused matchup in List or open Game day in Grid |
 | D / W | Open Details / toggle Watch from a focused score row |
+| Shift+Enter | Listen from a focused game row or card, or return to its current radio session |
 | Ctrl+Z | Undo the last favorite or watch change outside text fields |
 | Ctrl+Shift+N | Show Following in a separate window |
 | Ctrl+E | Toggle between the full window and compact player |
