@@ -8,7 +8,9 @@ QtObject {
     readonly property color subtle: app.highContrast ? muted : "#b6c9da"
     readonly property color ink: "#10263c"
     readonly property color surface: app.highContrast ? "#fa102338" : "#9213263d"
+    readonly property color field: app.highContrast ? "#08182a" : "#68102032"
     readonly property color selected: app.accentFill(app.highContrast ? 68 : 43)
+    readonly property color selectedStroke: app.highContrast ? focus : Qt.alpha(focus, 0.46)
     readonly property color stroke: app.highContrast ? "#ccffffff" : "#63d9eaff"
     readonly property color divider: app.highContrast ? "#72ffffff" : "#36dbeaff"
     readonly property color focus: app.mint
@@ -35,6 +37,8 @@ QtObject {
     readonly property int gap: 8
     readonly property int inset: 12
     readonly property int padding: 20
+    readonly property int controlHeight: 48
+    readonly property int controlIcon: 24
     readonly property int controlRadius: 12
     readonly property int panelRadius: 20
     readonly property int dialogRadius: 24

@@ -24,6 +24,8 @@ ActionKey {
         }
         event.accepted = true;
     }
+    // The rim marks selection without changing text metrics or tab positions.
+    outlined: highlighted
     Accessible.role: Accessible.PageTab
     Accessible.selected: highlighted
 

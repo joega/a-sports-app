@@ -82,6 +82,22 @@ TestCase {
         if (Qt.application.font.features !== undefined)
             compare(clock.font.features.tnum, 1);
     }
+    Component { id: primary; Ui.ActionKey { text: "Record"; glyph: "plus"; fill: app.mint; ink: app.design.ink; framed: true } }
+    function test_controlHierarchy() {
+        const key = createTemporaryObject(primary, app);
+        verify(key);
+        compare(key.implicitHeight, design.controlHeight);
+        compare(key.px, design.lead);
+        compare(key.iconSize, design.lead);
+        verify(key.emphatic);
+        compare(key.background.border.width, 0);
+        key.text = "";
+        compare(key.iconSize, design.controlIcon);
+        key.forceActiveFocus(Qt.TabFocusReason);
+        tryCompare(key, "visualFocus", true);
+        verify(key.background.border.width > 0);
+        verify(key.background.border.color !== key.fill);
+    }
     function test_palette() {
         const normalStroke = design.stroke.a;
         const selected = design.selected.toString();

@@ -5,12 +5,15 @@ AbstractButton {
     id: key
     focusPolicy: Qt.StrongFocus
     property string glyph: ""
-    property int iconSize: 25
-    property int px: 23
+    // Text icons follow the label size. Standalone controls keep their full glyph.
+    property int iconSize: text ? Math.min(app.design?.controlIcon ?? 24, Math.max(16, px))
+                                : app.design?.controlIcon ?? 24
+    property int px: app.design?.lead ?? 22
     property bool framed: false
     property bool round: false
     property bool highlighted: checked
-    property bool emphatic: false
+    property bool emphatic: lightFill
+    property bool outlined: framed && !lightFill
     property color ink: highlighted ? app.mint : app.design?.text ?? "#f8fbff"
     property color fill: highlighted ? app.design?.selected ?? "#2b7df4d2" : "transparent"
     // A mint outline disappears on a solid primary action. Invert the
@@ -24,7 +27,7 @@ AbstractButton {
     readonly property real leadingWidth: (glyph ? iconSize : 0) + (dot ? statusDot.width : 0)
         + content.spacing * ((glyph && (dot || text) ? 1 : 0) + (dot && text ? 1 : 0))
     implicitWidth: Math.max(42, leadingWidth + caption.implicitWidth + (framed ? 36 : 12))
-    implicitHeight: 48
+    implicitHeight: app.design?.controlHeight ?? 48
     opacity: enabled || !parent?.enabled ? 1 : 0.52
     hoverEnabled: true
     Accessible.name: hint
@@ -37,9 +40,9 @@ AbstractButton {
         border.pixelAligned: false
         radius: key.round ? height / 2 : Math.min(app.design?.controlRadius ?? 12, height * 0.25)
         color: key.fill.a ? key.fill : key.framed ? app.design?.surface ?? "#9213263d" : "transparent"
-        border.width: key.visualFocus ? 2.5 : key.framed && !key.lightFill ? 1.25 : 0
+        border.width: key.visualFocus ? 2.5 : key.outlined ? 1.25 : 0
         border.color: key.visualFocus ? (key.lightFill ? "#091d30" : app.mint)
-            : app.design?.stroke ?? "#63d9eaff"
+            : key.highlighted ? app.design?.selectedStroke ?? app.mint : app.design?.stroke ?? "#63d9eaff"
         Rectangle {
             id: wash
             anchors.fill: parent

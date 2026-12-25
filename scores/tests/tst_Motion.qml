@@ -74,10 +74,13 @@ TestCase {
         const size = Qt.size(tab.width, tab.height);
         tab.highlighted = true;
         compare(tab.ink, mint);
+        verify(tab.background.border.width > 0);
+        compare(tab.background.border.color, design.selectedStroke);
         verify(tab.fill.a < design.surface.a);
         motion = false;
         compare(tab.fill, design.surface);
         tab.highlighted = false;
+        compare(tab.background.border.width, 0);
         compare(tab.fill.a, 0);
         motion = true;
         tab.highlighted = true;
