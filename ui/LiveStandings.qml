@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import "StandingsPresentation.js" as Presentation
 
-GlassCard {
+Item {
     id: page
     readonly property var catalog: app.session.catalog
     readonly property var service: catalog.source.standings
@@ -23,6 +23,40 @@ GlassCard {
         })) : all;
     }
     ListModel { id: standings }
+    readonly property bool empty: !standings.count
+    GlassCard {
+        id: sheet
+        objectName: "standingsSurface"
+        width: page.width
+        height: page.empty ? (providers.visible || filter.visible ? 120 : 68) : page.height
+    }
+    GlassCard {
+        id: notice
+        objectName: "standingsPlaceholder"
+        visible: page.empty
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(page.width - 32, 590)
+        height: recovery.visible ? 210 : 158
+        y: sheet.height + Math.max(10, (page.height - sheet.height - height) * 0.4)
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 24
+            spacing: app.design.gap
+            Glyph {
+                width: app.design.lead
+                height: width
+                anchors.verticalCenter: parent.verticalCenter
+                name: page.hidden ? "hide" : page.favoritesOnly ? "heart" : "pulse"
+                ink: app.mint
+            }
+            LabelText {
+                text: page.league ? qsTr("%1 standings").arg(page.catalog.leagueName(page.league)) : qsTr("Standings")
+                px: app.design.lead
+                color: app.mint
+                bold: true
+            }
+        }
+    }
     function populate() {
         // Keep delegates and keyboard focus when only freshness or values change.
         let index = 0;
@@ -143,10 +177,10 @@ GlassCard {
     LabelText {
         id: status
         objectName: "standingsStatus"
-        readonly property bool empty: !standings.count && !page.hidden && !!text
-        x: empty ? 32 : filter.x + (filter.visible ? filter.width + 16 : 0)
-        y: empty ? Math.max(120, (page.height - height) / 2) : 62
-        width: empty ? page.width - 64 : Math.max(0, updated.x - x - 16)
+        readonly property bool empty: page.empty
+        x: empty ? notice.x + 24 : filter.x + (filter.visible ? filter.width + 16 : 0)
+        y: empty ? notice.y + 55 : 62
+        width: empty ? notice.width - 48 : Math.max(0, updated.x - x - 16)
         height: empty ? 76 : 48
         wrapMode: empty ? Text.Wrap : Text.NoWrap
         horizontalAlignment: empty ? Text.AlignHCenter : Text.AlignLeft
@@ -155,7 +189,7 @@ GlassCard {
         text: !page.league ? "Enable NHL, MLB, NBA, NFL, Premier League or MLS to see standings."
             : page.hidden ? "Standings hidden to protect scores in this league."
             : page.favoritesOnly && page.table?.hasData && !standings.count
-                ? qsTr("No favorites in this table.") : page.table?.message ?? ""
+                ? qsTr("No favorites in this table.") : page.table?.message || (empty ? qsTr("No standings available yet.") : "")
     }
     LabelText {
         id: updated
@@ -186,7 +220,7 @@ GlassCard {
         objectName: "standingsRecovery"
         readonly property bool opensProviders: !!page.league && !(page.favoritesOnly && page.table?.hasData)
             && !page.table?.canRefresh
-        visible: status.empty && y + height < page.height && !page.hidden && !page.table?.loading
+        visible: status.empty && !page.hidden && !page.table?.loading
         anchors.horizontalCenter: parent.horizontalCenter
         y: status.y + status.height + 4
         framed: true

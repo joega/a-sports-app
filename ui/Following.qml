@@ -44,23 +44,29 @@ Item {
     component GameAction: ActionKey {
         framed: true
         fill: app.design.surface
+        iconSize: app.design.lead
         px: following.width < 1100 ? app.design.body : app.design.action
+    }
+    // Shade the text over the horizon, but leave the skyline clear above and below.
+    Loader {
+        active: !following.agenda && (app.welcome || following.unconfigured)
+        width: parent.width
+        height: following.unconfigured && !app.welcome && overview.visible ? following.hero
+            : Math.max(following.hero, parent.height * 0.86)
+        sourceComponent: Rectangle {
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#0009182b" }
+                GradientStop { position: 0.35; color: "#6809182b" }
+                GradientStop { position: 0.62; color: "#9009182b" }
+                GradientStop { position: 1; color: "#0009182b" }
+            }
+        }
     }
     Loader {
         active: app.welcome && !following.agenda
         width: parent.width
         height: Math.max(following.hero, parent.height * 0.86)
         sourceComponent: Item {
-            // Keep the welcome copy legible across bright skyline horizons.
-            Rectangle {
-                anchors.fill: parent
-                gradient: Gradient {
-                    GradientStop { position: 0; color: "#0009182b" }
-                    GradientStop { position: 0.35; color: "#6809182b" }
-                    GradientStop { position: 0.62; color: "#9009182b" }
-                    GradientStop { position: 1; color: "#0009182b" }
-                }
-            }
             Column {
                 anchors.centerIn: parent
                 width: parent.width - 48
@@ -126,7 +132,7 @@ Item {
         width: parent.width
         visible: !app.welcome && following.empty && !following.agenda
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.max(8, (following.hero - height) / 2)
+        y: Math.max(8, ((following.unconfigured && !overview.visible ? following.height * 0.86 : following.hero) - height) / 2)
         spacing: 16
         LabelText {
             objectName: "emptyTitle"
@@ -242,7 +248,7 @@ Item {
         anchors.right: parent.right
         y: 4
         height: 38
-        px: 17
+        px: app.design.caption
         visible: app.liveMode && !app.welcome && !following.agenda && !following.empty
         enabled: !app.session.followingProtected
         opacity: enabled ? 1 : 0.5
@@ -251,7 +257,7 @@ Item {
         Accessible.role: Accessible.CheckBox
         Accessible.checked: following.liveOnly
         ink: following.liveOnly ? "#10263c" : "white"
-        fill: following.liveOnly ? app.mint : "#a0102134"
+        fill: following.liveOnly ? app.mint : app.design.surface
         onClicked: following.catalog.followingLiveOnly = !following.liveOnly
     }
     Item {
@@ -303,7 +309,7 @@ Item {
             visible: app.liveMode
             height: 38
             y: 4
-            px: 17
+            px: app.design.caption
             text: qsTr("Daily agenda")
             hint: following.agendaHint
             onClicked: following.agenda = true
@@ -469,7 +475,8 @@ Item {
                 readonly property var report: game ? radio.report(gameId) : null
                 readonly property bool paired: !!gameId && gameId === radio.linkedId
                 visible: !!report?.feeds.length || paired
-                px: following.width < 1100 ? 18 : 23
+                px: following.width < 1100 ? app.design.body : app.design.action
+                iconSize: app.design.lead
                 glyph: paired ? "bars" : "play"
                 fill: app.mint
                 ink: app.design.ink
@@ -485,33 +492,46 @@ Item {
                 visible: app.liveMode
                 objectName: "heroGameDay"
                 glyph: "pulse"
+                emphatic: !listen.visible
                 text: qsTr("Game day")
                 hint: qsTr("Game day · Plays, stats and game radio")
                 fill: listen.visible ? app.design.surface : app.mint
                 ink: listen.visible ? app.design.text : app.design.ink
                 onClicked: app.openGameDay(app.session.gameId)
             }
-            GameAction {
-                visible: app.liveMode
-                text: qsTr("Details")
-                hint: qsTr("Game details · Broadcasts, reminders and recording")
-                objectName: "heroDetails"
-                onClicked: {
-                    app.previewId = app.session.gameId;
-                    app.overlay = "Details";
-                }
-            }
-            // Keep the two toggles together, with one focus target per action.
-            Rectangle {
+            // The broadcast and Game day lead. Group the lower-priority
+            // controls without losing individual keyboard or hover targets.
+            ControlSurface {
                 visible: app.liveMode || !!app.session.game.score
+                objectName: "matchupTools"
                 width: toggles.implicitWidth
                 height: toggles.implicitHeight
                 color: app.design.surface
                 radius: app.design.controlRadius
                 Row {
                     id: toggles
+                    component Divider: Rectangle {
+                        width: 1
+                        height: 24
+                        y: 12
+                        color: app.design.divider
+                    }
+                    ActionKey {
+                        visible: app.liveMode
+                        text: qsTr("Details")
+                        hint: qsTr("Game details · Broadcasts, reminders and recording")
+                        objectName: "heroDetails"
+                        px: app.design.body
+                        width: implicitWidth + 20
+                        onClicked: {
+                            app.previewId = app.session.gameId;
+                            app.overlay = "Details";
+                        }
+                    }
+                    Divider { visible: app.liveMode }
                     ActionKey {
                         id: privacy
+                        iconSize: app.design.lead
                         visible: app.liveMode || !!app.session.game.score
                         objectName: "hideScore"
                         glyph: app.session.hiddenScore ? "eye" : "hide"
@@ -522,15 +542,11 @@ Item {
                         width: implicitWidth + 16
                         onClicked: app.session.toggleScore()
                     }
-                    Rectangle {
-                        visible: privacy.visible && star.visible
-                        width: 1
-                        height: 24
-                        y: 12
-                        color: app.design.divider
-                    }
+                    Divider { visible: privacy.visible && star.visible }
                     ActionKey {
                         id: star
+                        iconSize: app.design.lead
+                        px: app.design.body
                         visible: app.liveMode && !app.session.hiddenScore && app.session.catalog.canWatch(app.session.gameId)
                         readonly property bool watching: app.liveMode && !!app.session.catalog.watches[app.session.gameId]
                         objectName: "watchGame"
@@ -547,9 +563,7 @@ Item {
             }
             GameAction {
                 visible: app.liveMode && app.session.catalog.pinned === app.session.gameId
-                framed: false
-                fill: "transparent"
-                px: 18
+                px: app.design.body
                 text: "Auto-select"
                 hint: "Return to automatic game selection"
                 objectName: "automatic"
@@ -586,7 +600,7 @@ Item {
     }
     Component { id: sampleScores; GameList {} }
     Loader {
-        active: !app.welcome
+        active: !app.welcome && !following.unconfigured
         sourceComponent: app.liveMode ? liveScores : sampleScores
         objectName: "followingScores"
         visible: active && !following.agenda
