@@ -16,6 +16,9 @@ AbstractButton {
     // A mint outline disappears on a solid primary action. Invert the
     // ring for light fills, including the user's desktop accent.
     readonly property bool lightFill: fill.a > 0.75 && fill.hslLightness > 0.55
+    // Focus and contrast changes must be legible on the first frame.
+    readonly property bool animateFeedback: visible && enabled && !visualFocus
+        && !!app.design?.hoverMs && !app.highContrast && !app.demoCapture
     property bool dot: false
     property string hint: text
     readonly property real leadingWidth: (glyph ? iconSize : 0) + (dot ? statusDot.width : 0)
@@ -38,13 +41,28 @@ AbstractButton {
         border.color: key.visualFocus ? (key.lightFill ? "#091d30" : app.mint)
             : app.design?.stroke ?? "#63d9eaff"
         Rectangle {
+            id: wash
             anchors.fill: parent
             radius: parent.radius
             color: key.lightFill ? "#092134" : "white"
-            opacity: !key.enabled ? 0 : key.down ? 0.22 : key.hovered ? 0.10 : 0
-            Behavior on opacity {
-                enabled: key.enabled && !key.down && !!app.design?.hoverMs
-                NumberAnimation { duration: app.design?.hoverMs ?? 0; easing.type: Easing.OutQuad }
+            opacity: 0
+            readonly property real strength: !key.enabled ? 0 : key.down ? 0.22 : key.hovered ? 0.10 : 0
+            readonly property bool canFade: key.animateFeedback && !key.down
+            onCanFadeChanged: if (!canFade) washFade.complete()
+            onStrengthChanged: {
+                washFade.stop();
+                washFade.to = strength;
+                if (canFade)
+                    washFade.start();
+                else
+                    opacity = strength;
+            }
+            NumberAnimation {
+                id: washFade
+                target: wash
+                property: "opacity"
+                duration: app.design?.hoverMs ?? 0
+                easing.type: Easing.OutQuad
             }
         }
     }

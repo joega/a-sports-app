@@ -6,22 +6,14 @@ Item {
     readonly property bool condensed: stage.narrow || stage.shortWindow
     readonly property Item activeSubview: page.item?.hasSubview ? page.item : null
 
-    component PageTab: ActionKey {
+    component PageTab: NavigationTab {
         required property int pageIndex
         objectName: "tab" + pageIndex
         readonly property bool current: app.page === pageIndex
-        Accessible.role: Accessible.PageTab
-        Accessible.selected: current
         width: implicitWidth + navigation.tabPadding
         height: header.height
         px: navigation.tabSize
         highlighted: current
-        fill: current ? app.design.surface : "transparent"
-        ink: current ? app.mint : app.design.text
-        Behavior on fill {
-            enabled: app.motion
-            ColorAnimation { duration: app.design.hoverMs; easing.type: Easing.OutQuad }
-        }
         onClicked: app.navigate(pageIndex)
     }
 
@@ -153,7 +145,7 @@ Item {
         // and drop the strip immediately when playback or recording ends.
         onVisibleChanged: {
             appearance.stop();
-            if (visible && app.motion && !app.demoCapture)
+            if (visible && canFade)
                 appearance.start();
         }
         NumberAnimation {
@@ -166,13 +158,8 @@ Item {
             easing.type: Easing.OutQuad
             onStopped: dock.opacity = 1
         }
-        Connections {
-            target: app
-            function onMotionChanged() {
-                if (!app.motion)
-                    appearance.stop();
-            }
-        }
+        readonly property bool canFade: app.motion && !app.demoCapture && !app.highContrast
+        onCanFadeChanged: if (!canFade) appearance.stop()
         x: stage.gutter
         width: parent.width - 2 * x
         height: stage.shortWindow ? 108 : Math.min(140, Math.max(120, parent.height * 0.115))
