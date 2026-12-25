@@ -15,15 +15,22 @@ TestCase {
             Object.assign({}, game, {status: "scheduled"}), Object.assign({}, game, {status: "postponed"})]};
         const standings = {hasData: true, rows: [{team: awayTeam, wins: 20, losses: 9, ties: 2}]};
         const overview = () => Summary.summary(team, table, standings, today, {});
-        compare(overview(), "Season 20-9-2    ·    Recent W – L    ·    Upcoming @ TOR");
+        compare(overview().season, "20-9-2");
+        compare(overview().form, "W – L");
+        compare(overview().opponents, ["@ TOR"]);
+        compare(overview().latest, table.games[2]);
+        compare(overview().next, table.games[4]);
         standings.stale = true;
-        compare(overview(), "Recent W – L    ·    Upcoming @ TOR");
+        compare(overview().season, "");
         standings.stale = false;
         standings.errorCode = "partial-data";
-        verify(!overview().includes("Season"));
+        compare(overview().season, "");
+        table.games = [table.games[3], table.games[5]];
+        compare(overview().next, null);
+        compare(overview().latest, null);
         table.teamId = "";
-        compare(overview(), "");
-        compare(Summary.summary(team, null, standings, today, {}), "");
+        compare(overview(), null);
+        compare(Summary.summary(team, null, standings, today, {}), null);
     }
     function test_library() {
         const pair = {league: "nhl", a: team, b: "nhl:10"};

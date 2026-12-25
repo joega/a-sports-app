@@ -25,9 +25,17 @@ SportsDialog {
     readonly property var scope: team || eligible.slice(0, service.favoriteLimit)
     readonly property var table: allowed.length ? service.table(scope, rangePage) : null
     readonly property bool showTeam: !!team && !!eligible.length && !service.masked && showingSchedule
-    readonly property string summary: showTeam && !rangePage
-        ? Summary.summary(team, table, catalog.source.standings.table(league), service.today, catalog.teams) : ""
+    readonly property var summary: showTeam && !rangePage
+        ? Summary.summary(team, table, catalog.source.standings.table(league), service.today, catalog.teams) : null
     readonly property string recording: showTeam ? Summary.recording(team, app.dvr) : ""
+    readonly property var dayCounts: {
+        const counts = {};
+        if (showingSchedule && !service.masked) {
+            for (const game of table?.games ?? [])
+                counts[game.dateKey] = (counts[game.dateKey] ?? 0) + 1;
+        }
+        return counts;
+    }
     readonly property var games: {
         const all = table?.games ?? [];
         if (selectedDay)
@@ -54,12 +62,33 @@ SportsDialog {
         load();
         list.positionViewAtBeginning();
     }
-    function showResults(results) {
+    function selectDay(day, targetPage) {
+        if (targetPage !== rangePage) {
+            changeRange(targetPage, day);
+            return;
+        }
+        // Selecting a day already in this window only filters the cached list.
+        selectedDay = selectedDay === day ? "" : day;
+        list.restore = null;
+        list.positionViewAtBeginning();
+    }
+    function showResults(results, game = null) {
         selectedDay = "";
         list.restore = null;
         recent = results;
         section = "schedule";
+        // Other windows contain either past or future dates. Return to the
+        // current window when switching sides instead of showing an empty list.
+        if ((rangePage < 0 && !results) || (rangePage > 0 && results)) {
+            rangePage = 0;
+            load();
+        }
         list.positionViewAtBeginning();
+        if (game) {
+            const index = games.findIndex(g => g.id === game.id);
+            if (index >= 0)
+                list.focusRow(index);
+        }
     }
     Component.onCompleted: {
         team = app.previewId;
@@ -145,6 +174,13 @@ SportsDialog {
         fill: selected ? app.accentFill(0x30, "#303ab49e") : "transparent"
         Accessible.checked: selected
         width: implicitWidth + 16
+        Keys.onReturnPressed: click()
+        Keys.onEnterPressed: click()
+        Keys.onDownPressed: event => {
+            event.accepted = selected && page.showingSchedule && list.count > 0;
+            if (event.accepted)
+                list.focusRow(0);
+        }
     }
     Row {
         spacing: 6
@@ -152,14 +188,14 @@ SportsDialog {
             visible: !!page.table || !!page.team
             text: page.team ? qsTr("Upcoming") : qsTr("Upcoming & live")
             objectName: "upcomingGames"
-            selected: page.showingSchedule && !page.recent
+            selected: page.showingSchedule && !page.selectedDay && !page.recent
             onClicked: page.showResults(false)
         }
         Tab {
             visible: !!page.table || !!page.team
             text: page.team ? qsTr("Results") : qsTr("Recent results")
             objectName: "recentGames"
-            selected: page.showingSchedule && page.recent
+            selected: page.showingSchedule && !page.selectedDay && page.recent
             onClicked: page.showResults(true)
         }
         Tab {
@@ -290,37 +326,83 @@ SportsDialog {
                     enabled: Math.abs(targetPage) <= 52
                     opacity: enabled ? 1 : 0.5
                     objectName: "scheduleDay-" + day
-                    fill: day === page.centerDay ? app.mint : "#16ffffff"
-                    ink: day === page.centerDay ? "#10263c" : stateName === "partial" ? "#ffcf9a"
+                    readonly property int gameCount: page.dayCounts[day] ?? 0
+                    readonly property bool selected: day === page.selectedDay
+                    Accessible.checked: selected
+                    fill: selected ? app.mint : day === page.centerDay ? app.accentFill(0x38) : "#16ffffff"
+                    ink: selected ? "#10263c" : stateName === "partial" ? "#ffcf9a"
                         : stateName === "complete" ? app.mint : "#d5e6f7"
-                    text: modelData.month + " " + modelData.day
-                    px: 19
-                    hint: Dates.shortDateLabel(day) + "  ·  " + stateName
-                    onClicked: page.changeRange(targetPage, day)
+                    text: modelData.weekday + " " + modelData.day
+                    px: 18
+                    emphatic: gameCount > 0
+                    hint: [Dates.shortDateLabel(day), gameCount === 1 ? qsTr("1 game")
+                        : gameCount ? qsTr("%1 games").arg(gameCount) : "",
+                        stateName, selected ? qsTr("Select again to clear the date filter") : ""].filter(Boolean).join(" · ")
+                    onClicked: page.selectDay(day, targetPage)
+                    Keys.onReturnPressed: click()
+                    Rectangle {
+                        visible: segment.gameCount > 0
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 3
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: 22
+                        height: 3
+                        radius: 1.5
+                        color: segment.selected ? segment.ink : app.mint
+                    }
                 }
             }
         }
     }
     Item {
         id: overview
-        y: 174
+        y: 180
         width: parent.width
-        height: page.summary || page.recording ? 48 : 0
+        objectName: "teamSummary"
+        height: page.summary?.season || page.summary?.latest || page.summary?.next || page.recording ? 56 : 0
         visible: height > 0
-        LabelText {
-            objectName: "teamSummary"
-            width: parent.width - (library.visible ? library.width + 12 : 0)
-            height: parent.height
-            text: page.summary
-            color: app.mint
-            bold: true
-            px: 20
-            fontSizeMode: Text.HorizontalFit
-            minimumPixelSize: 16
+        Row {
+            spacing: 10
+            anchors.verticalCenter: parent.verticalCenter
+            ActionKey {
+                visible: !!page.summary?.season
+                text: qsTr("Season %1").arg(page.summary?.season ?? "")
+                hint: qsTr("See the season record in standings")
+                px: 18
+                emphatic: true
+                onClicked: page.section = "standings"
+                Keys.onReturnPressed: click()
+            }
+            ActionKey {
+                objectName: "teamRecentSummary"
+                visible: !!page.summary?.latest
+                text: qsTr("Recent   %1").arg(page.summary?.form ?? "")
+                hint: qsTr("Jump to the latest result. Recent results run from oldest to newest.")
+                px: 18
+                ink: app.mint
+                framed: true
+                onClicked: page.showResults(true, page.summary.latest)
+                Keys.onReturnPressed: click()
+            }
+            ActionKey {
+                objectName: "teamUpcomingSummary"
+                visible: !!page.summary?.next
+                width: Math.min(implicitWidth, overview.width - x - (library.visible ? library.width + 10 : 0))
+                text: page.summary?.next ? qsTr("Next   %1  ·  %2")
+                    .arg(Dates.shortDateLabel(page.summary.next.dateKey)).arg(page.summary.opponents[0]) : ""
+                hint: qsTr("Jump to the next scheduled game. Upcoming opponents: %1")
+                    .arg(page.summary?.opponents.join(", ") ?? "")
+                px: 18
+                ink: app.mint
+                framed: true
+                onClicked: page.showResults(false, page.summary.next)
+                Keys.onReturnPressed: click()
+            }
         }
         ActionKey {
             id: library
             objectName: "teamLibrary"
+            anchors.verticalCenter: parent.verticalCenter
             visible: !!page.recording
             anchors.right: parent.right
             text: qsTr("Latest recording")
@@ -335,7 +417,7 @@ SportsDialog {
         visible: page.showingSchedule
         width: parent.width
         y: page.table ? overview.y + overview.height : 78
-        height: 69
+        height: 62
         text: !page.selection.length ? qsTr("Favorite a team in an enabled league to see its schedule.")
             : !page.allowed.length ? qsTr("Schedule hidden to protect scores in this league.")
             : !page.eligible.length ? qsTr("No team schedule available for this selection.")

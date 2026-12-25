@@ -18,26 +18,29 @@ function record(team, standings) {
 
 function summary(team, table, standings, today, teams) {
     if (!team || table?.teamId !== team)
-        return "";
-    const parts = [];
-    const season = record(team, standings);
-    if (season)
-        parts.push(qsTr("Season %1").arg(season));
-    // Ordered by ScheduleCache.merge. Keep missing or tied scores explicit.
-    const games = table.games.filter(g => g.isValid && (g.awayTeam.id === team || g.homeTeam.id === team));
-    const results = games.filter(g => g.status === "final" && g.dateKey <= today).slice(-5)
-        .map(g => Outcomes.forTeam(g, team)?.shortLabel ?? "–");
-    if (results.some(r => r !== "–"))
-        parts.push(qsTr("Recent %1").arg(results.join(" ")));
-    const upcoming = games.filter(g => g.status === "scheduled" && g.dateKey >= today).slice(0, 3)
-        .map(g => {
-            const away = g.awayTeam.id === team;
-            const side = away ? g.homeTeam : g.awayTeam;
-            return (away ? "@ " : "vs ") + (teams[side.id]?.code || side.abbreviation || side.name || side.id);
-        });
-    if (upcoming.length)
-        parts.push(qsTr("Upcoming %1").arg(upcoming.join(", ")));
-    return parts.join("    ·    ");
+        return null;
+    // ScheduleCache.merge orders games chronologically. Keep missing or tied
+    // scores explicit and skip live and postponed games when finding the next start.
+    const results = [];
+    const opponents = [];
+    let latest = null;
+    let next = null;
+    for (const game of table.games) {
+        if (!game.isValid || (game.awayTeam.id !== team && game.homeTeam.id !== team))
+            continue;
+        if (game.status === "final" && game.dateKey <= today) {
+            latest = game;
+            results.push(Outcomes.forTeam(game, team)?.shortLabel ?? "–");
+        } else if (game.status === "scheduled" && game.dateKey >= today && opponents.length < 3) {
+            if (!next)
+                next = game;
+            const away = game.awayTeam.id === team;
+            const side = away ? game.homeTeam : game.awayTeam;
+            opponents.push((away ? "@ " : "vs ") + (teams[side.id]?.code || side.abbreviation || side.name || side.id));
+        }
+    }
+    return {season: record(team, standings), form: results.slice(-5).join(" "),
+        latest, next, opponents};
 }
 
 // Library lists newest first. A recovered show with mixed game IDs is ambiguous.
