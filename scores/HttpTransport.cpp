@@ -206,7 +206,7 @@ bool HttpTransport::allowedScoreboard(const QVariantMap &route)
                 + "/feed/live?fields=gamePk,liveData,boxscore,teams,team,id,teamStats,players,person,fullName,stats,"
                   "batting,pitching,fielding,batters,pitchers,runs,hits,errors,atBats,homeRuns,rbi,baseOnBalls,"
                   "strikeOuts,inningsPitched,earnedRuns,numberOfPitches,plays,allPlays,result,description,"
-                  "awayScore,homeScore,about,isScoringPlay,inning,halfInning,away,home";
+                  "awayScore,homeScore,about,isScoringPlay,inning,halfInning,atBatIndex,startTime,endTime,away,home";
         return host == "site.api.espn.com" && !sport.isEmpty()
             && url == "https://site.api.espn.com/apis/site/v2/sports/" + sport + "/" + league
                 + "/summary?event=" + game;

@@ -1,4 +1,5 @@
 .import "EspnProvider.js" as Espn
+.import "../model/EventTiming.js" as Timing
 
 function id(value) {
   if (typeof value !== "string" && typeof value !== "number") return "";
@@ -139,7 +140,10 @@ function soccerPlayers(rosters, ids) {
 function periodLabel(period, league) {
   var n = period?.number;
   if (!Number.isInteger(n) || n < 1 || n > 99) return "";
-  if (league === "mlb") return (clean(period.type, 10) + " " + n).trim();
+  if (league === "mlb") {
+    if (!["Top", "Bottom", "Mid", "End"].includes(period.type)) return "";
+    return period.type + " " + n;
+  }
   var halves = league === "eng.1" || league === "usa.1" || league === "mens-college-basketball";
   var regular = halves ? 2 : 4;
   if (n <= regular) return (halves ? "H" : "Q") + n;
@@ -147,26 +151,77 @@ function periodLabel(period, league) {
   return "OT" + (n - regular);
 }
 
+function chapterLabel(period, league) {
+  // Between-inning notices are not additional halves.
+  if (league === "mlb" && !["Top", "Bottom"].includes(period?.type)) return "";
+  return periodLabel(period, league);
+}
+
 function score(value) {
   var s = clean(value, 8);
   return /^\d{1,3}$/.test(s) ? s : "";
 }
 
-// All three feeds are chronological. Traverse the newest end without sorting
-// clocks (which count down in some sports and up in others).
-function events(source, ids, league, scoringOnly, limit) {
-  var result = [];
-  for (var i = source.length - 1; i >= 0 && result.length < limit; --i) {
+// Play IDs can be 19 digits. Never round them through JS numbers.
+function playId(value) {
+  if (typeof value === "number" && !Number.isSafeInteger(value)) return "";
+  if (typeof value !== "number" && typeof value !== "string") return "";
+  return /^[1-9]\d{0,23}$/.test(String(value)) ? String(value) : "";
+}
+
+// NFL summaries can repeat a placeholder wallclock across several quarters.
+// Retain simultaneous plays within a period, but discard ambiguous times and
+// conflicting IDs before joining football scoring rows to their drive plays.
+function timingIndex(source, league) {
+  var byId = {}, periods = {};
+  for (var entry of source) {
+    var play = entry?.play || entry;
+    var ms = Timing.utc(play?.wallclock);
+    if (!ms) continue;
+    var chapter = chapterLabel(play.period, league);
+    if (chapter) {
+      if (periods[ms] === undefined) periods[ms] = chapter;
+      else if (periods[ms] !== chapter) periods[ms] = null;
+    }
+    var key = playId(play.id);
+    if (!key) continue;
+    if (byId[key] === undefined) byId[key] = {ms, chapter};
+    else if (byId[key]?.ms !== ms || byId[key]?.chapter !== chapter) byId[key] = null;
+  }
+  return {byId, periods};
+}
+
+// Feeds are chronological. Don't sort game clocks, which count in both directions.
+function events(source, ids, league, scoringOnly, limit, index, starts) {
+  var result = [], seen = {};
+  for (var i = source.length - 1; i >= 0 && (starts || result.length < limit); --i) {
     var entry = source[i];
     var play = entry?.play || entry;
     var text = clean(entry?.text || play?.text || play?.shortText, 500);
     if (!text || (scoringOnly && play.scoringPlay !== true)) continue;
+    var key = playId(play.id);
+    // Soccer commentary can describe both sides of a foul with one play ID.
+    var row = entry.play && entry.text ? key + ":" + text : key;
+    if (key && seen[row]) continue;
+    if (key) seen[row] = true;
+    var chapter = chapterLabel(play.period, league);
+    var match = index.byId[key];
+    var ms = Timing.utc(play.wallclock);
+    if (match === null || (match && ((chapter && match.chapter && chapter !== match.chapter)
+        || (ms && ms !== match.ms)))) ms = undefined;
+    else if (play.wallclock == null && match) ms = match.ms;
+    if (index.periods[ms] === null) ms = undefined;
+    if (starts) Timing.include(starts, chapter, ms);
+    if (result.length >= limit) continue;
     var away = score(play.awayScore);
     var home = score(play.homeScore);
-    result.push({period: periodLabel(play.period, league),
+    var event = {period: periodLabel(play.period, league),
                  time: clean(entry.time?.displayValue || play.clock?.displayValue, 16),
                  side: sideOf(ids, play.team || entry.team), text: text,
-                 score: away && home ? away + "–" + home : ""});
+                 score: away && home ? away + "–" + home : ""};
+    if (chapter) event.chapter = chapter;
+    if (ms) event.atMs = ms;
+    result.push(event);
   }
   return result;
 }
@@ -197,12 +252,15 @@ function parse(game, payload) {
     plays = drivePlays(payload.drives);
   var scoring = list(payload.scoringPlays, 512);
   var keyEvents = list(payload.keyEvents, 1024);
+  var source = plays.length ? plays : keyEvents;
+  var index = timingIndex(source, league), starts = {};
   var report = {
     stats: teamStats(payload.boxscore?.teams, ids, league),
     players: soccer ? soccerPlayers(payload.rosters, ids) : boxPlayers(payload.boxscore?.players, ids, league),
     scoring: events(scoring.length ? scoring : soccer && keyEvents.length ? keyEvents : plays,
-                    ids, league, !scoring.length, 50),
-    plays: events(plays.length ? plays : keyEvents, ids, league, false, 80)
+                    ids, league, !scoring.length, 50, index),
+    plays: events(source, ids, league, false, 80, index, starts),
+    chapters: Timing.chapters(starts)
   };
   return report.stats.length || report.players.length || report.scoring.length || report.plays.length ? report : null;
 }

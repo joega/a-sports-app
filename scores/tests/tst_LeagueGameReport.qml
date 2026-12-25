@@ -35,7 +35,8 @@ TestCase {
             data.plays.push({periodDescriptor: {number: 2}, typeDescKey: "faceoff"})
         const plays = Report.parse(nhl, data, "plays")
         compare(plays.plays.length, 80)
-        compare(plays.scoring[0], {period: "P1", time: "04:10", side: "home", text: "Goal · Skater", score: "0–1"})
+        compare(plays.chapters, [])
+        compare(plays.scoring[0], {period: "P1", chapter: "P1", time: "04:10", side: "home", text: "Goal · Skater", score: "0–1"})
         compare(Report.parse(nhl, Object.assign({}, data, {id: 1}), "box"), null)
         compare(Report.parse(nhl, Object.assign({}, data, {plays: [null, {}]}), "plays"), null)
     }
@@ -58,5 +59,24 @@ TestCase {
         compare(Report.parse(mlb, data, "box"), null)
         for (const bad of [null, [], {}, {gamePk: 745444, liveData: {}}])
             compare(Report.parse(mlb, bad, "plays"), null)
+    }
+
+    function test_baseballTiming() {
+        verify(Report.url(mlb, "plays").includes("atBatIndex,startTime,endTime"))
+        const teams = {away:{team:{id:119}}, home:{team:{id:135}}}
+        const about = {inning:1,halfInning:"top",atBatIndex:0,isScoringPlay:true,
+            startTime:"2024-03-20T10:07:55.805Z",endTime:"2024-03-20T10:09:44.762Z"}
+        const play = {about,result:{description:"Result"}}
+        const data = {gamePk:745444,liveData:{boxscore:{teams},plays:{allPlays:[play,play]}}}
+        const report = Report.parse(mlb,data,"plays")
+        compare(report.chapters,[{chapter:"Top 1",atMs:Date.UTC(2024,2,20,10,7,55,805)}])
+        compare(report.plays.length,1)
+        compare(report.scoring.length,1)
+        compare(report.plays[0].atMs,Date.UTC(2024,2,20,10,9,44,762))
+        compare(report.scoring[0].atMs,report.plays[0].atMs)
+        about.endTime = "2024-03-20T09:59:00Z"
+        verify(!("atMs" in Report.parse(mlb,data,"plays").plays[0]))
+        delete about.endTime
+        compare(Report.parse(mlb,data,"plays").plays[0].atMs,report.chapters[0].atMs)
     }
 }

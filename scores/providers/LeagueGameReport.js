@@ -1,10 +1,11 @@
 .import "MlbStatsProvider.js" as Mlb
+.import "../model/EventTiming.js" as Timing
 
 // Request only game stats and at-bat summaries, excluding individual pitches.
 var MLB_FIELDS = "gamePk,liveData,boxscore,teams,team,id,teamStats,players,person,fullName,stats,"
   + "batting,pitching,fielding,batters,pitchers,runs,hits,errors,atBats,homeRuns,rbi,baseOnBalls,"
   + "strikeOuts,inningsPitched,earnedRuns,numberOfPitches,plays,allPlays,result,description,"
-  + "awayScore,homeScore,about,isScoringPlay,inning,halfInning,away,home";
+  + "awayScore,homeScore,about,isScoringPlay,inning,halfInning,atBatIndex,startTime,endTime,away,home";
 
 function id(value) {
   return (typeof value === "number" || typeof value === "string") && /^[1-9]\d{0,9}$/.test(value)
@@ -109,24 +110,36 @@ function baseballBox(report, teams) {
   }
 }
 
-function addPlay(report, period, time, side, text, scoring, result) {
+function addPlay(report, period, time, side, text, scoring, result, atMs) {
   var score = scoring && Number.isInteger(result.awayScore) && Number.isInteger(result.homeScore)
     ? cell(result.awayScore) + "–" + cell(result.homeScore) : "";
-  var event = {period, time, side, text, score};
+  var event = {period, time, side, text, score, chapter: period};
+  if (atMs) event.atMs = atMs;
   if (report.plays.length < 80) report.plays.push(event);
   if (scoring && report.scoring.length < 50) report.scoring.push(event);
 }
 
 function baseballPlays(report, list) {
   if (!Array.isArray(list) || list.length > 512) return;
+  var starts = {}, seen = {};
   for (var i = list.length - 1; i >= 0; --i) {
     var about = list[i]?.about, result = list[i]?.result;
     var text = clean(result?.description);
     if (!text || !id(about?.inning) || !["top", "bottom"].includes(about.halfInning)) continue;
+    var index = about.atBatIndex;
+    if (Number.isInteger(index) && index >= 0) {
+      if (seen[index]) continue;
+      seen[index] = true;
+    }
+    var start = Timing.utc(about.startTime), end = Timing.utc(about.endTime);
+    if (start && end && start > end) start = end = undefined;
     var top = about.halfInning === "top";
-    addPlay(report, (top ? "Top " : "Bot ") + about.inning, "", top ? "away" : "home",
-            text, about.isScoringPlay === true, result);
+    var chapter = (top ? "Top " : "Bot ") + about.inning;
+    Timing.include(starts, chapter, start || end);
+    addPlay(report, chapter, "", top ? "away" : "home", text, about.isScoringPlay === true,
+            result, end || start);
   }
+  report.chapters = Timing.chapters(starts);
 }
 
 function hockeyPlays(report, data) {
@@ -137,10 +150,14 @@ function hockeyPlays(report, data) {
       if (id(p?.playerId)) names[p.playerId] = (clean(p.firstName?.default) + " " + clean(p.lastName?.default)).trim();
     }
   }
+  var seen = {};
   for (var i = data.plays.length - 1; i >= 0; --i) {
     var play = data.plays[i], d = play?.details || {};
     var desc = play?.periodDescriptor, type = clean(play?.typeDescKey);
     if (!id(desc?.number) || !type) continue;
+    var key = id(play.eventId);
+    if (key && seen[key]) continue;
+    if (key) seen[key] = true;
     var period = desc.periodType === "SO" ? "SO" : desc.periodType === "OT"
       ? (desc.number > 4 ? (desc.number - 3) + "OT" : "OT") : "P" + desc.number;
     var owner = id(d.eventOwnerTeamId);
@@ -168,7 +185,7 @@ function parse(game, payload, kind) {
     var teamId = hockey ? id(payload[key]?.id) : Mlb.TEAM_IDS_BY_STATS_ID[id(teams?.[side]?.team?.id)];
     if (!teamId || teamId !== id(game[key]?.providerTeamId)) return null;
   }
-  var report = {stats: [], players: [], scoring: [], plays: []};
+  var report = {stats: [], players: [], scoring: [], plays: [], chapters: []};
   if (!hockey) {
     baseballBox(report, teams);
     baseballPlays(report, payload.liveData.plays?.allPlays);

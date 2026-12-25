@@ -99,5 +99,76 @@ TestCase {
         const result = Report.parse(switched, data)
         compare(result.stats, [{label:"Hits", away:"2", home:"3"}])
         compare(result.scoring[0].period, "Top 5")
+        data.plays[0].wallclock = "2025-11-01T01:26:40Z"
+        for (const type of ["Mid", "End", "Grand Slam"])
+            data.plays.push({period:{type,number:5}, text:"Notice", wallclock:"2025-11-01T01:30:10Z"})
+        const timed = Report.parse(switched, data)
+        compare(timed.chapters, [{chapter:"Top 5", atMs:Date.UTC(2025,10,1,1,26,40)}])
+        verify(!("chapter" in timed.plays[0]))
+    }
+
+    function test_timingBeforeDisplayLimit() {
+        for (const league of ["nba", "mens-college-basketball"]) {
+            const data = summary(league)
+            const stamp = "2025-04-08T01:02:03.045Z"
+            data.plays = [{text:"First", period:{number:1}, wallclock:stamp}]
+            for (let i = 0; i < 81; ++i)
+                data.plays.push({text:"Play " + i, period:{number:2}, wallclock:"2025-04-08T02:01:00Z"})
+            data.plays.push({text:"Shot", scoringPlay:true, period:{number:2}, wallclock:"2025-04-08T02:00:00Z"})
+            const report = Report.parse(game(league), data)
+            const prefix = league === "nba" ? "Q" : "H"
+            compare(report.plays.length, 80)
+            compare(report.chapters, [{chapter:prefix+"1", atMs:Date.UTC(2025,3,8,1,2,3,45)},
+                                      {chapter:prefix+"2", atMs:Date.UTC(2025,3,8,2)}])
+            compare(report.scoring[0].atMs, report.plays[0].atMs)
+            compare(report.scoring[0].chapter, prefix+"2")
+        }
+    }
+
+    function test_invalidTiming() {
+        const data = summary("nba")
+        const invalid = [null, true, 1700000000000, "2025-02-29T01:00:00Z", "2025-04-08T02:00:00",
+                         "2025-04-08T02:00Z", "2025-04-08T24:00:00Z", "00:14", {}, ["2025-04-08T02:00:00Z"]]
+        data.plays = invalid.map((wallclock,i) => ({text:"Play " + i, clock:{displayValue:"2:00"},
+            wallclock, period:{number:1}, scoringPlay:true}))
+        const report = Report.parse(Object.assign(game("nba"), {startTime:"2025-04-08T01:00:00Z"}), data)
+        compare(report.plays.length, invalid.length)
+        compare(report.chapters, [])
+        for (const event of report.scoring.concat(report.plays)) verify(!("atMs" in event))
+    }
+
+    function test_footballScoreJoin() {
+        for (const league of ["nfl", "college-football"]) {
+            const data = summary(league)
+            const key = "401677192103875301"
+            const play = {id:key, text:"Run", period:{number:1}, wallclock:"2025-01-21T01:00:44Z"}
+            const timeout = {text:"Timeout", period:{number:1}, wallclock:"2025-01-21T02:00:00Z"}
+            data.drives = {previous:[{plays:[play,play,timeout,Object.assign({},timeout,{period:{number:2}})]}]}
+            data.scoringPlays = [{id:key,text:"Score",period:{number:1}},
+                                 {id:"401677192103875302",text:"Other"}]
+            const report = Report.parse(game(league), data)
+            compare(report.plays.length, 3)
+            compare(report.scoring[1].atMs, Date.UTC(2025,0,21,1,0,44))
+            verify(!("atMs" in report.scoring[0]))
+            verify(!("atMs" in report.plays[0]))
+            compare(report.chapters.length, 1)
+            data.drives.previous[0].plays.push(Object.assign({}, play, {wallclock:"2025-01-21T01:05:00Z"}))
+            compare(Report.parse(game(league), data).chapters, [])
+        }
+    }
+
+    function test_soccerTimes() {
+        for (const league of ["eng.1", "usa.1"]) {
+            const data = summary(league)
+            const play = {id:"198", period:{number:2}, wallclock:"2025-05-25T16:32:34Z"}
+            data.commentary = [{text:"Foul",play},{text:"Free kick",play},{text:"Free kick",play}]
+            data.keyEvents = [Object.assign({},play,{text:"Goal",scoringPlay:true})]
+            const report = Report.parse(game(league),data)
+            compare(report.plays.length, 2)
+            compare(report.plays[0].atMs, Date.UTC(2025,4,25,16,32,34))
+            compare(report.scoring[0].atMs, report.plays[0].atMs)
+            compare(report.chapters.length, 1)
+            compare(report.chapters[0].chapter, "H2")
+        }
     }
 }
