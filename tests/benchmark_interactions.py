@@ -4,8 +4,9 @@ cmake -S . -B build/latency -G Ninja -DCMAKE_BUILD_TYPE=Release -DSPORTS_BUILD_A
 cmake --build build/latency --target sports_tests
 python3 tests/benchmark_interactions.py build/latency
 
-Run on an otherwise idle host. Results describe the embedded demo QML in that
-build. The offscreen software swap excludes compositor, screen, audio and network
+Run on an otherwise idle host. The default uses the embedded demo. The live UI
+probe requires headers matching the build and uses a fresh temporary profile.
+The offscreen software swap excludes compositor, screen, audio and network
 latency. The seek interval is between consecutive feedback frames at saturation,
 including input dispatch and state checks. It is not a display refresh interval.
 """
@@ -26,6 +27,8 @@ def main():
     parser.add_argument("--profile", action="store_true",
                         help="trace each player click, resize and render stage through the matching swap")
     expiry = parser.add_mutually_exclusive_group()
+    expiry.add_argument("--live-restore", action="store_true",
+                        help="time a 32-second live Radio visit without score polling or an audio helper")
     expiry.add_argument("--first-restore", action="store_true",
                         help="measure only the first 32-second compact visit without prior toggles or seeks")
     expiry.add_argument("--settled", action="store_true",
@@ -76,7 +79,9 @@ def main():
         command = [driver]
         if args.profile:
             command.append("--profile")
-        if args.first_restore:
+        if args.live_restore:
+            command.append("--live-restore")
+        elif args.first_restore:
             command.append("--first-restore")
         elif args.settled:
             command.append("--settled")

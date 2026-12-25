@@ -1,13 +1,17 @@
 #include "QuickItems.h"
+#include "audio.h"
 #include "backend.h"
+#include "profile.h"
 #include <QFile>
 #include <QPointer>
 #include <QQmlExpression>
 #include <QQuickStyle>
 #include <QScreen>
+#include <QTemporaryDir>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <optional>
 
 static void report(const char *name, QList<double> samples) {
     std::sort(samples.begin(), samples.end());
@@ -16,7 +20,7 @@ static void report(const char *name, QList<double> samples) {
            percentile(.50), percentile(.95), samples.last());
 }
 
-// Sample the Linux demo process between runs, outside measured clicks.
+// Sample the Linux process between runs, outside measured clicks.
 // RSS includes shared pages and allocator caches, so compare equal runs.
 static void memory(const char *phase) {
     QFile status("/proc/self/status");
@@ -57,20 +61,37 @@ class DemoApplication : public QGuiApplication {
 int main(int argc, char **argv) {
     DemoApplication app(argc, argv);
     QQuickStyle::setStyle("Basic");
+    const bool live = app.arguments().contains("--live-restore");
+    std::optional<QTemporaryDir> root;
+    std::optional<Profile> settings;
+    std::optional<Audio> audio;
     QQmlApplicationEngine engine;
-    loadSportsWindow(engine, "following");
+    if (live) {
+        root.emplace();
+        if (!root->isValid())
+            qFatal("Cannot create isolated profile");
+        settings.emplace(root->path());
+        // Exercise live bindings without starting the helper or polling games.
+        audio.emplace(root->filePath("unused-helper"), QStringList{"--live"});
+        loadSportsWindow(engine, "radio", {{"liveMode", true}, {"welcome", false},
+            {"scorePolling", false}, {"audioService", QVariant::fromValue(&*audio)},
+            {"profile", QVariant::fromValue(&*settings)}});
+    } else {
+        loadSportsWindow(engine, "following");
+    }
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
-    if (!window || window->property("liveMode").toBool())
-        qFatal("Expected the in-memory demo");
+    if (!window || window->property("liveMode").toBool() != live)
+        qFatal("Unexpected player mode");
     window->resize(1120, 896);
     if (!QTest::qWaitForWindowExposed(window))
-        qFatal("Demo window unavailable");
+        qFatal("Benchmark window unavailable");
     QTest::qWait(500);
     const auto full = window->size();
     setvbuf(stdout, nullptr, _IOLBF, 0);
     const double hz = window->screen()->refreshRate();
-    printf("Qt %s %s demo %dx%d, reported refresh %.2f Hz, DPR %.2f\n", qVersion(),
-           qPrintable(app.platformName()), full.width(), full.height(), hz, window->devicePixelRatio());
+    printf("Qt %s %s %s %dx%d, reported refresh %.2f Hz, DPR %.2f\n", qVersion(),
+           qPrintable(app.platformName()), live ? "live-ui" : "demo", full.width(), full.height(),
+           hz, window->devicePixelRatio());
     auto visible = [&](const QString &name) { return QuickItems::visible(window->contentItem(), name); };
 
     auto &clock = app.clock;
@@ -178,7 +199,10 @@ int main(int argc, char **argv) {
         if (!visible("compactPlayer"))
             qFatal("Missing compact player before the settled check");
         memory("compact_before_expiry");
-        QTest::qWait(32000);
+        QTest::qWait(1000);
+        memory("compact_one_second");
+        printf("hidden_player_alive=%d\n", !!previous);
+        QTest::qWait(31000);
         if (previous || !visible("compactPlayer") || window->size() != mini)
             qFatal("The hidden player was retained or the compact player changed");
         memory("compact_after_expiry");
@@ -187,8 +211,9 @@ int main(int argc, char **argv) {
             qFatal("Failed to restore Radio with the original session after expiry");
         printf("restore_after_expiry single_ms=%.2f\n", ms);
     };
-    if (app.arguments().contains("--first-restore")) {
-        click("tab3");
+    if (live || app.arguments().contains("--first-restore")) {
+        if (!live)
+            click("tab3");
         QTest::qWait(500);
         window->setProperty("smallSize", QSize(480, 320));
         settledRestore();
