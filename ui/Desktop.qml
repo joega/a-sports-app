@@ -132,7 +132,7 @@ Item {
             }
         }
     }
-    Loader {
+    Item {
         id: page
         objectName: "desktopPage"
         anchors.fill: parent
@@ -140,7 +140,42 @@ Item {
         anchors.rightMargin: stage.gutter
         anchors.topMargin: desktop.condensed ? 68 : 82
         anchors.bottomMargin: stage.gutter + (dock.visible ? dock.height + stage.panelGap : 0)
-        source: app.liveMode && app.page === 4 ? "Library.qml" : app.liveMode && ![0,3].includes(app.page) ? "LiveBrowse.qml" : ["Following.qml", "Browse.qml", "Browse.qml", "Radio.qml", "Browse.qml"][app.page]
+        readonly property var item: app.page === 0 ? home.item : destination.item
+
+        // Retain just the two sports tabs once visited. Release both on
+        // other routes, and never park an agenda with pending requests.
+        property bool keepHome: false
+        property bool keepScores: false
+        Connections {
+            target: app
+            function onLeavingPage(nextPage) {
+                if (nextPage !== 0 && nextPage !== 1) {
+                    page.keepHome = false;
+                    page.keepScores = false;
+                } else if (app.page === 0) {
+                    page.keepHome = !desktop.activeSubview;
+                } else if (app.page === 1) {
+                    page.keepScores = true;
+                }
+            }
+        }
+        Loader {
+            id: home
+            anchors.fill: parent
+            active: app.page === 0 || page.keepHome
+            visible: app.page === 0
+            enabled: visible
+            source: "Following.qml"
+        }
+        Loader {
+            id: destination
+            anchors.fill: parent
+            visible: app.page !== 0
+            enabled: visible
+            source: app.page === 0 && !page.keepScores ? ""
+                : app.page === 3 ? "Radio.qml" : !app.liveMode ? "Browse.qml"
+                : app.page === 4 ? "Library.qml" : "LiveBrowse.qml"
+        }
     }
     Loader {
         id: dock

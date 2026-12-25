@@ -622,10 +622,10 @@ ApplicationWindow {
             app.notify(text, id, day, type);
         });
     }
-    // Snapshot only navigation choices before the desktop loaders unload.
-    // Rebuild rows from the current catalog, including any spoiler changes.
+    // Save only navigation choices in case a desktop page unloads.
+    // Both retained and rebuilt rows use the current catalog and spoiler settings.
     readonly property var pageState: ({})
-    signal leavingPage()
+    signal leavingPage(int nextPage)
     function saveView(view, search, choices) {
         return Object.assign(choices, {offset: view.contentY - view.originY, query: search?.text ?? "",
             focus: search?.activeFocus ? "search" : view.activeFocus ? "list" : ""});
@@ -676,7 +676,7 @@ ApplicationWindow {
         agendaOrigin = null;
         pendingMatch = null;
         if (!compact && page !== to)
-            leavingPage();
+            leavingPage(to);
         page = to;
         overlay = "";
         if (!pageLoader.activeFocus)
@@ -772,7 +772,7 @@ ApplicationWindow {
             showNormal();
         overlay = "";
         if (!compact)
-            leavingPage();
+            leavingPage(-1);
         // Tear down the outgoing page before the stage changes scale. Its
         // lists and canvases should never lay out at the other mode's size.
         pageLoader.active = false;

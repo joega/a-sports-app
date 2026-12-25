@@ -186,6 +186,25 @@ class DemoWindowTests : public QObject {
         QTest::keyClick(window, Qt::Key_Escape);
         click("tab0");
     }
+    void repeatedSportsTabs() {
+        click("tab0");
+        QPointer<QQuickItem> hero = find("heroScore");
+        QVERIFY(hero);
+        click("tab1");
+        QPointer<QQuickItem> scores = find("browsePanel");
+        QVERIFY(scores);
+        for (int i = 0; i < 3; ++i) {
+            click("tab0");
+            QVERIFY(hero && hero == find("heroScore"));
+            QVERIFY(scores && !scores->isVisible() && !scores->isEnabled());
+            click("tab1");
+            QVERIFY(scores && scores == find("browsePanel"));
+            QVERIFY(hero && !hero->isVisible() && !hero->isEnabled());
+        }
+        click("tab3");
+        QTRY_VERIFY(!hero && !scores);
+        click("tab0");
+    }
     void scenesAndSpoilers() {
         click("hideScore");
         QVERIFY(session->property("hiddenScore").toBool());
