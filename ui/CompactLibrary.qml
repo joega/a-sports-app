@@ -80,6 +80,7 @@ GlassCard {
         clip: true
         spacing: 5
         model: panel.entries
+        reuseItems: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {}
         delegate: ActionKey {

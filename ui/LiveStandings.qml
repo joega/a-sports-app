@@ -228,6 +228,7 @@ GlassCard {
             currentItem?.focusAction(heart);
         }
         model: standings
+        reuseItems: true
         section.property: "groupName"
         section.labelPositioning: ViewSection.InlineLabels | ViewSection.CurrentLabelAtStart
         section.delegate: Rectangle {

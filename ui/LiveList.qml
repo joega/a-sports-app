@@ -172,15 +172,18 @@ GlassCard {
     readonly property bool narrow: width < 1100
     readonly property bool headerOnly: !allGames && (!ids.length || (ids.length === 1 && ids[0] === app.session.gameId))
     readonly property bool wrapFilters: allGames && !boardFollowing && leagues.width + filters.width + 62 > width
-    readonly property int topInset: allGames ? (wrapFilters ? 178 : 124) : 70
+    // Keep date navigation, filters and the first score visually distinct.
+    readonly property int headerGap: narrow ? app.design.inset : 16
+    readonly property int filterY: 2 * headerGap + 48
+    readonly property int topInset: allGames ? filterY + (wrapFilters ? 2 : 1) * (48 + headerGap) : 70
     readonly property int preferredHeight: topInset + (headerOnly ? 0 : 14 + gameIds.length * (density === "compact" ? 64 : density === "comfortable" ? 96 : 88))
     readonly property bool problems: board ? board.unavailable : dataSource.unavailable
     Row {
         id: tools
         anchors.right: parent.right
         anchors.rightMargin: 20
-        y: 11
-        spacing: panel.narrow ? 6 : 16
+        y: panel.allGames ? panel.headerGap : 11
+        spacing: panel.narrow ? 8 : 18
         Rectangle {
             visible: panel.allGames
             width: 152
@@ -323,7 +326,7 @@ GlassCard {
     LabelText {
         x: days.x + days.width + 12
         width: Math.max(0, tools.x - x - 12)
-        height: 70
+        height: days.y * 2 + days.height
         color: panel.problems ? "#ffcf9a" : "#dce5f2"
         px: 19
         visible: (panel.allGames || !!app.session.gameId) && (panel.problems || !!panel.board)
@@ -336,7 +339,7 @@ GlassCard {
     Row {
         id: days
         x: 18
-        y: 11
+        y: tools.y
         spacing: panel.narrow ? 4 : 8
         ActionKey {
             visible: !panel.board && !!app.agendaOrigin
@@ -381,8 +384,8 @@ GlassCard {
         id: leagues
         visible: panel.allGames && !panel.boardFollowing
         x: 18
-        y: 66
-        spacing: 7
+        y: panel.filterY
+        spacing: panel.narrow ? 8 : 12
         Repeater {
             model: panel.allGames ? [""].concat(panel.dataSource.enabledLeagues) : []
             ActionKey {
@@ -415,8 +418,8 @@ GlassCard {
         visible: panel.allGames
         anchors.right: parent.right
         anchors.rightMargin: 25
-        y: panel.wrapFilters ? 120 : 66
-        spacing: panel.narrow ? 7 : 10
+        y: panel.filterY + (panel.wrapFilters ? 48 + panel.headerGap : 0)
+        spacing: panel.narrow ? 10 : 14
         ScoreFilter {
             objectName: "pinnedOnly"
             text: qsTr("Pinned")
@@ -596,6 +599,17 @@ GlassCard {
                     pulse.restart();
             }
             Component.onCompleted: { initialized = true; observe(); }
+            // Recycled cards start with a fresh score baseline. Pooled
+            // delegates can still receive changes from the live feed.
+            GridView.onPooled: {
+                initialized = false;
+                pulse.stop();
+                previous = null;
+            }
+            GridView.onReused: {
+                initialized = true;
+                observe();
+            }
             onGameChanged: observe()
             onInViewChanged: observe()
             Connections {

@@ -220,6 +220,7 @@ Item {
         // Selecting a game can unload the entire Radio page this frame.
         // Keep offscreen delegates from outliving the page or picker.
         cacheBuffer: 0
+        reuseItems: true
         model: directory.matches
         activeFocusOnTab: true
         Keys.onDownPressed: event => {

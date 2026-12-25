@@ -22,6 +22,7 @@ GridView {
     }
     clip: true
     keyNavigationEnabled: false
+    reuseItems: true
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: ScrollBar {
         policy: view.contentHeight > view.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff

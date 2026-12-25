@@ -1654,6 +1654,59 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void repeatedSportsTabs() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        if (qEnvironmentVariableIsSet("SPORTS_MEASURE_TABS")) {
+            QList<qint64> samples;
+            for (int i = -4; i < 40; ++i) {
+                QElapsedTimer elapsed;
+                elapsed.start();
+                click(i % 2 ? "tab0" : "tab1");
+                QVERIFY(QQuickTest::qWaitForPolish(window));
+                QVERIFY(item(i % 2 ? "heroScore" : "game-nhl:123"));
+                if (i >= 0)
+                    samples.append(elapsed.nsecsElapsed());
+            }
+            std::sort(samples.begin(), samples.end());
+            qInfo() << "Live tab dispatch and polish (ms) median" << samples[19] / 1e6
+                    << "p95" << samples[37] / 1e6;
+        }
+        QPointer<QQuickItem> hero = item("heroScore");
+        QVERIFY(hero);
+        QCOMPARE(label("heroScore"), "1 – 2");
+        click("tab1");
+        QVERIFY(hero && !hero->isVisible() && !hero->isEnabled());
+        click("filter-nhl");
+        QPointer<QQuickItem> search = item("searchScores");
+        QVERIFY(search);
+        QCOMPARE(window->property("browseLeague").toString(), "nhl");
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(item("searchScores")->hasActiveFocus());
+        evaluate(engine, "win.session.radio.toggleSpoilerMode(); hockey.homeScore=4; hockeyUpdate();");
+        click("tab0");
+        QVERIFY(hero && hero == item("heroScore"));
+        QCOMPARE(label("heroScore"), "• – •");
+        QVERIFY(search && !search->isVisible() && !search->isEnabled());
+        QVERIFY(window->property("browseLeague").toString().isEmpty());
+        click("tab1");
+        QVERIFY(search && search == item("searchScores"));
+        QCOMPARE(window->property("browseLeague").toString(), "nhl");
+        evaluate(engine, "win.session.radio.toggleSpoilerMode()");
+        QTest::keyClick(window, Qt::Key_Tab, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_VERIFY(item("tab0")->hasActiveFocus());
+        QVERIFY(hero && hero == item("heroScore"));
+        QCOMPARE(label("heroScore"), "1 – 4");
+        click("tab2");
+        QTRY_VERIFY(!hero && !search);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void navigationContinuity() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());
@@ -1987,6 +2040,7 @@ class LiveScoreTests : public QObject {
             var bigSlate = [];
             for (let i = 0; i < 120; ++i) {
                 let match = game("nhl:"+(1000+i),10,6,"Arena","live",1,2);
+                match.isValid = true;
                 match.startTime = new Date(fixtureTime + i * 1000).toISOString();
                 bigSlate.push(match);
             }
@@ -2011,6 +2065,29 @@ class LiveScoreTests : public QObject {
             evaluate(engine, "bigSlate[0].homeScore++; publishMany()");
         QTRY_COMPARE(label("score-nhl:1000"), "1 – 12");
         qInfo() << "121 games, visible and buffered items" << delegates << "ten refreshes (ms)" << clock.elapsed();
+        QVERIFY(content->childItems().size() < 60);
+
+        // Jump beyond the buffered rows in both directions. An offscreen
+        // matchup must never lend its highlight or focus to the next game.
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        engine.globalObject().setProperty("slate", engine.newQObject(rows));
+        evaluate(engine, "win.session.motion = true; bigSlate[1].homeScore++; publishMany()");
+        QTRY_VERIFY(item("changed-nhl:1001"));
+        clock.restart();
+        for (int index : {48, 96, 119, 72, 24, 0}) {
+            evaluate(engine, QString("slate.focusRow(%1)").arg(index));
+            QVERIFY(QQuickTest::qWaitForPolish(window));
+            QCOMPARE(rows->property("currentIndex").toInt(), index);
+            auto *current = rows->property("currentItem").value<QQuickItem *>();
+            QVERIFY(current);
+            const auto id = current->property("modelData").toString();
+            QVERIFY(!id.isEmpty());
+            auto *key = item("game-" + id, current);
+            QVERIFY(key && key->hasActiveFocus());
+            QVERIFY(!item("changed-" + id));
+        }
+        qInfo() << "Six long grid jumps (ms)" << clock.elapsed();
+        QVERIFY(!item("changed-nhl:1001"));
         QVERIFY(content->childItems().size() < 60);
         click("pinnedOnly");
         QTRY_COMPARE(rows->property("count").toInt(), 1);
