@@ -75,10 +75,25 @@ Row {
                 text: metric.caption
             }
             LabelText {
+                id: valueLine
                 width: parent.width
                 px: summary.narrow ? 16 : 19
                 bold: true
                 text: metric.displayedValue
+                visible: !summary.placeholder
+            }
+            Item {
+                // Match the value line so captions stay still when data arrives.
+                visible: summary.placeholder
+                width: parent.width
+                height: valueLine.implicitHeight
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width * 0.55
+                    height: 6
+                    radius: 3
+                    color: app.design.divider
+                }
             }
         }
     }

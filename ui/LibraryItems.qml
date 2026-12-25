@@ -340,19 +340,37 @@ Item {
         height: parent.height - y
         sourceComponent: Component { Schedules {} }
     }
+    // A fast recorder handshake should never flash a full empty state.
+    // Leave the header, tabs and search in place while the index arrives.
+    Timer {
+        id: connectionGrace
+        interval: 220
+        running: page.visible && page.showAvailability && page.dvr.loading
+    }
     Column {
-        visible: page.showAvailability || (!page.schedules && !list.count)
+        id: emptyState
+        readonly property bool connecting: page.showAvailability && page.dvr.loading
+        readonly property bool offline: page.showAvailability && !page.dvr.loading
+        visible: (page.showAvailability || (!page.schedules && !list.count))
+            && !(connecting && connectionGrace.running)
         width: parent.width
         anchors.horizontalCenter: parent.horizontalCenter
         y: list.y + Math.max(0, (list.height - height) / 2)
         spacing: list.height < 240 ? 8 : 14
-        Glyph {
-            visible: list.height >= 220 && (!page.showAvailability || page.dvr.loading)
+        Rectangle {
+            visible: list.height >= 260 || (emptyState.connecting && list.height >= 140)
             anchors.horizontalCenter: parent.horizontalCenter
-            name: page.clips ? "clip" : "bars"
-            ink: app.mint
-            width: 46
+            width: 64
             height: width
+            radius: width / 2
+            color: emptyState.offline ? "#28ffbc80" : app.design.selected
+            Glyph {
+                anchors.centerIn: parent
+                name: emptyState.offline ? "alert" : page.clips ? "clip" : search.text ? "search" : "bars"
+                ink: emptyState.offline && !app.highContrast ? "#ffccaa" : app.mint
+                width: 34
+                height: width
+            }
         }
         LabelText {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -363,8 +381,11 @@ Item {
                 : filters.filter === "active" && !games.filtered ? qsTr("Nothing recording now")
                 : page.filtered ? qsTr("No matches") : page.bookmarks ? qsTr("No bookmarks yet")
                 : page.clips ? qsTr("No clips yet") : qsTr("No recordings yet")
-            px: 30
-            bold: true
+            px: emptyState.connecting ? app.design.lead : app.design.title
+            bold: !emptyState.connecting
+            color: emptyState.connecting ? app.design.muted : app.design.text
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
         }
         LabelText {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -440,6 +461,7 @@ Item {
         clip: true
         spacing: 5
         model: page.ids
+        reuseItems: true
         boundsBehavior: Flickable.StopAtBounds
         activeFocusOnTab: true
         Keys.onReturnPressed: page.playSelection()
