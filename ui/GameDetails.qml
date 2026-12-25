@@ -7,6 +7,7 @@ import "../scores/model/RecentForm.js" as Form
 SportsDialog {
     id: detail
     readonly property var catalog: app.session.catalog
+    readonly property alias playback: catchUp
     property string preview: ""
     // Preserve the loaded entry until the dialog is destroyed. Returning to
     // the agenda releases the window's shared navigation state immediately.

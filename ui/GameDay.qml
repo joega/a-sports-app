@@ -11,8 +11,10 @@ SportsDialog {
     property string gameId: ""
     Component.onCompleted: gameId = app.previewId
     function showRecording(id) {
-        if (!protectedScore && catchUp.selectPart(id) && report.eligible)
-            section = "moments";
+        if (protectedScore || !catchUp.selectPart(id) || !catchUp.hasAudio || !report.eligible)
+            return false;
+        section = "moments";
+        return true;
     }
     readonly property var game: radio.rows[gameId] ?? catalog.empty
     readonly property bool present: !!game.id
@@ -83,6 +85,7 @@ SportsDialog {
         }
     }
 
+    readonly property alias playback: catchUp
     GamePlayback {
         id: catchUp
         width: parent.width

@@ -1920,6 +1920,14 @@ class LiveAudioTests : public QObject {
         click("momentLater");
         QTRY_COMPARE(label("momentDelay"), "Radio +5 s");
         QTRY_VERIFY(!item("jumpEvent-1") && item("jumpEvent-0"));
+        click("dayDetails");
+        QTRY_COMPARE(window->property("overlay").toString(), "Details");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(item("gameDayPanel"));
+        engine.globalObject().setProperty("dayPanel", engine.newQObject(item("gameDayPanel")));
+        QCOMPARE(engine.evaluate("dayPanel.section").toString(), "moments");
+        QVERIFY(!engine.evaluate("dayPanel.report.cache = {[dayPanel.report.key]:{updated:now,attempt:now,data:reportData}}").isError());
+        QTRY_COMPARE(label("momentDelay"), "Radio +5 s");
         click("momentEarlier");
         click("dayTab-scoring");
         QTRY_VERIFY(item("jumpEvent-0"));

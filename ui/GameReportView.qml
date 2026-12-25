@@ -9,6 +9,8 @@ Item {
     required property var teams
     required property var playback
     property bool showMoments: false
+    readonly property bool hasTimes: !!report.data?.chapters?.length || !!report.data?.scoring?.some(row => row.atMs)
+        || !!report.data?.plays?.some(row => row.atMs)
     readonly property bool timed: section === "plays" || section === "scoring"
     readonly property bool controls: playback.hasAudio && timed
     readonly property alias scrollView: list
@@ -96,7 +98,7 @@ Item {
         height: 58
         LabelText {
             objectName: "reportStatus"
-            width: (panel.controls ? delay.x : refresh.x) - 12
+            width: (delay.visible ? delay.x : refresh.x) - 12
             height: parent.height
             color: panel.report.failed ? "#ffcf9a" : "#bed0e3"
             px: 19
@@ -104,8 +106,7 @@ Item {
                 if (panel.controls && !panel.report.loading) {
                     if (panel.report.failed)
                         return qsTr("Report unavailable · Saved marks still work");
-                    if (!panel.report.data?.chapters?.length && !panel.report.data?.scoring?.some(row => row.atMs)
-                            && !panel.report.data?.plays?.some(row => row.atMs))
+                    if (!panel.hasTimes)
                         return qsTr("No timed plays · Use saved bookmarks");
                     return qsTr("Approximate jumps · Up to 12 s early");
                 }
@@ -127,7 +128,7 @@ Item {
         }
         Row {
             id: delay
-            visible: panel.controls
+            visible: panel.controls && panel.hasTimes
             anchors.right: refresh.left
             anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
@@ -199,7 +200,7 @@ Item {
             color: "#c4d5e2"
             px: 22
             visible: !list.count && !panel.report.loading
-            text: panel.showMoments ? qsTr("No matching audio for these events. Press B during playback to save a bookmark.")
+            text: panel.showMoments ? qsTr("No matching audio for these events. Press B while listening in Library to save a bookmark.")
                 : panel.report.failed ? qsTr("The provider couldn’t supply this report. Try again later.")
                 : panel.box ? qsTr("No player totals for %1 yet.").arg(panel.name(panel.side))
                 : panel.stats ? qsTr("No team statistics reported yet.")
@@ -379,7 +380,8 @@ Item {
                 x: 157
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.max(1, actions.x - x - (event.cue.score ? 116 : 12))
-                text: event.row.title || event.cue.text || ""
+                text: event.row.kind === "mark" && /^\d+:\d\d$/.test(event.row.title)
+                    ? qsTr("Saved moment") : event.row.title || event.cue.text || ""
                 bold: event.chapter
                 px: 21
                 wrapMode: Text.Wrap

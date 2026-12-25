@@ -208,8 +208,7 @@ ApplicationWindow {
         }
         const game = catalog.games[row.gameId];
         if (game) {
-            openGameDay(row.gameId);
-            panelLoader.item?.showRecording(recordingId);
+            showGameMoments(row.gameId, recordingId);
             return;
         }
         // Use the planned date only to find a slate. Playback still requires
@@ -220,6 +219,15 @@ ApplicationWindow {
             return;
         }
         openLiveGame(row.gameId, Qt.formatDate(time, "yyyyMMdd"), "moments", null, recordingId);
+    }
+    function showGameMoments(id, recordingId) {
+        if (dvr.masked || !session.radio.rows[id] || session.radio.rows[id].masked)
+            return;
+        openGameDay(id);
+        if (overlay === "GameDay" && !panelLoader.item?.showRecording(recordingId)) {
+            overlay = "";
+            notify(qsTr("This game report is unavailable. Open Bookmarks in Library to play saved marks."));
+        }
     }
     function openGameDay(id) {
         if (liveMode && session.radio.rows[id]) {
@@ -327,7 +335,8 @@ ApplicationWindow {
         }
         if (["Details", "GameDay", "Broadcasts"].includes(overlay) && current?.gameId) {
             gameTrail = gameTrail.concat([{panel: overlay, destination: to, id: current.gameId,
-                section: current.section ?? "", choice: current.choice ?? ""}]);
+                section: current.section ?? "", choice: current.choice ?? "",
+                recordingId: current.playback?.row?.id ?? "", delay: current.playback?.delaySeconds ?? 0}]);
         }
         if (to === "Broadcasts" || to === "Pairing")
             session.radio.pairingId = id;
@@ -345,9 +354,13 @@ ApplicationWindow {
                 previewId = back.id;
             overlay = back.panel;
             const restored = panelLoader.item;
+            const sameRecording = !!back.recordingId && restored?.playback?.selectPart(back.recordingId);
+            if (sameRecording)
+                restored.playback.delaySeconds = back.delay;
             if (restored && back.panel === "GameDay") {
                 restored.choice = back.choice;
-                restored.section = back.section;
+                restored.section = back.section === "moments" && !(sameRecording && restored.playback.hasAudio)
+                    ? "plays" : back.section;
             } else if (restored && back.panel === "Details" && restored.reports.eligible) {
                 restored.section = back.section;
             }
@@ -527,10 +540,9 @@ ApplicationWindow {
         const id = catalog.matchupId(target);
         if (id) {
             if (target.details === "moments") {
-                if (!dvr.masked && dvr.recordings.some(r => r.id === target.recordingId && r.gameId === target.id && r.playable)) {
-                    openGameDay(id);
-                    panelLoader.item?.showRecording(target.recordingId);
-                }
+                pendingMatch = null;
+                if (dvr.recordings.some(r => r.id === target.recordingId && r.gameId === target.id && r.playable))
+                    showGameMoments(id, target.recordingId);
             } else if (target.details === "gameDay") {
                 chooseGame(id);
                 openGameDay(id);
