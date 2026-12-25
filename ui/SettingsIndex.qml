@@ -6,8 +6,10 @@ SportsDialog {
     id: settings
     title: qsTr("Settings")
     panelWidth: 906
-    reservedHeight: (app.appUpdater ? 722 : 680) + (app.profile ? 42 : 0)
-    panelHeight: words.length ? Math.max(245, columns.implicitHeight + 118) : reservedHeight
+    // Reserve the search position, but scroll only over real results. Optional
+    // migration and diagnostic entries must remain reachable at any height.
+    reservedHeight: 680 + (app.appUpdater ? 42 : 0) + (app.migration ? 84 : 0)
+    panelHeight: Math.max(245, Math.ceil(columns.implicitHeight) + 118)
     readonly property var words: app.settingsQuery.toLowerCase().split(/[\s&.,/–-]+/).filter(word => word && word !== "and")
     readonly property var results: leftColumn.entries.concat(rightColumn.entries)
     property TextField search
@@ -41,7 +43,7 @@ SportsDialog {
         LabelText {
             text: settings.title
             bold: true
-            px: 31
+            px: app.design.title
             height: parent.height
         }
         TextField {
@@ -108,7 +110,7 @@ SportsDialog {
         readonly property var entries: Array.from(children).reduce((items, group) => items.concat(group.entries), [])
         visible: entries.length > 0
         width: leftColumn.entries.length && rightColumn.entries.length ? (columns.width - columns.spacing) / 2 : columns.width
-        spacing: 8
+        spacing: 16
     }
     component Group: Column {
         required property string heading
@@ -118,13 +120,13 @@ SportsDialog {
         spacing: 1
         LabelText {
             x: 8
-            height: 30
+            height: 34
             text: parent.heading
             color: app.mint
             bold: true
-            px: 20
+            px: app.design.lead
         }
-        Rectangle { width: parent.width; height: 1; color: app.divider }
+        Rectangle { width: parent.width; height: 1.25; color: app.divider }
     }
     component Entry: ActionKey {
         id: entry
@@ -144,7 +146,7 @@ SportsDialog {
         }
         visible: matches
         readonly property bool expanded: settings.words.length > 0 && !!summary
-        height: expanded ? 66 : 40
+        height: expanded ? summaryText.y + summaryText.implicitHeight + app.design.gap : 40
         fill: settings.search?.activeFocus && settings.words.length && settings.results[0] === entry
               ? app.accentFill(0x25, "#253fcfbd") : "transparent"
         width: parent.width
@@ -167,11 +169,12 @@ SportsDialog {
             px: 20
         }
         LabelText {
+            id: summaryText
             visible: entry.expanded
             x: 8
             y: 34
             width: entry.width - 16
-            height: 26
+            wrapMode: Text.Wrap
             text: entry.summary
             color: "#c4d5e2"
             px: 17
@@ -179,11 +182,21 @@ SportsDialog {
         LabelText {
             id: detail
             anchors.right: parent.right
-            anchors.rightMargin: 10
+            anchors.rightMargin: entry.link ? 34 : 10
             height: entry.expanded ? 36 : parent.height
-            text: entry.value + (entry.link ? "   ›" : "")
+            text: entry.value
             color: entry.link || entry.value === qsTr("Off") ? "#c4d5e2" : app.mint
             px: 19
+        }
+        Glyph {
+            visible: entry.link
+            anchors.right: parent.right
+            anchors.rightMargin: 8
+            anchors.verticalCenter: detail.verticalCenter
+            width: 16
+            height: width
+            name: "right"
+            ink: app.design.muted
         }
     }
 

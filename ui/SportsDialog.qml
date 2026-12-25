@@ -37,6 +37,9 @@ Rectangle {
             readonly property int header: dialog.compactHeader ? 48 : 76
             radius: app.design?.dialogRadius ?? 24
             color: app.dialogSurface
+            border.width: 1.25
+            border.pixelAligned: false
+            antialiasing: true
             border.color: app.design?.stroke ?? "#63d9eaff"
             MouseArea { anchors.fill: parent }
             ActionKey {
@@ -77,6 +80,7 @@ Rectangle {
                 height: dialog.compactHeader ? 36 : 48
                 y: (surface.header - height) / 2
                 width: height
+                framed: !dialog.compactHeader
                 fill: app.design?.surface ?? "#9213263d"
                 iconSize: dialog.compactHeader ? 18 : 22
                 glyph: "close"
@@ -88,7 +92,7 @@ Rectangle {
                 x: viewport.x
                 y: surface.header - 1
                 width: viewport.width
-                height: 1
+                height: 1.25
                 color: app.divider
             }
             Flickable {

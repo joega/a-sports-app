@@ -41,8 +41,11 @@ Rectangle {
         readonly property real rightX: leagueWidth + 48
         readonly property real rowHeight: Math.floor((height - 224) / 8) - 6
         color: app.dialogSurface
-        border.color: "#65ffffff"
-        radius: 24
+        border.width: 1.25
+        border.pixelAligned: false
+        antialiasing: true
+        border.color: app.design.stroke
+        radius: app.design.dialogRadius
         MouseArea {
             anchors.fill: parent
         }
@@ -54,14 +57,14 @@ Rectangle {
             x: 14
             y: 14
             width: 48
-            text: "‹"
-            px: 32
+            glyph: "left"
+            iconSize: 24
             onClicked: app.backFromPanel()
         }
         LabelText {
-            x: back.visible ? 70 : 30
+            x: back.visible ? 70 : 32
             height: 76
-            px: 31
+            px: app.design.title
             bold: true
             text: "Manage Following"
         }
@@ -69,17 +72,19 @@ Rectangle {
             anchors.right: parent.right
             anchors.rightMargin: 24
             y: 14
+            width: height
             framed: true
+            iconSize: 22
             glyph: "close"
             objectName: "closeFollowing"
             hint: "Dismiss"
             onClicked: app.overlay = ""
         }
         Rectangle {
-            x: 30
+            x: 32
             y: 75
             width: parent.width - x * 2
-            height: 1
+            height: 1.25
             color: app.divider
         }
         Row {
@@ -239,16 +244,27 @@ Rectangle {
             y: 84
             width: parent.width - x - 24
             height: 51
-            leftPadding: 18
+            leftPadding: 44
             placeholderText: "Find a team"
+            Accessible.name: placeholderText
+            selectByMouse: true
+            Glyph {
+                x: 13
+                width: 22
+                height: width
+                anchors.verticalCenter: parent.verticalCenter
+                name: "search"
+                ink: app.design.muted
+            }
             font.family: app.typeface
             font.pixelSize: 21
             color: "white"
             placeholderTextColor: "#b9c7d5"
             background: Rectangle {
-                color: "#33ffffff"
-                radius: 12
-                border.color: search.activeFocus ? app.mint : "#40ffffff"
+                color: "#32172232"
+                radius: app.design.controlRadius
+                border.width: search.activeFocus ? 2 : 1
+                border.color: search.activeFocus ? app.mint : app.design.stroke
             }
         }
         LabelText {
@@ -316,14 +332,14 @@ Rectangle {
                     LabelText {
                         x: 64
                         height: parent.height
-                        width: parent.width - x - 48
+                        width: parent.width - x - 48 - app.design.gap
                         fontSizeMode: Text.HorizontalFit
                         minimumPixelSize: 18
                         px: 22
                         text: teamRow.displayName
                     }
                     Glyph {
-                        x: parent.width - 48
+                        x: parent.width - 42
                         anchors.verticalCenter: parent.verticalCenter
                         height: 28
                         width: 28

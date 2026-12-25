@@ -131,9 +131,9 @@ SportsDialog {
         Column {
             visible: settings.page === 0
             width: parent.width
-            spacing: 8
+            spacing: app.design.inset
             Note {
-                height: 54
+                height: Math.max(54, implicitHeight)
                 color: app.gameAlerts.saveFailed ? "#ffbb88" : "#c4d5e2"
                 text: app.gameAlerts.saveFailed ? "Couldn’t save alert history. Delivery is paused until the next successful save."
                     : "Only favorites and watched games send alerts, even while you browse another date. Protected games stay silent."
@@ -141,6 +141,7 @@ SportsDialog {
             Grid {
                 columns: 2
                 columnSpacing: 36
+                rowSpacing: 4
                 Repeater {
                     model: settings.events.slice(0, 4)
                     Toggle {
