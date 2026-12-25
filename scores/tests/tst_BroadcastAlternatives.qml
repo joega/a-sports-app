@@ -11,6 +11,8 @@ TestCase {
             id: app
             property bool liveMode: true
             property bool visible: false
+            property int page: 3
+            property bool compact: false
             property string overlay: ""
             property string gameId: "mlb:1"
             property string stationId: "wbz-fm"
@@ -33,6 +35,7 @@ TestCase {
             }
             property var catalog: QtObject {
                 property string dateKey: ""
+                property var scorePins: []
                 property string pinned: ""
                 property var liveGames: ({
                     "mlb:1": {id:"mlb:1", league:"MLB", gameDay:"20261213", live:true,
@@ -55,6 +58,48 @@ TestCase {
         const host = createTemporaryObject(harness, this)
         verify(!!host)
         return host
+    }
+
+    function test_onAirTodayAndSafety() {
+        const host = make()
+        const radio = host.radio
+        host.catalog.dateKey = "20261212"
+        compare(radio.onAir.length, 1)
+        compare(radio.onAir[0].feeds.length, 2)
+        compare(radio.confidence(radio.onAir[0].feeds[0]), "Listed")
+        compare(host.player.tuned, "")
+        host.stationHealth.failures = ["wfan"]
+        compare(radio.onAir[0].feeds.length, 1)
+        radio.listenOnAir("mlb:1")
+        compare(host.player.tuned, "") // Multiple matches always require review.
+        host.overlay = ""
+        host.catalog.dateKey = "20261212"
+        host.catalog.stationIds = ["weei-fm"]
+        radio.spoilerMode = true
+        compare(radio.onAir, [])
+        radio.listenOnAir("mlb:1")
+        compare(host.player.tuned, "")
+        radio.spoilerMode = false
+        const game = host.catalog.liveGames["mlb:1"]
+        for (const patch of [{stale:true},{state:"Partial"},{live:false}]) {
+            host.catalog.liveGames = {"mlb:1":Object.assign({},game,patch)}
+            compare(radio.onAir, [])
+        }
+        host.catalog.liveGames = {"mlb:1":game}
+        radio.listenOnAir("mlb:1")
+        compare(host.player.tuned, "weei-fm")
+        compare(host.catalog.dateKey, "20261212")
+        compare(host.saved.gameId, "mlb:1")
+    }
+
+    function test_sourceConfidence() {
+        const radio = make().radio
+        compare(radio.confidence({reason:"Saved for team"}), "Saved choice")
+        compare(radio.confidence({reason:"Team radio"}), "Usual station")
+        compare(radio.confidence({reason:"UK radio slot"}), "Unconfirmed")
+        compare(radio.confidence({reason:"Club schedule", review:true}), "Check listing")
+        compare(radio.confidence({reason:"Club schedule", issue:"region"}), "Flagged")
+        compare(radio.confidence({reason:"Club schedule", failed:true}), "Unavailable")
     }
 
     function test_failedOverride() {

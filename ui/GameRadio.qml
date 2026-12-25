@@ -1,5 +1,6 @@
 import QtQuick
 import "RadioContext.js" as Context
+import "BroadcastDiscovery.js" as Discovery
 import "GameIdentity.js" as Identity
 import "BroadcastStations.js" as Broadcasts
 import "../scores/model/SpoilerPresentation.js" as Spoilers
@@ -277,12 +278,24 @@ QtObject {
         return result.feeds.find(row => !row.issue && !result.shared.includes(row.station)
             && !result.conflicts.includes(row.station) && !failed(row.station))?.station ?? "";
     }
+    function confidence(feed) {
+        return Discovery.confidence(feed);
+    }
+    // Use today's snapshot even while Scores is browsing a different date.
+    // Reading the cached assignments never expands the club request queue.
+    readonly property var onAir: owner.liveMode && app.page === 3 && !app.compact
+        ? Discovery.discover(liveRows, id => reportToday(id), catalog.scorePins ?? []) : []
+    function reportToday(id) {
+        return catalog.dateKey ? describe(liveGames[id], liveRows[id], () => resolveToday(id)) : report(id);
+    }
     function report(id) {
-        const game = games[id];
+        return describe(games[id], rows[id], () => resolve(id));
+    }
+    function describe(game, publicGame, lookup) {
         // A disappearing control must not reveal that a protected game ended.
-        if (!game || (!protectedGame(id) && !game.live && game.status !== "scheduled"))
+        if (!game || !publicGame || (!publicGame.masked && !publicGame.live && publicGame.status !== "scheduled"))
             return {feeds: [], summary: "", missing: ""};
-        const result = resolve(id);
+        const result = lookup();
         const sideNames = {home: "Home", away: "Away", national: "National"};
         const lines = [];
         for (const row of result.feeds) {
@@ -308,13 +321,28 @@ QtObject {
         // Never expose raw provider text on a protected matchup. Only show
         // short station names that cannot inject formatting into a tooltip.
         const missing = result.missing.map(row => {
-            const name = !protectedGame(id) && typeof row.label === "string"
+            const name = !publicGame.masked && typeof row.label === "string"
                 && /^[A-Za-z0-9 .&'()-]{1,42}$/.test(row.label) ? " (" + row.label + ")" : "";
             return sideNames[row.side] + " broadcast unavailable in this player" + name + ".";
         }).join(" ");
         if (missing)
             lines.push(missing);
         return {feeds: result.feeds, summary: lines.join("\n"), missing};
+    }
+    function listenOnAir(id) {
+        if (!Discovery.live(liveRows[id]))
+            return;
+        const feeds = reportToday(id).feeds;
+        if (!feeds.some(Discovery.usable))
+            return;
+        if (feeds.length === 1)
+            listen(id, feeds[0].station, "once", false, true);
+        else {
+            // The full station picker is scoped to the main scoreboard.
+            catalog.dateKey = "";
+            if (Discovery.live(rows[id]))
+                app.openRelatedPanel("Broadcasts", id);
+        }
     }
     function openBroadcasts(id) {
         const feeds = report(id).feeds;
@@ -401,11 +429,14 @@ QtObject {
                 overrides = copy;
         }
     }
-    function listen(id, station, scope, fromStart) {
-        const game = games[id];
+    function listen(id, station, scope, fromStart, today = false) {
+        const source = today ? liveGames : games;
+        const game = source[id];
+        if (today && scope !== "once")
+            return false;
         if (!game || !catalog.stationIds.includes(station) || !["once", "game", game.a, game.b].includes(scope))
             return false;
-        const key = Identity.key(id, games);
+        const key = Identity.key(id, source);
         const nextGames = scope === "once" ? overrides : withoutOverride(id);
         const nextTeams = Object.assign({}, teamStations);
         if (scope === "game")

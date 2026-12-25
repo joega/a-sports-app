@@ -178,6 +178,15 @@ ApplicationWindow {
         orderFavoritesOnOpen = true;
         overlay = "Following";
     }
+    function listenOnAir(id) {
+        if (!overlay && session.radio.onAir.some(entry => entry.id === id))
+            session.radio.listenOnAir(id);
+    }
+    function openOnAirGame(id) {
+        const entry = session.radio.onAir.find(row => row.id === id);
+        if (entry && !overlay)
+            openLiveGame(id, entry.game.gameDay, "gameDay");
+    }
     function openGameDay(id) {
         if (liveMode && session.radio.rows[id]) {
             openRelatedPanel("GameDay", id);
