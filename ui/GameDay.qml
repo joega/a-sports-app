@@ -93,34 +93,20 @@ SportsDialog {
         gameId: page.present ? page.gameId : ""
         onHasAudioChanged: if (!hasAudio && page.section === "moments") page.section = "plays"
     }
-    Row {
+    ReportTabs {
         id: tabs
-        y: catchUp.y + catchUp.height + 16
+        y: catchUp.y + catchUp.height + 10
         visible: page.report.eligible
-        width: parent.width
-        spacing: 8
-        Repeater {
-            id: sections
-            model: [{key:"plays", label:qsTr("Play-by-play")}, {key:"scoring", label:qsTr("Scoring")},
+        prefix: "dayTab-"
+        section: page.section
+        sections: [{key:"plays", label:qsTr("Play-by-play")}, {key:"scoring", label:qsTr("Scoring")},
                     {key:"stats", label:qsTr("Team stats")}, {key:"players", label:qsTr("Box score")}]
                     .concat(catchUp.hasAudio ? [{key:"moments", label:qsTr("Moments")}] : [])
-            ActionKey {
-                required property var modelData
-                objectName: "dayTab-" + modelData.key
-                width: (tabs.width - tabs.spacing * (sections.count - 1)) / Math.max(1, sections.count)
-                readonly property bool selected: page.section === modelData.key
-                text: modelData.label
-                px: 21
-                ink: selected ? app.mint : "#ccdeee"
-                fill: selected ? app.accentFill(0x30, "#303ab49e") : "transparent"
-                Accessible.checked: selected
-                onClicked: page.section = modelData.key
-            }
-        }
+        onChosen: key => page.section = key
     }
     Loader {
         anchors.fill: parent
-        anchors.topMargin: tabs.y + tabs.height + 10
+        anchors.topMargin: tabs.y + tabs.height
         anchors.bottomMargin: dock.visible ? dock.height + 10 : 0
         active: page.report.eligible
         sourceComponent: GameReportView {

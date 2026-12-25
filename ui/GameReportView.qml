@@ -13,7 +13,15 @@ Item {
         || !!report.data?.plays?.some(row => row.atMs)
     readonly property bool timed: section === "plays" || section === "scoring"
     readonly property bool controls: playback.hasAudio && timed
-    readonly property alias scrollView: list
+    function scrollPage(direction) {
+        if (list.contentHeight <= list.height)
+            return;
+        list.cancelFlick();
+        const end = list.originY + list.contentHeight - list.height;
+        list.contentY = Math.max(list.originY, Math.min(end, list.contentY + direction * list.height * 0.85));
+    }
+    Shortcut { sequence: "PgUp"; onActivated: panel.scrollPage(-1) }
+    Shortcut { sequence: "PgDown"; onActivated: panel.scrollPage(1) }
     readonly property string section: report.section
     readonly property bool box: section === "players"
     readonly property bool stats: section === "stats"
@@ -65,25 +73,31 @@ Item {
                 required property int index
                 objectName: "reportTeam-" + modelData
                 x: index ? parent.width - width : 0
-                width: parent.width * (panel.box ? 0.35 : 0.25)
+                width: parent.width * 0.35
                 height: 60
                 anchors.verticalCenter: parent.verticalCenter
                 enabled: panel.box
+                opacity: 1
+                Accessible.role: panel.box ? Accessible.Button : Accessible.StaticText
+                readonly property string fullName: app.session.catalog.teams[panel.teams[index]]?.name || panel.name(modelData)
                 readonly property bool selected: panel.box && panel.side === modelData
                 fill: selected ? app.accentFill(0x24, "#243ab49e") : "transparent"
                 framed: enabled
                 Accessible.checked: selected
-                hint: panel.box ? qsTr("Show %1 players").arg(panel.name(modelData)) : panel.name(modelData)
+                hint: panel.box ? qsTr("Show %1 players").arg(fullName) : fullName
                 onClicked: panel.side = modelData
                 Row {
                     anchors.centerIn: parent
                     spacing: 12
                     TeamMark { width: 44; height: 44; teamId: panel.teams[team.index] }
                     LabelText {
-                        text: panel.name(team.modelData)
+                        text: team.fullName
+                        width: Math.max(0, Math.min(implicitWidth, team.width - 80))
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: 17
                         color: team.selected ? app.mint : "white"
                         height: 44
-                        px: 25
+                        px: 22
                         bold: true
                     }
                 }
@@ -349,7 +363,17 @@ Item {
             readonly property var cue: row.kind ? row.event : row
             readonly property var point: panel.controls ? (row.point ?? panel.playback.point(cue)) : null
             readonly property bool chapter: row.kind === "chapter"
-            height: Math.max(78, description.height + 30)
+            readonly property bool scoring: panel.section === "scoring" || row.kind === "score" || !!cue.scoring
+            readonly property color teamInk: cue.side === "away" ? "#a7d2ff" : app.mint
+            height: Math.max(76, description.height + 30)
+            Rectangle {
+                width: 4
+                anchors.verticalCenter: parent.verticalCenter
+                height: parent.height - 22
+                radius: 2
+                color: event.teamInk
+                visible: event.scoring
+            }
             color: chapter ? app.accentFill(0x20, "#203ab49e") : position % 2 ? "transparent" : "#0cffffff"
             Column {
                 x: 15
@@ -370,7 +394,7 @@ Item {
                     text: event.chapter ? qsTr("Chapter") : event.row.kind === "mark" ? qsTr("Bookmark")
                         : event.cue.side ? panel.name(event.cue.side) : event.row.kind === "score" ? qsTr("Scoring") : ""
                     visible: !!text
-                    color: app.mint
+                    color: event.teamInk
                     px: 19
                     bold: true
                 }
@@ -382,21 +406,30 @@ Item {
                 width: Math.max(1, actions.x - x - (event.cue.score ? 116 : 12))
                 text: event.row.kind === "mark" && /^\d+:\d\d$/.test(event.row.title)
                     ? qsTr("Saved moment") : event.row.title || event.cue.text || ""
-                bold: event.chapter
+                bold: event.chapter || event.scoring
                 px: 21
                 wrapMode: Text.Wrap
             }
-            LabelText {
+            Rectangle {
                 anchors.right: actions.left
-                anchors.rightMargin: 12
-                height: parent.height
+                anchors.rightMargin: 10
+                anchors.verticalCenter: parent.verticalCenter
                 width: 98
-                text: event.cue.score || ""
-                horizontalAlignment: Text.AlignRight
-                fontSizeMode: Text.HorizontalFit
-                minimumPixelSize: 16
-                px: 22
-                bold: true
+                height: 42
+                radius: 10
+                visible: !!event.cue.score
+                color: event.scoring ? Qt.alpha(event.teamInk, 0.12) : "transparent"
+                LabelText {
+                    anchors.fill: parent
+                    anchors.margins: 4
+                    color: event.scoring ? event.teamInk : "#c5d6e7"
+                    text: event.cue.score || ""
+                    horizontalAlignment: Text.AlignHCenter
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 16
+                    px: 22
+                    bold: event.scoring
+                }
             }
         }
     }

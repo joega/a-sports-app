@@ -36,7 +36,7 @@ TestCase {
         const plays = Report.parse(nhl, data, "plays")
         compare(plays.plays.length, 80)
         compare(plays.chapters, [])
-        compare(plays.scoring[0], {period: "P1", chapter: "P1", time: "04:10", side: "home", text: "Goal · Skater", score: "0–1"})
+        compare(plays.scoring[0], {period: "P1", chapter: "P1", time: "04:10", side: "home", text: "Goal · Skater", score: "0–1", scoring: true})
         compare(Report.parse(nhl, Object.assign({}, data, {id: 1}), "box"), null)
         compare(Report.parse(nhl, Object.assign({}, data, {plays: [null, {}]}), "plays"), null)
     }

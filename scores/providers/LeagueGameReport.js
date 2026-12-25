@@ -114,6 +114,7 @@ function addPlay(report, period, time, side, text, scoring, result, atMs) {
   var score = scoring && Number.isInteger(result.awayScore) && Number.isInteger(result.homeScore)
     ? cell(result.awayScore) + "–" + cell(result.homeScore) : "";
   var event = {period, time, side, text, score, chapter: period};
+  if (scoring) event.scoring = true;
   if (atMs) event.atMs = atMs;
   if (report.plays.length < 80) report.plays.push(event);
   if (scoring && report.scoring.length < 50) report.scoring.push(event);

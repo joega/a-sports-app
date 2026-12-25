@@ -219,6 +219,7 @@ function events(source, ids, league, scoringOnly, limit, index, starts) {
                  time: clean(entry.time?.displayValue || play.clock?.displayValue, 16),
                  side: sideOf(ids, play.team || entry.team), text: text,
                  score: away && home ? away + "–" + home : ""};
+    if (play.scoringPlay === true) event.scoring = true;
     if (chapter) event.chapter = chapter;
     if (ms) event.atMs = ms;
     result.push(event);

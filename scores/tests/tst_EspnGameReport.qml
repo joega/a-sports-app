@@ -61,6 +61,12 @@ TestCase {
         compare(result.scoring.length, 50)
         compare(result.scoring[0].score, "0–99")
         compare(result.plays[79].text, "Shot 20")
+        verify(result.plays[0].scoring)
+        // An unchanged running score alone is not a scoring event.
+        data.plays.push({text:"Timeout", period:{number:4}, homeScore:99, awayScore:0})
+        const timeout = Report.parse(game("nba"), data).plays[0]
+        compare(timeout.score, "0–99")
+        verify(!timeout.scoring)
     }
 
     function test_football() {

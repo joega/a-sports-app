@@ -69,43 +69,27 @@ SportsDialog {
         section: app.visible ? detail.section : "overview"
         onEligibleChanged: if (!eligible) detail.section = "overview"
     }
-    Row {
+    ReportTabs {
         id: tabs
         visible: detail.reports.eligible
-        width: parent.width
-        height: visible ? 66 : 0
-        spacing: 6
-        Repeater {
-            model: [{key:"overview", label:qsTr("Overview")}, {key:"players", label:qsTr("Box score")},
+        prefix: "reportTab-"
+        section: detail.section
+        sections: [{key:"overview", label:qsTr("Overview")}, {key:"players", label:qsTr("Box score")},
                     {key:"stats", label:qsTr("Team stats")}, {key:"scoring", label:qsTr("Scoring")},
                     {key:"plays", label:qsTr("Play-by-play")}]
-            ActionKey {
-                required property var modelData
-                objectName: "reportTab-" + modelData.key
-                width: (tabs.width - tabs.spacing * 4) / 5
-                readonly property bool selected: detail.section === modelData.key
-                text: modelData.label
-                px: 21
-                height: 50
-                ink: selected ? app.mint : "#ccdeee"
-                fill: selected ? app.accentFill(0x30, "#303ab49e") : "transparent"
-                Accessible.checked: selected
-                onClicked: detail.section = modelData.key
-            }
-        }
+        onChosen: key => detail.section = key
     }
     function scrollPage(direction) {
-        const view = section === "overview" ? overview : reportView.item?.scrollView;
+        const view = overview;
         if (!view || view.contentHeight <= view.height)
             return;
         view.cancelFlick();
         const end = view.originY + view.contentHeight - view.height;
         view.contentY = Math.max(view.originY, Math.min(end, view.contentY + direction * view.height * 0.85));
     }
-    Shortcut { sequence: "PgUp"; onActivated: detail.scrollPage(-1) }
-    Shortcut { sequence: "PgDown"; onActivated: detail.scrollPage(1) }
+    Shortcut { enabled: overview.visible; sequence: "PgUp"; onActivated: detail.scrollPage(-1) }
+    Shortcut { enabled: overview.visible; sequence: "PgDown"; onActivated: detail.scrollPage(1) }
     Loader {
-        id: reportView
         anchors.fill: parent
         anchors.topMargin: tabs.height
         active: detail.reports.eligible && detail.section !== "overview"
