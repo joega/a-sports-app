@@ -1,5 +1,13 @@
 target_sources(sports_core PRIVATE src/appupdater.cpp src/appupdater.h src/profile.cpp src/profile.h src/audio.cpp src/audio.h)
 if(BUILD_TESTING)
+    add_executable(screenshot_diff tools/screenshot_diff.cpp)
+    target_link_libraries(screenshot_diff PRIVATE Qt6::Gui)
+    find_package(Python3 COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME screenshot_diff COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/screenshot_diff.py" "$<TARGET_FILE:screenshot_diff>")
+    endif()
+
     add_test(NAME artwork_smoke COMMAND a-sports-app --artwork-smoke-test)
     set_tests_properties(artwork_smoke PROPERTIES TIMEOUT 60
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
@@ -17,7 +25,6 @@ if(BUILD_TESTING)
     target_link_libraries(audio_tests PRIVATE sports_core Qt6::Test)
     add_test(NAME audio_protocol COMMAND audio_tests)
     if(SPORTS_BUILD_AUDIO)
-        find_package(Python3 COMPONENTS Interpreter)
         if(Python3_Interpreter_FOUND)
             if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 add_test(NAME install_linux COMMAND "${Python3_EXECUTABLE}"
