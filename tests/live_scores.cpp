@@ -119,7 +119,10 @@ class LiveScoreTests : public QObject {
         // Exercise the remaining skylines directly, including game-only markets.
         for (const auto *id : {"san-francisco", "miami", "houston", "phoenix", "tampa", "salt-lake-city",
                                "baltimore", "charlotte", "kansas-city", "buffalo", "indianapolis", "las-vegas",
-                               "milwaukee", "nashville", "st-louis"})
+                               "milwaukee", "nashville", "st-louis",
+                               "new-orleans", "jacksonville", "sacramento", "calgary", "vancouver",
+                               "ottawa", "memphis", "winnipeg", "edmonton", "san-antonio",
+                               "orlando", "portland", "oklahoma-city", "raleigh"})
             route.append({id, QString()});
         // Exercise the other photographs directly, without synthesizing games.
         if (qEnvironmentVariableIntValue("SPORTS_SCENE_ALL"))
@@ -496,21 +499,21 @@ class LiveScoreTests : public QObject {
         };
         market("boston", "boston", {"weei-fm", "wbz-fm", "wbz-am", "wbur"})
             << QString("mlb") << QString("Fenway Park") << 10 << 2 << QString("fenway");
-        market("new-york", "manhattan", {"wfan", "espn-new-york", "wepn-am", "wins", "wnyc-fm", "waxq-fm"})
+        market("new-york", "manhattan", {"wfan", "espn-new-york", "wepn-am", "wins", "wnyc-fm", "waxq-fm", "wrcn-fm"})
             << QString("mlb") << QString("Yankee Stadium") << 2 << 10 << QString("yankee");
         market("chicago-hockey", "chicago", {"wscr", "wbbm-am", "wmvp-am", "wgn-am"})
             << QString("nhl") << QString("United Center") << 6 << 16 << QString("united-ice");
         market("chicago-basketball", "chicago", {"wscr"})
             << QString("nba") << QString("United Center") << 2 << 4 << QString("united-court");
-        market("los-angeles", "los-angeles", {"klac", "knx-am", "kpcc", "kabc-am", "kspn-am"})
+        market("los-angeles", "los-angeles", {"klac", "knx-am", "kpcc", "kabc-am", "kspn-am", "kfi-am", "klaa-am", "ducks-stream"})
             << QString("nfl") << QString("SoFi Stadium") << 25 << 14 << QString("los-angeles");
         market("london", "london", {"bbc-radio-5-live", "talksport", "talksport-2"})
             << QString("eng.1") << QString("Emirates Stadium") << 367 << 359 << QString("london");
-        market("dallas", "dallas", {"krld-fm"})
+        market("dallas", "dallas", {"krld-fm", "ktck-am"})
             << QString("nfl") << QString("AT&T Stadium") << 21 << 6 << QString("dallas");
         market("toronto", "toronto", {"sportsnet-590", "tsn-1050"})
             << QString("usa.1") << QString("BMO Field") << 9720 << 7318 << QString("toronto");
-        market("atlanta", "atlanta", {"wzgc-fm"})
+        market("atlanta", "atlanta", {"wzgc-fm", "wcnn-am"})
             << QString("mlb") << QString("Truist Park") << 22 << 15 << QString("atlanta");
         market("philadelphia", "philadelphia", {"wip-fm", "kyw-am", "wpen-fm"})
             << QString("nba") << QString("Xfinity Mobile Arena") << 2 << 20 << QString("philadelphia");
@@ -524,7 +527,7 @@ class LiveScoreTests : public QObject {
             << QString("nba") << QString("Target Center") << 7 << 16 << QString("minneapolis");
         market("san-diego", "san-diego", {"kwfn-fm", "kpbs", "kgb-am"})
             << QString("mlb") << QString("Petco Park") << 19 << 25 << QString("san-diego");
-        market("denver", "denver", {"kkfn-fm", "kcfr", "koa-am"})
+        market("denver", "denver", {"kkfn-fm", "kcfr", "koa-am", "kkse-fm"})
             << QString("nba") << QString("Ball Arena") << 13 << 7 << QString("denver");
         market("pittsburgh", "pittsburgh", {"kdka-fm", "wdve-fm", "wxdx-fm"})
             << QString("nfl") << QString("Acrisure Stadium") << 33 << 23 << QString("pittsburgh");
@@ -538,9 +541,9 @@ class LiveScoreTests : public QObject {
 
         market("cincinnati", "cincinnati", {"wlw-am", "wcky-am", "webn-fm"})
             << QString("mlb") << QString("Great American Ball Park") << 16 << 17 << QString("cincinnati");
-        market("washington", "washington", {"wjfk-fm", "wtem-am", "wdch-fm"})
+        market("washington", "washington", {"wjfk-fm", "wtem-am", "wdch-fm", "wbig-fm"})
             << QString("nhl") << QString("Capital One Arena") << 6 << 15 << QString("washington");
-        market("san-francisco", "san-francisco", {"knbr-am", "kgmz-fm"})
+        market("san-francisco", "san-francisco", {"knbr-am", "kgmz-fm", "sharks-audio"})
             << QString("mlb") << QString("Oracle Park") << 19 << 26 << QString("san-francisco");
         market("miami", "miami", {"wbgg-fm", "winz-am", "wqam-am"})
             << QString("nfl") << QString("Hard Rock Stadium") << 17 << 15 << QString("miami");
@@ -548,7 +551,35 @@ class LiveScoreTests : public QObject {
             << QString("mlb") << QString("Daikin Park") << 2 << 18 << QString("houston");
         market("baltimore", "baltimore", {"wbal-am", "wiyy-fm"})
             << QString("mlb") << QString("Oriole Park at Camden Yards") << 2 << 1 << QString("baltimore");
-        market("milwaukee", "milwaukee", {"wtmj-am"})
+        market("new-orleans", "new-orleans", {"wwl-am"})
+            << QString("nba") << QString("Smoothie King Center") << 2 << 3 << QString("new-orleans");
+        market("jacksonville", "jacksonville", {"wjxl-am"})
+            << QString("nfl") << QString("EverBank Stadium") << 2 << 30 << QString("jacksonville");
+        market("sacramento", "sacramento", {"kste-am", "khtk-am"})
+            << QString("nba") << QString("Golden 1 Center") << 2 << 23 << QString("sacramento");
+        market("calgary", "calgary", {"chqr-am"})
+            << QString("nhl") << QString("Scotiabank Saddledome") << 6 << 20 << QString("calgary");
+        market("vancouver", "vancouver", {"ckks-fm"})
+            << QString("nhl") << QString("Rogers Arena") << 6 << 23 << QString("vancouver");
+        market("ottawa", "ottawa", {"tsn-1200"})
+            << QString("nhl") << QString("Canadian Tire Centre") << 6 << 9 << QString("ottawa");
+        market("memphis", "memphis", {"wmfs-fm"})
+            << QString("nba") << QString("FedExForum") << 2 << 29 << QString("memphis");
+        market("winnipeg", "winnipeg", {"cjob-am"})
+            << QString("nhl") << QString("Canada Life Centre") << 6 << 52 << QString("winnipeg");
+        market("edmonton", "edmonton", {"ched-am"})
+            << QString("nhl") << QString("Rogers Place") << 6 << 22 << QString("edmonton");
+        market("san-antonio", "san-antonio", {"woai-am"})
+            << QString("nba") << QString("Frost Bank Center") << 2 << 24 << QString("san-antonio");
+        market("orlando", "orlando", {"wygm-am"})
+            << QString("nba") << QString("Kia Center") << 2 << 19 << QString("orlando");
+        market("portland", "portland", {"kpoj-am"})
+            << QString("nba") << QString("Moda Center") << 2 << 22 << QString("portland");
+        market("oklahoma-city", "oklahoma-city", {"wwls-fm"})
+            << QString("nba") << QString("Paycom Center") << 2 << 25 << QString("oklahoma-city");
+        market("raleigh", "raleigh", {"wcmc-fm"})
+            << QString("nhl") << QString("Lenovo Center") << 6 << 12 << QString("raleigh");
+        market("milwaukee", "milwaukee", {"wtmj-am", "writ-fm"})
             << QString("mlb") << QString("American Family Field") << 2 << 8 << QString("milwaukee");
         market("st-louis", "st-louis", {"wxos-fm", "kmox-am"})
             << QString("mlb") << QString("Busch Stadium") << 8 << 24 << QString("st-louis");
@@ -566,9 +597,9 @@ class LiveScoreTests : public QObject {
             << QString("nfl") << QString("Arrowhead Stadium") << 2 << 12 << QString("kansas-city");
         market("phoenix", "phoenix", {"kmvp-fm"})
             << QString("nba") << QString("Mortgage Matchup Center") << 2 << 21 << QString("phoenix");
-        market("tampa", "tampa", {"wdae-fm", "wxtb-fm"})
+        market("tampa", "tampa", {"wdae-fm", "wxtb-fm", "whpt-fm"})
             << QString("nhl") << QString("Benchmark International Arena") << 6 << 14 << QString("tampa");
-        market("salt-lake-city", "salt-lake-city", {"kall-am"})
+        market("salt-lake-city", "salt-lake-city", {"kall-am", "kzns-fm"})
             << QString("usa.1") << QString("America First Field") << 191 << 4771 << QString("salt-lake-city");
 
         // Every bundled station must run through both Radio and Library.

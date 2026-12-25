@@ -209,7 +209,14 @@ class LiveAudioTests : public QObject {
             {"Oriole Park at Camden Yards", "baltimore"}, {"Spectrum Center", "charlotte"},
             {"Kauffman Stadium", "kansas-city"}, {"American Family Field", "milwaukee"},
             {"Busch Stadium", "st-louis"}, {"KeyBank Center", "buffalo"}, {"Lucas Oil Stadium", "indianapolis"},
-            {"Bridgestone Arena", "nashville"}, {"T-Mobile Arena", "las-vegas"}};
+            {"Bridgestone Arena", "nashville"}, {"T-Mobile Arena", "las-vegas"},
+            {"Smoothie King Center", "new-orleans"}, {"EverBank Stadium", "jacksonville"},
+            {"Golden 1 Center", "sacramento"}, {"Scotiabank Saddledome", "calgary"},
+            {"Rogers Arena", "vancouver"}, {"Canadian Tire Centre", "ottawa"},
+            {"FedExForum", "memphis"}, {"Canada Life Centre", "winnipeg"},
+            {"Rogers Place", "edmonton"}, {"Frost Bank Center", "san-antonio"},
+            {"Kia Center", "orlando"}, {"Moda Center", "portland"},
+            {"Paycom Center", "oklahoma-city"}, {"Lenovo Center", "raleigh"}};
         QHash<QString, QImage> samples;
         // Extra rounds exercise the real player, recorder and scene cache in
         // one process. Keep the second pass rapid in the ordinary CI test.
