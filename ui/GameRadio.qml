@@ -230,7 +230,22 @@ QtObject {
             && result.feeds.some(row => row.station !== station && !row.issue && !failed(row.station)
                 && !result.conflicts.includes(row.station) && !result.shared.includes(row.station));
     }
+    // A local report only applies to the exact pairing. It never marks the
+    // station down for another game, or silently changes a working stream.
+    readonly property string reportedAlternative: {
+        if (!owner.liveMode || !flags.length || !linkedId || owner.stationId !== owner.player.stationId)
+            return "";
+        const today = !!liveGames[linkedId];
+        const row = today ? liveRows[linkedId] : rows[linkedId];
+        if (!row || !(row.masked || Discovery.live(row) || row.status === "scheduled"))
+            return "";
+        const result = today ? resolveToday(linkedId) : resolve(linkedId);
+        return result.feeds.some(feed => feed.station === owner.stationId && feed.issue)
+            && hasAlternative(result, owner.stationId) ? linkedId : "";
+    }
     function alternativeGame(station) {
+        if (reportedAlternative && station === owner.stationId)
+            return reportedAlternative;
         if (!owner.liveMode || !station || !failed(station))
             return "";
         // Never redirect a failed pairing to another game on the same station.
@@ -247,7 +262,7 @@ QtObject {
         // Only infer a game from an unambiguous, publicly live assignment.
         let match = "";
         for (const game of Object.values(liveRows)) {
-            if (!game.live || game.masked)
+            if (!Discovery.live(game))
                 continue;
             const result = resolveToday(game.id);
             if (!result.feeds.some(feed => feed.station === station))

@@ -6,6 +6,8 @@ SportsDialog {
     readonly property string gameId: radio.pairingId
     readonly property var game: radio.games[gameId]
     readonly property var report: radio.report(gameId)
+    readonly property string alternative: report.feeds.some(feed => feed.failed || feed.issue)
+        ? report.feeds.find(feed => !feed.review && !feed.failed)?.station ?? "" : ""
     property string feedbackStation: ""
     onGameIdChanged: feedbackStation = ""
     onReportChanged: {
@@ -32,6 +34,7 @@ SportsDialog {
                 width: body.width
                 height: Math.max(104, info.height + 30)
                 framed: true
+                fill: station === dialog.alternative ? "#3056cfb7" : "transparent"
                 hint: [actionLabel, evidence.text, modelData.description, modelData.note].filter(Boolean).join("\n")
                 onClicked: dialog.radio.playBroadcast(dialog.gameId, station)
                 Artwork {

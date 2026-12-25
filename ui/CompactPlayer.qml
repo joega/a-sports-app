@@ -11,8 +11,9 @@ GlassCard {
     readonly property bool reconnect: app.liveMode && !saved && source.canRetryStream
     readonly property string targetStation: app.dvr.returnStation?.shortName || app.dvr.returnStation?.name || app.session.station.name
     readonly property bool seekable: app.session.ready && (!app.liveMode || source.canSeek)
-    readonly property bool alternatives: app.liveMode && !saved && (failed || source.retryNeeded)
-        && source.service.stationUnavailable && !!app.session.radio.alternativeGame(app.session.stationId)
+    readonly property bool alternatives: app.liveMode && !saved && (!!app.session.radio.reportedAlternative
+        || ((failed || source.retryNeeded) && source.service.stationUnavailable
+            && !!app.session.radio.alternativeGame(app.session.stationId)))
     readonly property var job: app.dvr.recordings.find(r => r.status === "recording" && r.stationId === app.session.stationId)
     readonly property bool demo: !app.liveMode && !app.sampleMode
     readonly property bool recording: !!job || (demo && source.recordStart >= 0)
@@ -49,7 +50,7 @@ GlassCard {
             id: feeds
             objectName: "playerAlternatives"
             visible: deck.alternatives
-            text: deck.seekable ? qsTr("Other feeds") : qsTr("Station unavailable · Other feeds")
+            text: deck.seekable || app.session.radio.reportedAlternative ? qsTr("Other feeds") : qsTr("Station unavailable · Other feeds")
             height: parent.height
             ink: app.mint
             px: 15

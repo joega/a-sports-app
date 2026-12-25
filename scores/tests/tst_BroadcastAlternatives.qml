@@ -119,6 +119,35 @@ TestCase {
         compare(radio.confidence({reason:"Club schedule", failed:true}), "Unavailable")
     }
 
+    function test_localReportAlternatives() {
+        const host = make()
+        const radio = host.radio
+        host.stationHealth.failures = []
+        host.stationId = host.player.stationId = "wfan"
+        host.player.state = "playing"
+        const flag = {game:"mlb:1", station:"wfan", reason:"region", expires:Date.now()+60000}
+        radio.flags = [flag]
+        compare(radio.alternativeGame("wfan"), "")
+        radio.linkedKey = "mlb:1"
+        compare(radio.alternativeGame("wfan"), "mlb:1")
+        compare(radio.alternativeGame("weei-fm"), "")
+        host.stationHealth.failures = ["weei-fm"]
+        compare(radio.reportedAlternative, "")
+        host.stationHealth.failures = []
+        radio.flags = [flag, Object.assign({}, flag, {station:"weei-fm"})]
+        compare(radio.reportedAlternative, "")
+        radio.flags = [Object.assign({}, flag, {game:"mlb:2"})]
+        compare(radio.reportedAlternative, "")
+        radio.flags = [Object.assign({}, flag, {reason:"program"})]
+        host.catalog.dateKey = "20261212"
+        verify(radio.openAlternatives("wfan"))
+        compare(host.overlay, "Broadcasts")
+        compare(host.player.tuned, "")
+        compare(host.saved, null)
+        radio.flags = []
+        compare(radio.reportedAlternative, "")
+    }
+
     function test_failedOverride() {
         const host = make()
         const radio = host.radio

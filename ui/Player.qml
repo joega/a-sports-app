@@ -122,9 +122,10 @@ GlassCard {
     ActionKey {
         id: alternatives
         objectName: "playerAlternatives"
-        visible: player.radio && !player.saved && (player.failed || player.source.retryNeeded) && player.source.service.stationUnavailable
-            && !!app.session.radio.alternativeGame(app.session.stationId)
-        text: player.full && !player.showWave ? qsTr("Station unavailable · Other feeds") : qsTr("Other feeds")
+        visible: player.radio && !player.saved && (!!app.session.radio.reportedAlternative
+            || ((player.failed || player.source.retryNeeded) && player.source.service.stationUnavailable
+                && !!app.session.radio.alternativeGame(app.session.stationId)))
+        text: player.full && !player.showWave && !app.session.radio.reportedAlternative ? qsTr("Station unavailable · Other feeds") : qsTr("Other feeds")
         hint: qsTr("Choose another broadcast of this game")
         x: player.full && player.showWave ? wave.x + wave.width + 14 : wave.x + (wave.width - width) / 2
         y: wave.y + (wave.height - height) / 2
