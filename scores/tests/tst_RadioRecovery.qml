@@ -53,6 +53,22 @@ TestCase {
         }
     }
 
+    function test_waitingForAudio() {
+        failOnWarning(/.*/)
+        const host = createTemporaryObject(harness, this)
+        const audio = host.audio
+        const player = host.session.player
+        for (const state of ["connecting", "buffering", "interrupted", "recovering"]) {
+            audio.state = state
+            verify(player.waiting)
+        }
+        audio.state = "paused"
+        verify(!player.waiting)
+        audio.state = "connecting"
+        audio.error = "Disconnected"
+        verify(!player.waiting)
+    }
+
     function test_retry_data() {
         return [{tag: "radio", compact: false}, {tag: "compact", compact: true}]
     }

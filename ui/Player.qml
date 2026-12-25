@@ -206,7 +206,7 @@ GlassCard {
         maximumLineCount: 2
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter
-        color: player.failed ? "#ffd0c9" : "white"
+        color: player.failed ? "#ffd0c9" : player.radio && player.source.waiting ? app.mint : app.design.text
     }
     LabelText {
         objectName: player.sample && player.full ? "samplePosition" : "playbackStatus"

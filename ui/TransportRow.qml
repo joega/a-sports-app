@@ -41,11 +41,14 @@ Row {
         round: true
         ink: app.design.ink
         iconSize: controls.playSize * 0.5
-        glyph: app.session.playing ? "pause" : "play"
+        // A disabled Play icon suggests another tap when a tune is underway.
+        // Keep the same footprint and identify the wait without a busy timer.
+        readonly property bool waiting: app.liveMode && !!app.session.player.waiting
+        glyph: waiting ? "clock" : app.session.playing ? "pause" : "play"
         objectName: "play"
         enabled: !app.liveMode || app.session.player.canToggle
         opacity: !enabled ? 0.5 : 1
-        hint: app.session.playing ? qsTr("Pause") : app.session.player.hasSession ? qsTr("Resume") : qsTr("Play")
+        hint: waiting ? app.session.player.status : app.session.playing ? qsTr("Pause") : app.session.player.hasSession ? qsTr("Resume") : qsTr("Play")
         Accessible.description: {
             if (!enabled)
                 return "";

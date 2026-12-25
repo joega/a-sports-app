@@ -271,6 +271,15 @@ Item {
                 border.color: focused ? app.mint : app.design.selectedStroke
                 focused: list.currentIndex === row.index && (list.activeFocus || search.activeFocus)
             }
+            Rectangle {
+                visible: row.selected
+                anchors.verticalCenter: parent.verticalCenter
+                x: directory.compact ? 4 : 6
+                width: 3
+                height: Math.min(30, parent.height / 2)
+                radius: 1.5
+                color: app.mint
+            }
             ActionKey {
                 objectName: directory.pairing ? "pairingStation" + row.index : "station-" + row.modelData
                 width: parent.width - directory.orderWidth - (directory.compact ? 50 : directory.pairing ? 0 : row.info?.custom ? 212 : 148)

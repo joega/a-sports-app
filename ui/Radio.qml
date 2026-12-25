@@ -91,7 +91,8 @@ Item {
         Artwork {
             objectName: "radioStationArtwork"
             sample: app.sampleMode
-            width: Math.min(150, radio.heroHeight - (radio.shortPage ? 136 : 164), stage.height * 0.13)
+            readonly property int labelSpace: !radio.shortPage ? 164 : radio.linkedGame ? 136 : 124
+            width: Math.min(150, radio.heroHeight - labelSpace, stage.height * 0.13)
             height: width
             anchors.horizontalCenter: parent.horizontalCenter
         }

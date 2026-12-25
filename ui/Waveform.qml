@@ -54,6 +54,16 @@ Item {
     // its subpixel position independent of the painted color boundary.
     readonly property int playedBars: Math.max(0, Math.min(Math.floor(width / step),
         Math.ceil(width * head / step)))
+    // A compact bar can represent several peaks. Sampling only the first
+    // loses brief transients, especially when the playhead is near live.
+    function barPeak(data, index, count) {
+        const from = Math.floor(index * data.length / count);
+        const to = Math.floor((index + 1) * data.length / count);
+        let peak = data[from] ?? 0;
+        for (let j = from + 1; j < to; ++j)
+            peak = Math.max(peak, data[j]);
+        return peak;
+    }
     Canvas {
         anchors.fill: parent
         visible: wave.presenting && !app.dvr.saved
@@ -77,18 +87,19 @@ Item {
             ctx.clearRect(0, 0, width, height);
             const stride = spacing, data = levels, scale = height * wave.scalePeaks;
             const count = Math.floor(width / stride);
-            const bar = stride / 2, middle = height / 2, cutoff = boundary;
+            const bar = stride * 0.54, middle = height / 2, cutoff = boundary;
+            const inset = (width - count * stride + stride - bar) / 2;
             const demo = !wave.decoded, offset = phase;
             for (let i = 0; i < count; ++i) {
                 const sample = i + offset;
                 const h = demo ? middle * 2 * (0.19 + 0.22 * Math.abs(Math.sin(sample * 0.24))
                     + 0.56 * Math.pow(Math.sin(sample * 9.3 + Math.cos(sample * 2.51) * 8.4), 2))
-                    : Math.max(2, (data[Math.floor(i * data.length / count)] ?? 0) * scale);
+                    : Math.max(2, wave.barPeak(data, i, count) * scale);
                 const radius = Math.min(bar, h) / 2;
                 if (!i || i === cutoff)
                     ctx.fillStyle = i < cutoff ? played : buffered;
                 ctx.beginPath();
-                ctx.roundedRect(i * stride, middle - h / 2, bar, h, radius, radius);
+                ctx.roundedRect(inset + i * stride, middle - h / 2, bar, h, radius, radius);
                 ctx.fill();
             }
         }

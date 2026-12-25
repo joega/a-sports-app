@@ -54,6 +54,13 @@ TestCase {
         app.dvr.savedId = "";
         app.outputs.delayMs = 0;
     }
+    function test_compactPeaks() {
+        const data = [0.1, 0.8, 0.3, 0.2, 0.9];
+        compare(wave.barPeak(data, 0, 2), 0.8);
+        compare(wave.barPeak(data, 1, 2), 0.9);
+        compare(wave.barPeak(data, 9, 10), 0.9);
+        compare(wave.barPeak([], 2, 5), 0);
+    }
     function test_pauseSeekResume() {
         const player = session.player
         compare(wave.head, 0.5)
