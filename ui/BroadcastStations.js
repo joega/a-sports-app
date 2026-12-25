@@ -1,6 +1,7 @@
 .pragma library
 .import "NhlRadio.js" as Nhl
 .import "RaptorsRadio.js" as Raptors
+.import "CollegeRadio.js" as College
 
 // Team IDs are canonical score IDs. Flagship matches cannot guarantee carriage.
 const teams = {
@@ -189,7 +190,8 @@ function assignments(game, schedule, currentClubs = []) {
     const exact = game.start ? schedule.filter(g => g.a === game.a && g.b === game.b && g.start === game.start
         && (baseball || (["NHL", "NFL"].includes(game.league) && g.id === game.id))) : [];
     const bundled = game.league === "NHL" ? Nhl.lookup(game)
-                  : game.league === "NBA" ? Raptors.lookup(game) : {};
+                  : game.league === "NBA" ? Raptors.lookup(game)
+                  : game.league === "MENS-COLLEGE-BASKETBALL" ? College.lookup(game) : {};
     const result = {};
     for (const key of ["home", "away", "national"]) {
         const rows = baseball ? exact : exact.filter(g => g.radio?.[key]?.length);
