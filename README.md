@@ -1,6 +1,6 @@
 # A Sports App
 
-Follow games across eight leagues and listen to 75 radio stations in one
+Follow games across eight leagues and listen to 93 radio stations in one
 desktop app. Pair a broadcast with a game, rewind without seeing the score
 and record your team's next game. The compact player keeps the radio
 within reach while you work.
@@ -115,7 +115,13 @@ ahead of your TV, use **Audio output → Output & delay** to add up to
 
 ## Radio
 
-Press **Ctrl+K** to find a station or add a stream. In **Radio**, press
+Press **Ctrl+K** and search by station, city, team name or abbreviation.
+Try **Red Sox** to find WEEI. Open **Details** beside a station to see
+its usual teams, today’s available games and regional restrictions.
+**Check stream** tests for audio without starting playback. A successful
+check can’t confirm which game is on the stream.
+
+In **Radio**, press
 **Play** to hear the selected station, initially WEEI 93.7. Drag the
 waveform to rewind, skip 30 seconds or click the delay to go live.
 **Ctrl+E** switches to the compact player without losing your place.

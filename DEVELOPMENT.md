@@ -117,7 +117,7 @@ independent playback and recording, replace `--game` with
 
 For a longer Linux check, run `python3 tests/scene_endurance.py build`.
 The test listens to one local stream and records a second while cycling
-through all 30 city scenes 32 times. It reports resident memory for Qt and the
+through all 36 city scenes 32 times. It reports resident memory for Qt and the
 audio helper, then exercises saved playback, bookmarks and clip export.
 Use `--cycles` to change the number of passes.
 
@@ -166,8 +166,10 @@ report of station artwork, team gaps, broken mappings and dated listings
 that expire in the next 30 days. Use `--as-of YYYY-MM-DD` for a repeatable
 UTC date. Pass `--checks FILE` to summarize saved output from
 `bin/check-stations`. The audit makes no network requests. Broken mappings
-or assets fail the check. Coverage gaps and saved stream failures are
-reported for review.
+or assets fail the check. The report groups missing feeds by affected
+teams and first game, lists source refresh dates and prioritizes failed
+checks by upcoming assignments and usual teams. Review the original
+team or league listing before extending a date range.
 
 ### Screenshot capture
 
@@ -196,9 +198,8 @@ Available views are `following`, `hockey`, `radio`, `compact`, `scores`,
 `standings` and `library`.
 Each scene uses a single still image with a horizon-aware crop, a softened
 copy sampled under each glass panel and a separate layer of native controls.
-Radio and Library show local skylines for 74 of the 75 bundled stations.
-Milwaukee uses the neutral fallback. Charlotte, Kansas City and Phoenix
-also cover games and custom stations.
+Radio and Library have local skylines for all 93 bundled stations.
+The same artwork covers matching game venues and custom stations.
 For a custom station, include the region when a city name is ambiguous.
 Examples include `London, UK`, `Columbus, OH`, `Cleveland, OH` and `Dublin, Ireland`.
 Other markets keep the gradient. You can listen to a station from another

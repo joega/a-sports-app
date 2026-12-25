@@ -210,3 +210,27 @@ shows the HD channel shared by [93.5 and 107.5 FM](https://1075thefan.com/58503/
 | `wxdx-fm.svg` | [WXDX 105.9 FM](https://1059thex.iheart.com/) | Original station tile |
 | `wxos-fm.svg` | [WXOS 101.1 FM](https://www.101espn.com/) | Original station tile |
 | `wxtb-fm.svg` | [WXTB 97.9 FM](https://98rock.iheart.com/) | Original station tile |
+
+## Additional US radio markets and alternates
+
+Team and league sources reviewed December 24, 2026. Usual stations are fallbacks.
+A station’s public stream can replace live sports with other programming.
+
+- Buffalo’s [Bills moved to WGRF](https://www.buffalobills.com/news/buffalo-bills-announce-new-flagship-radio-station-and-broadcast-team-additions-for-2026-season) for 2026. [97 Rock broadcasts at 96.9](https://www.97rock.com/buffalo-bills/). The [Sabres stayed with WGR](https://www.nhl.com/sabres/news/buffalo-sabres-wgr-flagship-radio-station).
+- Charlotte’s [Panthers](https://www.panthers.com/news/how-to-watch-listen-and-follow-panthers-at-steelers-in-week-16) use WRFX and the [Hornets](https://www.nba.com/hornets/radio) use WFNZ.
+- Indianapolis carries the [Colts](https://www.colts.com/audio/radio-affiliates) and [Pacers](https://www.nba.com/pacers/where-to-watch) on The Fan, WIBC-HD2.
+- Kansas City’s [Chiefs](https://www.chiefs.com/news/how-to-watch-and-listen-week-15-patriots-vs-chiefs) and [Royals](https://www.mlb.com/royals/schedule/royals-radio-network) share KFNZ-FM. The catalog uses the 96.5 feed.
+- Las Vegas lists [KRLV and KOMP](https://www.raiders.com/news/how-to-watch-listen-to-and-livestream-raiders-vs-titans) for the Raiders. Raider Nation Radio is the default. The [Golden Knights](https://www.nhl.com/goldenknights/news/topic/prospects/beasley-media-group-named-official-audio-partner-of-vegas-golden-knights) use KVGS in English and KOAS in Spanish. KOAS and KOMP need a listing or manual selection.
+- Nashville’s [Titans](https://www.tennesseetitans.com/news/tennessee-titans-at-las-vegas-raiders-how-to-watch-listen-and-live-stream-x7134) use WGFX. The [Predators](https://www.nhl.com/predators/news/game-day-preds-at-devils-december-20-2026-12-20) use WPRT.
+- Phoenix’s [Diamondbacks](https://www.mlb.com/dbacks/schedule/broadcast-affiliates), [Cardinals](https://www.azcardinals.com/news/how-to-watch-cardinals-at-saints-week-16) and [Suns](https://www.nba.com/suns/schedule) share KMVP-FM.
+- St. Louis uses [KMOX for Cardinals baseball](https://www.mlb.com/press-release/cardinals-announce-2026-regular-season-tv-radio-broadcast-schedule) and [101 ESPN for Blues hockey](https://www.nhl.com/blues/news/blues-extend-partnership-with-hubbard-radio).
+- [MLB’s June 19 listings](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2026-06-19&hydrate=team,linescore,broadcasts) confirm KMOX, KFNZ and Arizona Sports labels. The reviewed college schedules use [KTLK](https://www.iheart.com/live/newstalk-1130-1035-ktlk-1213/) and [Bloomberg 99.1](https://www.iheart.com/live/bloomberg-991-7094/) as game-specific alternates.
+
+The [Charlotte](https://wfnz.com/listen-live/) and [Indianapolis](https://1075thefan.com/listen-live/) players identify their StreamTheWorld mounts as WFNZAM and WIBCHD2. Charlotte’s player retains the older AM identifier for its 92.7 FM brand. The other StreamTheWorld and Audacy AmperWave feeds use station call signs, except for Bloomberg’s WBBRDC mount. [WRFX](https://www.iheart.com/live/997-the-fox-1613/) and KTLK use iHeart station IDs. Radio Browser supplied endpoint leads for [KMVP](https://de1.api.radio-browser.info/json/stations/byname/KMVP), [WPRT](https://de1.api.radio-browser.info/json/stations/byname/WPRT) and [Bloomberg](https://de1.api.radio-browser.info/json/stations/byname/Bloomberg%2099.1). The app uses the public feeds directly.
+
+[Detroit’s 760 WJR](https://www.wjr.com/2024/01/03/listen-live/) remains the [Michigan State flagship through 2030–31](https://msuspartans.com/news/2026/9/2/general-michigan-state-athletics-announces-extension-with-wjr-760-am). Its public [StreamTheWorld WJRAMAAC feed](https://playerservices.streamtheworld.com/api/livestream-redirect/WJRAMAAC.aac) passed the same bounded decoder check without playback.
+
+In Los Angeles, [USC](https://usctrojans.com/sports/2024/4/1/usc-trojans-athletics-tv-radio-big-ten-networks-how-to-watch-listen-follow)
+uses ESPN LA 710 for [football and men's basketball](https://usctrojans.com/news/2024/6/17/usc-trojans-athletics-espn-la-710-am-named-new-radio-home-multimedia-streaming-audio-football-basketball).
+[UCLA](https://uclabruins.com/news/2025/08/21/790-kabc-to-serve-as-flagship-station-of-ucla-bruins-audio-network)
+uses 790 KABC. These usual assignments yield to game listings and conflicts.
