@@ -1,5 +1,6 @@
 #include "QuickItems.h"
 #include "backend.h"
+#include <QFile>
 #include <QQuickStyle>
 #include <QScreen>
 #include <algorithm>
@@ -11,6 +12,20 @@ static void report(const char *name, QList<double> samples) {
     auto percentile = [&](double p) { return samples.at(std::ceil(p * samples.size()) - 1); };
     printf("%s n=%lld p50_ms=%.2f p95_ms=%.2f max_ms=%.2f\n", name, qlonglong(samples.size()),
            percentile(.50), percentile(.95), samples.last());
+}
+
+// Sample the Linux demo process between runs, outside measured clicks.
+// RSS includes shared pages and allocator caches, so compare equal runs.
+static void memory(const char *phase) {
+    QFile status("/proc/self/status");
+    if (!status.open(QIODevice::ReadOnly))
+        return;
+    for (const auto &line : status.readAll().split('\n')) {
+        if (line.startsWith("VmRSS:")) {
+            printf("rss_kib phase=%s value=%lld\n", phase, line.simplified().split(' ').value(1).toLongLong());
+            break;
+        }
+    }
 }
 
 int main(int argc, char **argv) {
@@ -72,8 +87,11 @@ int main(int argc, char **argv) {
         return (swap - start) / 1e6;
     };
 
+    memory("initial");
     QList<double> tabs, seeks, intervals;
     for (int i = -4; i < 40; ++i) {
+        if (i == 0)
+            memory("warm_tabs");
         const bool scores = i % 2 == 0;
         const double ms = click(scores ? "tab1" : "tab0");
         if (window->property("page").toInt() != int(scores) || !visible(scores ? "browsePanel" : "heroScore"))
@@ -81,6 +99,7 @@ int main(int argc, char **argv) {
         if (i >= 0)
             tabs << ms;
     }
+    memory("after_40_tabs");
     click("tab3");
     QTest::qWait(500);
     auto *session = window->findChild<QObject *>("session");
@@ -139,4 +158,5 @@ int main(int argc, char **argv) {
     }
     switchPlayer(false);
     switchPlayer(true);
+    memory("after_52_round_trips");
 }

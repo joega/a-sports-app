@@ -84,6 +84,15 @@ percentile and maximum milliseconds from a click to the first offscreen
 software frame for tab changes, replay steps and switching player size.
 The frame interval during rapid seeks includes input dispatch. These demo
 measurements exclude display latency, decoding and station startup.
+The Linux driver samples process RSS before navigation, after four warmups,
+after 40 switches and after 52 player round trips. Compare runs on the same
+host, since RSS includes shared pages and memory the allocator can reuse.
+
+For the live UI with local scores, run
+`SPORTS_MEASURE_TABS=1 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software build/live_score_tests repeatedSportsTabs scoreboardBusyDay`.
+The live tab timer ends after input and layout. The busy-day case checks
+highlight and keyboard behavior across six jumps on a 121-game board.
+These timings are separate from the demo’s frame swaps.
 
 Add `--headless-wayland` to exercise the compositor in a disposable Sway
 session. Use `--wayland` on an active Linux desktop to show the silent

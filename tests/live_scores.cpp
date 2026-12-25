@@ -2048,7 +2048,10 @@ class LiveScoreTests : public QObject {
             publishMany();
         )JS");
         window->resize(1400, 1120);
+        QPointer<QQuickItem> priorHero = item("heroScore");
+        QVERIFY(priorHero);
         click("tab1");
+        QTRY_VERIFY(!priorHero);
         QVERIFY(window->property("scoreGridMode").toBool());
         QTRY_VERIFY(item("scoreGridMode"));
         QTRY_COMPARE(item("scoreRows")->property("count").toInt(), 121);

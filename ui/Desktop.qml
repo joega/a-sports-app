@@ -146,10 +146,17 @@ Item {
         // other routes, and never park an agenda with pending requests.
         property bool keepHome: false
         property bool keepScores: false
+        // Busy slates can arrive after both pages are already open. Avoid
+        // resolving feeds for a second, invisible board on each refresh.
+        readonly property bool busySlate: app.liveMode && app.session.catalog.allGames.length > 48
+        onBusySlateChanged: if (busySlate) {
+            keepHome = false;
+            keepScores = false;
+        }
         Connections {
             target: app
             function onLeavingPage(nextPage) {
-                if (nextPage !== 0 && nextPage !== 1) {
+                if (page.busySlate || (nextPage !== 0 && nextPage !== 1)) {
                     page.keepHome = false;
                     page.keepScores = false;
                 } else if (app.page === 0) {
