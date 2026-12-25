@@ -49,7 +49,7 @@ GlassCard {
             LabelText {
                 text: player.saved ? app.dvr.title(app.dvr.playingRow) : player.sample ? (player.source.silent ? "Silent sample" : "Ballpark") : app.session.station.name
                 bold: true
-                px: 24
+                px: app.design.section
                 width: player.titleWidth
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 17
@@ -73,7 +73,7 @@ GlassCard {
                         return "Local audio   ·   " + live.elapsed;
                     return app.session.station.call + "  ·  " + app.session.station.city.split(",")[0];
                 }
-                px: 20
+                px: app.design.action
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 16
                 width: player.titleWidth

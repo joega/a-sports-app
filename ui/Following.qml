@@ -156,7 +156,8 @@ Item {
             text: following.recovery ? following.recovery
                 : !following.catalog ? "" : following.catalog.followingFilter
                 ? following.catalog.status(following.catalog.followingFilter.split(":")[0]) : following.catalog.summary
-            px: 22
+            px: app.design.lead
+            color: app.design.muted
             shadow: true
         }
         Row {
@@ -390,7 +391,7 @@ Item {
                     shadow: true
                     text: app.session.catalog.teams[modelData]?.name || ""
                     fontSizeMode: Text.HorizontalFit
-                    minimumPixelSize: 20
+                    minimumPixelSize: app.design.action
                 }
             }
         }
@@ -402,8 +403,8 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             fontSizeMode: Text.Fit
             minimumPixelSize: 36
-            px: Math.min(matchup.upcoming ? 86 : 126, parent.height * 0.34)
-            bold: true
+            px: Math.min(matchup.upcoming ? app.design.featuredTime : app.design.featuredScore, parent.height * 0.34)
+            prominent: true
             shadow: true
             objectName: matchup.upcoming ? "heroDetail" : "heroScore"
             text: matchup.upcoming ? matchup.game.detail : matchup.game.score ? (app.session.hiddenScore ? "• – •" : matchup.game.score) : "vs"
@@ -435,7 +436,8 @@ Item {
             minimumPixelSize: 17
             horizontalAlignment: Text.AlignHCenter
             text: app.liveMode ? [app.session.game.venue, app.session.game.tv ? "TV  " + app.session.game.tv : ""].filter(Boolean).join("   ·   ") : app.session.game.venue
-            px: 22
+            px: app.design.lead
+            color: app.design.muted
             shadow: true
         }
         Row {

@@ -17,10 +17,13 @@ TestCase {
     property font defaultFont
     readonly property string typeface: defaultFont.family
     property color mint: "aquamarine"
+    readonly property bool highContrast: false
+    readonly property bool motion: false
+    readonly property Ui.Design design: Ui.Design {}
     property string opened: ""
     property string chosenId: ""
     signal focusStationSearch()
-    function accentFill(alpha, original) { return original; }
+    function accentFill(alpha, original) { return original ?? Qt.rgba(mint.r, mint.g, mint.b, alpha / 255); }
     function openStationInfo(id) { opened = id; }
     Item { id: stage; property real unit: 1 }
     property var session: QtObject {

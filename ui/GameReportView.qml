@@ -62,8 +62,8 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             fontSizeMode: Text.HorizontalFit
             minimumPixelSize: 22
-            bold: true
-            px: 38
+            prominent: true
+            px: app.design.display
         }
         Repeater {
             model: ["away", "home"]
@@ -95,9 +95,9 @@ Item {
                         width: Math.max(0, Math.min(implicitWidth, team.width - 80))
                         fontSizeMode: Text.HorizontalFit
                         minimumPixelSize: 17
-                        color: team.selected ? app.mint : "white"
+                        color: team.selected ? app.mint : app.design.text
                         height: 44
-                        px: 22
+                        px: app.design.lead
                         bold: true
                     }
                 }
@@ -114,7 +114,7 @@ Item {
             objectName: "reportStatus"
             width: (delay.visible ? delay.x : refresh.x) - 12
             height: parent.height
-            color: panel.report.failed ? "#ffcf9a" : "#bed0e3"
+            color: panel.report.failed ? "#ffcf9a" : app.design.muted
             px: 19
             text: {
                 if (panel.controls && !panel.report.loading) {
@@ -159,7 +159,7 @@ Item {
                 objectName: "momentDelay"
                 height: 48
                 text: qsTr("Radio +%1 s").arg(panel.playback.delaySeconds)
-                px: 18
+                px: app.design.body
             }
             ActionKey {
                 objectName: "momentLater"
@@ -248,8 +248,8 @@ Item {
             width: parent.width - 40
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
-            color: "#c4d5e2"
-            px: 22
+            color: app.design.muted
+            px: app.design.lead
             visible: !list.count && !panel.report.loading
             text: panel.showMoments ? qsTr("No matching audio for these events. Press B while listening in Library to save a bookmark.")
                 : panel.report.failed ? qsTr("The provider couldn’t supply this report. Try again later.")
@@ -279,8 +279,8 @@ Item {
                 height: parent.height
                 text: player.row.name
                 bold: player.row.heading === true
-                color: bold ? app.mint : "white"
-                px: 21
+                color: bold ? app.mint : app.design.text
+                px: app.design.action
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 17
             }
@@ -296,11 +296,11 @@ Item {
                         height: parent.height
                         horizontalAlignment: Text.AlignHCenter
                         text: modelData
-                        color: player.row.heading ? app.mint : "white"
+                        color: player.row.heading ? app.mint : app.design.text
                         bold: player.row.heading === true
                         fontSizeMode: Text.HorizontalFit
                         minimumPixelSize: 15
-                        px: 20
+                        px: app.design.action
                     }
                 }
             }
@@ -343,8 +343,8 @@ Item {
                 text: stat.row.label
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                px: 20
-                color: "#c5d6e7"
+                px: app.design.action
+                color: app.design.muted
             }
             Repeater {
                 model: [stat.row.away, stat.row.home]
@@ -358,7 +358,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: 16
-                    px: 22
+                    px: app.design.lead
                     bold: true
                 }
             }
@@ -382,7 +382,7 @@ Item {
                     text: qsTr("Play")
                     glyph: "play"
                     iconSize: 18
-                    px: 18
+                    px: app.design.body
                     framed: true
                     ink: app.mint
                     enabled: panel.playback.dvr.available && !panel.playback.dvr.busy
@@ -392,7 +392,7 @@ Item {
                 ActionKey {
                     objectName: "clipEvent-" + event.position
                     text: qsTr("Clip")
-                    px: 18
+                    px: app.design.body
                     enabled: panel.playback.dvr.available && !panel.playback.dvr.busy
                     hint: qsTr("Edit a clip around %1").arg(description.text)
                     onClicked: panel.playback.jump(event.cue, event.point, true)
@@ -423,8 +423,8 @@ Item {
                             app.clock(Math.floor(event.row.point.eventMs / 1000))].filter(Boolean).join(" · ")
                         : [event.row.period, event.row.time].filter(Boolean).join("  ")
                     width: parent.width
-                    color: "#c5d6e7"
-                    px: 18
+                    color: app.design.muted
+                    px: app.design.body
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: 15
                 }
@@ -445,7 +445,7 @@ Item {
                 text: event.row.kind === "mark" && /^\d+:\d\d$/.test(event.row.title)
                     ? qsTr("Saved moment") : event.row.title || event.cue.text || ""
                 bold: event.chapter || event.scoring
-                px: 21
+                px: app.design.action
                 wrapMode: Text.Wrap
             }
             Rectangle {
@@ -460,12 +460,12 @@ Item {
                 LabelText {
                     anchors.fill: parent
                     anchors.margins: 4
-                    color: event.scoring ? event.teamInk : "#c5d6e7"
+                    color: event.scoring ? event.teamInk : app.design.muted
                     text: event.cue.score || ""
                     horizontalAlignment: Text.AlignHCenter
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: 16
-                    px: 22
+                    px: app.design.lead
                     bold: event.scoring
                 }
             }

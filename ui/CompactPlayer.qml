@@ -82,7 +82,7 @@ GlassCard {
         y: deck.tall ? 68 : 39
     }
     component Control: ActionKey {
-        px: deck.tall ? app.design.caption : 14
+        px: deck.tall ? app.design.caption : app.design.micro
         height: deck.tall ? 39 : 27
         iconSize: 17
         fill: app.design.surface
@@ -193,7 +193,7 @@ GlassCard {
         LabelText {
             objectName: "compactVolume"
             text: app.session.volume ? Math.round(app.session.volume * 100) + "%" : qsTr("Muted")
-            px: 14
+            px: app.design.micro
             width: 44
             horizontalAlignment: Text.AlignRight
             color: app.design.muted

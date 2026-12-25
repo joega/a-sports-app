@@ -720,7 +720,7 @@ GlassCard {
                             readonly property var info: panel.dataSource.teams[side.modelData]
                             text: info?.name || info?.code || ""
                             bold: true
-                            px: select.card ? 21 : panel.narrow ? 18 : 22
+                            px: !select.card && panel.narrow ? app.design.body : app.design.lead
                             wrapMode: select.card ? Text.NoWrap : Text.WordWrap
                             maximumLineCount: select.card ? 1 : 2
                             fontSizeMode: select.card ? Text.HorizontalFit : Text.Fit
@@ -748,8 +748,8 @@ GlassCard {
                             height: parent.height
                             horizontalAlignment: Text.AlignRight
                             text: !visible ? "" : row.game.masked ? "•" : side.index ? row.game.scoreSample.homeScore : row.game.scoreSample.awayScore
-                            bold: true
-                            px: Math.min(30, height - 2)
+                            prominent: true
+                            px: Math.min(app.design.title, height - 2)
                             fontSizeMode: Text.HorizontalFit
                             minimumPixelSize: 18
                         }
@@ -766,10 +766,10 @@ GlassCard {
                         anchors.fill: parent
                         objectName: "dayLabel-" + row.modelData
                         fontSizeMode: Text.HorizontalFit
-                        minimumPixelSize: 17
+                        minimumPixelSize: app.design.caption
                         horizontalAlignment: select.card ? Text.AlignLeft : Text.AlignHCenter
-                        bold: !select.card && !!row.game.score
-                        px: select.card ? 17 : !row.game.score ? app.design.body : panel.narrow ? 27 : 30
+                        prominent: !select.card && !!row.game.score
+                        px: select.card ? app.design.caption : !row.game.score ? app.design.body : panel.narrow ? 27 : app.design.title
                         color: select.card ? app.mint : row.game.score ? app.design.text : app.design.subtle
                         text: select.card ? qsTr("Game day ›") : parent.text
                     }
@@ -790,7 +790,7 @@ GlassCard {
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: 18
                     height: select.card ? 36 : liveDetail.visible ? parent.height / 2 : parent.height
-                    px: 21
+                    px: app.design.action
                     bold: !!row.game.live && !row.game.stale && !row.game.masked
                     color: row.game.stale ? "#ffcf9a" : bold ? app.mint : app.design.muted
                     objectName: "status-" + row.modelData
@@ -807,9 +807,9 @@ GlassCard {
                     anchors.bottom: parent.bottom
                     horizontalAlignment: select.card ? Text.AlignHCenter : Text.AlignLeft
                     color: app.design.muted
-                    px: 17
+                    px: app.design.caption
                     fontSizeMode: Text.HorizontalFit
-                    minimumPixelSize: 14
+                    minimumPixelSize: app.design.micro
                 }
             }
             Rectangle {

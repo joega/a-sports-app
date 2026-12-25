@@ -89,7 +89,7 @@ Item {
             visible: !directory.pairing && !directory.compact && !directory.narrow
             text: "Stations"
             bold: true
-            px: 29
+            px: app.design.title
             width: 135
             height: 48
         }
@@ -285,8 +285,8 @@ Item {
                     height: directory.compact ? 30 : parent.height
                     bold: true
                     text: row.info?.name || ""
-                    color: row.selected ? app.mint : "white"
-                    px: directory.compact ? 17 : 22
+                    color: row.selected ? app.mint : app.design.text
+                    px: directory.compact ? 17 : app.design.lead
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: 17
                 }
@@ -296,8 +296,8 @@ Item {
                     width: parent.width * 0.25
                     height: parent.height
                     text: row.info?.call || ""
-                    color: "#dae6f2"
-                    px: 20
+                    color: app.design.muted
+                    px: app.design.action
                 }
                 LabelText {
                     x: directory.compact ? 62 : parent.width * (directory.pairing ? 0.63 : row.teamHit ? 0.42 : 0.685)
@@ -307,10 +307,10 @@ Item {
                     objectName: "stationContext-" + row.modelData
                     text: row.problem || row.teamHit || [directory.ordering ? qsTr("Preset %1").arg(row.index + 1) : "",
                         directory.compact ? row.info?.call : "", row.info?.location || row.info?.city].filter(Boolean).join("   ·   ")
-                    color: row.problem ? "#ffccaa" : row.teamHit ? app.mint : "#d3e1ed"
+                    color: row.problem ? "#ffccaa" : row.teamHit ? app.mint : app.design.muted
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: directory.compact ? 14 : 17
-                    px: directory.compact ? 14 : 20
+                    px: directory.compact ? app.design.micro : app.design.body
                 }
             }
             ActionKey {
@@ -380,7 +380,7 @@ Item {
                 Accessible.checked: favorite
                 hint: "Toggle favorite " + (row.info?.name || "")
                 iconSize: directory.compact ? 23 : 29
-                ink: favorite ? app.mint : "#d3e1ed"
+                ink: favorite ? app.mint : app.design.muted
                 onClicked: directory.favorite(row.modelData)
             }
         }

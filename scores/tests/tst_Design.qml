@@ -60,6 +60,28 @@ TestCase {
         app.motion = false;
         app.mint = "#7df4d2";
     }
+    Component {
+        id: label
+        Ui.LabelText { text: "11:11" }
+    }
+    function test_typography() {
+        const clock = createTemporaryObject(label, app);
+        verify(clock);
+        compare(clock.font.family, app.typeface);
+        compare(clock.font.pixelSize, design.section);
+        compare(clock.font.weight, Font.Normal);
+        if (Qt.application.font.features !== undefined)
+            compare(clock.font.features.tnum, 1);
+        clock.bold = true;
+        compare(clock.font.weight, Font.DemiBold);
+        clock.prominent = true;
+        compare(clock.font.weight, Font.Bold);
+        clock.px = design.featuredScore;
+        compare(clock.font.pixelSize, design.featuredScore);
+        clock.text = "88:88";
+        if (Qt.application.font.features !== undefined)
+            compare(clock.font.features.tnum, 1);
+    }
     function test_palette() {
         const normalStroke = design.stroke.a;
         const selected = design.selected.toString();

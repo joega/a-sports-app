@@ -12,7 +12,10 @@ TestCase {
     visible: true
     property string typeface: "sans-serif"
     property color mint: "#7df4d2"
-    function accentFill(alpha, original) { return original; }
+    readonly property bool highContrast: false
+    readonly property bool motion: false
+    readonly property Ui.Design design: Ui.Design {}
+    function accentFill(alpha, original) { return original ?? Qt.rgba(mint.r, mint.g, mint.b, alpha / 255); }
     property color dialogShade: "#ad061020"
     property color dialogSurface: "#fc10263c"
     property color divider: "#39ffffff"

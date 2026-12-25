@@ -15,12 +15,22 @@ QtObject {
     readonly property color dialog: app.highContrast ? "#0c1e32" : "#fc11263d"
     readonly property color shade: app.highContrast ? "#d4061020" : "#a6071223"
 
+    // Qt 6.5 predates font.features. Newer versions can keep scores and clocks
+    // steady with tabular digits, including times embedded in action captions.
+    readonly property var numberFeatures: Qt.font({ pixelSize: body }).features === undefined ? null : ({ tnum: 1 })
+
+    // These are logical pixels. The stage applies the desktop scale once.
+    readonly property int micro: 14
     readonly property int caption: 16
     readonly property int body: 18
     readonly property int action: 20
+    readonly property int lead: 22
     readonly property int section: 24
     readonly property int title: 30
     readonly property int display: 38
+    readonly property int headline: 46
+    readonly property int featuredTime: 86
+    readonly property int featuredScore: 126
 
     readonly property int gap: 8
     readonly property int inset: 12

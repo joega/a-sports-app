@@ -11,6 +11,9 @@ TestCase {
     height: 480
     property string typeface: Qt.application.font.family
     property color mint: "#7df4d2"
+    readonly property bool highContrast: false
+    readonly property bool motion: false
+    readonly property Ui.Design design: Ui.Design {}
     property string overlay: "Team"
     property var gameAlerts: null
     function accentFill(alpha, original = "") { return original || mint; }

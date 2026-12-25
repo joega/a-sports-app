@@ -85,8 +85,8 @@ Item {
                 width: app.liveMode ? Math.min(implicitWidth, radio.width - (site.visible ? 130 : 80)) : implicitWidth
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 26
-                px: radio.shortPage ? 36 : 46
-                bold: true
+                px: radio.shortPage ? app.design.display : app.design.headline
+                prominent: true
                 shadow: true
             }
             ActionKey {
@@ -152,7 +152,8 @@ Item {
                 const station = app.session.station;
                 return program || station.call + "   ·   " + (station.custom && station.location || station.city);
             }
-            px: 24
+            px: app.design.section
+            color: app.design.muted
             anchors.horizontalCenter: parent.horizontalCenter
             shadow: true
         }
