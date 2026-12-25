@@ -1,7 +1,8 @@
 import QtQuick
 
 GlassCard {
-    tint: "#f5102438"
+    tint: app.design.dialog
+    radius: app.design.controlRadius
     StationList {
         anchors.fill: parent
         anchors.margins: 10
@@ -18,6 +19,8 @@ GlassCard {
         anchors.rightMargin: 10
         y: 10
         height: 40
+        width: height
+        fill: app.design.surface
         glyph: "close"
         hint: "Close stations"
         iconSize: 20

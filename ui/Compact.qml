@@ -34,6 +34,12 @@ Item {
         width: parent.width
         height: 50
         Row {
+            id: tabs
+            Accessible.role: Accessible.PageTabList
+            Accessible.name: qsTr("Compact navigation")
+            // The pin action and a recording indicator can both appear while
+            // listening. Absorb the extra width in the tab insets.
+            readonly property bool tight: tools.x - x < 280
             x: 13
             y: 10
             spacing: 3
@@ -42,13 +48,19 @@ Item {
                 ActionKey {
                     required property string modelData
                     objectName: "compact" + modelData
-                    width: implicitWidth + 12
-                    height: 31
+                    width: implicitWidth + (tabs.tight ? 5 : 12)
+                    height: 32
                     dot: modelData === "Library" && app.dvr.activeCount > 0
-                    fill: compact.tab === modelData ? "#36ffffff" : "transparent"
+                    highlighted: compact.tab === modelData
+                    fill: highlighted ? app.design.surface : "transparent"
                     text: modelData
-                    px: 15
-                    Accessible.checked: compact.tab === modelData
+                    px: tabs.tight ? 14 : 15
+                    Accessible.role: Accessible.PageTab
+                    Accessible.selected: highlighted
+                    Behavior on fill {
+                        enabled: app.motion
+                        ColorAnimation { duration: app.design.hoverMs; easing.type: Easing.OutQuad }
+                    }
                     onClicked: compact.tab = modelData
                 }
             }
@@ -60,6 +72,7 @@ Item {
             }
         }
         Row {
+            id: tools
             anchors.right: parent.right
             anchors.rightMargin: 10
             y: 9
@@ -126,6 +139,9 @@ Item {
             width: heart.visible ? actions.x - 8 : parent.width
             height: parent.height
             enabled: !app.sampleMode
+            // The local sample has no station picker. Keep its artwork and
+            // title at full contrast even when the action is unavailable.
+            opacity: 1
             hint: compact.saved ? qsTr("Open this item in the full Library") : qsTr("Change station")
             onClicked: {
                 if (compact.saved)
@@ -142,7 +158,7 @@ Item {
                 height: width
             }
             Column {
-                x: logo.width + 17
+                x: logo.width + 16
                 width: parent.width - x
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: identity.tight ? 1 : compact.tall ? 5 : 2
@@ -171,8 +187,8 @@ Item {
                         return app.sampleMode ? qsTr("Local audio")
                             : [compact.station?.call, compact.station?.city?.split(",")[0]].filter(Boolean).join("   ·   ");
                     }
-                    px: compact.tall ? 16 : 14
-                    color: "#eef4ff"
+                    px: compact.tall ? app.design.caption : 14
+                    color: app.design.muted
                     shadow: true
                 }
                 LabelText {
@@ -234,8 +250,8 @@ Item {
                 height: identity.tight ? 26 : 30
                 text: qsTr("Presets")
                 px: 14
-                ink: presets.visible ? app.mint : "white"
-                fill: "#8a10263c"
+                ink: presets.visible ? app.mint : app.design.text
+                fill: app.design.surface
                 Accessible.checked: presets.visible
                 hint: presets.visible ? qsTr("Hide presets") : qsTr("Show favorite stations in preset order")
                 onClicked: app.session.presetsExpanded = !app.session.presetsExpanded

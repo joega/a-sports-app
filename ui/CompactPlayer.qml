@@ -17,8 +17,8 @@ GlassCard {
     readonly property var job: app.dvr.recordings.find(r => r.status === "recording" && r.stationId === app.session.stationId)
     readonly property bool demo: !app.liveMode && !app.sampleMode
     readonly property bool recording: !!job || (demo && source.recordStart >= 0)
-    tint: app.highContrast ? "#f5102030" : "#c511273b"
-    radius: 17
+    tint: app.highContrast ? app.design.dialog : "#ca11273d"
+    radius: app.design.panelRadius - 4
 
     Item {
         id: track
@@ -39,10 +39,13 @@ GlassCard {
             visible: !deck.seekable && !deck.alternatives
             width: edge.visible ? edge.x - 12 : parent.width
             height: parent.height
-            horizontalAlignment: Text.AlignHCenter
-            text: deck.failed ? deck.source.error : app.liveMode ? deck.source.status : qsTr("Connecting…")
-            color: deck.failed ? "#ffd0c9" : "#d7e9f5"
-            px: 15
+            horizontalAlignment: edge.visible ? Text.AlignLeft : Text.AlignHCenter
+            text: deck.failed ? deck.source.error
+                : !app.liveMode ? qsTr("Connecting…")
+                : deck.source.ready && deck.source.state === "idle" ? qsTr("Press Play or Space to listen")
+                : deck.source.status
+            color: deck.failed ? "#ffd0c9" : app.design.muted
+            px: deck.tall ? app.design.caption : 15
             maximumLineCount: deck.tall ? 2 : 1
             wrapMode: Text.Wrap
         }
@@ -50,6 +53,8 @@ GlassCard {
             id: feeds
             objectName: "playerAlternatives"
             visible: deck.alternatives
+            width: Math.min(implicitWidth + 8, edge.visible ? edge.x - 8 : track.width)
+            fill: app.design.selected
             text: deck.seekable || app.session.radio.reportedAlternative ? qsTr("Other feeds") : qsTr("Station unavailable · Other feeds")
             height: parent.height
             ink: app.mint
@@ -62,20 +67,25 @@ GlassCard {
         ActionKey {
             id: edge
             readonly property bool outputError: app.liveMode && deck.source.state === "recovering" && !!app.audioService.outputError
-            visible: deck.failed || deck.reconnect || deck.seekable
+            visible: needsAction || deck.seekable
             objectName: deck.failed || deck.reconnect ? "retryAudio" : app.sampleMode ? "samplePosition" : "liveButton"
             anchors.right: parent.right
             height: parent.height
-            ink: app.mint
+            readonly property bool needsAction: deck.failed || deck.reconnect || outputError
+            width: Math.min(implicitWidth + 10, track.width * 0.67)
+            fill: needsAction ? app.mint : app.sampleMode ? "transparent" : app.design.selected
+            ink: needsAction ? app.design.ink : app.mint
+            emphatic: needsAction
             px: 14
             enabled: !app.sampleMode || deck.failed
+            opacity: 1
             text: {
+                if (outputError)
+                    return qsTr("Output");
                 if (deck.failed)
                     return qsTr("Retry");
                 if (deck.reconnect)
                     return deck.seekable ? deck.source.retryStatus : qsTr("Retry now");
-                if (outputError)
-                    return qsTr("Output");
                 if (app.sampleMode)
                     return app.clock(Math.floor(deck.source.positionMs / 1000));
                 if (deck.saved)
@@ -88,14 +98,15 @@ GlassCard {
                     return "−" + (app.outputs.delayMs / 1000).toFixed(1) + " s";
                 return "●  LIVE";
             }
-            hint: deck.reconnect ? deck.source.retryHint : deck.failed ? status.text : deck.saved ? qsTr("Go live on %1").arg(deck.targetStation) : text
+            hint: outputError ? qsTr("Choose audio output")
+                : deck.reconnect ? deck.source.retryHint
+                : deck.failed ? qsTr("Retry · %1").arg(status.text)
+                : deck.saved ? qsTr("Go live on %1").arg(deck.targetStation) : text
             onClicked: {
-                if (deck.reconnect)
-                    deck.source.retry();
-                else if (outputError) {
+                if (outputError) {
                     app.outputOrigin = this;
                     app.overlay = "Outputs";
-                } else if (deck.failed)
+                } else if (deck.failed || deck.reconnect)
                     deck.source.retry();
                 else
                     deck.source.goLive();
@@ -113,7 +124,7 @@ GlassCard {
         y: deck.tall ? 68 : 39
     }
     component Control: ActionKey {
-        px: deck.tall ? 16 : 14
+        px: deck.tall ? app.design.caption : 14
         height: deck.tall ? 39 : 27
         iconSize: 17
         opacity: enabled ? 1 : 0.5
@@ -121,7 +132,9 @@ GlassCard {
     Row {
         anchors.horizontalCenter: parent.horizontalCenter
         y: deck.tall ? 148 : 98
-        spacing: deck.saved ? 8 : deck.tall ? 30 : 22
+        // Saved clips can show speed, bookmark, trim, stop and an active
+        // sleep timer together, even at the minimum logical width of 480.
+        spacing: deck.saved ? 5 : deck.tall ? 30 : 22
         Control {
             objectName: "compactSpeed"
             visible: deck.saved
@@ -129,7 +142,7 @@ GlassCard {
             readonly property var rates: [0.75, 1, 1.25, 1.5, 1.75, 2]
             readonly property real nextRate: rates[(rates.indexOf(app.dvr.speed) + 1) % rates.length]
             text: app.dvr.speed + "×"
-            width: 62
+            width: 52
             ink: app.mint
             hint: qsTr("Playback speed %1× · Switch to %2×").arg(app.dvr.speed).arg(nextRate)
             onClicked: app.dvr.send("speed", {speed: nextRate})
@@ -138,7 +151,7 @@ GlassCard {
             objectName: "compactBookmark"
             visible: app.dvr.bookmarkable
             enabled: app.dvr.canBookmark
-            width: 98
+            width: 92
             text: app.dvr.bookmarkSaved ? qsTr("Saved") : qsTr("Bookmark")
             ink: app.dvr.bookmarkSaved ? app.mint : "white"
             hint: qsTr("Bookmark the current position (B)")
@@ -148,6 +161,7 @@ GlassCard {
             objectName: "compactClip"
             visible: deck.editable
             enabled: !app.dvr.busy
+            width: deck.isClip ? 116 : 70
             glyph: "clip"
             text: deck.isClip ? qsTr("Trim a copy") : qsTr("Clip")
             hint: qsTr("Open the full clip editor at this position")
@@ -158,6 +172,8 @@ GlassCard {
             objectName: deck.recording ? "recordingStatus" : "recordRadio"
             enabled: deck.demo || (app.dvr.available && !app.dvr.busy)
             dot: true
+            fill: deck.recording ? "#38ff7477" : "transparent"
+            emphatic: deck.recording
             text: deck.recording ? qsTr("Recording") : qsTr("Record")
             hint: deck.recording ? qsTr("Review active recording") : qsTr("Record %1").arg(app.session.station.name)
             onClicked: {
@@ -169,6 +185,7 @@ GlassCard {
         }
         Control {
             objectName: "stop"
+            width: deck.saved ? 68 : implicitWidth
             text: qsTr("Stop")
             hint: qsTr("Stop playback")
             glyph: "stop"
@@ -177,6 +194,7 @@ GlassCard {
         }
         Control {
             objectName: "compactSleep"
+            width: deck.saved ? 98 : implicitWidth
             text: app.session.sleepUntil ? Qt.formatTime(new Date(app.session.sleepUntil), "h:mm AP") : qsTr("Sleep")
             hint: qsTr("Sleep timer")
             glyph: "moon"
@@ -220,7 +238,7 @@ GlassCard {
             px: 14
             width: 44
             horizontalAlignment: Text.AlignRight
-            color: "#ecf4ff"
+            color: app.design.muted
             anchors.verticalCenter: parent.verticalCenter
         }
     }

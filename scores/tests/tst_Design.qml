@@ -15,7 +15,12 @@ TestCase {
     readonly property string typeface: Qt.application.font.family
     readonly property Ui.Design design: Ui.Design {}
     readonly property bool liveMode: false
-    readonly property var session: ({ready: true, playing: false})
+    readonly property var session: QtObject {
+        readonly property bool ready: true
+        readonly property bool playing: false
+        property real volume: 0.5
+        function setVolume(value) { volume = value; }
+    }
     readonly property var dvr: ({previewing: false, pending: ""})
     function accentFill(alpha) {
         return Qt.rgba(mint.r, mint.g, mint.b, alpha / 255);
@@ -30,6 +35,13 @@ TestCase {
         px: 18
         glyph: "pulse"
         framed: true
+    }
+    Ui.VolumeSlider {
+        id: slider
+        x: 190
+        y: 10
+        width: 155
+        height: 36
     }
     Component {
         id: transport
@@ -80,6 +92,22 @@ TestCase {
         compare(wash.opacity, 0);
         verify(action.opacity < 1);
         compare(action.implicitWidth, width);
+    }
+    function test_volume() {
+        slider.forceActiveFocus(Qt.TabFocusReason);
+        tryCompare(slider, "visualFocus", true);
+        compare(slider.handle.color, app.mint);
+        for (const small of [true, false]) {
+            slider.small = small;
+            const width = slider.handle.width;
+            mousePress(slider, 32, 18);
+            mouseMove(slider, slider.width - 1, 18);
+            compare(slider.handle.width, width);
+            mouseRelease(slider, slider.width - 1, 18);
+            compare(session.volume, 1);
+            keyClick(Qt.Key_Left);
+            verify(session.volume < 1);
+        }
     }
     function test_transport() {
         const row = createTemporaryObject(transport, app);
