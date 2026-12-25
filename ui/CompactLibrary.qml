@@ -39,16 +39,16 @@ GlassCard {
             ActionKey {
                 required property string modelData
                 objectName: "compact-" + modelData
-                text: modelData
+                text: panel.schedules ? qsTr("Schedules") : modelData === "Clips" ? qsTr("Clips") : qsTr("Recordings")
                 px: 15
                 enabled: !panel.schedules
-                highlighted: !panel.schedules && panel.section === text
+                highlighted: !panel.schedules && panel.section === modelData
                 emphatic: highlighted || panel.schedules
                 opacity: 1
                 Accessible.role: panel.schedules ? Accessible.StaticText : Accessible.PageTab
                 Accessible.selected: highlighted
                 height: 34
-                onClicked: panel.clips = text === "Clips"
+                onClicked: panel.clips = modelData === "Clips"
             }
         }
     }
@@ -77,6 +77,7 @@ GlassCard {
     }
     ListView {
         id: list
+        objectName: "compactEntries"
         anchors.fill: parent
         anchors.margins: 12
         anchors.topMargin: filters.visible ? (panel.tight ? 77 : 82) : 51
@@ -90,6 +91,7 @@ GlassCard {
         delegate: ActionKey {
             id: entry
             required property var modelData
+            required property int index
             readonly property var show: panel.shows ? modelData : null
             readonly property var row: show ? show.row : modelData
             readonly property bool active: !panel.schedules && row.status === "recording"
@@ -98,7 +100,13 @@ GlassCard {
             objectName: "compactItem-" + row.id
             width: list.width - 12
             height: panel.schedules ? Math.max(panel.tight ? 64 : 78, lines.height + (panel.tight ? 8 : 16)) : panel.tight ? 50 : 62
-            fill: current ? app.design.selected : "#16ffffff"
+            fill: current ? app.design.selected : app.highContrast ? app.design.surface : "#19d7eaff"
+            highlighted: current
+            outlined: current || app.highContrast
+            onVisualFocusChanged: if (visualFocus) {
+                list.currentIndex = index;
+                list.positionViewAtIndex(index, ListView.Contain);
+            }
             Accessible.selected: current
             enabled: !panel.dvr.busy
             hint: [title.text, status.text, detail.text, capture.text, zone.text].filter(Boolean).join(" · ")
@@ -121,10 +129,23 @@ GlassCard {
                 } else
                     panel.dvr.showLibrary(panel.section, entry.row.id);
             }
+            Loader {
+                id: logo
+                anchors.verticalCenter: parent.verticalCenter
+                x: 9
+                width: panel.tight ? 34 : 40
+                height: width
+                active: !!app.session.catalog.stations[entry.row.stationId]?.art
+                    && !(entry.row.skipped && panel.dvr.masked)
+                sourceComponent: Artwork {
+                    objectName: "compactArtwork-" + entry.row.id
+                    stationId: entry.row.stationId
+                }
+            }
             Column {
                 id: lines
-                x: 12
-                width: parent.width - (panel.schedules ? 46 : 56)
+                x: logo.active ? logo.x + logo.width + 10 : 12
+                width: Math.max(0, parent.width - x - 40)
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: panel.schedules && panel.tight ? 1 : 3
                 Row {
@@ -135,6 +156,7 @@ GlassCard {
                         width: parent.width - (status.visible ? status.width + 6 : 0)
                         text: panel.dvr.masked && entry.row.skipped ? qsTr("Protected game") : panel.dvr.title(entry.row)
                         bold: true
+                        color: entry.current ? app.mint : app.design.text
                         px: panel.schedules && panel.tight ? 15 : 16
                     }
                     LabelText {
@@ -228,18 +250,31 @@ GlassCard {
             }
         }
     }
-    LabelText {
+    Column {
         visible: !list.count
         anchors.centerIn: list
         width: list.width
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.Wrap
-        px: app.design.caption
-        maximumLineCount: Math.max(1, Math.floor(list.height / 20))
-        text: !panel.dvr.available ? (panel.dvr.loading ? panel.dvr.availabilityText
-            : qsTr("Recorder unavailable. Open Manage for help.")) : panel.dvr.error || (panel.schedules ? qsTr("No schedules yet. Open Manage to add one.")
-            : panel.clips ? qsTr("No clips saved yet.") : filters.filtered && filters.visible ? qsTr("No matches. Choose All to see every show.")
-            : qsTr("No recordings yet."))
+        spacing: 10
+        Glyph {
+            visible: list.height >= 114
+            width: 26
+            height: width
+            anchors.horizontalCenter: parent.horizontalCenter
+            name: !panel.dvr.available && !panel.dvr.loading ? "alert"
+                : panel.schedules ? "clock" : panel.clips ? "clip" : "bars"
+            ink: name === "alert" ? "#ffccaa" : app.mint
+        }
+        LabelText {
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            px: app.design.caption
+            maximumLineCount: Math.max(1, Math.floor(list.height / 20))
+            text: !panel.dvr.available ? (panel.dvr.loading ? panel.dvr.availabilityText
+                : qsTr("Recorder unavailable. Open Manage for help.")) : panel.dvr.error || (panel.schedules ? qsTr("No schedules yet. Open Manage to add one.")
+                : panel.clips ? qsTr("No clips saved yet.") : filters.filtered && filters.visible ? qsTr("No matches. Choose All to see every show.")
+                : qsTr("No recordings yet."))
+        }
     }
     Rectangle { x: 12; width: parent.width - 24; y: parent.height - (panel.tight ? 40 : 50); height: 1; color: app.divider }
     ActionKey {
@@ -248,11 +283,23 @@ GlassCard {
         x: 12
         width: parent.width - 76
         height: panel.tight ? 38 : 48
-        hint: qsTr("Back to Listen")
+        hint: qsTr("Back to Listen") + " · " + nowTitle.text
         onClicked: panel.listen()
+        Artwork {
+            id: nowArtwork
+            objectName: "compactNowArtwork"
+            anchors.verticalCenter: parent.verticalCenter
+            x: 3
+            width: panel.tight ? 26 : 32
+            height: width
+        }
         LabelText {
-            anchors.fill: parent
+            id: nowTitle
+            x: nowArtwork.x + nowArtwork.width + 10
+            width: parent.width - x - 8
+            height: parent.height
             px: 15
+            bold: true
             text: panel.dvr.saved ? panel.dvr.title(panel.dvr.playingRow) : app.session.station.name
         }
     }
@@ -261,11 +308,17 @@ GlassCard {
         anchors.right: parent.right
         anchors.rightMargin: 12
         anchors.bottom: parent.bottom
-        height: panel.tight ? 38 : 48
+        anchors.bottomMargin: panel.tight ? 4 : 6
+        height: panel.tight ? 30 : 36
+        width: height
+        iconSize: panel.tight ? 16 : 19
         enabled: app.session.player.canToggle
-        ink: app.mint
-        glyph: app.session.playing ? "pause" : "play"
-        hint: app.session.playing ? qsTr("Pause") : qsTr("Play")
+        round: true
+        fill: app.mint
+        ink: app.design.ink
+        glyph: app.session.player.waiting ? "clock" : app.session.playing ? "pause" : "play"
+        hint: app.session.player.waiting ? app.session.player.status
+            : app.session.playing ? qsTr("Pause") : qsTr("Play")
         onClicked: app.session.player.togglePlayback()
     }
 }

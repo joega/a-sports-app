@@ -1617,6 +1617,9 @@ class LiveAudioTests : public QObject {
             QTRY_COMPARE(label("compactProgram-" + id), "Program  Dec 31 23:55–Jan 1 01:00");
             QCOMPARE(label("compactCapture-" + id), "Capture  Dec 31 23:52:30–Jan 1 01:05:05");
             QCOMPARE(label("compactZone-" + id), "America/Los_Angeles");
+            QTRY_VERIFY(item("compactArtwork-" + id));
+            QCOMPARE(item("compactArtwork-" + id)->property("stationId").toString(), "weei-fm");
+            QVERIFY(item("compactNowArtwork"));
             QVERIFY(QQuickTest::qWaitForPolish(window));
             for (const auto prefix : {"compactProgram-", "compactCapture-", "compactZone-"}) {
                 auto *line = item(prefix + id);
@@ -3339,6 +3342,8 @@ class LiveAudioTests : public QObject {
         click("compactLibrary");
         click("shows-active");
         QTRY_VERIFY(item("compactItem-" + recordingId));
+        QTRY_VERIFY(item("compactArtwork-" + recordingId));
+        QCOMPARE(item("compactArtwork-" + recordingId)->property("stationId").toString(), "wbz-fm");
         auto *activeFilter = item("shows-active");
         auto *activeRow = item("compactItem-" + recordingId);
         QVERIFY(activeFilter && activeFilter->mapToScene(activeFilter->boundingRect().topRight()).x() <= 360);
