@@ -8,7 +8,10 @@ Row {
     readonly property var recent: Reliability.recent(dvr.recordings)
     readonly property var next: dvr.nextSchedule
     readonly property bool narrow: width < 1060
-    readonly property real unit: (width - 3 * spacing) / 4
+    property var unfinished: null
+    readonly property var recording: dvr.recordings.find(r => r.status === "recording")
+    readonly property int cells: recording && unfinished ? 5 : 4
+    readonly property real unit: (width - (cells - 1) * spacing) / cells
     readonly property bool full: dvr.settings.storageCapBytes > 0 && dvr.state.usedBytes >= dvr.settings.storageCapBytes
     readonly property string warning: {
         if (!dvr.available)
@@ -24,7 +27,7 @@ Row {
     readonly property string status: {
         if (!dvr.available)
             return warning;
-        const active = dvr.recordings.find(r => r.status === "recording");
+        const active = recording;
         if (warning)
             return active ? qsTr("Recording · %1").arg(warning) : warning;
         if (active)
@@ -49,8 +52,15 @@ Row {
         property bool alert: false
         width: summary.unit
         height: summary.height
-        fill: "#4017293f"
+        fill: highlighted ? app.design.selected : app.design.surface
+        opacity: 1
         hint: caption + " · " + value
+        Keys.onReturnPressed: clicked()
+        Keys.onEnterPressed: clicked()
+        Keys.onShortcutOverride: event => {
+            if (event.key === Qt.Key_Space)
+                event.accepted = true;
+        }
         Column {
             anchors.verticalCenter: parent.verticalCenter
             x: summary.narrow ? 9 : 13
@@ -59,7 +69,7 @@ Row {
             LabelText {
                 width: parent.width
                 px: summary.narrow ? 15 : 17
-                color: metric.alert ? "#ffccaa" : "#c4d5e2"
+                color: metric.alert ? "#ffccaa" : metric.highlighted ? app.mint : app.design.subtle
                 text: metric.caption
             }
             LabelText {
@@ -71,7 +81,24 @@ Row {
         }
     }
     Metric {
+        objectName: "libraryContinue"
+        visible: !!summary.unfinished
+        highlighted: true
+        caption: summary.unit < 190 ? qsTr("Continue") : qsTr("Continue listening")
+        value: summary.unfinished ? summary.dvr.title(summary.unfinished) : ""
+        onClicked: summary.dvr.showLibrary("Recordings", summary.unfinished.id)
+    }
+    Metric {
+        objectName: "libraryRecordingNow"
+        visible: !!summary.recording
+        alert: true
+        caption: summary.dvr.activeCount > 1 ? qsTr("Recording now · %1").arg(summary.dvr.activeCount) : qsTr("Recording now")
+        value: summary.recording ? summary.dvr.title(summary.recording) : ""
+        onClicked: summary.dvr.showLibrary("Recordings", summary.recording.id)
+    }
+    Metric {
         objectName: "libraryLastSuccess"
+        visible: !summary.recording && !summary.unfinished
         readonly property var last: summary.recent.success
         caption: last ? qsTr("Last saved · %1").arg(summary.time(last.time)) : qsTr("Last saved")
         value: last ? summary.dvr.title(last.row) : qsTr("None yet")
@@ -82,7 +109,7 @@ Row {
         objectName: "libraryNextCapture"
         caption: summary.next ? qsTr("Next · %1").arg(summary.time(Date.parse(summary.next.nextCaptureStart || summary.next.nextStart)))
                               : qsTr("Next recording")
-        value: summary.next ? summary.dvr.title(summary.next) : qsTr("None scheduled")
+        value: summary.next ? summary.dvr.title(summary.next) : qsTr("View schedules")
         onClicked: summary.dvr.showLibrary("Schedules")
     }
     Metric {

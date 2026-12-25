@@ -104,7 +104,7 @@ Flickable {
         LabelText {
             width: 130
             px: 17
-            color: "#c4d5e2"
+            color: app.design.subtle
             text: parent.caption
         }
         LabelText {
@@ -121,7 +121,7 @@ Flickable {
         LabelText {
             width: parent.width
             text: detail.dvr.title(detail.row)
-            px: 28
+            px: detail.width < 540 ? app.design.section : app.design.title
             bold: true
             maximumLineCount: 2
             wrapMode: Text.Wrap
@@ -186,7 +186,7 @@ Flickable {
             width: parent.width
             wrapMode: Text.Wrap
             px: 18
-            color: "#dce5f2"
+            color: app.design.muted
             text: !detail.row.id || detail.library.clips ? "" : [
                 detail.active ? "" : Reliability.guidance(detail.row),
                 detail.dvr.available ? Reliability.recurring(detail.row, detail.dvr.schedules) : ""
@@ -206,7 +206,7 @@ Flickable {
             visible: detail.active && !!text
             text: detail.dvr.masked ? "" : detail.row.extensionStatus || (detail.row.autoExtend ? qsTr("Auto overtime on · Keep the app open") : "")
             wrapMode: Text.Wrap
-            color: "#c4d5e2"
+            color: app.design.subtle
             px: 18
         }
         ShowPlayback {
@@ -230,7 +230,7 @@ Flickable {
                 visible: detail.active && !detail.current
                 enabled: !!detail.row.growingFrames && !detail.dvr.busy
                 fill: app.mint
-                ink: "#11243a"
+                ink: app.design.ink
                 text: !detail.row.growingFrames ? qsTr("Waiting for audio…")
                     : detail.row.resumePosition ? qsTr("Resume %1").arg(detail.library.lengthText(detail.row.resumePosition))
                     : qsTr("Listen from beginning")
@@ -268,7 +268,7 @@ Flickable {
                     && (!detail.library.hasShowAction || detail.library.showTarget.id !== detail.row.id
                         || detail.library.showPosition !== (detail.row.resumePosition || 0))
                 framed: true
-                ink: detail.library.hasShowAction ? "white" : "#11243a"
+                ink: detail.library.hasShowAction ? app.design.text : app.design.ink
                 fill: detail.library.hasShowAction ? "transparent" : app.mint
                 glyph: "play"
                 iconSize: 19
@@ -339,8 +339,8 @@ Flickable {
                     width: Math.min(78, (content.width - 75) / speeds.count - 6)
                     text: modelData + "×"
                     framed: true
-                    ink: detail.dvr.speed === modelData ? app.mint : "white"
-                    fill: detail.dvr.speed === modelData ? app.accentFill(0x32, "#323fcfbd") : "transparent"
+                    highlighted: detail.dvr.speed === modelData
+                    Accessible.checked: highlighted
                     onClicked: detail.dvr.send("speed", {speed: modelData})
                 }
             }
@@ -393,10 +393,31 @@ Flickable {
                 }
             }
         }
+        Button {
+            id: detailsToggle
+            objectName: "recordingDetails"
+            visible: !!detail.row.id && !detail.library.clips
+            enabled: true
+            // Interrupted shows make timing useful when checking gaps between parts.
+            property bool expanded: !!detail.part
+            Accessible.expanded: expanded
+            glyph: expanded ? "down" : "right"
+            iconSize: 16
+            text: qsTr("Recording details")
+            ink: app.design.muted
+            px: app.design.body
+            onClicked: expanded = !expanded
+            Keys.onReturnPressed: clicked()
+            Keys.onEnterPressed: clicked()
+            Keys.onShortcutOverride: event => {
+                if (event.key === Qt.Key_Space)
+                    event.accepted = true;
+            }
+        }
         Column {
             width: parent.width
-            spacing: 6
-            visible: !!detail.row.id && !detail.library.clips
+            spacing: app.design.gap
+            visible: detailsToggle.visible && detailsToggle.expanded
             Field {
                 caption: "Planned show"
                 valueName: "plannedShow"
@@ -435,7 +456,7 @@ Flickable {
                 value: detail.dvr.masked ? "" : detail.row.filename || ""
             }
         }
-        Rectangle { visible: !detail.active; width: parent.width; height: 1; color: "#4affffff" }
+        Rectangle { visible: !detail.active; width: parent.width; height: 1; color: app.design.divider }
         Flow {
             width: parent.width
             visible: !detail.active

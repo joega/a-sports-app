@@ -7,10 +7,14 @@ TestCase {
     id: app
     name: "RecordingReliability"
     when: windowShown
+    readonly property bool highContrast: false
+    readonly property bool motion: false
+    readonly property Ui.Design design: Ui.Design {}
     visible: true
     width: 1200
     height: 710
     property string typeface: Qt.application.font.family
+    function accentFill(alpha) { return Qt.rgba(mint.r, mint.g, mint.b, alpha / 255); }
     property color mint: "#7df4d2"
     property string overlay: ""
     property string opened: ""
@@ -176,6 +180,17 @@ TestCase {
         dvr.state = {activeCount: 1, usedBytes: 0, schedulerReadiness: "ready"};
         verify(view.status.includes("Station"));
         verify(!saved.enabled && !issue.enabled);
+        dvr.masked = true;
+        view.unfinished = latest;
+        const active = findChild(view, "libraryRecordingNow");
+        const resume = findChild(view, "libraryContinue");
+        verify(active.visible && resume.visible && !saved.visible);
+        compare(active.value, "Station");
+        compare(resume.value, "Station");
+        active.clicked();
+        compare(opened, "Recordingslive");
+        resume.clicked();
+        compare(opened, "Recordingslatest");
         dvr.available = false;
         compare(view.status, "Recorder unavailable");
         verify(!storage.enabled);

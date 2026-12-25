@@ -33,6 +33,7 @@ Item {
     function groupKey(row) { return Progress.groupKey(row); }
     readonly property bool shows: dvr.tab === "Recordings"
     readonly property var index: shows ? filters.progress : Progress.index(rows)
+    readonly property var unfinished: shows ? filters.progress.resume[0]?.row ?? null : null
     function matchesPart(row, term) {
         return !term || [rowTitle(row), row.stationName, stateText(row), row.file ? dvr.title(row.file) : "",
             dvr.masked ? "" : row.sourceTitle, games.byShow.get(groupKey(row))?.search].join(" ").toLowerCase().includes(term);
@@ -253,11 +254,12 @@ Item {
                 required property string modelData
                 objectName: "library" + modelData
                 text: modelData
-                framed: page.dvr.tab === text
+                highlighted: page.dvr.tab === text
+                emphatic: highlighted
+                Accessible.role: Accessible.PageTab
+                Accessible.selected: highlighted
                 width: Math.min(172, (page.width - search.width - 44) / 4)
                 px: page.width < 810 ? 16 : page.width < 1050 ? 19 : 23
-                ink: framed ? app.mint : "white"
-                fill: framed ? app.accentFill(0x30, "#303fcfbd") : "transparent"
                 onClicked: {
                     if (page.dvr.tab !== text) {
                         page.saveLibrary();
@@ -330,7 +332,7 @@ Item {
         y: 73
     }
     readonly property bool filtered: filters.filtered || games.filtered
-    Rectangle { y: 64; width: parent.width; height: 1; color: "#4affffff" }
+    Rectangle { y: 64; width: parent.width; height: 1; color: app.design.divider }
     Loader {
         active: page.schedules && !page.showAvailability
         y: 74
@@ -356,7 +358,11 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             objectName: "libraryEmptyTitle"
             text: page.showAvailability ? page.dvr.availabilityText
-                : search.text || page.filtered ? "No matches" : page.bookmarks ? "No bookmarks yet" : page.clips ? "No clips yet" : "No recordings yet"
+                : search.text ? qsTr("No matches")
+                : filters.filter === "resume" && !games.filtered ? qsTr("Nothing to resume")
+                : filters.filter === "active" && !games.filtered ? qsTr("Nothing recording now")
+                : page.filtered ? qsTr("No matches") : page.bookmarks ? qsTr("No bookmarks yet")
+                : page.clips ? qsTr("No clips yet") : qsTr("No recordings yet")
             px: 30
             bold: true
         }
@@ -368,40 +374,58 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             maximumLineCount: list.height < 240 ? 2 : 4
             text: page.showAvailability ? page.dvr.unavailableReason
+                : !search.text && !games.filtered && filters.filter === "resume" ? qsTr("Start listening to a recording and pick up here later.")
+                : !search.text && !games.filtered && filters.filter === "active" ? qsTr("Open Schedules to see what’s coming up.")
                 : page.filtered ? qsTr("Try another filter or show all recordings.")
                 : search.text ? "Try a different title or station."
                 : page.bookmarks ? "Play a recording and press Ctrl+B to save a bookmark."
                 : page.clips ? "Save a highlight from live history or a recording."
                 : "Record a station now or schedule a show for later."
-            color: "#dce5f2"
-            px: 21
+            color: app.design.muted
+            px: app.design.action
         }
-        ActionKey {
+        Row {
             anchors.horizontalCenter: parent.horizontalCenter
-            framed: true
-            objectName: "libraryEmptyAction"
-            visible: !page.showAvailability || (!page.dvr.loading && page.dvr.hasRecorder)
-            text: page.showAvailability ? (page.dvr.reachable ? qsTr("Recording settings") : qsTr("Retry"))
-                : page.filtered ? qsTr("Show all recordings") : search.text ? "Clear search" : page.bookmarks ? "Open Recordings" : page.clips ? "Open Radio" : "Record now"
-            enabled: page.showAvailability ? !page.dvr.busy
-                : page.filtered || !!search.text || page.bookmarks || page.clips || (page.dvr.available && !page.dvr.busy)
-            opacity: enabled ? 1 : 0.5
-            onClicked: {
-                if (page.showAvailability) {
-                    if (page.dvr.reachable)
-                        app.overlay = "Recorder";
+            spacing: app.design.inset
+            ActionKey {
+                framed: true
+                fill: app.mint
+                ink: app.design.ink
+                px: app.design.action
+                objectName: "libraryEmptyAction"
+                visible: !page.showAvailability || (!page.dvr.loading && page.dvr.hasRecorder)
+                text: page.showAvailability ? (page.dvr.reachable ? qsTr("Recording settings") : qsTr("Retry"))
+                    : page.filtered ? qsTr("Show all recordings") : search.text ? "Clear search" : page.bookmarks ? "Open Recordings" : page.clips ? "Open Radio" : "Record now"
+                enabled: page.showAvailability ? !page.dvr.busy
+                    : page.filtered || !!search.text || page.bookmarks || page.clips || (page.dvr.available && !page.dvr.busy)
+                opacity: enabled ? 1 : 0.5
+                onClicked: {
+                    if (page.showAvailability) {
+                        if (page.dvr.reachable)
+                            app.overlay = "Recorder";
+                        else
+                            page.dvr.refreshLibrary();
+                    } else if (page.filtered) {
+                        page.resetFilters();
+                    } else if (search.text)
+                        search.clear();
+                    else if (page.bookmarks)
+                        page.dvr.tab = "Recordings";
+                    else if (page.clips)
+                        app.navigate(3);
                     else
-                        page.dvr.refreshLibrary();
-                } else if (page.filtered) {
-                    page.resetFilters();
-                } else if (search.text)
-                    search.clear();
-                else if (page.bookmarks)
-                    page.dvr.tab = "Recordings";
-                else if (page.clips)
-                    app.navigate(3);
-                else
-                    page.dvr.openRecord("now", app.session.stationId, "");
+                        page.dvr.openRecord("now", app.session.stationId, "");
+                }
+            }
+            ActionKey {
+                objectName: "libraryEmptySchedule"
+                visible: page.shows && !page.showAvailability && !search.text && !games.filtered
+                    && (!page.filtered || filters.filter === "active")
+                enabled: page.dvr.available && !page.dvr.busy
+                framed: true
+                px: app.design.action
+                text: page.filtered ? qsTr("View schedules") : qsTr("New schedule")
+                onClicked: page.filtered ? page.dvr.showLibrary("Schedules") : page.dvr.openRecord("once", app.session.stationId, "")
             }
         }
     }
@@ -450,7 +474,8 @@ Item {
             objectName: "libraryRow-" + (multi ? modelData : row.id)
             width: list.width - 18
             height: game ? 126 : 94
-            fill: active ? app.accentFill(0x36, "#367ae6c7") : "transparent"
+            highlighted: active
+            Accessible.selected: active
             framed: list.activeFocus && active
             activeFocusOnTab: false
             hint: (game ? game.label + " · " : "") + page.rowTitle(row) + " · " + status.text + (multi ? " · " + group.length + " parts" : "")
@@ -462,10 +487,10 @@ Item {
             LabelText {
                 x: 16
                 y: 10
-                width: parent.width - x - status.width - 33
+                width: Math.max(0, parent.width - x - status.width - 33)
                 px: 22
                 bold: true
-                color: entry.active ? app.mint : "white"
+                color: entry.active ? app.mint : app.design.text
                 text: page.rowTitle(entry.row)
             }
             LabelText {
@@ -487,7 +512,7 @@ Item {
                 y: 46
                 width: parent.width - x - 16
                 px: 18
-                color: "#dce5f2"
+                color: app.design.muted
                 text: entry.row.file ? page.dvr.title(entry.row.file) + "   ·   " + page.dateText(entry.row.file)
                     : [entry.multi ? entry.group.length + " parts" : "", page.dateText(entry.row),
                     entry.row.stationName !== page.dvr.title(entry.row) ? entry.row.stationName : "",
@@ -536,7 +561,7 @@ Item {
         y: list.y
         width: 1
         height: list.height
-        color: "#4affffff"
+        color: app.design.divider
     }
     LibraryDetail {
         visible: !page.bookmarks && !!page.selected && list.visible
@@ -569,7 +594,7 @@ Item {
         }
         LabelText {
             width: parent.width
-            color: "#dce5f2"
+            color: app.design.muted
             text: {
                 const f = bookmarkDetail.file;
                 return f ? [f.stationName, f.showPart ? "Part " + f.showPart : "",

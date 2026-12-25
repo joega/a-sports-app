@@ -17,14 +17,14 @@ Item {
         text: "Library"
         bold: true
         shadow: true
-        px: library.header < 95 ? 33 : 42
+        px: library.header < 95 ? app.design.title : app.design.display
     }
     LabelText {
         id: libraryStatus
         y: title.y + title.height + 6
         width: Math.max(0, actions.x - 14)
         px: library.header < 95 ? 17 : 19
-        color: healthSummary.warning ? "#ffccaa" : "#e3edf7"
+        color: healthSummary.warning ? "#ffccaa" : app.design.muted
         wrapMode: Text.Wrap
         maximumLineCount: library.header < 110 ? 1 : 2
         shadow: true
@@ -33,14 +33,15 @@ Item {
     }
     Row {
         id: actions
-        readonly property bool condensed: library.width < 1320
-        readonly property bool iconsOnly: library.width < 1070
+        readonly property bool condensed: library.width < 1430
+        readonly property bool iconsOnly: library.width < 940
         anchors.right: parent.right
         y: (library.header - height) / 2
         spacing: actions.condensed ? 6 : 12
         ActionKey {
             objectName: "libraryWeek"
-            text: qsTr("Week ahead")
+            text: actions.iconsOnly ? qsTr("Week") : qsTr("Week ahead")
+            hint: qsTr("Week ahead")
             px: actions.condensed ? 18 : 22
             framed: true
             ink: library.dvr.week.conflicts.length ? "#ffccaa" : "white"
@@ -61,6 +62,9 @@ Item {
             objectName: "recordNow"
             text: actions.iconsOnly ? "" : "Record now"
             hint: "Record now"
+            emphatic: true
+            fill: actions.iconsOnly ? app.design.surface : app.mint
+            ink: actions.iconsOnly ? app.design.text : app.design.ink
             dot: true
             framed: true
             enabled: library.dvr.available && !library.dvr.busy
@@ -108,12 +112,14 @@ Item {
         height: parent.height - y
         LibraryHealth {
             id: healthSummary
+            unfinished: items.unfinished
             x: 22
             y: 14
             width: parent.width - 44
             visible: !library.reliability && (library.dvr.available || !!library.dvr.recordings.length)
         }
         LibraryItems {
+            id: items
             visible: !library.reliability
             anchors.fill: parent
             anchors.margins: 22

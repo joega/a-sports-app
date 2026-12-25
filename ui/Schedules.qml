@@ -53,11 +53,11 @@ Item {
         id: notice
         objectName: "schedulesNotice"
         wrapMode: Text.Wrap
-        px: 20
-        color: app.dvr.teams.problem ? "#ffccaa" : "#c4d5e2"
+        px: app.design?.body ?? 18
+        color: app.dvr.teams.problem ? "#ffccaa" : app.design?.muted ?? "#c4d5e2"
         text: app.dvr.teams.problem ? "Team recording · " + app.dvr.teams.problem
             : app.dvr.managed ? "The login recorder runs after Quit. Stay signed in and keep the computer awake."
-            : "Keep the app running and the computer awake. Removing a schedule leaves its recordings intact."
+            : qsTr("Keep the app open and the computer awake. Removing a schedule keeps saved audio.")
     }
     ListView {
         id: list
@@ -85,8 +85,8 @@ Item {
             readonly property bool confirming: page.confirming === row.id
             width: list.width - 20
             height: Math.max(112, details.height + 24)
-            radius: 14
-            color: "#2717293f"
+            radius: app.design?.controlRadius ?? 12
+            color: app.design?.surface ?? "#2717293f"
             Column {
                 id: details
                 x: 18
@@ -224,11 +224,26 @@ Item {
             anchors.centerIn: parent
             visible: !list.count
             spacing: 14
-            LabelText { text: "No schedules yet"; px: 28; bold: true }
+            LabelText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("No schedules yet")
+                px: app.design?.section ?? 24
+                bold: true
+            }
+            LabelText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: list.height >= 170
+                text: qsTr("Choose a station and time, or follow a team’s games.")
+                px: app.design?.body ?? 18
+                color: app.design?.muted ?? "#d3e1ed"
+            }
             ActionKey {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: "New schedule"
+                text: qsTr("New schedule")
                 framed: true
+                px: app.design?.action ?? 20
+                fill: app.mint
+                ink: app.design?.ink ?? "#10263c"
                 glyph: "plus"
                 enabled: app.dvr.available && !app.dvr.busy
                 opacity: enabled ? 1 : 0.5

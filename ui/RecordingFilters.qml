@@ -30,8 +30,8 @@ Row {
             width: implicitWidth + (bar.small ? 0 : 10)
             height: bar.height
             dot: key === "active" && count > 0
-            ink: selected ? app.mint : count ? "white" : "#b2bfca"
-            fill: selected ? app.accentFill(0x38, "#383ab49e") : "transparent"
+            highlighted: selected
+            ink: selected ? app.mint : count ? app.design?.text ?? "white" : app.design?.subtle ?? "#b2bfca"
             onClicked: bar.filter = key
         }
     }

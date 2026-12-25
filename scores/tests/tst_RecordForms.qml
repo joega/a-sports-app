@@ -7,6 +7,9 @@ TestCase {
     id: app
     name: "RecordForms"
     when: windowShown
+    readonly property bool highContrast: false
+    readonly property bool motion: false
+    readonly property Ui.Design design: Ui.Design {}
     signal leavingPage()
     property var pageState: ({})
     function saveView(view, search, choices) { return Object.assign(choices, {query: search.text}); }
@@ -422,6 +425,7 @@ TestCase {
         verify(page);
         const list = findChild(page, "libraryList");
         tryCompare(list, "count", 5);
+        compare(page.unfinished.id, "d");
         for (const [filter, id, count] of [["resume", "d", 2], ["played", "c", 1],
                 ["active", "e", 1], ["unplayed", "a", 1]]) {
             findChild(page, "shows-" + filter).clicked();
@@ -434,6 +438,8 @@ TestCase {
         findChild(page, "shows-active").clicked();
         dvr.recordings = dvr.recordings.slice(0, 4);
         tryCompare(list, "count", 0);
+        compare(findChild(page, "libraryEmptyTitle").text, "Nothing recording now");
+        verify(findChild(page, "libraryEmptySchedule").visible);
         findChild(page, "shows-all").clicked();
         tryCompare(list, "count", 4);
         dvr.clips = [];
@@ -709,6 +715,10 @@ TestCase {
         const padded = findChild(page, "paddedCapture");
         const actual = findChild(page, "actualCapture");
         const file = findChild(page, "recordingFilename");
+        const details = findChild(page, "recordingDetails");
+        verify(!planned.visible && !file.visible);
+        details.clicked();
+        verify(planned.visible && file.visible);
         const stamp = raw => Qt.formatDateTime(new Date(raw), "MMM d, yyyy HH:mm:ss t");
         compare(planned.text, stamp(plannedStart) + " – " + stamp(plannedEnd));
         compare(padded.text, stamp(active.captureStart) + " – " + stamp(active.captureEnd));
