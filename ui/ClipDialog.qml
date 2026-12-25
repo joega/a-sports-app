@@ -7,7 +7,7 @@ SportsDialog {
     panelWidth: 980
     panelHeight: controls.implicitHeight + 126
     readonly property bool trimming: cut.kind === "clip"
-    title: trimming ? "Trim a copy" : cut.kind === "live" ? "Clip live history" : "Clip a recording"
+    title: cut.moment ? qsTr("Clip a game moment") : trimming ? "Trim a copy" : cut.kind === "live" ? "Clip live history" : "Clip a recording"
     readonly property var dvr: app.dvr
     readonly property var cut: dvr.cut
     readonly property int fromMs: Math.round(range.first.value)
@@ -28,7 +28,8 @@ SportsDialog {
     readonly property var peaks: Array.from(cut.detail || cut.peaks)
     // Start with the last 30 seconds at the playhead. A new recording
     // without a resume point starts with its first 30 seconds.
-    readonly property int initialEnd: trimming ? duration : cut.playheadMs >= 500 ? Math.min(duration, cut.playheadMs) : Math.min(duration, 30000)
+    readonly property int initialEnd: cut.moment ? Math.min(duration, cut.playheadMs + 18000)
+        : trimming ? duration : cut.playheadMs >= 500 ? Math.min(duration, cut.playheadMs) : Math.min(duration, 30000)
     property int previewFromMs: 0
     property int previewToMs: 0
     property int positionMs: Math.min(duration, cut.playheadMs ?? duration)
@@ -217,7 +218,8 @@ SportsDialog {
             to: editor.duration
             stepSize: 1
             snapMode: RangeSlider.SnapAlways
-            first.value: editor.trimming ? 0 : Math.max(0, editor.initialEnd - 30000)
+            first.value: editor.trimming ? 0 : editor.cut.moment ? Math.max(0, editor.cut.playheadMs - 12000)
+                : Math.max(0, editor.initialEnd - 30000)
             second.value: editor.initialEnd
             enabled: editor.editable && !editor.previewing
             first.handle: Grip { handle: range.first; start: true; Accessible.name: "Clip start" }

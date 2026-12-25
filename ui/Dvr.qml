@@ -199,6 +199,7 @@ QtObject {
     property var draft: ({})
     property var preview: ({})
     property int frozenPlayheadMs: 0
+    property bool momentClip: false
     property string originalId: ""
     signal originalOpened(string id)
     property var cut: ({})
@@ -292,16 +293,19 @@ QtObject {
                 positionMs: Math.round(row.sourceStart * 1000)}))
             originalId = row.sourceRecordingId;
     }
-    function openClip(kind, id) {
+    function openClip(kind, id, eventMs = -1) {
         if (busy)
             return;
         const row = (kind === "clip" ? clips : recordings).find(r => r.id === id);
-        const playhead = savedId === id && saved ? owner.session.player.positionMs : (row?.resumePosition || 0) * 1000;
+        momentClip = kind === "recording" && eventMs >= 0;
+        if (momentClip && (!row?.playable || eventMs >= row.durationSeconds * 1000))
+            return;
+        const playhead = momentClip ? eventMs : savedId === id && saved ? owner.session.player.positionMs : (row?.resumePosition || 0) * 1000;
         frozenPlayheadMs = Math.round(playhead);
         // Yakker leaves room after a saved playhead and moves the two-minute
         // window earlier near the end of a recording.
         const lastWindow = Math.round((row?.durationSeconds ?? 0) * 1000) - 120000;
-        const positionMs = Math.max(0, Math.min(frozenPlayheadMs - 90000, lastWindow));
+        const positionMs = Math.max(0, Math.min(frozenPlayheadMs - (momentClip ? 60000 : 90000), lastWindow));
         send("freeze", {kind, id, stationName: owner.session.station.name, positionMs});
     }
     function choosePath(purpose, initialPath) {
@@ -366,7 +370,7 @@ QtObject {
         } else if (result.cut) {
             // A re-trim uses the clip playhead, independent of the original recording offset.
             const offset = frozenPlayheadMs - (result.cut.windowStartMs ?? Math.round(result.cut.sourceStart * 1000));
-            cut = Object.assign({}, result.cut, {playheadMs: result.cut.kind === "live"
+            cut = Object.assign({}, result.cut, {moment: momentClip && result.cut.kind === "recording", playheadMs: result.cut.kind === "live"
                 ? result.cut.durationMs : Math.max(0, Math.min(result.cut.durationMs, offset))});
             if (owner.compact)
                 owner.switchSize();
