@@ -1031,6 +1031,19 @@
     "artworkBackground": "#ffffff"
   },
   {
+    "id": "wjr-am",
+    "name": "760 WJR",
+    "subtitle": "WJR-AM · Detroit",
+    "city": "Detroit",
+    "country": "US",
+    "category": "news",
+    "streamUrl": "https://playerservices.streamtheworld.com/api/livestream-redirect/WJRAMAAC.aac",
+    "websiteUrl": "https://www.wjr.com/",
+    "icon": "󰐹",
+    "artwork": "assets/wjr-am.svg",
+    "artworkBackground": "#214a62"
+  },
+  {
     "id": "kcfr",
     "name": "CPR News",
     "subtitle": "KCFR · Denver",
