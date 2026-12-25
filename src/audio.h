@@ -1,4 +1,5 @@
 #pragma once
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QProcess>
 #include <QQueue>
@@ -67,7 +68,11 @@ class Audio final : public QObject {
     int positionMs() const { return position; }
     int durationMs() const { return duration; }
     double volume() const { return level; }
-    QVariantList peaks() const { return waveform; }
+    QVariantList peaks() const {
+        if (waveform.isEmpty() && !peakSamples.isEmpty())
+            waveform = peakSamples.toVariantList();
+        return waveform;
+    }
     QString error() const { return failure.isEmpty() ? streamError : failure; }
     QVariantList outputDevices() const { return devices; }
     QString outputId() const { return selectedOutput; }
@@ -179,6 +184,9 @@ class Audio final : public QObject {
     int position = 0;
     int duration = 0;
     double level = 0.68;
-    QVariantList waveform;
+    // Leave the validated frame in its original form until a visible
+    // timeline needs it. Multiple QML reads share a single conversion.
+    QJsonArray peakSamples;
+    mutable QVariantList waveform;
     QString failure;
 };

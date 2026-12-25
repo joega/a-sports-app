@@ -188,6 +188,7 @@ void Audio::fail(const QString &message) {
     unavailable = false;
     transport = "idle";
     position = duration = 0;
+    peakSamples = {};
     waveform.clear();
     emit readyChanged();
     emit errorChanged();
@@ -321,6 +322,7 @@ void Audio::startTune(const QString &id, const QString &url) {
     station.clear();
     title.clear();
     position = duration = 0;
+    peakSamples = {};
     waveform.clear();
     streamError.clear();
     streamAttempt = streamLimit = 0;
@@ -724,15 +726,15 @@ void Audio::accept(const QJsonObject &frame) {
     position = cursor;
     duration = end;
     const auto newVolume = frame["volume"].toDouble();
-    const auto newPeaks = samples.toVariantList();
     const bool first = !connected;
     connected = true;
     if (level != newVolume) {
         level = newVolume;
         emit volumeChanged();
     }
-    if (waveform != newPeaks) {
-        waveform = newPeaks;
+    if (peakSamples != samples) {
+        peakSamples = samples;
+        waveform.clear();
         emit peaksChanged();
     }
     if (oldError != streamError)

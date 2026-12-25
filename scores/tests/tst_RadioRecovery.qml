@@ -40,6 +40,7 @@ TestCase {
                 property real volume: 1
                 property int positionMs: 1000
                 property int durationMs: 3000
+                property bool presenting: true
                 property var peaks: []
                 property int retryAttempt: 2
                 property int retryLimit: 5
@@ -53,6 +54,24 @@ TestCase {
         }
     }
 
+    function test_hiddenPeaksResumeWithNewestFrame() {
+        failOnWarning(/.*/)
+        const host = createTemporaryObject(harness, this)
+        const audio = host.audio
+        const player = host.session.player
+        audio.peaks = [0.25, 0.5]
+        compare(player.peaks, audio.peaks)
+        audio.presenting = false
+        compare(player.peaks, [])
+        audio.peaks = [0.75, 1]
+        compare(player.peaks, [])
+        audio.presenting = true
+        compare(player.peaks, [0.75, 1])
+        audio.savedId = "file"
+        compare(player.peaks, [])
+        audio.savedId = ""
+        compare(player.peaks, audio.peaks)
+    }
     function test_waitingForAudio() {
         failOnWarning(/.*/)
         const host = createTemporaryObject(harness, this)

@@ -19,7 +19,7 @@ QtObject {
     readonly property int buffered: Math.floor(durationMs / 1000)
     readonly property int delay: service.savedId ? 0 : Math.max(0, Math.floor((durationMs - positionMs - app.outputs.delayMs) / 1000))
     readonly property real progress: durationMs > 0 ? positionMs / durationMs : 0
-    readonly property var peaks: service.peaks
+    readonly property var peaks: service.presenting === false || service.savedId ? [] : service.peaks
     readonly property bool silent: service.nullOutput
     readonly property int recordStart: -1
     readonly property var library: []
