@@ -90,4 +90,48 @@ func TestGrowingPathRejectsUnsafeAudio(t *testing.T) {
 	if _, _, err := m.GrowingPath(row.ID); err == nil || m.Snapshot().Recordings[0].GrowingFrames != 0 {
 		t.Fatal("exposed unsafe active file")
 	}
+	if m.AddBookmark(row.ID, Bookmark{Name: "Unsafe", Position: 1}) == nil {
+		t.Fatal("bookmarked unsafe active file")
+	}
+}
+
+func TestGrowingBookmarksSurviveFinalization(t *testing.T) {
+	m, _, starts := engineFixture(t)
+	row := growingFixture(t, m)
+	rev := m.Snapshot().Revision
+	for _, seconds := range []float64{math.NaN(), math.Inf(1), -1, 8 + 1.0/48000} {
+		if m.AddBookmark(row.ID, Bookmark{Name: "Invalid", Position: seconds}) == nil {
+			t.Fatalf("accepted bookmark at %v", seconds)
+		}
+	}
+	if m.Snapshot().Revision != rev {
+		t.Fatal("invalid bookmarks changed the index")
+	}
+	for _, mark := range []Bookmark{{Name: "Edge", Position: 8}, {Name: "Earlier", Position: 1.125}} {
+		if err := m.AddBookmark(row.ID, mark); err != nil {
+			t.Fatal(err)
+		}
+	}
+	disk, err := loadState(m.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	active := disk.Recordings[0]
+	if len(active.Bookmarks) != 2 || active.Bookmarks[0].Position != 1.125 || active.Bookmarks[1].Position != 8 ||
+		active.GrowingFrames != 0 || active.Status != "recording" || *starts != 1 {
+		t.Fatal(active)
+	}
+	if err := m.StopRecording(m.Snapshot().Revision, row.ID); err != nil {
+		t.Fatal(err)
+	}
+	waitFinished(t, m)
+	disk, err = loadState(m.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	final := disk.Recordings[0]
+	if len(final.Bookmarks) != 2 || final.Bookmarks[0] != active.Bookmarks[0] ||
+		final.Bookmarks[1].ID != active.Bookmarks[1].ID || final.Bookmarks[1].Position != 5 || final.Status != "partial" {
+		t.Fatal(final)
+	}
 }

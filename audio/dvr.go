@@ -361,7 +361,10 @@ func (d *dvrSession) command(c libraryRequest) error {
 	case "stopRecord":
 		return m.StopRecordingFrom(rev, c.ID, c.StopSource)
 	case "playGrowing":
-		return d.loadSource(c.ID, "recording", c.PositionMs, 1, false, true)
+		if c.Speed == 0 {
+			c.Speed = 1
+		}
+		return d.loadSource(c.ID, "recording", c.PositionMs, c.Speed, false, true)
 	case "playSaved":
 		if c.Speed == 0 {
 			c.Speed = 1

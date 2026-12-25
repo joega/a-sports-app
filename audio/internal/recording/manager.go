@@ -993,7 +993,7 @@ func (m *Manager) finishLocked(id string, job *activeJob, result CaptureResult) 
 	}
 	early := endedAt.Before(r.captureEnd().Add(-2 * time.Second))
 	r.Bytes = result.Bytes
-	r.DurationSeconds = result.DurationSeconds
+	r.finalizeDuration(result.DurationSeconds)
 	if job.listeningAt != "" && r.DurationSeconds > 0 {
 		r.ResumePosition = min(job.listeningPosition, r.DurationSeconds)
 		r.LastPlayedAt = job.listeningAt
@@ -1141,7 +1141,7 @@ func (m *Manager) recoverLocked() {
 			// not the capture end. Preserve a durable end if present; otherwise
 			// leave it unknown instead of inventing audio coverage during downtime.
 			r.recordIdentity(path, info, result)
-			r.DurationSeconds = result.DurationSeconds
+			r.finalizeDuration(result.DurationSeconds)
 			r.Resume = !stopped
 			if probeErr != nil || result.DurationSeconds <= 0 {
 				r.Status = "error"

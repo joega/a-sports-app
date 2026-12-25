@@ -257,6 +257,15 @@ func (m *Manager) removeClip(revision int64, id string, deleteAudio bool) error 
 	return m.commit(s)
 }
 
+// A truncated final page can shorten the verified audio on stop or recovery.
+// Preserve bookmark identity and ordering even if the tail was lost.
+func (r *entry) finalizeDuration(seconds float64) {
+	r.DurationSeconds = seconds
+	for i := range r.Bookmarks {
+		r.Bookmarks[i].Position = min(r.Bookmarks[i].Position, seconds)
+	}
+}
+
 func (m *Manager) AddBookmark(recordingID string, mark Bookmark) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -273,7 +282,22 @@ func (m *Manager) AddBookmark(recordingID string, mark Bookmark) error {
 		if rec.ID != recordingID {
 			continue
 		}
-		if rec.Deleting || rec.Status == "recording" || rec.DurationSeconds <= 0 || mark.Position > rec.DurationSeconds+.25 {
+		if rec.Status == "recording" {
+			info, _, err := managedInfo(*rec)
+			if err != nil || info.Size() == 0 {
+				return errors.New("Recording audio is missing or not ready.")
+			}
+			row := rec.Recording
+			m.growingSnapshotLocked(&row, info)
+			seconds := float64(row.GrowingFrames) / 48000
+			if seconds <= 0 || mark.Position > seconds {
+				return errors.New("This bookmark is outside the recorded audio.")
+			}
+			// Persist the verified duration with the mark so the index remains
+			// valid across a crash. GrowingFrames stays runtime-only.
+			rec.DurationSeconds = max(rec.DurationSeconds, seconds)
+		}
+		if rec.Deleting || rec.DurationSeconds <= 0 || mark.Position > rec.DurationSeconds+.25 {
 			return errors.New("This bookmark is outside the saved recording.")
 		}
 		if len(rec.Bookmarks) >= maxBookmarks {

@@ -15,7 +15,10 @@ func TestLoginRecorderGrowingProgress(t *testing.T) {
 	if err := c.SetGrowingProgress(row.ID, 1.25); err != nil {
 		t.Fatal(err)
 	}
-	if got := c.Snapshot().Recordings[0]; got.ResumePosition != 1.25 || got.GrowingFrames != active.GrowingFrames || got.Playable {
+	if err := c.AddBookmark(row.ID, Bookmark{Name: "00:01", Position: 1.25}); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Snapshot().Recordings[0]; got.ResumePosition != 1.25 || got.GrowingFrames != active.GrowingFrames || got.Playable || len(got.Bookmarks) != 1 || got.Bookmarks[0].Position != 1.25 {
 		t.Fatal(got)
 	}
 }
