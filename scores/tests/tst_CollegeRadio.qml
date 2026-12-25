@@ -32,6 +32,33 @@ TestCase {
         compare(Radio.choices(fresh, [fresh], [], stations, [], {}, ""), [])
     }
 
+    function test_newAlternates() {
+        const full = stations.concat(["wdch-fm", "ktlk-am"])
+        const rows = Object.entries(College.schedule).filter(([, row]) => /^(KTLK|Bloomberg)/.test(row[4]))
+        compare(rows.length, 6)
+        for (const [id, row] of rows) {
+            const game = fixture(id.split(":")[1], row[0], row[1], row[2])
+            const station = row[4].startsWith("KTLK") ? "ktlk-am" : "wdch-fm"
+            const side = row[3] === row[0] ? "away" : "home"
+            compare(Radio.choices(game, [game], [], full, [], {}, ""),
+                    [{station, side, reason:"Team listing"}])
+        }
+    }
+
+    function test_flagships() {
+        const full = ["kabc-am", "kspn-am", "wjr-am"]
+        for (const sport of ["college-football", "mens-college-basketball"]) {
+            compare(Radio.usualStation(sport + ":26"), "kabc-am")
+            compare(Radio.usualStation(sport + ":30"), "kspn-am")
+            compare(Radio.usualStation(sport + ":127"), "wjr-am")
+        }
+        compare(Radio.listedStations(["WJR 760 AM", "760 WJR", "760 AM WJR"], full), ["wjr-am"])
+        compare(Radio.listedStations(["760 AM", "710 AM", "KABC-TV"], full), [])
+        const usc = fixture(123, 30, 23, "2027-01-16T20:00Z")
+        const lakers = {id:"nba:other", league:"NBA", a:"nba:13", b:"nba:9", start:usc.start}
+        compare(Radio.choices(usc, [usc, lakers], [], full, [], {}, ""), [])
+    }
+
     function test_unavailableAlternate() {
         const game = fixture(401920619, 41, 46, "2027-01-27T01:00Z")
         const result = Radio.resolve(game, [game], [], stations, [], {}, "")
