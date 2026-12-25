@@ -56,28 +56,17 @@ def station_sources(stations, logos, notes):
     credits["sports-hub.png", "https://985thesportshub.com/"] = "broadcaster"
     sources["sports-hub.png"] = image[0]
 
-    receiver = notes.partition("## Shared radio icon")[2]
-    check("`radio.svg` is an original" in receiver, "Missing original receiver credit")
-    pages = re.findall(r"\[([^]]+)\]\((https://[^)]+)\)", receiver)
     result = []
     for station in sorted(stations, key=lambda row: row["id"]):
         name = Path(station["artwork"]).name
         station_id = station["id"]
-        if name == "radio.svg":
-            # Player links in the notes can differ from catalog home pages.
-            call = station_id.split("-")[0].upper()
-            matches = [(label, url) for label, url in pages if call in label.split()]
-            check(len(matches) == 1, f"Missing or ambiguous receiver credit for {station_id}")
-            pages.remove(matches[0])
-            result.append((station_id, name, "original", matches[0][1], ""))
-        else:
-            page = station["websiteUrl"]
-            kind = credits.pop((name, page), None)
-            check(kind and name in sources, f"Check station source for {station_id}: {name}, {page}")
-            if kind == "original":
-                check(name == station_id + ".svg", f"Wrong station tile for {station_id}")
-            result.append((station_id, name, kind, page, sources[name]))
-    check(not credits and not pages, f"Unused station credits: {list(credits)} {pages}")
+        page = station["websiteUrl"]
+        kind = credits.pop((name, page), None)
+        check(kind and name in sources, f"Check station source for {station_id}: {name}, {page}")
+        if kind == "original":
+            check(name == station_id + ".svg", f"Wrong station tile for {station_id}")
+        result.append((station_id, name, kind, page, sources[name]))
+    check(not credits, f"Unused station credits: {list(credits)}")
     return result
 
 

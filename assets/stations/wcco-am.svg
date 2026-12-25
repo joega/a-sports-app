@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <title>WCCO 830 AM</title>
+  <rect width="96" height="96" rx="16" fill="#275775"/>
+  <g fill="none" stroke="#ffedb4" stroke-linecap="round">
+    <path stroke-width="2.5" d="M12 14v-6m9 6v-3m9 3V8m9 6v-3m9 3V8m9 6v-3m9 3V8m9 6v-3m9 3V8"/>
+    <path stroke-width="5" d="M30 6v11"/>
+  </g>
+  <g fill="none" stroke="#fffaf2" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path transform="translate(8 28)" d="M0 0 3 22 8 12 13 22 16 0"/>
+    <path transform="translate(30 28)" d="M15 5Q14 0 8 0Q0 0 0 8V14Q0 22 8 22Q14 22 15 17"/>
+    <path transform="translate(52 28)" d="M15 5Q14 0 8 0Q0 0 0 8V14Q0 22 8 22Q14 22 15 17"/>
+    <path transform="translate(74 28)" d="M0 8Q0 0 7.5 0T15 8V14Q15 22 7.5 22T0 14Z"/>
+  </g>
+  <g fill="none" stroke="#ffedb4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path transform="translate(17 62)" d="M7 10Q1 10 1 5T7 0T13 5T7 10Q0 10 0 16T7 22T14 16T7 10Z"/>
+    <path transform="translate(41 62)" d="M0 4Q2 0 7 0Q14 0 14 5Q14 11 6 11Q14 11 14 17Q14 22 7 22Q2 22 0 18"/>
+    <path transform="translate(65 62)" d="M0 7Q0 0 7 0T14 7V15Q14 22 7 22T0 15Z"/>
+  </g>
+</svg>

@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "bin"))
@@ -47,9 +48,20 @@ class CandidateTests(unittest.TestCase):
         logos = {p.name for p in folder.iterdir() if p.suffix != ".md"}
         credits = (folder / "SOURCES.md").read_text(encoding="utf-8")
         rows = audit(stations, logos, credits)
-        for station in ("wbal-am", "wiyy-fm", "wgn-am", "kspn-am", "wtmj-am"):
-            page = next(s["websiteUrl"] for s in stations if s["id"] == station)
-            self.assertIn((station, station + ".svg", "original", page, ""), rows)
+        self.assertNotIn("radio.svg", logos)
+        for station in stations:
+            name = Path(station["artwork"]).name
+            if not name.endswith(".svg"):
+                continue
+            station_id = station["id"]
+            page = station["websiteUrl"]
+            self.assertIn((station_id, station_id + ".svg", "original", page, ""), rows)
+            tile = ET.parse(folder / name)
+            title = tile.findtext("{*}title")
+            call, band = station_id.upper().split("-")
+            self.assertRegex(title, rf"^{call} [0-9]+(?:\.[0-9])? {band}$")
+            self.assertIn(f"[{title}]({page})", credits)
+            self.assertEqual(tile.find("{*}rect").get("fill"), station["artworkBackground"])
         with self.assertRaises(SystemExit):
             audit(stations, logos, credits.replace("Original station tile", "Unknown", 1))
         self.assertEqual([row[0] for row in rows], sorted(s["id"] for s in stations))
@@ -58,7 +70,7 @@ class CandidateTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             audit(stations, logos, credits.replace("Same ESPN New York wordmark", "Unknown"))
         with self.assertRaises(SystemExit):
-            audit(stations, logos, credits.replace("WCKY", "OTHER"))
+            audit(stations, logos, credits.replace("wcky-am.svg", "radio.svg"))
         # A simple filename inventory would still pass with swapped artwork.
         stations[0]["artwork"], stations[1]["artwork"] = stations[1]["artwork"], stations[0]["artwork"]
         with self.assertRaises(SystemExit):

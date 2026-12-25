@@ -155,31 +155,39 @@ leads. The catalog uses the broadcasters’ AmperWave and StreamTheWorld feeds
 directly, including the Good Karma KSPN call-sign manifest. The app makes
 no directory lookup.
 
-## Shared radio icon
+## Additional station tiles
 
-`radio.svg` is an original, unbranded receiver drawing for this app. The following stations use it with distinct background colors.
+These original drawings use the same local paths and tuning dial design as
+the five tiles above. For simulcasts the frequency follows the catalog band.
+Tampa’s [WXTB](https://98rock.iheart.com/content/2025-10-26-bucs-vs-saints-listen-live-streaming-info/)
+broadcasts at 97.9 FM. [WDAE](https://957wdae.iheart.com/content/2026-02-13-wdae-upgrades-to-957-fm-tampa-bays-sports-leader-just-got-stronger/)
+moved to 95.7 FM in February 2026. Houston’s [KILT](https://www.audacy.com/957thefan/fcc-applications)
+uses 610 AM.
 
-- [ESPN 1530 WCKY](https://www.iheart.com/live/espn-1530-1697/) and [NewsRadio 700 WLW](https://www.iheart.com/live/newsradio-700-wlw-1713/) in Cincinnati
-- [NewsRadio WTAM 1100](https://www.iheart.com/live/newsradio-wtam-1100-1749/) in Cleveland
-- [SportsRadio 950 KJR](https://www.iheart.com/live/sportsradio-950-kjr-2565/) in Seattle
-- [94.7 WCSX](https://wcsx.com/) in Detroit
-- [TalkRadio 790 KABC](https://www.kabc.com/station-information/) in Los Angeles
-- [102.7 WEBN](https://webn.iheart.com/) in Cincinnati
-- [100.7 WMMS](https://wmms.iheart.com/) in Cleveland
-- [SportsTalk 790 KBME](https://sportstalk790.iheart.com/) in Houston
-- [BIG 105.9 WBGG](https://big1059.iheart.com/) in Miami
-- [Fox Sports 940 WINZ](https://foxsports940.iheart.com/) in Miami
-- [Q104.3 WAXQ](https://q1043.iheart.com/) in New York
-- [102.5 DVE WDVE](https://dve.iheart.com/) in Pittsburgh
-- [105.9 The X WXDX](https://1059thex.iheart.com/) in Pittsburgh
-- [ESPN 700 & 92.1 KALL](https://espn700sports.com/) in Salt Lake City
-- [KNBR 680 & 104.5](https://www.knbr.com/) in San Francisco
-- [95.7 WDAE & AM 620](https://957wdae.iheart.com/) in Tampa
-- [98ROCK Tampa Bay WXTB](https://98rock.iheart.com/) in Tampa
-- [950 KPRC](https://kprcradio.iheart.com/) in Houston
-- [NewsRadio 740 KTRH](https://ktrh.iheart.com/) in Houston
-- [KILT 610 AM](https://www.audacy.com/957thefan) in Houston
-- [WQAM 104.3 & 560](https://www.audacy.com/wqam) in Miami
-- [95.7 The Game KGMZ](https://www.audacy.com/957thegame) in San Francisco
-- [The Team 980 WTEM](https://www.audacy.com/theteam980) in Washington, DC
-- [830 WCCO](https://www.audacy.com/wccoradio) in Minneapolis
+| File | Official station page | Artwork source |
+| --- | --- | --- |
+| `kabc-am.svg` | [KABC 790 AM](https://www.kabc.com/) | Original station tile |
+| `kall-am.svg` | [KALL 700 AM](https://espn700sports.com/) | Original station tile |
+| `kbme-am.svg` | [KBME 790 AM](https://sportstalk790.iheart.com/) | Original station tile |
+| `kgmz-fm.svg` | [KGMZ 95.7 FM](https://www.audacy.com/957thegame) | Original station tile |
+| `kilt-am.svg` | [KILT 610 AM](https://www.audacy.com/957thefan) | Original station tile |
+| `kjr-am.svg` | [KJR 950 AM](https://950kjr.iheart.com/) | Original station tile |
+| `knbr-am.svg` | [KNBR 680 AM](https://www.knbr.com/) | Original station tile |
+| `kprc-am.svg` | [KPRC 950 AM](https://kprcradio.iheart.com/) | Original station tile |
+| `ktrh-am.svg` | [KTRH 740 AM](https://ktrh.iheart.com/) | Original station tile |
+| `waxq-fm.svg` | [WAXQ 104.3 FM](https://q1043.iheart.com/) | Original station tile |
+| `wbgg-fm.svg` | [WBGG 105.9 FM](https://big1059.iheart.com/) | Original station tile |
+| `wcco-am.svg` | [WCCO 830 AM](https://www.audacy.com/wccoradio) | Original station tile |
+| `wcky-am.svg` | [WCKY 1530 AM](https://espn1530.iheart.com/) | Original station tile |
+| `wcsx-fm.svg` | [WCSX 94.7 FM](https://wcsx.com/) | Original station tile |
+| `wdae-fm.svg` | [WDAE 95.7 FM](https://957wdae.iheart.com/) | Original station tile |
+| `wdve-fm.svg` | [WDVE 102.5 FM](https://dve.iheart.com/) | Original station tile |
+| `webn-fm.svg` | [WEBN 102.7 FM](https://webn.iheart.com/) | Original station tile |
+| `winz-am.svg` | [WINZ 940 AM](https://foxsports940.iheart.com/) | Original station tile |
+| `wlw-am.svg` | [WLW 700 AM](https://700wlw.iheart.com/) | Original station tile |
+| `wmms-fm.svg` | [WMMS 100.7 FM](https://wmms.iheart.com/) | Original station tile |
+| `wqam-am.svg` | [WQAM 560 AM](https://www.audacy.com/wqam) | Original station tile |
+| `wtam-am.svg` | [WTAM 1100 AM](https://wtam.iheart.com/) | Original station tile |
+| `wtem-am.svg` | [WTEM 980 AM](https://www.audacy.com/theteam980) | Original station tile |
+| `wxdx-fm.svg` | [WXDX 105.9 FM](https://1059thex.iheart.com/) | Original station tile |
+| `wxtb-fm.svg` | [WXTB 97.9 FM](https://98rock.iheart.com/) | Original station tile |

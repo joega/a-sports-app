@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <title>WDVE 102.5 FM</title>
+  <rect width="96" height="96" rx="16" fill="#745117"/>
+  <g fill="none" stroke="#ffe4a8" stroke-linecap="round">
+    <path stroke-width="2.5" d="M12 14v-6m9 6v-3m9 3V8m9 6v-3m9 3V8m9 6v-3m9 3V8m9 6v-3m9 3V8"/>
+    <path stroke-width="5" d="M66 6v11"/>
+  </g>
+  <g fill="none" stroke="#fffaf2" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path transform="translate(8 28)" d="M0 0 3 22 8 12 13 22 16 0"/>
+    <path transform="translate(30 28)" d="M0 0H6Q15 0 15 9V13Q15 22 6 22H0Z"/>
+    <path transform="translate(52 28)" d="M0 0L8 22 16 0"/>
+    <path transform="translate(74 28)" d="M14 0H0V22H14M0 11H11"/>
+  </g>
+  <g fill="none" stroke="#ffe4a8" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <path transform="translate(4 62)" d="M2 5 8 0V22M2 22H14"/>
+    <path transform="translate(24 62)" d="M0 7Q0 0 7 0T14 7V15Q14 22 7 22T0 15Z"/>
+    <path transform="translate(44 62)" d="M0 5Q1 0 7 0Q14 0 14 6Q14 10 9 14L0 22H15"/>
+    <circle cx="65" cy="83" r="1"/>
+    <path transform="translate(75 62)" d="M14 0H1V10Q4 8 7 8Q14 8 14 15Q14 22 7 22Q2 22 0 19"/>
+  </g>
+</svg>

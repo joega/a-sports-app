@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <title>WEBN 102.7 FM</title>
+  <rect width="96" height="96" rx="16" fill="#5c2f48"/>
+  <g fill="none" stroke="#baf6e1" stroke-linecap="round">
+    <path stroke-width="2.5" d="M12 14v-6m9 6v-3m9 3V8m9 6v-3m9 3V8m9 6v-3m9 3V8m9 6v-3m9 3V8"/>
+    <path stroke-width="5" d="M66 6v11"/>
+  </g>
+  <g fill="none" stroke="#fffaf2" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path transform="translate(8 28)" d="M0 0 3 22 8 12 13 22 16 0"/>
+    <path transform="translate(30 28)" d="M14 0H0V22H14M0 11H11"/>
+    <path transform="translate(52 28)" d="M0 0H8Q14 0 14 5T8 10H0M8 10Q15 10 15 16T8 22H0V0"/>
+    <path transform="translate(74 28)" d="M0 22V0L14 22V0"/>
+  </g>
+  <g fill="none" stroke="#baf6e1" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <path transform="translate(4 62)" d="M2 5 8 0V22M2 22H14"/>
+    <path transform="translate(24 62)" d="M0 7Q0 0 7 0T14 7V15Q14 22 7 22T0 15Z"/>
+    <path transform="translate(44 62)" d="M0 5Q1 0 7 0Q14 0 14 6Q14 10 9 14L0 22H15"/>
+    <circle cx="65" cy="83" r="1"/>
+    <path transform="translate(75 62)" d="M0 0H15L5 22"/>
+  </g>
+</svg>

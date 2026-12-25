@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <title>KABC 790 AM</title>
+  <rect width="96" height="96" rx="16" fill="#335784"/>
+  <g fill="none" stroke="#ffedb4" stroke-linecap="round">
+    <path stroke-width="2.5" d="M12 14v-6m9 6v-3m9 3V8m9 6v-3m9 3V8m9 6v-3m9 3V8m9 6v-3m9 3V8"/>
+    <path stroke-width="5" d="M30 6v11"/>
+  </g>
+  <g fill="none" stroke="#fffaf2" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path transform="translate(8 28)" d="M0 0V22M14 0 0 13M6 8 15 22"/>
+    <path transform="translate(30 28)" d="M0 22 7 0H9L16 22M3 15H13"/>
+    <path transform="translate(52 28)" d="M0 0H8Q14 0 14 5T8 10H0M8 10Q15 10 15 16T8 22H0V0"/>
+    <path transform="translate(74 28)" d="M15 5Q14 0 8 0Q0 0 0 8V14Q0 22 8 22Q14 22 15 17"/>
+  </g>
+  <g fill="none" stroke="#ffedb4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path transform="translate(17 62)" d="M0 0H15L5 22"/>
+    <path transform="translate(41 62)" d="M1 20Q3 22 6 22Q14 22 14 11V7Q14 0 7 0T0 7Q0 13 7 13T14 7"/>
+    <path transform="translate(65 62)" d="M0 7Q0 0 7 0T14 7V15Q14 22 7 22T0 15Z"/>
+  </g>
+</svg>
