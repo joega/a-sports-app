@@ -2,6 +2,9 @@
 
 ## 0.2.0 — in development
 
+- Use **F6** to reach the current tab and **Ctrl+Tab** to cycle sections in either layout. Keyboard focus follows playback controls between the full and compact players.
+- Scores and clocks hold steady as digits change. Toolbar and player icons stay sharper on scaled displays. Focus, reduced motion and high contrast skip the tab fade.
+
 - Following puts start times and live situations above the matchup. Scores pairs each team with its points in Grid and keeps filters within reach in narrower windows.
 - Navigate standings with the arrow keys and jump from a team’s summary to recent results or its next scheduled game.
 - Compare pregame records and recent results side by side. Follow scoring plays in Details or Game day and keep your place as new plays arrive.

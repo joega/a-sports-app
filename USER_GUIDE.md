@@ -453,7 +453,8 @@ recording, the preview shows the position and total length. Drag to choose
 a spot and release to seek once. A paused player stays paused. With the
 waveform focused using **Tab**, **← / →** skip 30 seconds, **Page Up / Down**
 move forward or back a minute and **Home / End** move to the available limits.
-Away from the waveform, the volume shortcuts still work as usual.
+When a navigation tab has focus, **← / →** change tabs. In the rest of the
+player, they adjust volume.
 
 Pause holds your place until it ages out of the selected history window.
 Stop and retuning clear that history. Changing games leaves the radio alone.
@@ -468,6 +469,8 @@ local game broadcast.
 Press **Ctrl+E** to switch between the full window and a radio player
 with the station’s scenery. Resizing or switching views keeps your place
 in the stream. The featured game and its score stay in the full window.
+When you switch with **Ctrl+E**, keyboard focus follows the playback
+control you were using if it’s available in the new layout.
 
 - **Listen** has station selection, a favorite heart, replay controls and
   volume. **Record** offers preset durations. Click **Recording** to
@@ -1168,6 +1171,9 @@ Use these keyboard shortcuts in the full window unless a view is specified.
 | Ctrl+2 | Feature an NHL game, preferring followed games (Bruins in the preview) |
 | Ctrl+3 / Ctrl+4 | Open Radio / Recordings. In compact mode, open the station picker / Library |
 | F1 | Show keyboard shortcuts in live mode |
+| F6 | Focus the active tab in either layout. Press again to return to the previous control on that page |
+| Left / Right, Home / End on a tab | Switch to the previous / next tab or jump to the first / last tab |
+| Ctrl+Tab / Ctrl+Shift+Tab | Cycle forward / backward through sections in either layout |
 | Ctrl+K | Search stations from any main view |
 | Ctrl+N / Ctrl+W | Open a scores window from the main window / close the extra window |
 | Ctrl+F | Search Settings, Scores, Radio or the current Library list |
