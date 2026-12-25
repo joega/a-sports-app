@@ -196,6 +196,31 @@ ApplicationWindow {
         if (entry && !overlay)
             openLiveGame(id, entry.game.gameDay, "gameDay");
     }
+    function openRecordingMoments(recordingId) {
+        const row = dvr.recordings.find(r => r.id === recordingId);
+        if (!row?.gameId || !row.playable || dvr.masked)
+            return;
+        const catalog = session.catalog;
+        const league = row.gameId.split(":")[0];
+        if (!catalog.enabledLeagues.includes(league)) {
+            notify(qsTr("Enable this league in Teams to load the game report."));
+            return;
+        }
+        const game = catalog.games[row.gameId];
+        if (game) {
+            openGameDay(row.gameId);
+            panelLoader.item?.showRecording(recordingId);
+            return;
+        }
+        // Use the planned date only to find a slate. Playback still requires
+        // an exact ID match, including the selected file in a recovered show.
+        const time = new Date(row.plannedStart || row.startedAt);
+        if (!Number.isFinite(time.getTime())) {
+            notify(qsTr("Open this game from Scores to find its recording."));
+            return;
+        }
+        openLiveGame(row.gameId, Qt.formatDate(time, "yyyyMMdd"), "moments", null, recordingId);
+    }
     function openGameDay(id) {
         if (liveMode && session.radio.rows[id]) {
             openRelatedPanel("GameDay", id);
@@ -501,7 +526,12 @@ ApplicationWindow {
         const status = catalog.source.statusByLeague[target.league];
         const id = catalog.matchupId(target);
         if (id) {
-            if (target.details === "gameDay") {
+            if (target.details === "moments") {
+                if (!dvr.masked && dvr.recordings.some(r => r.id === target.recordingId && r.gameId === target.id && r.playable)) {
+                    openGameDay(id);
+                    panelLoader.item?.showRecording(target.recordingId);
+                }
+            } else if (target.details === "gameDay") {
                 chooseGame(id);
                 openGameDay(id);
             } else if (target.details) {
@@ -519,7 +549,7 @@ ApplicationWindow {
             notify("That matchup is unavailable. Showing scores for the day.");
         }
     }
-    function openLiveGame(id, day = "", details = false, origin = null) {
+    function openLiveGame(id, day = "", details = false, origin = null, recordingId = "") {
         if (!active || !visible || visibility === Window.Minimized)
             restoreMain();
         if (!liveMode || !id)
@@ -531,7 +561,7 @@ ApplicationWindow {
         catalog.dateKey = day && day !== live ? day : "";
         if (compact)
             switchSize();
-        pendingMatch = {id, league, details, origin, day: day || live};
+        pendingMatch = {id, league, details, origin, recordingId, day: day || live};
         resolveMatch();
     }
     function queueGameNotice(id, text, deliver = false, type = "score-change", day = "") {

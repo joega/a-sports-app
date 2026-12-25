@@ -1,5 +1,6 @@
 import QtQuick
 import "CatchUp.js" as CatchUp
+import "GameReplay.js" as Replay
 
 // Shared by Details and Game day. Live listening stays a separate action.
 Row {
@@ -22,6 +23,34 @@ Row {
     height: visible ? 48 : 0
     spacing: 10
 
+    // Restrict timing to a single show. Never seek into a different broadcast
+    // if its time happens to overlap this one.
+    readonly property var parts: entry?.parts ?? []
+    readonly property bool hidden: !gameId || !app.session.radio.rows[gameId] || !!app.session.radio.rows[gameId].masked
+    readonly property bool hasAudio: !hidden && parts.some(part => part.playable && part.status !== "recording")
+    property int delaySeconds: 0
+    onChoiceChanged: delaySeconds = 0
+    onGameIdChanged: delaySeconds = 0
+
+    function selectPart(id) {
+        const match = choices.find(v => v.parts.some(p => p.id === id));
+        if (match)
+            choice = match.key;
+        return !!match;
+    }
+    function point(event) {
+        return Replay.target(parts, event, delaySeconds, hidden);
+    }
+    function jump(event, previous, clip) {
+        const latest = point(event);
+        if (!latest || !previous || latest.id !== previous.id || latest.eventMs !== previous.eventMs
+                || dvr.busy || !dvr.available)
+            return;
+        if (clip)
+            dvr.openClip("recording", latest.id, latest.eventMs);
+        else if (dvr.send("playSaved", {kind:"recording", id:latest.id, positionMs:latest.positionMs}))
+            app.overlay = "";
+    }
     function play(restart) {
         if (current && !restart) {
             player.togglePlayback();

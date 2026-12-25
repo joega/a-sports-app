@@ -110,6 +110,7 @@ SportsDialog {
         active: detail.reports.eligible && detail.section !== "overview"
         sourceComponent: GameReportView {
             report: detail.reports
+            playback: catchUp
             game: detail.game
             teams: detail.teams
         }

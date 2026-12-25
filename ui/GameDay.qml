@@ -3,12 +3,17 @@ import "../scores" as Scores
 
 SportsDialog {
     id: page
+    objectName: "gameDayPanel"
     readonly property var catalog: app.session.catalog
     readonly property var radio: app.session.radio
     readonly property var player: app.session.player
     // Keep the chosen matchup even when Following selects a different game.
     property string gameId: ""
     Component.onCompleted: gameId = app.previewId
+    function showRecording(id) {
+        if (!protectedScore && catchUp.selectPart(id) && report.eligible)
+            section = "moments";
+    }
     readonly property var game: radio.rows[gameId] ?? catalog.empty
     readonly property bool present: !!game.id
     readonly property bool protectedScore: !!game.masked
@@ -25,7 +30,7 @@ SportsDialog {
         scores: page.catalog.source
         game: !page.present || page.protectedScore ? null : page.catalog.source.games.find(g => g.id === page.gameId)
         day: page.game.gameDay ?? ""
-        section: app.visible ? page.section : "overview"
+        section: !app.visible ? "overview" : page.section === "moments" ? "plays" : page.section
     }
     title: present ? [qsTr("Game day"), game.league, game.stale ? qsTr("Stale") : game.detail, game.venue]
         .filter(Boolean).join("   ·   ") : qsTr("Game no longer on this slate")
@@ -83,6 +88,7 @@ SportsDialog {
         width: parent.width
         y: tools.height + (visible ? 8 : 0)
         gameId: page.present ? page.gameId : ""
+        onHasAudioChanged: if (!hasAudio && page.section === "moments") page.section = "plays"
     }
     Row {
         id: tabs
@@ -91,12 +97,14 @@ SportsDialog {
         width: parent.width
         spacing: 8
         Repeater {
+            id: sections
             model: [{key:"plays", label:qsTr("Play-by-play")}, {key:"scoring", label:qsTr("Scoring")},
                     {key:"stats", label:qsTr("Team stats")}, {key:"players", label:qsTr("Box score")}]
+                    .concat(catchUp.hasAudio ? [{key:"moments", label:qsTr("Moments")}] : [])
             ActionKey {
                 required property var modelData
                 objectName: "dayTab-" + modelData.key
-                width: (tabs.width - tabs.spacing * 3) / 4
+                width: (tabs.width - tabs.spacing * (sections.count - 1)) / Math.max(1, sections.count)
                 readonly property bool selected: page.section === modelData.key
                 text: modelData.label
                 px: 21
@@ -114,6 +122,8 @@ SportsDialog {
         active: page.report.eligible
         sourceComponent: GameReportView {
             report: page.report
+            playback: catchUp
+            showMoments: page.section === "moments"
             game: page.game
             teams: [page.game.a, page.game.b]
         }

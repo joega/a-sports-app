@@ -1,17 +1,24 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import "GameReplay.js" as Replay
 
 Item {
     id: panel
     required property var report
     required property var game
     required property var teams
+    required property var playback
+    property bool showMoments: false
+    readonly property bool timed: section === "plays" || section === "scoring"
+    readonly property bool controls: playback.hasAudio && timed
     readonly property alias scrollView: list
     readonly property string section: report.section
     readonly property bool box: section === "players"
     readonly property bool stats: section === "stats"
     property string side: "away"
     readonly property var rows: {
+        if (showMoments)
+            return Replay.moments(playback.parts, report.data, playback.delaySeconds, playback.hidden);
         const entries = report.data?.[section] ?? [];
         if (!box)
             return entries;
@@ -31,6 +38,7 @@ Item {
     }
     onSectionChanged: list.positionViewAtBeginning()
     onSideChanged: list.positionViewAtBeginning()
+    onShowMomentsChanged: list.positionViewAtBeginning()
 
     Item {
         id: matchup
@@ -88,11 +96,19 @@ Item {
         height: 58
         LabelText {
             objectName: "reportStatus"
-            width: parent.width - refresh.width - 20
+            width: (panel.controls ? delay.x : refresh.x) - 12
             height: parent.height
             color: panel.report.failed ? "#ffcf9a" : "#bed0e3"
             px: 19
             text: {
+                if (panel.controls && !panel.report.loading) {
+                    if (panel.report.failed)
+                        return qsTr("Report unavailable · Saved marks still work");
+                    if (!panel.report.data?.chapters?.length && !panel.report.data?.scoring?.some(row => row.atMs)
+                            && !panel.report.data?.plays?.some(row => row.atMs))
+                        return qsTr("No timed plays · Use saved bookmarks");
+                    return qsTr("Approximate jumps · Up to 12 s early");
+                }
                 const at = panel.report.entry?.updated;
                 const time = at ? Qt.formatTime(new Date(at), "h:mm:ss AP") : "";
                 if (panel.report.failed)
@@ -107,6 +123,36 @@ Item {
                     : panel.report.game?.venueProvider === "mlb-stats" && panel.section === "plays"
                         ? qsTr("At-bats · Newest first") : qsTr("Newest first");
                 return [description, source, qsTr("Updated %1").arg(time)].join("   ·   ");
+            }
+        }
+        Row {
+            id: delay
+            visible: panel.controls
+            anchors.right: refresh.left
+            anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 4
+            ActionKey {
+                objectName: "momentEarlier"
+                text: "−"
+                hint: qsTr("Reduce the broadcast delay by 5 seconds")
+                enabled: panel.playback.delaySeconds > 0
+                opacity: enabled ? 1 : 0.45
+                onClicked: panel.playback.delaySeconds -= 5
+            }
+            LabelText {
+                objectName: "momentDelay"
+                height: 48
+                text: qsTr("Radio +%1 s").arg(panel.playback.delaySeconds)
+                px: 18
+            }
+            ActionKey {
+                objectName: "momentLater"
+                text: "+"
+                hint: qsTr("Jump 5 seconds later for a delayed radio call")
+                enabled: panel.playback.delaySeconds < 120
+                opacity: enabled ? 1 : 0.45
+                onClicked: panel.playback.delaySeconds += 5
             }
         }
         ActionKey {
@@ -153,7 +199,8 @@ Item {
             color: "#c4d5e2"
             px: 22
             visible: !list.count && !panel.report.loading
-            text: panel.report.failed ? qsTr("The provider couldn’t supply this report. Try again later.")
+            text: panel.showMoments ? qsTr("No matching audio for these events. Press B during playback to save a bookmark.")
+                : panel.report.failed ? qsTr("The provider couldn’t supply this report. Try again later.")
                 : panel.box ? qsTr("No player totals for %1 yet.").arg(panel.name(panel.side))
                 : panel.stats ? qsTr("No team statistics reported yet.")
                 : panel.section === "scoring" ? qsTr("No scoring events reported yet.") : qsTr("No plays reported yet.")
@@ -269,14 +316,49 @@ Item {
         id: eventLine
         Stripe {
             id: event
+            Row {
+                id: actions
+                anchors.right: parent.right
+                anchors.rightMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !!event.point
+                width: visible ? implicitWidth : 0
+                spacing: 6
+                ActionKey {
+                    objectName: "jumpEvent-" + event.position
+                    text: qsTr("Play")
+                    glyph: "play"
+                    iconSize: 18
+                    px: 18
+                    framed: true
+                    ink: app.mint
+                    enabled: panel.playback.dvr.available && !panel.playback.dvr.busy
+                    hint: qsTr("Play recording near %1").arg(description.text)
+                    onClicked: panel.playback.jump(event.cue, event.point, false)
+                }
+                ActionKey {
+                    objectName: "clipEvent-" + event.position
+                    text: qsTr("Clip")
+                    px: 18
+                    enabled: panel.playback.dvr.available && !panel.playback.dvr.busy
+                    hint: qsTr("Edit a clip around %1").arg(description.text)
+                    onClicked: panel.playback.jump(event.cue, event.point, true)
+                }
+            }
+            readonly property var cue: row.kind ? row.event : row
+            readonly property var point: panel.controls ? (row.point ?? panel.playback.point(cue)) : null
+            readonly property bool chapter: row.kind === "chapter"
             height: Math.max(78, description.height + 30)
+            color: chapter ? app.accentFill(0x20, "#203ab49e") : position % 2 ? "transparent" : "#0cffffff"
             Column {
                 x: 15
                 width: 134
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 5
                 LabelText {
-                    text: [event.row.period, event.row.time].filter(Boolean).join("  ")
+                    text: event.row.kind ? [panel.playback.parts.length > 1 ? qsTr("Pt %1").arg(event.row.index + 1) : "",
+                            app.clock(Math.floor(event.row.point.eventMs / 1000))].filter(Boolean).join(" · ")
+                        : [event.row.period, event.row.time].filter(Boolean).join("  ")
                     width: parent.width
                     color: "#c5d6e7"
                     px: 18
@@ -284,7 +366,8 @@ Item {
                     minimumPixelSize: 15
                 }
                 LabelText {
-                    text: event.row.side ? panel.name(event.row.side) : ""
+                    text: event.chapter ? qsTr("Chapter") : event.row.kind === "mark" ? qsTr("Bookmark")
+                        : event.cue.side ? panel.name(event.cue.side) : event.row.kind === "score" ? qsTr("Scoring") : ""
                     visible: !!text
                     color: app.mint
                     px: 19
@@ -295,17 +378,18 @@ Item {
                 id: description
                 x: 157
                 anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - x - (event.row.score ? 130 : 18)
-                text: event.row.text
+                width: Math.max(1, actions.x - x - (event.cue.score ? 116 : 12))
+                text: event.row.title || event.cue.text || ""
+                bold: event.chapter
                 px: 21
                 wrapMode: Text.Wrap
             }
             LabelText {
-                anchors.right: parent.right
-                anchors.rightMargin: 16
+                anchors.right: actions.left
+                anchors.rightMargin: 12
                 height: parent.height
-                width: 108
-                text: event.row.score
+                width: 98
+                text: event.cue.score || ""
                 horizontalAlignment: Text.AlignRight
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 16
