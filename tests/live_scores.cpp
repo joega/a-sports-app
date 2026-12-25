@@ -871,11 +871,15 @@ class LiveScoreTests : public QObject {
                     QVERIFY(player->mapRectToScene(player->boundingRect()).bottom() < box.top());
                 }
                 const QStringList pages{"following", "scores", "standings", "radio", "library"};
-                capture(QString("desktop-%1-%2").arg(size.width()).arg(pages[page]));
+                // Selection is immediate. When motion is enabled the old
+                // fill fades out while the newly selected tab fades in.
                 for (int i = 0; i < 5; ++i) {
-                    const auto fill = item(QString("tab%1").arg(i))->property("fill").value<QColor>();
-                    QCOMPARE(fill.alpha() > 0, i == page);
+                    auto *tab = item(QString("tab%1").arg(i));
+                    QVERIFY(tab);
+                    QCOMPARE(tab->property("highlighted").toBool(), i == page);
+                    QTRY_COMPARE_WITH_TIMEOUT(tab->property("fill").value<QColor>().alpha() > 0, i == page, 1000);
                 }
+                capture(QString("desktop-%1-%2").arg(size.width()).arg(pages[page]));
             }
             QCOMPARE(item("scenes")->property("glyph").toString(), "heart");
             click("scenes");

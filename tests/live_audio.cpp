@@ -723,6 +723,13 @@ class LiveAudioTests : public QObject {
         QCOMPARE(count(), 91);
         QTRY_COMPARE(list->property("currentIndex").toInt(), 32);
         QTRY_COMPARE(list->property("contentY").toReal(), offset);
+        enter("searchStations", "no-such-station");
+        QTRY_VERIFY(item("resetStationFilters"));
+        capture("station-no-match");
+        click("resetStationFilters");
+        QTRY_COMPARE(count(), 121);
+        QVERIFY(item("searchStations")->hasActiveFocus());
+        QCOMPARE(audio.state(), "idle");
         click("filterNews");
         QCOMPARE(count(), 30);
         // WBUR follows WBZ-AM in the catalog. F moves it to the top and
