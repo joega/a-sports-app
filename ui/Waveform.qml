@@ -166,16 +166,22 @@ Item {
     Loader {
         id: marker
         active: wave.previewing
-        x: Math.round(wave.fraction * wave.width)
+        x: Math.max(0, Math.min(wave.width - 2, Math.round(wave.fraction * wave.width)))
         sourceComponent: Rectangle {
             width: 2
             height: wave.height
             color: app.mint
             ControlSurface {
-                x: Math.max(-marker.x, Math.min(wave.width - marker.x - width, -width / 2))
-                y: -height - 4
-                width: stamp.implicitWidth + 18
-                height: stamp.implicitHeight + 8
+                objectName: "seekPreviewBox"
+                // In a small window the space above the timeline belongs to
+                // the station and presets. Place the time beside the pointer.
+                readonly property bool inlineTime: app.compact && wave.width >= implicitWidth + 12
+                implicitWidth: stamp.implicitWidth + 16
+                width: Math.min(wave.width, implicitWidth)
+                x: inlineTime ? (marker.x + 10 + width <= wave.width ? 10 : Math.max(-marker.x, -width - 8))
+                    : Math.max(-marker.x, Math.min(wave.width - marker.x - width, -width / 2))
+                y: inlineTime ? (wave.height - height) / 2 : -height - 4
+                height: inlineTime ? Math.min(wave.height, stamp.implicitHeight + 8) : stamp.implicitHeight + 8
                 color: app.design.dialog
                 radius: 8
                 border.color: app.mint
@@ -185,7 +191,9 @@ Item {
                     anchors.centerIn: parent
                     text: wave.timeAt(wave.fraction)
                     bold: true
-                    px: app.design.caption
+                    px: app.compact ? app.design.micro : app.design.caption
+                    width: Math.max(0, parent.width - 10)
+                    horizontalAlignment: Text.AlignHCenter
                 }
             }
         }

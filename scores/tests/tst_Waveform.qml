@@ -110,6 +110,17 @@ TestCase {
         compare(wave.playedBars, 0);
         app.audioService.presenting = true;
     }
+    function test_compactPreviewStaysOnTimeline() {
+        for (const x of [1, 195, 399]) {
+            mouseMove(wave, x, 20);
+            tryVerify(() => !!findChild(wave, "seekPreviewBox"));
+            const box = findChild(wave, "seekPreviewBox");
+            const pos = box.mapToItem(wave, 0, 0);
+            verify(pos.x >= 0 && pos.x + box.width <= wave.width);
+            verify(pos.y >= 0 && pos.y + box.height <= wave.height);
+            verify(x < pos.x || x > pos.x + box.width);
+        }
+    }
     function test_drag() {
         mouseMove(wave, 100, 20);
         tryVerify(() => !!findChild(wave, "seekPreview"));

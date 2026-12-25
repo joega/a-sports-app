@@ -8,9 +8,11 @@ Row {
     property bool stations: false
     property int stationSize: 36
     enabled: app.session.ready
-    opacity: enabled ? 1 : 0.5
+    // Keep the connection indicator legible when its parent is disabled.
+    // Each control dims only once, including during helper startup.
     component StationKey: ActionKey {
         visible: controls.stations
+        opacity: enabled ? 1 : 0.5
         enabled: !app.dvr.previewing && app.dvr.pending !== "freeze"
         anchors.verticalCenter: parent.verticalCenter
         iconSize: controls.stationSize
@@ -47,7 +49,7 @@ Row {
         glyph: waiting ? "clock" : app.session.playing ? "pause" : "play"
         objectName: "play"
         enabled: !app.liveMode || app.session.player.canToggle
-        opacity: !enabled ? 0.5 : 1
+        opacity: enabled ? 1 : waiting ? 0.82 : 0.5
         hint: waiting ? app.session.player.status : app.session.playing ? qsTr("Pause") : app.session.player.hasSession ? qsTr("Resume") : qsTr("Play")
         Accessible.description: {
             if (!enabled)

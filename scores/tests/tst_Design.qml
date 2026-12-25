@@ -202,8 +202,10 @@ TestCase {
         slider.forceActiveFocus(Qt.TabFocusReason);
         tryCompare(slider, "visualFocus", true);
         compare(slider.handle.color, app.mint);
-        for (const small of [true, false]) {
-            slider.small = small;
+        for (const expansion of [0, 0.5, 1]) {
+            slider.expansion = expansion;
+            compare(slider.handle.width, 12 + 7 * expansion);
+            compare(slider.background.height, 3 + 2 * expansion);
             const width = slider.handle.width;
             mousePress(slider, 32, 18);
             mouseMove(slider, slider.width - 1, 18);
