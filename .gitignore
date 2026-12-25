@@ -42,6 +42,11 @@
 !/assets/teams/*.svg
 !/assets/stations/SOURCES.md
 !/assets/stations/radio.svg
+!/assets/stations/kspn-am.svg
+!/assets/stations/wbal-am.svg
+!/assets/stations/wgn-am.svg
+!/assets/stations/wiyy-fm.svg
+!/assets/stations/wtmj-am.svg
 !/assets/stations/*.png
 !/assets/stations/wpen-fm.jpg
 !/assets/stations/*.webp
