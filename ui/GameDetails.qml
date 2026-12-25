@@ -308,7 +308,7 @@ SportsDialog {
                 }
                 ActionKey {
                     objectName: "gameRadioSettings"
-                    text: "Game radio settings"
+                    text: !detail.canListen && detail.report.missing ? qsTr("Browse stations") : qsTr("Game radio settings")
                     hint: "Set a station for this game or team"
                     framed: true
                     px: 21

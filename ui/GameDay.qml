@@ -71,7 +71,7 @@ SportsDialog {
         }
         ActionKey {
             objectName: "dayRadioSettings"
-            visible: page.broadcastWindow
+            visible: page.broadcastWindow && !!page.station
             text: qsTr("Game radio settings")
             px: 20
             onClicked: page.radio.preferences(page.gameId)
@@ -219,6 +219,9 @@ SportsDialog {
                 text: page.linked ? [page.player.status, page.player.delay > 0
                     ? qsTr("%1 behind").arg(app.clock(page.player.delay)) : ""].filter(Boolean).join(" · ")
                     : page.feed?.description || page.stations.missing || qsTr("Set a preferred station in Game radio settings.")
+                objectName: "dayBroadcastEvidence"
+                wrapMode: Text.Wrap
+                maximumLineCount: page.station ? 1 : 3
                 color: page.linked ? app.mint : "#c1d3e4"
                 px: 18
             }
@@ -238,6 +241,16 @@ SportsDialog {
             anchors.rightMargin: 16
             anchors.verticalCenter: parent.verticalCenter
             spacing: 10
+            ActionKey {
+                objectName: "dayFindStation"
+                visible: !page.station && !page.linked
+                framed: true
+                glyph: "search"
+                text: qsTr("Browse stations")
+                hint: qsTr("Choose a station manually for this game or team")
+                px: 19
+                onClicked: page.radio.preferences(page.gameId)
+            }
             ActionKey {
                 visible: !page.linked && page.stations.feeds.length > 1
                 objectName: "dayNextFeed"

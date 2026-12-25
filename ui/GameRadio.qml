@@ -353,13 +353,7 @@ QtObject {
             if (row.note)
                 lines.push(row.note);
         }
-        // Never expose raw provider text on a protected matchup. Only show
-        // short station names that cannot inject formatting into a tooltip.
-        const missing = result.missing.map(row => {
-            const name = !publicGame.masked && typeof row.label === "string"
-                && /^[A-Za-z0-9 .&'()-]{1,42}$/.test(row.label) ? " (" + row.label + ")" : "";
-            return sideNames[row.side] + " broadcast unavailable in this player" + name + ".";
-        }).join(" ");
+        const missing = Discovery.explainGap(publicGame, result);
         if (missing)
             lines.push(missing);
         return {feeds: result.feeds, summary: lines.join("\n"), missing};

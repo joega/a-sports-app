@@ -326,7 +326,9 @@ function resolve(game, slate, schedule, available, favorites, prefs, override, c
             }
             return namesStation(other, station) || mayUse(other.game.a, "away") || mayUse(other.game.b, "home");
         });
-        if (!clash)
+        if (clash)
+            result.overlap = true;
+        else
             add(station, side.key, "Team radio");
     }
     if (game.league === "ENG.1" && !Object.keys(listings).length && feeds.every(row => failed(row.station)))
