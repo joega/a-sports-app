@@ -4,7 +4,6 @@ import "../scores"
 import "../scores/model/FollowingGames.js" as Following
 import "../scores/model/WatchPolicy.js" as WatchPolicy
 import "../scores/providers/LeagueCatalog.js" as Leagues
-import "../scores/model/GameDetailModel.js" as Details
 import "../scores/model/GameOutcomePresentation.js" as Outcome
 import "../scores/model/TransportOutcome.js" as Transport
 import "Fixtures.js" as Data
@@ -386,13 +385,6 @@ QtObject {
             score,
             detail,
             status: g.status,
-            lines: Details.normalizeLines(g),
-            stats: Details.normalizeStats(g),
-            situation: Details.normalizeSituation(g),
-            odds: Details.normalizeOdds(g),
-            goals: g.goalSummary,
-            leaders: ["points", "rebounds", "assists"].reduce((rows, key) => rows.concat(
-                (g[key + "Leaders"] || []).map(player => ({side: player.side, name: player.name, key, value: player[key]}))), []),
             state: status?.errorCode === "partial-data" ? "Partial" : stale ? "Stale" : detail,
             venue: g.venue || "",
             venueCity: g.venueCity || "",

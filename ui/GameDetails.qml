@@ -397,15 +397,21 @@ SportsDialog {
                 width: parent.width
                 active: !detail.protectedScore
                 sourceComponent: Column {
+                    id: insights
                     spacing: 18
-                    readonly property var lines: detail.game.lines
-                    readonly property var stats: detail.game.stats
-                    readonly property var situation: detail.game.situation
-                    readonly property var odds: detail.showOdds ? detail.game.odds : null
+                    // Only the open, unprotected matchup needs these projections.
+                    readonly property var lines: Details.normalizeLines(detail.snapshot)
+                    readonly property var stats: Details.normalizeStats(detail.snapshot)
+                    readonly property var situation: Details.normalizeSituation(detail.snapshot)
+                    readonly property var odds: detail.showOdds ? Details.normalizeOdds(detail.snapshot) : null
+                    readonly property var goals: detail.snapshot?.goalSummary
+                    readonly property var leaders: ["points", "rebounds", "assists"].reduce((rows, key) => rows.concat(
+                        (detail.snapshot?.[key + "Leaders"] || []).map(player =>
+                            ({side: player.side, name: player.name, key, value: player[key]}))), [])
                     Rectangle {
                         visible: !!(parent.lines || parent.stats || parent.situation || detail.showOdds
                             || detail.links.length
-                            || detail.game.goals?.goals?.length || detail.game.leaders?.length)
+                            || insights.goals?.goals?.length || insights.leaders?.length)
                         width: parent.width
                         height: 1
                         color: app.divider
@@ -505,7 +511,7 @@ SportsDialog {
                             required property int index
                             width: parent.width
                             Repeater {
-                                model: [stat.modelData.value, stat.modelData.label, detail.game.stats?.home[stat.index]?.value ?? "–"]
+                                model: [stat.modelData.value, stat.modelData.label, insights.stats?.home[stat.index]?.value ?? "–"]
                                 LabelText {
                                     required property var modelData
                                     required property int index
@@ -520,7 +526,7 @@ SportsDialog {
                         }
                     }
                     Repeater {
-                        model: (detail.game.goals?.goals ?? []).concat(detail.game.leaders ?? [])
+                        model: (insights.goals?.goals ?? []).concat(insights.leaders ?? [])
                         LabelText {
                             required property var modelData
                             width: parent.width
@@ -532,8 +538,8 @@ SportsDialog {
                         }
                     }
                     LabelText {
-                        visible: !!detail.game.goals?.shootoutWinner
-                        text: "Shootout winner   ·   " + detail.code(detail.game.goals?.shootoutWinner)
+                        visible: !!insights.goals?.shootoutWinner
+                        text: "Shootout winner   ·   " + detail.code(insights.goals?.shootoutWinner)
                         px: 21
                     }
                 }

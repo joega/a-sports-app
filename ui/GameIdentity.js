@@ -23,6 +23,9 @@ function validKey(saved) {
 }
 
 function matchingKeys(id, games, keys, protect = false) {
+    // Skip the MLB doubleheader scan when no saved matchup needs resolving.
+    if (keys.length === 0)
+        return [];
     const game = games[id];
     if (!game || !id.startsWith("mlb:"))
         return keys.filter(saved => saved === id);
