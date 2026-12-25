@@ -159,6 +159,7 @@ no directory lookup.
 
 These original drawings use the same local paths and tuning dial design as
 the five tiles above. For simulcasts the frequency follows the catalog band.
+The two online-only hockey feeds show a waveform and WEB in place of the dial and frequency.
 Tampa’s [WXTB](https://98rock.iheart.com/content/2025-10-26-bucs-vs-saints-listen-live-streaming-info/)
 broadcasts at 97.9 FM. [WDAE](https://957wdae.iheart.com/content/2026-02-13-wdae-upgrades-to-957-fm-tampa-bays-sports-leader-just-got-stronger/)
 moved to 95.7 FM in February 2026. Houston’s [KILT](https://www.audacy.com/957thefan/fcc-applications)
@@ -170,7 +171,8 @@ shows the HD channel shared by [93.5 and 107.5 FM](https://1075thefan.com/58503/
 | `ched-am.svg` | [CHED 880 AM](https://globalnews.ca/radio/880ched/) | Original station tile |
 | `chqr-am.svg` | [CHQR 770 AM](https://globalnews.ca/radio/qrcalgary/) | Original station tile |
 | `cjob-am.svg` | [CJOB 680 AM](https://globalnews.ca/radio/cjob/) | Original station tile |
-| `ckks-fm.svg` | [CKKS 104.9 FM](https://www.kisswestcoast.ca/) | Original station tile |
+| `ckks-fm.svg` | [CKKS 104.9 FM](https://kisswestcoast.com/) | Original station tile |
+| `ducks-stream.svg` | [Ducks Stream](https://www.nhl.com/ducks/news/ducks-announce-aaron-cooney-to-join-ducks-stream) | Original station tile |
 | `kabc-am.svg` | [KABC 790 AM](https://www.kabc.com/) | Original station tile |
 | `kall-am.svg` | [KALL 700 AM](https://espn700sports.com/) | Original station tile |
 | `kbme-am.svg` | [KBME 790 AM](https://sportstalk790.iheart.com/) | Original station tile |
@@ -178,7 +180,7 @@ shows the HD channel shared by [93.5 and 107.5 FM](https://1075thefan.com/58503/
 | `kfi-am.svg` | [KFI 640 AM](https://kfiam640.iheart.com/) | Original station tile |
 | `kfnz-fm.svg` | [KFNZ 96.5 FM](https://www.audacy.com/965thefan) | Original station tile |
 | `kgmz-fm.svg` | [KGMZ 95.7 FM](https://www.audacy.com/957thegame) | Original station tile |
-| `khtk-am.svg` | [KHTK 1140 AM](https://sactownsports.com/) | Original station tile |
+| `khtk-am.svg` | [KHTK 1140 AM](https://tuner.bonneville.com/?KHTK-AM=) | Original station tile |
 | `kilt-am.svg` | [KILT 610 AM](https://www.audacy.com/957thefan) | Original station tile |
 | `kjr-am.svg` | [KJR 950 AM](https://950kjr.iheart.com/) | Original station tile |
 | `kkse-fm.svg` | [KKSE 92.5 FM](https://www.altitudesportsradio.com/) | Original station tile |
@@ -188,6 +190,7 @@ shows the HD channel shared by [93.5 and 107.5 FM](https://1075thefan.com/58503/
 | `knbr-am.svg` | [KNBR 680 AM](https://www.knbr.com/) | Original station tile |
 | `koas-fm.svg` | [KOAS 105.7 FM](https://1057maxima.com/) | Original station tile |
 | `komp-fm.svg` | [KOMP 92.3 FM](https://www.komp.com/) | Original station tile |
+| `kpoj-am.svg` | [KPOJ 620 AM](https://ripcityradio.iheart.com/) | Original station tile |
 | `kprc-am.svg` | [KPRC 950 AM](https://kprcradio.iheart.com/) | Original station tile |
 | `krlv-am.svg` | [KRLV 920 AM](https://www.lvsportsnetwork.com/raider-nation-radio-920-am/) | Original station tile |
 | `kste-am.svg` | [KSTE 650 AM](https://kste.iheart.com/) | Original station tile |
@@ -196,6 +199,7 @@ shows the HD channel shared by [93.5 and 107.5 FM](https://1075thefan.com/58503/
 | `ktrh-am.svg` | [KTRH 740 AM](https://ktrh.iheart.com/) | Original station tile |
 | `kvgs-fm.svg` | [KVGS 107.9 FM](https://x1079.com/) | Original station tile |
 | `kzns-fm.svg` | [KZNS 97.5 FM](https://tuner.bonneville.com/?KZNS-FM=) | Original station tile |
+| `sharks-audio.svg` | [Sharks Audio Network](https://www.nhl.com/sharks/team/broadcast) | Original station tile |
 | `tsn-1200.svg` | [TSN 1200 AM](https://www.iheart.com/live/tsn-1200-7503/) | Original station tile |
 | `waxq-fm.svg` | [WAXQ 104.3 FM](https://q1043.iheart.com/) | Original station tile |
 | `wbgg-fm.svg` | [WBGG 105.9 FM](https://big1059.iheart.com/) | Original station tile |
@@ -224,6 +228,7 @@ shows the HD channel shared by [93.5 and 107.5 FM](https://1075thefan.com/58503/
 | `woai-am.svg` | [WOAI 1200 AM](https://woai.iheart.com/) | Original station tile |
 | `wprt-fm.svg` | [WPRT 102.5 FM](https://www.thegamenashville.com/) | Original station tile |
 | `wqam-am.svg` | [WQAM 560 AM](https://www.audacy.com/wqam) | Original station tile |
+| `wrcn-fm.svg` | [WRCN 103.9 FM](https://linewsradio.com/) | Original station tile |
 | `wrfx-fm.svg` | [WRFX 99.7 FM](https://997thefox.iheart.com/) | Original station tile |
 | `writ-fm.svg` | [WRIT 95.7 FM](https://957bigfm.iheart.com/) | Original station tile |
 | `wtam-am.svg` | [WTAM 1100 AM](https://wtam.iheart.com/) | Original station tile |

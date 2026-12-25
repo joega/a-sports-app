@@ -63,6 +63,8 @@ class CandidateTests(unittest.TestCase):
                 self.assertEqual(title, "KFAN Plus 96.7 FM")
             elif station_id == "tsn-1200":
                 self.assertEqual(title, "TSN 1200 AM")
+            elif station_id in {"ducks-stream", "sharks-audio"}:
+                self.assertEqual(title, station["name"])
             elif band.startswith("HD"):
                 self.assertEqual(title, f"{call} {band}")
             else:
