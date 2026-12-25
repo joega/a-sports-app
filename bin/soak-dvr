@@ -283,7 +283,14 @@ def exercise_game(s, server):
     s.wait(lambda r: r.get("savedId") == first["id"] and r["playing"])
     s.send("seek", positionMs=int(first["durationSeconds"] * 1000) - 500)
     s.wait(lambda r: r.get("savedId") == last["id"] and r["positionMs"] >= 250)
-    print("Verified paused chase, overtime, linked retry, final padding and replay across both parts.")
+    s.wait(lambda r: r.get("savedId") == last["id"] and r["state"] == "paused"
+           and r["positionMs"] == r["durationMs"], timeout=20)
+    s.dvr("refresh")
+    rows = s.library["recordings"]
+    require(len(rows) == 2 and all(r.get("showResumeState") == "replay"
+                                   and r.get("showResumeId") == first["id"] for r in rows),
+            "finished game did not reset replay to the first part")
+    print("Verified paused chase, overtime, linked retry, final padding, replay through EOF and replay target reset to part one.")
 
 
 def main():
