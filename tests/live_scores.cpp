@@ -3233,7 +3233,10 @@ class LiveScoreTests : public QObject {
         )JS");
         QTRY_VERIFY(item("broadcast-wbns-fm") && !item("broadcast-wodc-fm"));
         QVERIFY(item("broadcast-wbns-fm")->property("hint").toString().contains("Club schedule"));
-        click("closeSports");
+        item("broadcast-wbns-fm")->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_COMPARE(window->property("overlay").toString(), QString());
+        QCOMPARE(engine.evaluate("win.session.stationId").toString(), "wbns-fm");
         click("tab3");
         evaluate(engine, "if (feed.clubDemand.length) throw new Error('Hidden club demand')");
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
@@ -3275,10 +3278,15 @@ class LiveScoreTests : public QObject {
         auto away = item("broadcast-wfan")->property("hint").toString();
         QVERIFY(home.contains("Home") && home.contains("New England") && home.contains("Fairfield"));
         QVERIFY(away.contains("Away") && away.contains("regional"));
+        QCOMPARE(label("broadcastSide-weei-fm"), "Home · Boston Red Sox");
+        QCOMPARE(label("broadcastSide-wfan"), "Away · New York Yankees");
+        QCOMPARE(label("broadcastAction-weei-fm"), "Listen");
+        QCOMPARE(label("broadcastAction-wfan"), "Listen");
         capture("radio-listings");
         click("broadcastNote-weei-fm");
         evaluate(engine, "feed.radioCache = {}");
         QTRY_VERIFY(item("broadcast-weei-fm")->property("hint").toString().contains("unconfirmed"));
+        QVERIFY(label("broadcastSide-weei-fm").contains("Unconfirmed"));
         QVERIFY(item("broadcastFlag-weei-fm-program"));
         evaluate(engine, "feed.radioCache = listed");
         QVERIFY(!item("broadcastFlag-wfan-program"));
