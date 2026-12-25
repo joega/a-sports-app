@@ -188,19 +188,42 @@ QtObject {
         else
             app.notify(qsTr("Could not save your broadcast note."));
     }
-    function resolveOn(game, dayGames, listings, override) {
-        // The picker can open from a reminder before its own demand binding
-        // settles. Reuse the exact day's cached rows in either view.
-        const baseball = catalog.source.radioCache[game?.gameDay]?.rows;
-        const byId = {};
-        if (flags.length) {
-            for (const row of dayGames)
-                byId[row.id] = row;
-        }
-        const issues = Identity.broadcastFlags(game, byId, flags, Date.now());
-        const result = Broadcasts.resolve(game, dayGames, baseball ? listings.concat(baseball) : listings,
-            catalog.stationIds, catalog.favoriteTeams, teamStations, override, Object.keys(catalog.source.clubs.pages),
-            station => failed(station) || !!issues[station]);
+    // A new slate, station directory or set of published listings replaces
+    // this lookup. Never share an index across different MLB schedule dates.
+    function slateLookup(dayGames, listings) {
+        const directory = catalog.stationIds;
+        const clubs = Object.keys(catalog.source.clubs.pages);
+        const cache = catalog.source.radioCache;
+        const indexes = new Map();
+        let byId;
+        return (game, flagged) => {
+            if (flagged && !byId) {
+                byId = {};
+                for (const row of dayGames)
+                    byId[row.id] = row;
+            }
+            const baseball = cache[game?.gameDay]?.rows;
+            const key = baseball ? game.gameDay : "";
+            if (!indexes.has(key)) {
+                const schedule = baseball ? listings.concat(baseball) : listings;
+                indexes.set(key, {schedule, clubs,
+                    competing: Broadcasts.competition(dayGames, schedule, directory, clubs)});
+            }
+            return {dayGames, byId, index: indexes.get(key)};
+        };
+    }
+    readonly property var mainLookup: owner.liveMode ? slateLookup(slate, clubListings) : null
+    readonly property var todaySlate: owner.liveMode && catalog.dateKey ? Object.values(liveGames) : []
+    readonly property var todayLookup: todaySlate.length
+        ? slateLookup(todaySlate, catalog.source.clubs.matches(todaySlate)) : null
+    function resolveOn(game, lookup, override) {
+        if (!game || !lookup)
+            return {feeds: [], missing: [], conflicts: [], shared: []};
+        const {dayGames, byId, index} = lookup(game, flags.length);
+        const issues = Identity.broadcastFlags(game, byId || {}, flags, Date.now());
+        const result = Broadcasts.resolve(game, dayGames, index.schedule,
+            catalog.stationIds, catalog.favoriteTeams, teamStations, override, index.clubs,
+            station => failed(station) || !!issues[station], index.competing);
         if (Object.keys(issues).length) {
             for (const row of result.feeds)
                 row.issue = issues[row.station] || "";
@@ -209,14 +232,13 @@ QtObject {
         return result;
     }
     function resolve(id) {
-        return resolveOn(games[id], slate, clubListings, gameStations[id]);
+        return resolveOn(games[id], mainLookup, gameStations[id]);
     }
     function resolveToday(id) {
         if (!catalog.dateKey)
             return resolve(id);
-        const today = Object.values(liveGames);
         const key = Identity.matchingKeys(id, liveGames, Object.keys(overrides))[0];
-        return resolveOn(liveGames[id], today, catalog.source.clubs.matches(today), overrides[key]);
+        return resolveOn(liveGames[id], todayLookup, overrides[key]);
     }
     function reminderFeeds(id) {
         if (liveGames[id]?.status !== "scheduled")
@@ -297,8 +319,9 @@ QtObject {
     // A protected game must keep the same eligibility after the final whistle.
     function listenable(ids, publicRows, source) {
         const result = {};
-        const all = Object.values(source);
-        const listings = catalog.source.clubs.matches(all);
+        const main = source === games;
+        const all = main ? slate : Object.values(source);
+        const lookup = main ? mainLookup : slateLookup(all, catalog.source.clubs.matches(all));
         const keys = Object.keys(overrides);
         for (const id of ids) {
             const game = publicRows[id];
@@ -306,7 +329,7 @@ QtObject {
                     || (!game.live && game.status !== "scheduled"))))
                 continue;
             const key = keys.length ? Identity.matchingKeys(id, source, keys)[0] : "";
-            const match = resolveOn(source[id], all, listings, overrides[key]);
+            const match = resolveOn(source[id], lookup, overrides[key]);
             if (match.feeds.some(feed => !feed.issue && !failed(feed.station)
                     && !match.shared.includes(feed.station) && !match.conflicts.includes(feed.station)))
                 result[id] = true;

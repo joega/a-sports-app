@@ -66,7 +66,8 @@ Item {
         if (game.sourceGame) {
             const slate = Object.values(games).filter(row => !row.masked && row.gameDay === game.gameDay);
             const key = Identity.matchingKeys(game.id, games, Object.keys(radio.overrides))[0];
-            report = radio.resolveOn(game, slate, catalog.source.clubs.matches(slate), radio.overrides[key]);
+            const lookup = radio.slateLookup(slate, catalog.source.clubs.matches(slate));
+            report = radio.resolveOn(game, lookup, radio.overrides[key]);
         } else {
             report = radio.resolveToday(game.id);
         }

@@ -11,6 +11,21 @@ TestCase {
         return Broadcasts.choices(g, [g].concat(others), schedule, stations, favorites, prefs, override)
     }
 
+    function test_sharedIndex() {
+        const other = Object.assign({}, game, {id:"mlb:2", a:"mlb:3", b:"mlb:4",
+            radio:{home:["WFAN"], away:["Unknown"]}})
+        const slate = [game, other]
+        const index = Broadcasts.competition(slate, [], stations)
+        verify(index(game, "wfan", false))
+        verify(!index(other, "wfan", false)) // Exclude self and unlisted claims.
+        verify(index(other, "wfan", true))   // The Yankees usually use WFAN.
+        verify(!index(other, "wbz-fm", true))
+        const chosen = Broadcasts.resolve(game, slate, [], stations, [], {}, "wfan", [], () => false, index)
+        compare(chosen.shared, ["wfan"])
+        const later = Object.assign({}, other, {start:game.start + 4 * 3600000})
+        verify(!Broadcasts.competition([game, later], [], stations)(game, "wfan", false))
+    }
+
     function test_priorities() {
         compare(choices(game), [{station:"wfan", side:"home", reason:"Team radio"},
                                 {station:"weei-fm", side:"away", reason:"Team radio"}])

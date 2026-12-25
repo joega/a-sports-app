@@ -92,6 +92,20 @@ TestCase {
         compare(host.saved.gameId, "mlb:1")
     }
 
+    function test_refreshCompetition() {
+        const host = make()
+        const radio = host.radio
+        const initial = host.catalog.liveGames
+        const rival = Object.assign({}, initial["mlb:1"], {
+            id:"mlb:2", a:"mlb:3", b:"mlb:4", radio:{home:["WFAN"]}})
+        const shared = () => radio.resolve("mlb:1").shared
+        compare(shared(), [])
+        host.catalog.liveGames = Object.assign({}, initial, {"mlb:2":rival})
+        compare(shared(), ["wfan"])
+        host.catalog.liveGames = initial
+        compare(shared(), [])
+        compare(host.player.tuned, "")
+    }
     function test_listenFilter() {
         const host = make()
         const radio = host.radio

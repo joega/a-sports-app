@@ -190,7 +190,7 @@ function listedStations(labels, available) {
     const matches = [];
     function match(label) {
         const station = aliases[label.toUpperCase().replace(/[^A-Z0-9+]/g, "")];
-        if (station && available.includes(station) && !matches.includes(station))
+        if (station && (available === null || available.includes(station)) && !matches.includes(station))
             matches.push(station);
         return !!station;
     }
@@ -294,31 +294,64 @@ function stationLabels(game, key, listing) {
                             : listing.labels;
 }
 
-function resolve(game, slate, schedule, available, favorites, prefs, override, currentClubs = [], failed = () => false) {
+// A slate can contain hundreds of games. Index competing station claims once
+// for that exact schedule snapshot, only if a station needs a conflict check.
+// Keep time, live status, preferences and station health out of the buckets.
+function competition(slate, schedule, available, currentClubs = []) {
+    const named = new Map(), usual = new Map()
+    let ready = false
+    function claim(bucket, station, game) {
+        if (!bucket.has(station))
+            bucket.set(station, [])
+        bucket.get(station).push(game)
+    }
+    function build() {
+        for (const other of slate) {
+            if (other.finished || other.status === "canceled" || other.status === "postponed")
+                continue
+            const listings = assignments(other, schedule, currentClubs)
+            for (const key of ["home", "away", "national"]) {
+                const listing = listings[key]
+                const ids = listing ? listedStations(stationLabels(other, key, listing), null) : []
+                for (const station of ids)
+                    claim(named, station, other)
+                if (key === "national")
+                    continue
+                const fallback = teams[key === "home" ? other.b : other.a]
+                // A published alternate frees the usual station. Unrecognized
+                // spellings are ambiguous except on reviewed NHL club pages.
+                if (fallback && (!listing || (listing.reason !== "Team listing"
+                        && !ids.some(id => available.includes(id))
+                        && !(other.league === "NHL" && listing.reason === "Club schedule"))))
+                    claim(usual, fallback, other)
+            }
+        }
+        ready = true
+    }
+    return (game, station, includeUsual) => {
+        if (!ready)
+            build()
+        const overlapsGame = other => overlaps(game, other)
+        return !!named.get(station)?.some(overlapsGame)
+            || (includeUsual && !!usual.get(station)?.some(overlapsGame))
+    }
+}
+
+function resolve(game, slate, schedule, available, favorites, prefs, override, currentClubs = [], failed = () => false,
+                 competing = null) {
     const feeds = [], missing = [], conflicts = [], shared = [];
     const result = {feeds, missing, conflicts, shared};
     if (!game)
         return result;
     const listings = assignments(game, schedule, currentClubs);
-    // Compute competing assignments only if there is a station to check.
-    let others;
-    function competitors() {
-        if (!others)
-            others = slate.filter(g => overlaps(game, g)).map(g =>
-                ({game:g, listings:assignments(g, schedule, currentClubs)}));
-        return others;
-    }
-    function namesStation(other, station) {
-        return Object.entries(other.listings).some(([key, listing]) =>
-            listed(stationLabels(other.game, key, listing), [station]));
-    }
+    const clash = competing || competition(slate, schedule, available, currentClubs)
     const sides = [{team: game.b, key: "home"}, {team: game.a, key: "away"}];
     if (favorites.find(id => id === game.a || id === game.b) === game.a)
         sides.reverse();
     function add(station, side, reason) {
         if (!station || !available.includes(station) || feeds.some(row => row.station === station))
             return;
-        if (reason !== "Team radio" && competitors().some(other => namesStation(other, station)))
+        if (reason !== "Team radio" && clash(game, station, false))
             shared.push(station);
         feeds.push({station, side, reason});
     }
@@ -358,20 +391,7 @@ function resolve(game, slate, schedule, available, favorites, prefs, override, c
         const station = teams[side.team];
         if (!station)
             continue;
-        // A different explicit assignment frees the usual station. A named
-        // station in any other game's listings can also create a conflict.
-        const clash = competitors().some(other => {
-            // An unrecognized label may just be another spelling of the
-            // shared station. NHL club schedules accept only reviewed labels.
-            function mayUse(team, key) {
-                const listing = other.listings[key];
-                return teams[team] === station && (!listing ||
-                    (listing.reason !== "Team listing" && !listed(stationLabels(other.game, key, listing), available)
-                     && !(other.game.league === "NHL" && listing.reason === "Club schedule")));
-            }
-            return namesStation(other, station) || mayUse(other.game.a, "away") || mayUse(other.game.b, "home");
-        });
-        if (clash)
+        if (clash(game, station, true))
             result.overlap = true;
         else
             add(station, side.key, "Team radio");
