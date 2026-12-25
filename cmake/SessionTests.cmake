@@ -80,4 +80,14 @@ if(BUILD_TESTING)
     set_tests_properties(live_scores live_scores_market_scenes PROPERTIES
         TIMEOUT 120 RESOURCE_LOCK live_score_renderer
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+
+    # Device scale is fixed when QGuiApplication starts. Exercise the painted
+    # button, tab, toolbar and picker edges in a fresh process for each scale.
+    # The regular live_scores run already covers 100%.
+    foreach(scale IN ITEMS 1.25 1.5 1.75 2)
+        add_test(NAME control_edges_${scale} COMMAND live_score_tests matchupSpacing)
+        set_tests_properties(control_edges_${scale} PROPERTIES
+            TIMEOUT 30 RESOURCE_LOCK live_score_renderer
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_SCALE_FACTOR=${scale}")
+    endforeach()
 endif()
