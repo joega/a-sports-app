@@ -269,3 +269,11 @@ and [Minnesota’s December 22 game notes, page 2](https://media.d3.nhle.com/ima
 identify five late-December and January game assignments. Minnesota lists
 [KFAN Plus 96.7](https://www.iheart.com/live/sportsradio-967-6920/)
 for December 26. Its stream is separate from the usual 100.3 feed.
+
+## Football and baseball radio across all US markets
+
+* The [Packers](https://www.packers.com/news/packers-vs-bears-how-to-watch-stream-listen-week-16-2026) identify Milwaukee’s WRIT-FM as their flagship. The [Jaguars](https://www.jaguars.com/broadcast/radio-programming) list WJXL 1010 AM and 92.5 FM together. The [Chargers](https://www.chargers.com/news/dolphins-week-16-where-to-watch-listen-livestream) list KFI AM 640 and the [Commanders](https://www.commanders.com/news/commanders-vs-vikings-preview-christmas-road-trip) name WBIG-FM. Bare WBIG can also refer to a different AM station.
+* The [Saints](https://www.neworleanssaints.com/news/broadcasting) identify WWL as their flagship. [Audacy](https://support.audacy.com/hc/en-us/articles/31608095390235-How-to-listen-to-the-New-Orleans-Saints-games-on-WWL-AM-FM) confirms the 870 AM and 105.3 FM simulcast and explains listening restrictions.
+* The [Athletics](https://www.mlb.com/athletics/ballpark/information/guide) list Sacramento’s KSTE. The [Braves](https://www.mlb.com/braves/schedule/radio-affiliates) use WCNN and [MLB](https://www.mlb.com/news/how-to-watch-every-mlb-team-in-2026) lists KLAA for the Angels. The [August 21 MLB schedule](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2026-08-21&hydrate=broadcasts) confirms the English radio labels. A’s Cast and Los Bravos remain distinct.
+
+The [iHeart directory](https://us.api.iheart.com/api/v2/content/liveStations?limit=10000) identifies WRIT-FM, WBIG-FM, KFI-AM and KSTE-AM. The [Angels Radio player configuration](https://player.streamguys.com/klaa/sgplayer-3/config.json) lists separate English and Spanish feeds. Radio Browser supplied leads for [WJXL](https://de1.api.radio-browser.info/json/stations/byname/1010%20XL) and [WCNN](https://de1.api.radio-browser.info/json/stations/byname/680%20the%20fan). Both streams identify themselves by call sign in their response headers.

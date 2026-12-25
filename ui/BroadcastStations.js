@@ -5,6 +5,8 @@
 
 // Team IDs are canonical score IDs. Flagship matches cannot guarantee carriage.
 const teams = {
+    "nfl:9": "writ-fm", "nfl:30": "wjxl-am", "nfl:24": "kfi-am", "nfl:18": "wwl-am",
+    "nfl:28": "wbig-fm", "mlb:11": "kste-am", "mlb:15": "wcnn-am", "mlb:3": "klaa-am",
     "mlb:7": "kfnz-fm", "mlb:24": "kmox-am", "mlb:29": "kmvp-fm",
     "nfl:2": "wgrf-fm", "nfl:10": "wgfx-fm", "nfl:11": "wibc-hd2", "nfl:12": "kfnz-fm",
     "nfl:13": "krlv-am", "nfl:22": "kmvp-fm", "nfl:29": "wrfx-fm",
@@ -48,6 +50,19 @@ const teams = {
 // Match whole call signs and known provider spellings. Never use a city,
 // a bare frequency, a TV label or a generic brand like "The Fan".
 const aliases = {
+    WRITFM: "writ-fm", WRIT957FM: "writ-fm", "957BIGFM": "writ-fm", "957BIGFMWRIT": "writ-fm",
+    WJXL: "wjxl-am", WJXLAM: "wjxl-am", WJXLFM: "wjxl-am", WJXL1010: "wjxl-am",
+    WJXLAM1010: "wjxl-am", "1010XL": "wjxl-am", "1010XL925FM": "wjxl-am",
+    KFI: "kfi-am", KFIAM: "kfi-am", KFI640: "kfi-am", KFIAM640: "kfi-am", KFI640AM: "kfi-am",
+    WWLAM: "wwl-am", WWLFM: "wwl-am", WWLAMFM: "wwl-am", WWL870: "wwl-am", WWL870AM: "wwl-am",
+    WWL1053FM: "wwl-am", WWL870AM1053FM: "wwl-am",
+    WBIGFM: "wbig-fm", WBIG1003FM: "wbig-fm", BIG100WBIGFM: "wbig-fm",
+    KSTE: "kste-am", KSTEAM: "kste-am", KSTE650: "kste-am", KSTE650AM: "kste-am",
+    TALK650KSTE: "kste-am", TALK650AMKSTE: "kste-am",
+    WCNN: "wcnn-am", WCNNAM: "wcnn-am", WCNN680: "wcnn-am", WCNN680AM: "wcnn-am",
+    "680THEFAN": "wcnn-am", "680AM937FMTHEFAN": "wcnn-am",
+    KLAA: "klaa-am", KLAAAM: "klaa-am", KLAA830: "klaa-am", KLAA830AM: "klaa-am",
+    KLAAAM830: "klaa-am", AM830KLAA: "klaa-am", ANGELSRADIOAM830: "klaa-am",
     KFNZFM: "kfnz-fm", KFNZ965: "kfnz-fm", "965THEFAN": "kfnz-fm",
     KMOX: "kmox-am", KMOXAM: "kmox-am", KMOX1120AM: "kmox-am", KMOX1120AM1041FM: "kmox-am",
     KMVPFM: "kmvp-fm", ARIZONASPORTS987: "kmvp-fm", ARIZONASPORTS987FM: "kmvp-fm", AZSPORTS987FM: "kmvp-fm",
