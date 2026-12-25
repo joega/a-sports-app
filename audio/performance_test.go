@@ -69,3 +69,35 @@ func TestVisibleSavedAndPreviewProgress(t *testing.T) {
 		}
 	}
 }
+
+// One iteration produces and spills 5.12 seconds of audio. Follow the live
+// cursor through enough pages to warm the three slots used by read-ahead.
+func BenchmarkRewindPage(b *testing.B) {
+	p, err := newHistoryPlayer(30)
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer p.Close()
+	if err := p.UseDiskHistory(b.TempDir()); err != nil {
+		b.Fatal(err)
+	}
+	var pcm stereo
+	appendPage := func() {
+		for range pageSize {
+			p.cursor = p.end
+			if err := p.Append(pcm[:]); err != nil {
+				b.Fatal(err)
+			}
+		}
+		if p.disk.failed {
+			b.Fatal("disk fallback")
+		}
+	}
+	for range 4 {
+		appendPage()
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		appendPage()
+	}
+}

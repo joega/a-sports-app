@@ -188,7 +188,13 @@ func (p *Player) encodeBlock(pos int64, pcm []int16) error {
 	p.mu.Lock()
 	idx := (pos / block) % p.packets.slots
 	if p.packets.pages[idx/pageSize] == nil {
-		p.packets.pages[idx/pageSize] = new([pageSize]packet)
+		// Only reuse for a full page. Switching out of live-only mode
+		// can start mid-page and needs a zeroed prefix.
+		if d := p.disk; d != nil && d.spare != nil && idx%pageSize == 0 {
+			p.packets.pages[idx/pageSize], d.spare = d.spare, nil
+		} else {
+			p.packets.pages[idx/pageSize] = new(packetPage)
+		}
 	}
 	*p.packets.at(idx) = *pkt
 	data := p.packets.pages[idx/pageSize]

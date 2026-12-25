@@ -18,7 +18,11 @@ type diskHistory struct {
 	failed     bool
 	wake       chan struct{}
 	stop, done chan struct{}
-	hot        [3]struct {
+	// Only the producer touches the write buffer. Under mu, spare owns a
+	// page that is no longer in either the ring or the playback cache.
+	writeBuf [pageBytes]byte
+	spare    *packetPage
+	hot      [3]struct {
 		number int64
 		data   *packetPage
 	}
@@ -75,12 +79,12 @@ func (p *Player) packetAt(index int64) *packet {
 func (p *Player) spill(number int64, data *packetPage) {
 	d := p.disk
 	slot := number % int64(len(p.packets.pages))
-	var buf [pageBytes]byte
+	buf := d.writeBuf[:]
 	for i := range data {
 		copy(buf[i*len(packet{}):], data[i][:])
 	}
-	sum := crc32.ChecksumIEEE(buf[:])
-	_, err := d.file.WriteAt(buf[:], slot*int64(pageBytes))
+	sum := crc32.ChecksumIEEE(buf)
+	_, err := d.file.WriteAt(buf, slot*int64(pageBytes))
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if err != nil || d.failed {
@@ -90,7 +94,10 @@ func (p *Player) spill(number int64, data *packetPage) {
 	// Keep a page that's currently playing, even if the disk is slow.
 	if p.cursor/(block*pageSize) == number {
 		c := &d.hot[number%3]
+		d.spare = c.data
 		c.number, c.data = number, data
+	} else {
+		d.spare = data
 	}
 	d.checksums[slot] = sum
 	p.packets.pages[slot] = nil
@@ -161,12 +168,14 @@ func (p *Player) readAhead() {
 					p.reader.minimum = p.end / block
 					break
 				}
-				data := new(packetPage)
-				for i := range data {
-					copy(data[i][:], buf[i*len(packet{}):])
-				}
 				c := &d.hot[n%3]
-				c.number, c.data = n, data
+				if c.data == nil {
+					c.data = new(packetPage)
+				}
+				for i := range c.data {
+					copy(c.data[i][:], buf[i*len(packet{}):])
+				}
+				c.number = n
 			}
 		}
 		p.mu.Unlock()

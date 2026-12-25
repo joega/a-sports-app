@@ -329,3 +329,39 @@ func compareDiskPlayback(t *testing.T, ram, disk *Player, pos, frames int64) {
 		frames -= n
 	}
 }
+
+func TestDiskRecyclesOnlyEvictedPages(t *testing.T) {
+	p := diskPlayer(t, 30)
+	var pcm stereo
+	var first *packetPage
+	for i := range 4*pageSize + 1 {
+		p.cursor = p.end
+		pcm[0] = int16(i)
+		if err := p.Append(pcm[:]); err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			first = p.packets.pages[0]
+		}
+	}
+	if p.packets.pages[4] != first {
+		t.Fatal("evicted page not reused")
+	}
+	// The newest page is still filling. Each of the three preceding
+	// pages must remain independently available to the playback callback.
+	var raw [pageBytes]byte
+	for n := int64(1); n <= 3; n++ {
+		page := p.page(n)
+		if page == nil || page == first {
+			t.Fatal("lost a playback page", n)
+		}
+		if _, err := p.disk.file.ReadAt(raw[:], n*int64(pageBytes)); err != nil {
+			t.Fatal(err)
+		}
+		for i := range page {
+			if !bytes.Equal(page[i][:], raw[i*len(packet{}):(i+1)*len(packet{})]) {
+				t.Fatal("cached packet changed", n, i)
+			}
+		}
+	}
+}
