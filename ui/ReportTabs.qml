@@ -15,19 +15,17 @@ Row {
     Repeater {
         id: tabs
         model: bar.sections
-        ActionKey {
+        SelectionTab {
             required property var modelData
             required property int index
             objectName: bar.prefix + modelData.key
             width: (bar.width + bar.spacing) / Math.max(1, tabs.count) - bar.spacing
-            readonly property bool selected: bar.section === modelData.key
+            highlighted: bar.section === modelData.key
             text: modelData.label
-            px: 21
-            emphatic: selected
-            ink: selected ? app.mint : "#ccdeee"
-            fill: selected ? app.design.selected : "transparent"
-            Accessible.role: Accessible.PageTab
-            Accessible.selected: selected
+            px: app.design.action
+            emphatic: highlighted
+            ink: highlighted ? app.mint : app.design.muted
+            selectedFill: app.design.selected
             onClicked: bar.chosen(modelData.key)
             Keys.onPressed: event => {
                 if (event.modifiers !== Qt.NoModifier)

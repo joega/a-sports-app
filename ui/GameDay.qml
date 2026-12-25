@@ -39,47 +39,48 @@ SportsDialog {
     panelWidth: 1020
     panelHeight: Math.max(640, Math.min(914, stage.height - 36))
 
+    component Tool: ActionKey {
+        px: app.design.action
+        framed: true
+        iconSize: app.design.action
+    }
     Row {
         id: tools
         visible: page.present
         width: parent.width
-        spacing: 12
-        ActionKey {
+        spacing: app.design.gap
+        Tool {
             objectName: "dayProtection"
             glyph: page.protectedScore ? "eye" : "hide"
             text: page.protectedScore ? qsTr("Reveal score") : qsTr("Hide score")
-            px: 20
-            framed: true
             onClicked: page.radio.toggleScore(page.gameId)
         }
-        ActionKey {
+        Tool {
             objectName: "dayRecord"
             visible: app.dvr.available && page.broadcastWindow && !catchUp.capturing
             dot: true
             text: qsTr("Record game")
             hint: qsTr("Review station and recording times")
-            px: 20
-            framed: true
             onClicked: app.dvr.openRecord("once", page.station, page.gameId)
         }
-        ActionKey {
+        Tool {
             objectName: "dayBroadcasts"
             visible: page.linked && page.stations.feeds.length > 0
+            glyph: "headphones"
             text: qsTr("Broadcasts")
-            px: 20
             onClicked: app.openRelatedPanel("Broadcasts", page.gameId)
         }
-        ActionKey {
+        Tool {
             objectName: "dayRadioSettings"
             visible: page.broadcastWindow && !!page.station
-            text: qsTr("Game radio settings")
-            px: 20
+            glyph: "settings"
+            text: qsTr("Radio settings")
+            hint: qsTr("Game radio settings")
             onClicked: page.radio.preferences(page.gameId)
         }
-        ActionKey {
+        Tool {
             objectName: "dayDetails"
             text: qsTr("Details")
-            px: 20
             ink: app.mint
             onClicked: app.openRelatedPanel("Details", page.gameId)
         }
@@ -176,20 +177,21 @@ SportsDialog {
         visible: page.present && (page.linked || page.broadcastWindow)
         width: parent.width
         anchors.bottom: parent.bottom
-        height: Math.max(106, stationInfo.implicitHeight + 24)
+        readonly property bool shortPanel: page.panelHeight < 760
+        height: Math.max(shortPanel ? 86 : 100, stationInfo.implicitHeight + 24)
         radius: 16
         color: "#16ffffff"
         Artwork {
             visible: !!page.station
             stationId: page.station
             x: 16
-            width: 66
+            width: dock.shortPanel ? 54 : 66
             height: width
             anchors.verticalCenter: parent.verticalCenter
         }
         Column {
             id: stationInfo
-            x: page.station ? 98 : 18
+            x: page.station ? (dock.shortPanel ? 86 : 98) : 18
             width: controls.x - x - 12
             anchors.verticalCenter: parent.verticalCenter
             spacing: 3
@@ -204,7 +206,7 @@ SportsDialog {
                 width: parent.width
                 text: page.linked ? [page.player.status, page.player.delay > 0
                     ? qsTr("%1 behind").arg(app.clock(page.player.delay)) : ""].filter(Boolean).join(" · ")
-                    : page.feed?.description || page.stations.missing || qsTr("Set a preferred station in Game radio settings.")
+                    : page.feed?.description || page.stations.missing || qsTr("Set a preferred station in Radio settings.")
                 objectName: "dayBroadcastEvidence"
                 wrapMode: Text.Wrap
                 maximumLineCount: page.station ? 1 : 3

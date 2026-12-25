@@ -403,7 +403,7 @@ Item {
             readonly property bool chapter: row.kind === "chapter"
             readonly property bool scoring: panel.section === "scoring" || row.kind === "score" || !!cue.scoring
             readonly property color teamInk: cue.side === "away" ? "#a7d2ff" : app.mint
-            height: Math.max(76, description.height + 30)
+            height: Math.max(72, description.height + 26)
             Rectangle {
                 width: 4
                 anchors.verticalCenter: parent.verticalCenter
@@ -412,7 +412,9 @@ Item {
                 color: event.teamInk
                 visible: event.scoring
             }
-            color: chapter ? app.accentFill(0x20, "#203ab49e") : position % 2 ? "transparent" : "#0cffffff"
+            radius: app.design.gap
+            color: chapter ? app.accentFill(0x20, "#203ab49e") : scoring
+                ? Qt.alpha(teamInk, app.highContrast ? 0.19 : 0.10) : position % 2 ? "transparent" : "#0cffffff"
             Column {
                 x: 15
                 width: 134
@@ -423,7 +425,7 @@ Item {
                             app.clock(Math.floor(event.row.point.eventMs / 1000))].filter(Boolean).join(" · ")
                         : [event.row.period, event.row.time].filter(Boolean).join("  ")
                     width: parent.width
-                    color: app.design.muted
+                    color: app.design.text
                     px: app.design.body
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: 15
