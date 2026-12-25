@@ -620,7 +620,6 @@ ApplicationWindow {
     // Snapshot only navigation choices before the desktop loaders unload.
     // Rebuild rows from the current catalog, including any spoiler changes.
     readonly property var pageState: ({})
-    property var pageBack: null
     signal leavingPage()
     function saveView(view, search, choices) {
         return Object.assign(choices, {offset: view.contentY - view.originY, query: search?.text ?? "",
@@ -796,8 +795,8 @@ ApplicationWindow {
                 app.backFromPanel();
             else if (app.compact)
                 app.switchSize();
-            else if (app.pageBack)
-                app.pageBack();
+            else if (pageLoader.item?.activeSubview)
+                pageLoader.item.activeSubview.closeSubview();
             else if (app.agendaOrigin)
                 app.backToAgenda();
             else

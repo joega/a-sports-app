@@ -209,6 +209,9 @@ Item {
     ListView {
         id: list
         objectName: directory.pairing ? "pairingList" : "stationsList"
+        // A restored selection must not start a scroll from row zero that
+        // competes with the stored viewport. Keep short keyboard moves fluid.
+        highlightMoveDuration: activeFocus && app.motion ? 100 : 0
         y: directory.compact ? 86 : 64
         width: parent.width
         height: parent.height - y

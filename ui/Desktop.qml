@@ -4,6 +4,7 @@ Item {
     id: desktop
     readonly property real noticeY: page.y + (page.item?.noticeY ?? 0)
     readonly property bool condensed: stage.narrow || stage.shortWindow
+    readonly property Item activeSubview: page.item?.hasSubview ? page.item : null
 
     component PageTab: ActionKey {
         required property int pageIndex

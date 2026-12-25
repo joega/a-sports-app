@@ -5,16 +5,11 @@ Item {
     readonly property var dvr: app.dvr
     readonly property int header: stage.pageHeader
     property bool reliability: false
-    function closeReliability() {
+    function closeSubview() {
         reliability = false;
         health.forceActiveFocus(Qt.TabFocusReason);
     }
-    Binding {
-        target: app
-        property: "pageBack"
-        when: library.reliability
-        value: library.closeReliability
-    }
+    readonly property bool hasSubview: reliability
     Connections {
         target: library.dvr
         function onLibraryOpened(id) { library.reliability = false; }
