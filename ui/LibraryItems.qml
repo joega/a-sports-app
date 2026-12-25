@@ -56,14 +56,16 @@ Item {
     function canPlayBookmark(file, mark) {
         if (!Number.isFinite(mark.position) || mark.position < 0)
             return false;
-        return file.status === "recording" ? file.growingFrames > 0 && mark.position <= file.growingFrames / 48000
-            : !!file.playable;
+        // A recovered tail mark can land exactly on EOF. Keep it visible
+        // without jumping to another part when the listener chooses Play.
+        return file.status === "recording" ? file.growingFrames > 0 && mark.position < file.growingFrames / 48000
+            : !!file.playable && mark.position < file.durationSeconds;
     }
     function playBookmark(file, mark) {
         if (dvr.busy || !canPlayBookmark(file, mark))
             return;
         dvr.send(file.status === "recording" ? "playGrowing" : "playSaved", {
-            kind: "recording", id: file.id, positionMs: Math.round(mark.position * 1000),
+            kind: "recording", id: file.id, positionMs: Math.floor(mark.position * 1000),
             speed: file.id === dvr.savedId ? dvr.speed : 1});
     }
     function removeBookmark(fileId, markId) {

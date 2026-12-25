@@ -590,14 +590,18 @@ TestCase {
         page.playSelection();
         compare(dvr.action, "playGrowing");
         compare(dvr.fields, {kind: "recording", id: "growing", positionMs: 1125, speed: 1});
-        dvr.recordings = [Object.assign({}, file, {status: "partial", playable: true})];
+        dvr.recordings = [Object.assign({}, file, {status: "partial", playable: true, durationSeconds: 1.125})];
+        verify(!findChild(page, "playBookmark").enabled);
+        page.playSelection();
+        compare(dvr.action, "playGrowing");
+        dvr.recordings = [Object.assign({}, file, {status: "partial", playable: true, durationSeconds: 2})];
         page.playSelection();
         compare(dvr.action, "playSaved");
         compare(dvr.fields.positionMs, 1125);
     }
     function test_bookmarkBrowser() {
         dvr.recordings = [
-            {id: "b", showId: "match", showPart: 2, label: "Final", stationName: "FM", playable: true,
+            {id: "b", showId: "match", showPart: 2, label: "Final", stationName: "FM", playable: true, durationSeconds: 20,
                 bookmarks: [{id: "m", name: "Winner", position: 4.125}]},
             {id: "a", showId: "match", showPart: 1, label: "Opening", stationName: "FM", playable: true},
             {id: "c", label: "Saturday", stationName: "AM", status: "missing",
