@@ -155,6 +155,19 @@ Item {
         height: Math.min(75 + 23 * compact.expansion, space)
         readonly property real expansion: Math.max(0, (height - 75) / 23)
         y: 52 + compact.inset + (space - height) * 0.32
+        // Keep text and favorite controls readable over a bright skyline.
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: compact.listenWidth
+            y: -22
+            height: parent.height + 46
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#00081324" }
+                GradientStop { position: 0.22; color: app.highContrast ? app.design.photoLabelShade : "#48081324" }
+                GradientStop { position: 0.78; color: app.highContrast ? app.design.photoLabelShade : "#62081324" }
+                GradientStop { position: 1; color: "#00081324" }
+            }
+        }
         ActionKey {
             objectName: "compactStations"
             width: heart.visible ? actions.x - 8 : parent.width
@@ -163,7 +176,8 @@ Item {
             // The local sample has no station picker. Keep its artwork and
             // title at full contrast even when the action is unavailable.
             opacity: 1
-            hint: compact.saved ? qsTr("Open this item in the full Library") : qsTr("Change station")
+            hint: (compact.saved ? qsTr("Open this item in the full Library") : qsTr("Change station"))
+                + (title.truncated ? " · " + title.text : "")
             onClicked: {
                 if (compact.saved)
                     app.dvr.showLibrary(app.dvr.service.savedType === "clip" ? "Clips" : "Recordings", app.dvr.savedId);
@@ -175,12 +189,13 @@ Item {
             Artwork {
                 id: logo
                 objectName: "compactStationLogo"
+                decodeWidth: 90
                 sample: app.sampleMode
                 width: parent.height
                 height: width
             }
             Column {
-                x: logo.width + 16
+                x: logo.width + 14
                 width: parent.width - x
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: identity.tight ? 1 : 2 + 3 * identity.expansion
@@ -257,7 +272,7 @@ Item {
                 visible: !compact.saved && !app.sampleMode
                 objectName: "compactFavorite"
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: 34
+                width: toggle.visible ? toggle.width : 40
                 height: 26 + 14 * identity.actionGrowth
                 glyph: compact.favorite ? "heart" : "outline"
                 ink: compact.favorite ? app.mint : "white"
@@ -272,8 +287,9 @@ Item {
                 height: 26 + 4 * identity.actionGrowth
                 text: qsTr("Presets")
                 px: app.design.micro
-                ink: presets.visible ? app.mint : app.design.text
-                fill: app.design.surface
+                highlighted: presets.visible
+                outlined: true
+                fill: highlighted ? app.design.selected : app.design.surface
                 Accessible.checked: presets.visible
                 hint: presets.visible ? qsTr("Hide presets") : qsTr("Show favorite stations in preset order")
                 onClicked: app.session.presetsExpanded = !app.session.presetsExpanded

@@ -3,6 +3,9 @@ import QtQuick
 Rectangle {
     id: artwork
     property bool sample: false
+    // A continuously resizable badge can request one image at its largest
+    // logical size rather than decoding again for every pixel of a drag.
+    property int decodeWidth: 0
     readonly property var info: app.session.catalog.stations[stationId] || ({})
     property string stationId: app.dvr.saved ? app.dvr.playingRow?.stationId ?? "" : app.session.stationId
     radius: width * 0.19
@@ -20,11 +23,11 @@ Rectangle {
             const art = artwork.info.art;
             if (artwork.sample || !art)
                 return "../share/a-sports-app.svg";
-            if (art.endsWith(".webp") && app.liveMode && sourceSize.width * Screen.devicePixelRatio <= 256)
+            if (art.endsWith(".webp") && sourceSize.width * Screen.devicePixelRatio <= 256)
                 return "qrc:/previews/" + art.slice(0, -5) + ".png";
             return "../assets/stations/" + art;
         }
         mipmap: true
-        sourceSize.width: Math.max(1, Math.ceil(width * stage.unit))
+        sourceSize.width: artwork.decodeWidth || Math.max(1, Math.ceil(width * stage.unit))
     }
 }

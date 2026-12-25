@@ -44,6 +44,8 @@ Item {
                 width: height + 21
                 height: strip.height
                 fill: selected ? app.accentFill(0x60, "#6066bfa8") : "#aa10263c"
+                highlighted: selected
+                outlined: selected || app.highContrast
                 Accessible.checked: selected
                 hint: qsTr("Preset %1 · %2").arg(slot + 1).arg(name)
                 onClicked: app.session.choosePreset(slot)
@@ -61,6 +63,7 @@ Item {
                     anchors.rightMargin: 4
                     anchors.verticalCenter: parent.verticalCenter
                     stationId: parent.modelData
+                    decodeWidth: 40
                     width: parent.height - 7
                     height: width
                 }

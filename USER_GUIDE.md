@@ -492,9 +492,9 @@ When a game reminder appears on **Listen**, the banner identifies the
 current station or saved show. Playback controls stay available underneath.
 
 The compact player starts at 480 × 480. Drag the scene to move it and the
-bottom-right corner to resize it. Below 414 logical pixels in height it
-switches to a shorter layout that fits at 480 × 320 or as small as 360 × 240.
-Resize it taller to switch back. The app remembers the compact size
+bottom-right corner to resize it. The station artwork and controls grow
+gradually as you resize from 480 × 320 to 480 × 480. The whole player
+scales down to fit windows as small as 360 × 240. The app remembers the compact size
 for this profile across launches, separately from the full window.
 Expanding the player restores a previously maximized or full-screen view.
 **Ctrl+1** and **Ctrl+2** return to the full window for baseball and hockey.
