@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <title>WIBC HD2</title>
+  <rect width="96" height="96" rx="16" fill="#224f71"/>
+  <g fill="none" stroke="#ffedb4" stroke-linecap="round">
+    <path stroke-width="2.5" d="M12 14v-6m9 6v-3m9 3V8m9 6v-3m9 3V8m9 6v-3m9 3V8m9 6v-3m9 3V8"/>
+    <path stroke-width="5" d="M21 6v11"/>
+  </g>
+  <g fill="none" stroke="#fffaf2" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path transform="translate(8 28)" d="M0 0 3 22 8 12 13 22 16 0"/>
+    <path transform="translate(30 28)" d="M2 0H12M7 0V22M2 22H12"/>
+    <path transform="translate(52 28)" d="M0 0H8Q14 0 14 5T8 10H0M8 10Q15 10 15 16T8 22H0V0"/>
+    <path transform="translate(74 28)" d="M15 5Q14 0 8 0Q0 0 0 8V14Q0 22 8 22Q14 22 15 17"/>
+  </g>
+  <g fill="none" stroke="#ffedb4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path transform="translate(17 62)" d="M0 0V22M14 0V22M0 11H14"/>
+    <path transform="translate(41 62)" d="M0 0H6Q15 0 15 9V13Q15 22 6 22H0Z"/>
+    <path transform="translate(65 62)" d="M0 5Q1 0 7 0Q14 0 14 6Q14 10 9 14L0 22H15"/>
+  </g>
+</svg>

@@ -59,7 +59,11 @@ class CandidateTests(unittest.TestCase):
             tile = ET.parse(folder / name)
             title = tile.findtext("{*}title")
             call, band = station_id.upper().split("-")
-            self.assertRegex(title, rf"^{call} [0-9]+(?:\.[0-9])? {band}$")
+            if band.startswith("HD"):
+                self.assertEqual(title, f"{call} {band}")
+            else:
+                frequency = r"[0-9]{2,3}\.[0-9]" if band == "FM" else r"[0-9]{3,4}"
+                self.assertRegex(title, rf"^{call} {frequency} {band}$")
             self.assertIn(f"[{title}]({page})", credits)
             self.assertEqual(tile.find("{*}rect").get("fill"), station["artworkBackground"])
         with self.assertRaises(SystemExit):

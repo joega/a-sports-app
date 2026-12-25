@@ -162,32 +162,49 @@ the five tiles above. For simulcasts the frequency follows the catalog band.
 Tampa’s [WXTB](https://98rock.iheart.com/content/2025-10-26-bucs-vs-saints-listen-live-streaming-info/)
 broadcasts at 97.9 FM. [WDAE](https://957wdae.iheart.com/content/2026-02-13-wdae-upgrades-to-957-fm-tampa-bays-sports-leader-just-got-stronger/)
 moved to 95.7 FM in February 2026. Houston’s [KILT](https://www.audacy.com/957thefan/fcc-applications)
-uses 610 AM.
+uses 610 AM. In Indianapolis, [WIBC-HD2](https://1075thefan.com/listen-live/)
+shows the HD channel shared by [93.5 and 107.5 FM](https://1075thefan.com/58503/were-expanding-our-coverage-to-include-93-5-fm/).
 
 | File | Official station page | Artwork source |
 | --- | --- | --- |
 | `kabc-am.svg` | [KABC 790 AM](https://www.kabc.com/) | Original station tile |
 | `kall-am.svg` | [KALL 700 AM](https://espn700sports.com/) | Original station tile |
 | `kbme-am.svg` | [KBME 790 AM](https://sportstalk790.iheart.com/) | Original station tile |
+| `kfnz-fm.svg` | [KFNZ 96.5 FM](https://www.audacy.com/965thefan) | Original station tile |
 | `kgmz-fm.svg` | [KGMZ 95.7 FM](https://www.audacy.com/957thegame) | Original station tile |
 | `kilt-am.svg` | [KILT 610 AM](https://www.audacy.com/957thefan) | Original station tile |
 | `kjr-am.svg` | [KJR 950 AM](https://950kjr.iheart.com/) | Original station tile |
+| `kmox-am.svg` | [KMOX 1120 AM](https://www.audacy.com/kmox) | Original station tile |
+| `kmvp-fm.svg` | [KMVP 98.7 FM](https://arizonasports.com/) | Original station tile |
 | `knbr-am.svg` | [KNBR 680 AM](https://www.knbr.com/) | Original station tile |
+| `koas-fm.svg` | [KOAS 105.7 FM](https://1057maxima.com/) | Original station tile |
+| `komp-fm.svg` | [KOMP 92.3 FM](https://www.komp.com/) | Original station tile |
 | `kprc-am.svg` | [KPRC 950 AM](https://kprcradio.iheart.com/) | Original station tile |
+| `krlv-am.svg` | [KRLV 920 AM](https://www.lvsportsnetwork.com/raider-nation-radio-920-am/) | Original station tile |
+| `ktlk-am.svg` | [KTLK 1130 AM](https://twincitiesnewstalk.iheart.com/) | Original station tile |
 | `ktrh-am.svg` | [KTRH 740 AM](https://ktrh.iheart.com/) | Original station tile |
+| `kvgs-fm.svg` | [KVGS 107.9 FM](https://x1079.com/) | Original station tile |
 | `waxq-fm.svg` | [WAXQ 104.3 FM](https://q1043.iheart.com/) | Original station tile |
 | `wbgg-fm.svg` | [WBGG 105.9 FM](https://big1059.iheart.com/) | Original station tile |
 | `wcco-am.svg` | [WCCO 830 AM](https://www.audacy.com/wccoradio) | Original station tile |
 | `wcky-am.svg` | [WCKY 1530 AM](https://espn1530.iheart.com/) | Original station tile |
 | `wcsx-fm.svg` | [WCSX 94.7 FM](https://wcsx.com/) | Original station tile |
 | `wdae-fm.svg` | [WDAE 95.7 FM](https://957wdae.iheart.com/) | Original station tile |
+| `wdch-fm.svg` | [WDCH 99.1 FM](https://www.bloombergradio.com/) | Original station tile |
 | `wdve-fm.svg` | [WDVE 102.5 FM](https://dve.iheart.com/) | Original station tile |
 | `webn-fm.svg` | [WEBN 102.7 FM](https://webn.iheart.com/) | Original station tile |
+| `wfnz-fm.svg` | [WFNZ 92.7 FM](https://wfnz.com/) | Original station tile |
+| `wgfx-fm.svg` | [WGFX 104.5 FM](https://www.1045thezone.com/) | Original station tile |
+| `wgr-am.svg` | [WGR 550 AM](https://www.audacy.com/wgr550) | Original station tile |
+| `wibc-hd2.svg` | [WIBC HD2](https://1075thefan.com/) | Original station tile |
 | `winz-am.svg` | [WINZ 940 AM](https://foxsports940.iheart.com/) | Original station tile |
 | `wlw-am.svg` | [WLW 700 AM](https://700wlw.iheart.com/) | Original station tile |
 | `wmms-fm.svg` | [WMMS 100.7 FM](https://wmms.iheart.com/) | Original station tile |
+| `wprt-fm.svg` | [WPRT 102.5 FM](https://www.thegamenashville.com/) | Original station tile |
 | `wqam-am.svg` | [WQAM 560 AM](https://www.audacy.com/wqam) | Original station tile |
+| `wrfx-fm.svg` | [WRFX 99.7 FM](https://997thefox.iheart.com/) | Original station tile |
 | `wtam-am.svg` | [WTAM 1100 AM](https://wtam.iheart.com/) | Original station tile |
 | `wtem-am.svg` | [WTEM 980 AM](https://www.audacy.com/theteam980) | Original station tile |
 | `wxdx-fm.svg` | [WXDX 105.9 FM](https://1059thex.iheart.com/) | Original station tile |
+| `wxos-fm.svg` | [WXOS 101.1 FM](https://www.101espn.com/) | Original station tile |
 | `wxtb-fm.svg` | [WXTB 97.9 FM](https://98rock.iheart.com/) | Original station tile |
