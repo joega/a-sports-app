@@ -11,9 +11,6 @@ Item {
     readonly property real heroHeight: Math.min(510, Math.max(192, Math.min(stage.height * 0.416 - 82, height - stage.panelGap - 404)))
     readonly property real noticeY: fullPlayer.y
     readonly property var linkedGame: app.dvr.saved ? null : app.session.radio.contextGame
-    property bool favoritesOnly: !app.liveMode
-    readonly property var matches: app.liveMode ? [] : StationSearch.matches(app.session.catalog.stations,
-        app.session.catalog.stationIds.filter(id => !favoritesOnly || app.session.favorites.includes(id)), "All", search.text)
     // At tiled widths, reserve the skyline around the station mark and
     // put the secondary tools in compact, labelled-on-hover controls.
     readonly property bool smallTools: width < 1100
@@ -191,12 +188,20 @@ Item {
             }
         }
     }
-    GlassCard {
-        visible: !app.liveMode
-        objectName: "radioDirectory"
+    Loader {
+        active: !app.liveMode
         anchors.bottom: parent.bottom
         width: parent.width
         height: radio.stationsHeight
+        sourceComponent: PreviewDirectory {}
+    }
+
+    component PreviewDirectory: GlassCard {
+        id: preview
+        objectName: "radioDirectory"
+        property bool favoritesOnly: true
+        readonly property var matches: StationSearch.matches(app.session.catalog.stations,
+            app.session.catalog.stationIds.filter(id => !favoritesOnly || app.session.favorites.includes(id)), "All", search.text)
         Row {
             x: 26
             y: 11
@@ -214,12 +219,12 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
             }
             ActionKey {
-                text: radio.favoritesOnly ? "Favorites" : "All stations"
-                glyph: radio.favoritesOnly ? "heart" : "outline"
-                ink: radio.favoritesOnly ? app.mint : "white"
+                text: preview.favoritesOnly ? "Favorites" : "All stations"
+                glyph: preview.favoritesOnly ? "heart" : "outline"
+                ink: preview.favoritesOnly ? app.mint : "white"
                 hint: "Toggle favorites filter"
                 objectName: "filter"
-                onClicked: radio.favoritesOnly = !radio.favoritesOnly
+                onClicked: preview.favoritesOnly = !preview.favoritesOnly
             }
         }
         Rectangle {
@@ -252,8 +257,8 @@ Item {
                 placeholderTextColor: "#cfdfec"
                 placeholderText: "Search stations"
                 background: null
-                onAccepted: if (radio.matches.length)
-                    app.session.tune(radio.matches[0])
+                onAccepted: if (preview.matches.length)
+                    app.session.tune(preview.matches[0])
                 Keys.onEscapePressed: {
                     clear();
                     stage.forceActiveFocus();
@@ -274,7 +279,7 @@ Item {
             height: parent.height - 88
             width: parent.width - 30
             Repeater {
-                model: app.liveMode ? [] : radio.matches
+                model: preview.matches
                 Item {
                     required property string modelData
                     property var info: app.session.catalog.stations[modelData]
@@ -348,7 +353,7 @@ Item {
                 }
             }
             LabelText {
-                visible: !radio.matches.length
+                visible: !preview.matches.length
                 text: "No matching stations"
                 width: parent.width
                 height: parent.height

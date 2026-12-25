@@ -141,9 +141,14 @@ Item {
         anchors.bottomMargin: stage.gutter + (dock.visible ? dock.height + stage.panelGap : 0)
         source: app.liveMode && app.page === 4 ? "Library.qml" : app.liveMode && ![0,3].includes(app.page) ? "LiveBrowse.qml" : ["Following.qml", "Browse.qml", "Browse.qml", "Radio.qml", "Browse.qml"][app.page]
     }
-    Player {
+    Loader {
         id: dock
-        objectName: "playerStrip"
+        active: app.page !== 3 && (app.session.player.hasSession || app.dvr.activeCount > 0)
+        visible: active
+        sourceComponent: Player {
+            objectName: "playerStrip"
+            mode: "strip"
+        }
         // Only animate the incoming strip. Relayout the scoreboard once,
         // and drop the strip immediately when playback or recording ends.
         onVisibleChanged: {
@@ -168,8 +173,6 @@ Item {
                     appearance.stop();
             }
         }
-        visible: app.page !== 3 && (app.session.player.hasSession || app.dvr.activeCount > 0)
-        mode: "strip"
         x: stage.gutter
         width: parent.width - 2 * x
         height: stage.shortWindow ? 108 : Math.min(140, Math.max(120, parent.height * 0.115))

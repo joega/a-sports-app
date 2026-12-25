@@ -967,6 +967,7 @@ class LiveAudioTests : public QObject {
         click("tab0");
         QTRY_COMPARE(label("heroScore"), hockey ? "3 – 2" : "4 – 3");
         QVERIFY(!item("favoriteStations") && !item("playerStrip"));
+        QVERIFY(!window->findChild<QQuickItem *>("playerStrip"));
         auto *scores = item("followingScores");
         QVERIFY(scores);
         const auto idleHeight = scores->height();
@@ -3427,6 +3428,11 @@ class LiveAudioTests : public QObject {
             QCOMPARE(window->property("page").toInt(), i);
             QCOMPARE(audio.state(), "paused");
             QCOMPARE(item("playerStrip") != nullptr, i != 3);
+            // Count hidden objects too. Radio should never build a second
+            // transport or a preview directory behind the live station list.
+            QTRY_COMPARE(window->findChildren<QQuickItem *>("playerStrip").size(), i == 3 ? 0 : 1);
+            if (i == 3)
+                QCOMPARE(window->findChildren<QQuickItem *>("radioDirectory").size(), 1);
             QVERIFY(!item("record"));
         }
         click("compactButton");
