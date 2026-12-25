@@ -3,7 +3,7 @@ import QtQuick.Controls.Basic
 
 Slider {
     id: volume
-    property bool small: false
+    property real expansion: 1
     Accessible.name: qsTr("Volume")
     hoverEnabled: true
     padding: 0
@@ -11,7 +11,7 @@ Slider {
     onMoved: app.session.setVolume(value)
     background: Rectangle {
         y: (parent.height - height) / 2
-        height: volume.small ? 3 : 5
+        height: 3 + 2 * volume.expansion
         radius: 3
         width: parent.width
         color: app.highContrast ? "#90ffffff" : "#55ffffff"
@@ -25,7 +25,7 @@ Slider {
     handle: Rectangle {
         x: volume.visualPosition * (volume.width - width)
         y: (parent.height - height) / 2
-        width: volume.small ? 12 : 19
+        width: 12 + 7 * volume.expansion
         height: width
         radius: width / 2
         color: volume.visualFocus || volume.pressed || volume.hovered ? app.mint : app.design.text

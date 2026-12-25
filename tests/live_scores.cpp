@@ -3078,6 +3078,46 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void compactRadioResizeContinuity() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        QVERIFY(!QTest::currentTestFailed());
+        click("compactButton");
+        QHash<QString, QRectF> previous;
+        int lastHeight = 0;
+        // Include both sides of the former breakpoint. Each extra pixel
+        // should go to the player or the space above it, never a jump.
+        for (int height : {320, 360, 400, 413, 414, 440, 480}) {
+            window->resize(480, height);
+            auto *scene = item("sceneBackdrop");
+            QVERIFY(scene);
+            QTRY_COMPARE(scene->mapRectToScene(scene->boundingRect()).size().toSize(), QSize(480, height));
+            QVERIFY(QQuickTest::qWaitForPolish(window));
+            for (auto name : {"compactStations", "compactPlayer", "play", "stop", "volume"}) {
+                auto *control = item(name);
+                QVERIFY2(control, name);
+                const auto box = control->mapRectToScene(control->boundingRect());
+                if (lastHeight) {
+                    const auto before = previous.value(name);
+                    const auto delta = height - lastHeight;
+                    QVERIFY2(qAbs(box.top() - before.top()) <= delta + 1, name);
+                    QVERIFY2(qAbs(box.bottom() - before.bottom()) <= delta + 1, name);
+                    QVERIFY2(box.height() >= before.height(), name);
+                    // Small increments can round to the same control height.
+                    if (delta >= 40)
+                        QVERIFY2(box.height() > before.height(), name);
+                }
+                previous.insert(name, box);
+            }
+            lastHeight = height;
+        }
+        window->close();
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void compactRadioSize() {
         QTemporaryDir tmp;
         for (int pass = 0; pass < 3; ++pass) {
@@ -3093,7 +3133,7 @@ class LiveScoreTests : public QObject {
             QCOMPARE(window->property("tallRadio").toBool(), pass != 1);
             if (pass == 0) {
                 for (const auto size : {QSize(360, 240), QSize(480, 413), QSize(480, 414),
-                                        QSize(941, 1026), QSize(1440, 320), QSize(480, 320)}) {
+                                        QSize(480, 480), QSize(941, 1026), QSize(1440, 320), QSize(480, 320)}) {
                     window->resize(size);
                     QTRY_COMPARE(window->property("tallRadio").toBool(), size.height() >= 414);
                     auto *scene = item("sceneBackdrop");

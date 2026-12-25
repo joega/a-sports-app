@@ -11,7 +11,9 @@ Item {
         tab = tabKeys.model[next];
         tabKeys.itemAt(next).forceActiveFocus(Qt.TabFocusReason);
     }
-    readonly property bool tall: app.tallRadio
+    // Main scales smaller windows to at least 480 × 320 logical pixels.
+    // Share each extra pixel between the station, skyline and controls.
+    readonly property real expansion: Math.max(0, Math.min(1, (height - 320) / 160))
     readonly property real reminderY: 52 + inset
     readonly property bool listening: tab === "Listen"
     // Keep the station and transport together even in a full-height tile.
@@ -146,11 +148,12 @@ Item {
         visible: compact.listening && !app.compactReminder
         anchors.horizontalCenter: parent.horizontalCenter
         width: compact.listenWidth - 44
-        // Leave room between the station and transport even at the tall
-        // layout threshold. Expanded presets split the gap on either side.
+        // Expanded presets split the gap on either side of their row.
         readonly property real space: player.y - compact.inset - 52 - 12 - (presets.visible ? presets.height : 0)
-        readonly property bool tight: height < (compact.tall ? 84 : 74)
-        height: Math.min(compact.tall ? 98 : 75, space)
+        readonly property bool tight: height < 74
+        readonly property real actionGrowth: Math.max(0, Math.min(1, (height - 52) / 18))
+        height: Math.min(75 + 23 * compact.expansion, space)
+        readonly property real expansion: Math.max(0, (height - 75) / 23)
         y: 52 + compact.inset + (space - height) * 0.32
         ActionKey {
             objectName: "compactStations"
@@ -171,6 +174,7 @@ Item {
             }
             Artwork {
                 id: logo
+                objectName: "compactStationLogo"
                 sample: app.sampleMode
                 width: parent.height
                 height: width
@@ -179,14 +183,14 @@ Item {
                 x: logo.width + 16
                 width: parent.width - x
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: identity.tight ? 1 : compact.tall ? 5 : 2
+                spacing: identity.tight ? 1 : 2 + 3 * identity.expansion
                 ActionKey {
                     id: gameLink
                     objectName: "compactGameDay"
                     visible: !identity.tight && !compact.saved && !!app.session.radio.contextGame
-                    height: compact.tall ? 20 : 17
+                    height: 17 + 3 * identity.expansion
                     width: Math.min(implicitWidth, parent.width)
-                    px: compact.tall ? 15 : 13
+                    px: 13 + 2 * identity.expansion
                     ink: app.mint
                     fill: "#ad10263c"
                     text: app.session.radio.contextLabel + "  ›"
@@ -205,7 +209,7 @@ Item {
                         return app.sampleMode ? qsTr("Local audio")
                             : [compact.station?.call, compact.station?.city?.split(",")[0]].filter(Boolean).join("   ·   ");
                     }
-                    px: compact.tall ? app.design.caption : app.design.micro
+                    px: app.design.micro + (app.design.caption - app.design.micro) * identity.expansion
                     color: app.design.muted
                     shadow: true
                 }
@@ -218,7 +222,7 @@ Item {
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: 17
                     prominent: true
-                    px: identity.tight ? app.design.lead : compact.tall ? 26 : 25
+                    px: identity.tight ? app.design.lead : 25 + identity.expansion
                     shadow: true
                 }
                 Row {
@@ -254,18 +258,18 @@ Item {
                 objectName: "compactFavorite"
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: 34
-                height: identity.tight ? 26 : 40
+                height: 26 + 14 * identity.actionGrowth
                 glyph: compact.favorite ? "heart" : "outline"
                 ink: compact.favorite ? app.mint : "white"
                 hint: compact.favorite ? qsTr("Remove from favorites") : qsTr("Add to favorites")
-                iconSize: identity.tight ? 19 : 22
+                iconSize: 19 + 3 * identity.actionGrowth
                 onClicked: app.session.toggleFavorite(app.session.stationId)
             }
             ActionKey {
                 id: toggle
                 objectName: "compactPresets"
                 visible: app.liveMode && !compact.saved && app.session.presets.length > 0
-                height: identity.tight ? 26 : 30
+                height: 26 + 4 * identity.actionGrowth
                 text: qsTr("Presets")
                 px: app.design.micro
                 ink: presets.visible ? app.mint : app.design.text
@@ -295,7 +299,7 @@ Item {
         width: compact.listenWidth - 26
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 12 + compact.inset
-        height: compact.tall ? 247 : 162
+        expansion: compact.expansion
     }
     Loader {
         active: !compact.listening

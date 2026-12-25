@@ -2,7 +2,11 @@ import QtQuick
 
 GlassCard {
     id: deck
-    readonly property bool tall: app.tallRadio
+    required property real expansion
+    function scaled(minimum, maximum) {
+        return Math.round(minimum + (maximum - minimum) * expansion);
+    }
+    implicitHeight: scaled(162, 247)
     function playerControl(name) {
         return [wave, mute, volume, ...transport.children].find(key => key.objectName === name);
     }
@@ -25,8 +29,8 @@ GlassCard {
         id: track
         x: 18
         width: parent.width - 36
-        y: deck.tall ? 14 : 8
-        height: deck.tall ? 40 : 26
+        y: deck.scaled(8, 14)
+        height: deck.scaled(26, 40)
         Waveform {
             id: wave
             objectName: "waveform"
@@ -47,8 +51,8 @@ GlassCard {
                 : deck.source.ready && deck.source.state === "idle" ? qsTr("Press Play or Space to listen")
                 : deck.source.status
             color: deck.failed ? "#ffd0c9" : app.liveMode && deck.source.waiting ? app.mint : app.design.muted
-            px: deck.tall ? app.design.caption : 15
-            maximumLineCount: deck.tall ? 2 : 1
+            px: deck.scaled(15, app.design.caption)
+            maximumLineCount: height >= 38 ? 2 : 1
             wrapMode: Text.Wrap
         }
         ActionKey {
@@ -79,25 +83,25 @@ GlassCard {
         id: transport
         anchors.horizontalCenter: parent.horizontalCenter
         stations: !deck.saved && !app.sampleMode
-        stationSize: deck.tall ? 28 : 25
-        playSize: deck.tall ? 74 : 58
-        skipSize: deck.tall ? 33 : 28
-        skipWidth: deck.tall ? 60 : 50
-        spacing: stations ? (deck.tall ? 22 : 18) : deck.tall ? 30 : 25
-        y: deck.tall ? 68 : 39
+        stationSize: deck.scaled(25, 28)
+        playSize: deck.scaled(58, 74)
+        skipSize: deck.scaled(28, 33)
+        skipWidth: deck.scaled(50, 60)
+        spacing: stations ? deck.scaled(18, 22) : deck.scaled(25, 30)
+        y: deck.scaled(39, 68)
     }
     component Control: ActionKey {
-        px: deck.tall ? app.design.caption : app.design.micro
-        height: deck.tall ? 39 : 27
+        px: deck.scaled(app.design.micro, app.design.caption)
+        height: deck.scaled(27, 39)
         iconSize: 17
         fill: app.design.surface
     }
     Row {
         anchors.horizontalCenter: parent.horizontalCenter
-        y: deck.tall ? 148 : 98
+        y: deck.scaled(98, 148)
         // Saved clips can show speed, bookmark, trim, stop and an active
         // sleep timer together, even at the minimum logical width of 480.
-        spacing: deck.saved ? 5 : deck.tall ? 30 : 22
+        spacing: deck.saved ? 5 : deck.scaled(22, 30)
         Loader {
             active: deck.saved
             visible: active
@@ -172,17 +176,17 @@ GlassCard {
         }
     }
     Rectangle {
-        visible: deck.tall
+        opacity: deck.expansion
         x: 18
         width: parent.width - 36
         height: 1
         color: app.divider
-        y: 194
+        y: deck.scaled(127, 194)
     }
     Row {
         x: 12
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: deck.tall ? 9 : 4
+        anchors.bottomMargin: deck.scaled(4, 9)
         spacing: 10
         enabled: app.session.ready
         opacity: enabled ? 1 : 0.5
@@ -192,7 +196,7 @@ GlassCard {
             glyph: app.session.volume > 0 ? "volume" : "mute"
             hint: app.session.volume > 0 ? qsTr("Mute") : qsTr("Unmute")
             width: 34
-            height: deck.tall ? 36 : 29
+            height: deck.scaled(29, 36)
             iconSize: 19
             onClicked: app.session.toggleMute()
         }
@@ -200,8 +204,8 @@ GlassCard {
             id: volume
             objectName: "volume"
             width: deck.width - 116
-            height: deck.tall ? 36 : 29
-            small: !deck.tall
+            height: deck.scaled(29, 36)
+            expansion: deck.expansion
         }
         LabelText {
             objectName: "compactVolume"
