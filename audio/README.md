@@ -563,6 +563,20 @@ A_SPORTS_APP_DISK_SOAK=1 go test -mod=readonly -count=1 -v -run TestDiskFullRing
 go test -mod=readonly -run '^$' -bench 'Benchmark(FullWaveform|RenderLive)' -benchmem .
 ```
 
+To measure helper work during background listening, run
+
+```sh
+go test -mod=readonly -run '^$' -bench 'Benchmark(BackgroundProgress|DiskStartup)$' -benchmem -benchtime=400ms -count=5 .
+```
+
+One background iteration checks ten routine DVR updates with 30 minutes of
+history and prepares one waveform. It excludes decoding and JSON encoding.
+Disk startup measures creating and closing the disk ring before the first
+packet or cold seek. The producer writes completed pages directly. Read-ahead
+allocates a page on demand and swaps it with the evicted cache page after
+verification. The benchmark reports Go allocations, which can differ from
+resident memory.
+
 The short synthetic tone fixtures can be regenerated with FFmpeg.
 
 ```sh

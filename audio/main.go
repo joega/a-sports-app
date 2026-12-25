@@ -51,18 +51,18 @@ type reply struct {
 	Peaks    []float64 `json:"peaks"`
 }
 
-func (p *player) snapshot(id uint64, err error) reply {
+func (p *player) nextReply(id uint64, err error, outputs *outputSnapshot, _ *progressGate) (reply, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	r := reply{
-		Version: version, ID: id, OK: err == nil,
+		Version: version, ID: id, OK: err == nil, Output: outputs,
 		Playing: p.device != nil, Position: p.frame * 1000 / p.rate,
 		Duration: p.durationMs(), Volume: p.volume, Peaks: p.peaks,
 	}
 	if err != nil {
 		r.Error = err.Error()
 	}
-	return r
+	return r, true
 }
 
 func (p *player) apply(cmd request) error {
@@ -103,7 +103,7 @@ func (p *player) apply(cmd request) error {
 type controller interface {
 	routeState() *outputRoutes
 	apply(request) error
-	snapshot(uint64, error) reply
+	nextReply(uint64, error, *outputSnapshot, *progressGate) (reply, bool)
 	close()
 	tick() (bool, error)
 }
@@ -222,9 +222,8 @@ func serve(p controller, in io.Reader, out io.Writer) error {
 		if cmd.ID != 0 {
 			outputs = p.routeState().take()
 		}
-		frame := p.snapshot(cmd.ID, err)
-		frame.Output = outputs
-		if !progress.send(frame) {
+		frame, send := p.nextReply(cmd.ID, err, outputs, &progress)
+		if !send {
 			continue
 		}
 		if writeErr := enc.Encode(frame); writeErr != nil {

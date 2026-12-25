@@ -301,11 +301,15 @@ func (r *radio) startOutput() {
 	}, r.output.radioOpener(r.startCast, r.startSonos, r.startAirplay), time.Second)
 }
 
-func (r *radio) snapshot(id uint64, err error) reply {
+func (r *radio) nextReply(id uint64, err error, outputs *outputSnapshot, gate *progressGate) (reply, bool) {
+	return r.finishSnapshot(r.baseSnapshot(id, err, outputs), gate)
+}
+
+func (r *radio) baseSnapshot(id uint64, err error, outputs *outputSnapshot) reply {
 	s := reply{
 		LiveFields: &LiveFields{Rewind: r.rewind, Station: r.station, Generation: r.generation, State: "idle"},
 		Version:    version, ID: id, OK: err == nil,
-		Volume: r.output.volume, Peaks: make([]float64, peakCount),
+		Volume: r.output.volume, Output: outputs,
 	}
 	if r.failure != nil {
 		s.State = "error"
@@ -315,23 +319,49 @@ func (r *radio) snapshot(id uint64, err error) reply {
 	if err != nil {
 		s.Error = err.Error()
 	}
-	h := r.history
-	if h == nil {
-		return s
+	return s
+}
+
+// Decide whether to publish while the timeline is locked, so the cursor,
+// duration and waveform always describe the same history window.
+func (r *radio) finishSnapshot(s reply, gate *progressGate) (reply, bool) {
+	var bins [peakCount]uint16
+	if h := r.history; h != nil {
+		h.mu.Lock()
+		r.liveState(&s, h)
+		send := gate.send(s)
+		if send {
+			h.waveform(bins[:])
+		}
+		h.mu.Unlock()
+		if !send {
+			return reply{}, false
+		}
+	} else if !gate.send(s) {
+		return reply{}, false
 	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
+	s.Peaks = make([]float64, peakCount)
+	for i, v := range bins {
+		s.Peaks[i] = float64(v) / 32768
+	}
+	return s, true
+}
+
+func (r *radio) liveState(s *reply, h *Player) {
 	s.Metadata = h.title
 	if h.interrupted && !h.failed {
 		s.RetryAttempt, s.RetryLimit = h.retryAttempt, h.retryLimit
 		s.StationUnavailable = h.retryLimit > 0 && h.retryAttempt == 0
 	}
+	ready := r.manager != nil && r.manager.ready.Load() && !h.paused
+	s.Syncing = ready && h.holdingSyncDelayLocked()
+	if s.dvrFields != nil && s.SavedID != "" {
+		return // The saved deck owns the playhead and transport state.
+	}
 	if !h.liveOnly {
 		s.Position = int((h.cursor - h.first()) * 1000 / Rate)
 		s.Duration = int((h.end - h.first()) * 1000 / Rate)
 	}
-	ready := r.manager != nil && r.manager.ready.Load() && !h.paused
-	s.Syncing = ready && h.holdingSyncDelayLocked()
 	s.Playing = ready && !s.Syncing && !h.rebuffering && h.cursor < h.end
 	switch {
 	case h.paused:
@@ -348,10 +378,4 @@ func (r *radio) snapshot(id uint64, err error) reply {
 	default:
 		s.State = "connecting"
 	}
-	var bins [peakCount]uint16
-	h.waveform(bins[:])
-	for i, v := range bins {
-		s.Peaks[i] = float64(v) / 32768
-	}
-	return s
 }

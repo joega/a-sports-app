@@ -87,8 +87,8 @@ func (d *dvrSession) close() {
 	}
 }
 
-func (d *dvrSession) snapshot(id uint64, err error) reply {
-	s := d.radio.snapshot(id, err)
+func (d *dvrSession) nextReply(id uint64, err error, outputs *outputSnapshot, gate *progressGate) (reply, bool) {
+	s := d.radio.baseSnapshot(id, err, outputs)
 	preview := d.preview.Head()
 	s.dvrFields = &dvrFields{Result: d.result, Previewing: preview.Length > 0, PreviewMs: preview.Frame * 1000 / Rate}
 	d.result = nil
@@ -132,7 +132,7 @@ func (d *dvrSession) snapshot(id uint64, err error) reply {
 			}
 		}
 	}
-	return s
+	return d.radio.finishSnapshot(s, gate)
 }
 
 // The snapshot is serialized with recorder updates. No filesystem access,

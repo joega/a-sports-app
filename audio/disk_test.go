@@ -289,7 +289,7 @@ func compareStoredWindow(t *testing.T, ram, disk *Player, first, end int64) {
 			start := offset * int64(len(packet{}))
 			got := raw[start : start+int64(len(packet{}))]
 			if data != nil {
-				got = data[offset][:]
+				got = data.at(offset)[:]
 			}
 			if !bytes.Equal(got, ram.packets.at(i)[:]) {
 				t.Fatal("packet differs", i)
@@ -358,10 +358,8 @@ func TestDiskRecyclesOnlyEvictedPages(t *testing.T) {
 		if _, err := p.disk.file.ReadAt(raw[:], n*int64(pageBytes)); err != nil {
 			t.Fatal(err)
 		}
-		for i := range page {
-			if !bytes.Equal(page[i][:], raw[i*len(packet{}):(i+1)*len(packet{})]) {
-				t.Fatal("cached packet changed", n, i)
-			}
+		if !bytes.Equal(page[:], raw[:]) {
+			t.Fatal("cached page changed", n)
 		}
 	}
 }

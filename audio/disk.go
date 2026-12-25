@@ -6,7 +6,13 @@ import (
 	"os"
 )
 
-type packetPage = [pageSize]packet
+// Keep the in-memory and on-disk layouts identical. A completed page is
+// immutable until the producer recycles it after the synchronous write.
+type packetPage [pageBytes]byte
+
+func (p *packetPage) at(offset int64) *packet {
+	return (*packet)(p[offset*int64(len(packet{})):])
+}
 
 const pageBytes = pageSize * len(packet{})
 
@@ -18,11 +24,9 @@ type diskHistory struct {
 	failed     bool
 	wake       chan struct{}
 	stop, done chan struct{}
-	// Only the producer touches the write buffer. Under mu, spare owns a
-	// page that is no longer in either the ring or the playback cache.
-	writeBuf [pageBytes]byte
-	spare    *packetPage
-	hot      [3]struct {
+	// Under mu, spare owns a page outside both the ring and playback cache.
+	spare *packetPage
+	hot   [3]struct {
 		number int64
 		data   *packetPage
 	}
@@ -73,16 +77,13 @@ func (p *Player) packetAt(index int64) *packet {
 	if data == nil {
 		return nil
 	}
-	return &data[index%pageSize]
+	return data.at(index % pageSize)
 }
 
 func (p *Player) spill(number int64, data *packetPage) {
 	d := p.disk
 	slot := number % int64(len(p.packets.pages))
-	buf := d.writeBuf[:]
-	for i := range data {
-		copy(buf[i*len(packet{}):], data[i][:])
-	}
+	buf := data[:]
 	sum := crc32.ChecksumIEEE(buf)
 	_, err := d.file.WriteAt(buf, slot*int64(pageBytes))
 	p.mu.Lock()
@@ -140,7 +141,7 @@ func (p *Player) warm() bool {
 func (p *Player) readAhead() {
 	d := p.disk
 	defer close(d.done)
-	var buf [pageBytes]byte
+	var buf *packetPage
 	for {
 		select {
 		case <-d.stop:
@@ -153,6 +154,9 @@ func (p *Player) readAhead() {
 			for n := first; n <= last; n++ {
 				if p.page(n) != nil {
 					continue
+				}
+				if buf == nil {
+					buf = new(packetPage)
 				}
 				if err := p.readPage(n, buf[:]); err != nil {
 					// Ignore a speculative read or a seek superseded during I/O.
@@ -169,13 +173,9 @@ func (p *Player) readAhead() {
 					break
 				}
 				c := &d.hot[n%3]
-				if c.data == nil {
-					c.data = new(packetPage)
-				}
-				for i := range c.data {
-					copy(c.data[i][:], buf[i*len(packet{}):])
-				}
-				c.number = n
+				// Exchange ownership under mu. Never read into a cache slot
+				// while the playback callback may still be using it.
+				c.number, c.data, buf = n, buf, c.data
 			}
 		}
 		p.mu.Unlock()

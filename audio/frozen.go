@@ -64,9 +64,7 @@ func (p *Player) Freeze(start, end int64) (*FrozenAudio, error) {
 				}
 				copy(a.packets[i*size:], buf[offset*size:(offset+n)*size])
 			} else {
-				for j := int64(0); j < n; j++ {
-					copy(a.packets[(i+j)*size:], data[offset+j][:])
-				}
+				copy(a.packets[i*size:], data[offset*size:(offset+n)*size])
 			}
 			for j := int64(0); j < n; j++ {
 				a.sizes[i+j] = uint16(len(packet{}))

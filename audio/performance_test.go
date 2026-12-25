@@ -101,3 +101,67 @@ func BenchmarkRewindPage(b *testing.B) {
 		appendPage()
 	}
 }
+
+// One second of routine background ticks with a full 30-minute rewind window.
+// Include the DVR session and exclude JSON encoding and audio decoding.
+func BenchmarkBackgroundProgress(b *testing.B) {
+	h := &Player{capacity: Seconds * Rate, end: Seconds * Rate, peaks: make([]uint16, Seconds*50+preroll+2)}
+	d := &dvrSession{radio: &radio{history: h, output: &player{}}}
+	g := progressGate{interval: 10}
+	d.nextReply(1, nil, nil, &g)
+	b.ReportAllocs()
+	for b.Loop() {
+		for range 10 {
+			s, send := d.nextReply(0, nil, nil, &g)
+			if send && len(s.Peaks) != peakCount {
+				b.Fatal("missing waveform")
+			}
+		}
+	}
+}
+
+func BenchmarkDiskStartup(b *testing.B) {
+	dir := b.TempDir()
+	b.ReportAllocs()
+	for b.Loop() {
+		p := Player{packets: newHistory(Seconds*50 + preroll + 2)}
+		if err := p.UseDiskHistory(dir); err != nil {
+			b.Fatal(err)
+		}
+		p.Close()
+	}
+}
+
+func (r *radio) snapshot(id uint64, err error) reply {
+	s, _ := r.nextReply(id, err, nil, &progressGate{})
+	return s
+}
+
+func (d *dvrSession) snapshot(id uint64, err error) reply {
+	s, _ := d.nextReply(id, err, nil, &progressGate{})
+	return s
+}
+
+func TestBackgroundWaveformDelivery(t *testing.T) {
+	h := &Player{capacity: Rate, end: block, peaks: []uint16{16384}}
+	d := &dvrSession{radio: &radio{history: h, output: &player{}}}
+	g := progressGate{interval: 10}
+	check := func(id uint64, outputs *outputSnapshot, want bool) {
+		t.Helper()
+		s, send := d.nextReply(id, nil, outputs, &g)
+		if send != want || (!send && s.Peaks != nil) || (send && (len(s.Peaks) != peakCount || s.Peaks[0] != .5 || s.Output != outputs)) {
+			t.Fatalf("send=%v, want %v, peaks=%v", send, want, s.Peaks)
+		}
+	}
+	check(1, nil, true)
+	for range 9 {
+		check(0, nil, false)
+	}
+	check(0, nil, true)
+	check(0, &outputSnapshot{}, true)
+	h.title = "New show"
+	check(0, nil, true)
+	d.result = &libraryResult{Action: "export"}
+	check(0, nil, true)
+	check(0, nil, false)
+}

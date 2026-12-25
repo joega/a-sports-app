@@ -70,7 +70,7 @@ func TestFrozenLiveWrapAndCancel(t *testing.T) {
 func BenchmarkFreeze120Seconds(b *testing.B) {
 	p := Player{capacity: 120 * Rate, end: 120 * Rate, packets: newHistory(120*50 + preroll + 2)}
 	for i := range p.packets.pages {
-		p.packets.pages[i] = new([pageSize]packet)
+		p.packets.pages[i] = new(packetPage)
 	}
 	b.ReportAllocs()
 	for b.Loop() {

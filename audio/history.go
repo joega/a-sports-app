@@ -41,15 +41,15 @@ const pageSize = 256
 
 type history struct {
 	slots int64
-	pages []*[pageSize]packet
+	pages []*packetPage
 }
 
 func newHistory(slots int) history {
-	return history{int64(slots), make([]*[pageSize]packet, (slots+pageSize-1)/pageSize)}
+	return history{int64(slots), make([]*packetPage, (slots+pageSize-1)/pageSize)}
 }
 func (h *history) at(index int64) *packet {
 	i := index % h.slots
-	return &h.pages[i/pageSize][i%pageSize]
+	return h.pages[i/pageSize].at(i % pageSize)
 }
 
 type stereo [block * 2]int16
