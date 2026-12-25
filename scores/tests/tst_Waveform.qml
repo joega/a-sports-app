@@ -7,30 +7,54 @@ TestCase {
     name: "Waveform"
     when: windowShown
     visible: true
-    width: 400
-    height: 120
+    width: 500
+    height: 200
     property bool compact: true
-    property bool liveMode: true
-    property QtObject audioService: QtObject { property bool presenting: true }
-    property bool sampleMode: false
     property bool demoCapture: false
+    property bool sampleMode: false
+    property bool liveMode: true
+    property bool motion: false
     property int visibility: Window.Windowed
+    property QtObject audioService: QtObject { property bool presenting: true }
+    property bool highContrast: false
+    property string typeface: Qt.application.font.family
     property color mint: "#7df4d2"
-    function accentFill(alpha, fallback) { return fallback }
-    property QtObject dvr: QtObject { property bool saved: false }
-    property QtObject session: QtObject {
-        property QtObject player: QtObject {
-            property string state: "playing"
-            property int positionMs: 500
-            property real progress: 0.5
-            property var peaks: [0.1, 0.9, 0.3]
+    property Ui.Design design: Ui.Design {}
+    property var dvr: QtObject {
+        property string savedId: ""
+        readonly property bool saved: !!savedId
+    }
+    property var outputs: QtObject { property int delayMs: 0 }
+    property var session: QtObject {
+        property string stationId: "weei-fm"
+        property bool ready: true
+        property var player: QtObject {
+            property int positionMs: 60000
+            property int durationMs: 120000
+            property string state: "paused"
+            property bool canSeek: true
+            property real progress: positionMs / durationMs
+            property var peaks: [0.1, 0.5, 0.9]
+            property var requests: []
+            function skip(seconds) { requests.push(seconds); }
+            function scrub(fraction) { requests.push(fraction); }
         }
     }
-    Component { id: component; Ui.Waveform { width: 380; height: 48 } }
+    function clock(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+    function accentFill(alpha) { return Qt.rgba(mint.r, mint.g, mint.b, alpha / 255); }
+    Ui.Waveform { id: wave; x: 50; y: 70; width: 400; height: 42 }
+    function init() {
+        failOnWarning(/.*/);
+        mouseMove(app, 5, 5);
+        app.session.player.requests = [];
+        app.session.player.state = "playing";
+        app.session.player.progress = 0.5;
+        app.session.player.peaks = [0.1, 0.9, 0.3];
+        app.session.stationId = "weei-fm";
+        app.dvr.savedId = "";
+        app.outputs.delayMs = 0;
+    }
     function test_pauseSeekResume() {
-        failOnWarning(/.*/)
-        const wave = createTemporaryObject(component, app)
-        verify(!!wave)
         const player = session.player
         compare(wave.head, 0.5)
         player.state = "paused"
@@ -60,8 +84,51 @@ TestCase {
         audioService.presenting = true
         compare(wave.head, 0.52)
         compare(wave.values[1], 0.6)
-        app.dvr.saved = true
+        app.dvr.savedId = "part-1"
         compare(wave.values, [])
-        app.dvr.saved = false
+        app.dvr.savedId = ""
+    }
+    function test_drag() {
+        mouseMove(wave, 100, 20);
+        tryVerify(() => !!findChild(wave, "seekPreview"));
+        compare(findChild(wave, "seekPreview").text, "−1:30");
+        mousePress(wave, 100, 20);
+        for (let i = 110; i <= 300; i += 10)
+            mouseMove(wave, i, 20);
+        compare(wave.head, 0.5);
+        compare(findChild(wave, "seekPreview").text, "−0:30");
+        compare(app.session.player.requests.length, 0);
+        mouseRelease(wave, 300, 20);
+        compare(app.session.player.requests, [0.75]);
+        mouseMove(app, 5, 5);
+        tryVerify(() => !wave.previewing);
+    }
+    function test_changeSource() {
+        mousePress(wave, 100, 20);
+        app.session.stationId = "wbz-fm";
+        mouseRelease(wave, 130, 20);
+        compare(app.session.player.requests, []);
+        mousePress(wave, 180, 20);
+        app.dvr.savedId = "part-2";
+        mouseRelease(wave, 100, 20);
+        compare(app.session.player.requests, []);
+    }
+    function test_edges() {
+        app.outputs.delayMs = 5000;
+        compare(wave.timeAt(0.5), "−0:55");
+        compare(wave.timeAt(0.97), "Live");
+        app.dvr.savedId = "part-1";
+        compare(wave.timeAt(0.75), "1:30 / 2:00");
+        mousePress(wave, 100, 20);
+        mouseRelease(wave, -20, 20);
+        mousePress(wave, 100, 20);
+        mouseRelease(wave, 430, 20);
+        compare(app.session.player.requests, [0, 1]);
+    }
+    function test_keyboard() {
+        wave.forceActiveFocus();
+        for (const key of [Qt.Key_Left, Qt.Key_Right, Qt.Key_PageUp, Qt.Key_PageDown, Qt.Key_Home, Qt.Key_End])
+            keyClick(key);
+        compare(app.session.player.requests, [-30, 30, 60, -60, 0, 1]);
     }
 }

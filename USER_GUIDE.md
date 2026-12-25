@@ -434,7 +434,15 @@ global protection in advance.
 In **Radio**, press **Play** for the selected station, initially WEEI. While stopped, choosing
 a station queues it for Play. During playback, choosing one retunes immediately.
 Switch tabs or press **Ctrl+E** for compact mode. Pause, skip
-30 seconds, drag the waveform or click the delay to return to live.
+30 seconds or choose **Go live** to catch up.
+
+Hover over the waveform to see how far behind live you would be. For a
+recording, the preview shows the position and total length. Drag to choose
+a spot and release to seek once. A paused player stays paused. With the
+waveform focused using **Tab**, **← / →** skip 30 seconds, **Page Up / Down**
+move forward or back a minute and **Home / End** move to the available limits.
+Away from the waveform, the volume shortcuts still work as usual.
+
 Pause holds your place until it ages out of the selected history window.
 Stop and retuning clear that history. Changing games leaves the radio alone.
 When you pair a game, the player shows its team abbreviations next to the

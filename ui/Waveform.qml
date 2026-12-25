@@ -117,16 +117,99 @@ Item {
         radius: 1
         color: "white"
     }
-    MouseArea {
-        anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
-        function scrub(x) {
-            app.session.player.scrub(x / width);
+    // Yakker's timeline previews locally. Keep the real playhead in place
+    // until release so a long drag never churns the decoder or output.
+    readonly property var audioSource: app.session.player
+    readonly property bool file: app.sampleMode || app.dvr.saved
+    readonly property string sourceId: app.dvr.saved ? "file:" + app.dvr.savedId : app.session.stationId
+    readonly property bool seekable: presenting && width > 0 && app.session.ready
+        && (!app.liveMode || audioSource.canSeek)
+    readonly property bool previewing: seekable && (pointer.pressed ? pointer.validDrag : pointer.containsMouse)
+    readonly property real fraction: Math.max(0, Math.min(1, pointer.mouseX / Math.max(1, width)))
+    function timeAt(f) {
+        const duration = decoded ? audioSource.durationMs : audioSource.buffered * 1000;
+        const target = Math.round(f * duration);
+        if (file)
+            return app.clock(Math.floor(target / 1000)) + " / " + app.clock(Math.floor(duration / 1000));
+        const behind = Math.max(0, duration - target - (app.liveMode ? app.outputs.delayMs : 0));
+        return behind < 1000 ? qsTr("Live") : qsTr("−%1").arg(app.clock(Math.floor(behind / 1000)));
+    }
+    onSourceIdChanged: pointer.validDrag = false
+    onSeekableChanged: if (!seekable) pointer.validDrag = false
+    z: previewing ? 1 : 0
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Slider
+    Accessible.name: file ? qsTr("Playback position") : qsTr("Live replay position")
+    Accessible.description: seekable ? timeAt(head) : ""
+    Accessible.onIncreaseAction: if (seekable) audioSource.skip(30)
+    Accessible.onDecreaseAction: if (seekable) audioSource.skip(-30)
+    function handlesKey(event) {
+        return seekable && event.modifiers === Qt.NoModifier
+            && [Qt.Key_Left, Qt.Key_Right, Qt.Key_PageUp, Qt.Key_PageDown, Qt.Key_Home, Qt.Key_End].includes(event.key);
+    }
+    Keys.onShortcutOverride: event => { if (handlesKey(event)) event.accepted = true; }
+    Keys.onPressed: event => {
+        if (!handlesKey(event))
+            return;
+        event.accepted = true;
+        switch (event.key) {
+        case Qt.Key_Left: audioSource.skip(-30); break;
+        case Qt.Key_Right: audioSource.skip(30); break;
+        case Qt.Key_PageUp: audioSource.skip(60); break;
+        case Qt.Key_PageDown: audioSource.skip(-60); break;
+        case Qt.Key_Home: audioSource.scrub(0); break;
+        case Qt.Key_End: audioSource.scrub(1); break;
         }
-        onPressed: mouse => scrub(mouse.x)
-        onPositionChanged: mouse => {
-            if (pressed)
-                scrub(mouse.x);
+    }
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: -4
+        color: "transparent"
+        radius: 6
+        border.width: 2
+        border.color: app.mint
+        visible: wave.activeFocus
+    }
+    Loader {
+        id: marker
+        active: wave.previewing
+        x: Math.round(wave.fraction * wave.width)
+        sourceComponent: Rectangle {
+            width: 2
+            height: wave.height
+            color: app.mint
+            Rectangle {
+                x: Math.max(-marker.x, Math.min(wave.width - marker.x - width, -width / 2))
+                y: -height - 4
+                width: stamp.implicitWidth + 18
+                height: stamp.implicitHeight + 8
+                color: app.design.dialog
+                radius: 8
+                border.color: app.mint
+                LabelText {
+                    id: stamp
+                    objectName: "seekPreview"
+                    anchors.centerIn: parent
+                    text: wave.timeAt(wave.fraction)
+                    bold: true
+                    px: app.design.caption
+                }
+            }
+        }
+    }
+    MouseArea {
+        id: pointer
+        property bool validDrag: false
+        anchors.fill: parent
+        enabled: wave.seekable
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onPressed: validDrag = true
+        onCanceled: validDrag = false
+        onReleased: mouse => {
+            if (validDrag && wave.seekable)
+                wave.audioSource.scrub(Math.max(0, Math.min(1, mouse.x / width)));
+            validDrag = false;
         }
     }
 }
