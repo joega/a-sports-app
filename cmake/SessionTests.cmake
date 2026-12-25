@@ -25,6 +25,8 @@ if(BUILD_TESTING)
                 add_test(NAME benchmark_desktop COMMAND "${Python3_EXECUTABLE}" -B
                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/benchmark_desktop.py")
             endif()
+            add_test(NAME radio_audit COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/radio_audit.py")
             add_test(NAME ci_timings COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/ci_timings.py")
             add_test(NAME native_archives COMMAND "${Python3_EXECUTABLE}"
