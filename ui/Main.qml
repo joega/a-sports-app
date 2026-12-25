@@ -730,7 +730,34 @@ ApplicationWindow {
         else if (compact || !pageLoader.activeFocus || activeFocusItem === pageLoader)
             moveTab(pageLoader.item.currentTab);
     }
+    // Wayland may still be acknowledging the first resize when the user
+    // requests the opposite size. Queue that reversal to avoid conflicting
+    // requests. Two more toggles cancel each other.
+    Timer {
+        id: resizeSettle
+        interval: 100
+        property bool pending: false
+        property bool keyboard: false
+        onTriggered: {
+            if (pending && !app.overlay && app.visible)
+                app.togglePlayerSize(keyboard);
+            pending = false;
+        }
+    }
+    function togglePlayerSize(keyboard = false) {
+        if (resizeSettle.running) {
+            resizeSettle.pending = !resizeSettle.pending;
+            resizeSettle.keyboard = keyboard;
+            return;
+        }
+        const name = activeFocusItem?.objectName;
+        switchSize();
+        if (keyboard)
+            Qt.callLater(app.focusAfterResize, name);
+    }
     function switchSize(remember = true) {
+        resizeSettle.pending = false;
+        resizeSettle.stop();
         navigationOrigin = null;
         // Hyprland may report a normal tile as maximized. Let the placement
         // controller restore the original tile or float in that case.
@@ -761,6 +788,8 @@ ApplicationWindow {
         else
             show();
         compactPlacement?.place(compact, s);
+        if (!compactPlacement && Qt.platform.pluginName.startsWith("wayland"))
+            resizeSettle.start();
         if (remember && liveMode && profile?.launchMode === "last")
             saveWindowPreferences("last", profile.compactOnTop);
     }
@@ -809,11 +838,7 @@ ApplicationWindow {
         sequence: "Ctrl+E"
         enabled: !app.overlay
         autoRepeat: false
-        onActivated: {
-            const name = app.activeFocusItem?.objectName;
-            app.switchSize();
-            Qt.callLater(app.focusAfterResize, name);
-        }
+        onActivated: app.togglePlayerSize(true)
     }
     Shortcut {
         sequence: "Ctrl+1"
@@ -853,7 +878,7 @@ ApplicationWindow {
             else if (app.overlay)
                 app.backFromPanel();
             else if (app.compact)
-                app.switchSize();
+                app.togglePlayerSize();
             else if (pageLoader.item?.activeSubview)
                 pageLoader.item.activeSubview.closeSubview();
             else if (app.agendaOrigin)

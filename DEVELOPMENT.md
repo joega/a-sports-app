@@ -90,7 +90,9 @@ session. Use `--wayland` on an active Linux desktop to show the silent
 demo on the current display. The window must float for the resize checks.
 The driver switches between Radio and each compact size, verifies the same
 session and checks the geometry again after Wayland configure events settle.
-The extra 100 ms settling time is outside the measured click interval.
+Two warmups per size reverse immediately after the first compact frame to
+catch delayed resizes. The driver checks both the restored window and the
+saved player size. The 100 ms settling time is outside each measured interval.
 The Wayland runs report seek intervals longer than 1.5 refresh periods.
 This measures Qt frame swaps under sustained input. It cannot determine when
 pixels reached the monitor or how many frames the display dropped.

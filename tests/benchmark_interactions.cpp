@@ -40,17 +40,20 @@ int main(int argc, char **argv) {
     QObject::connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
     qint64 swap = 0;
     QSize targetSize;
+    bool targetCompact = false;
     // The basic render loop emits on the GUI thread, sometimes inside mouseClick.
     QObject::connect(window, &QQuickWindow::frameSwapped, &loop, [&] {
         // Wayland can present the old surface once more before acknowledging
         // the resize. Only count a frame at the requested geometry.
-        if (!swap && (!targetSize.isValid() || window->size() == targetSize)) {
+        if (!swap && (!targetSize.isValid() || (window->size() == targetSize
+            && window->property("compact").toBool() == targetCompact))) {
             swap = clock.nsecsElapsed();
             loop.quit();
         }
     });
     auto click = [&](const QString &name, QSize size = {}) {
         targetSize = size;
+        targetCompact = name == "compactButton";
         auto *key = visible(name);
         if (!key || !key->isEnabled())
             qFatal("Missing control %s", qPrintable(name));
@@ -100,15 +103,18 @@ int main(int argc, char **argv) {
         window->setProperty("smallSize", expected);
         for (int i = -2; i < 24; ++i) {
             const double enter = click("compactButton", expected);
-            if (app.platformName() == "wayland")
-                QTest::qWait(100); // let any outstanding surface configures land
-            if (window->size() != expected || !visible("compactPlayer")
+            // Reverse immediately after the first matching swap during
+            // warmup, while the previous Wayland configure can still arrive.
+            const bool reverseImmediately = i < 0 && app.platformName() == "wayland";
+            if (!reverseImmediately && app.platformName() == "wayland")
+                QTest::qWait(100);
+            if (!visible("compactPlayer") || window->size() != expected
                 || window->property("tallRadio").toBool() == small)
                 qFatal("Compact failed. Use a floating window for this benchmark.");
             const double leave = click("restore", full);
             if (app.platformName() == "wayland")
                 QTest::qWait(100);
-            if (window->size() != full || !visible("radioPlayer")
+            if (window->size() != full || window->property("smallSize").toSize() != expected || !visible("radioPlayer")
                 || window->findChild<QObject *>("session") != session)
                 qFatal("Restore %d failed: expected %dx%d, got %dx%d, radio=%d, same session=%d", i,
                        full.width(), full.height(), window->width(), window->height(), !!visible("radioPlayer"),

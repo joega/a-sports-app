@@ -127,7 +127,7 @@ Item {
                     glyph: "compact"
                     hint: "Compact mode  ·  Ctrl+E"
                     objectName: "compactButton"
-                    onClicked: app.switchSize()
+                    onClicked: app.togglePlayerSize()
                 }
             }
         }

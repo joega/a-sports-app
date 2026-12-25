@@ -33,7 +33,7 @@ Item {
     MouseArea {
         anchors.fill: parent
         onPressed: app.startSystemMove()
-        onDoubleClicked: app.switchSize()
+        onDoubleClicked: app.togglePlayerSize()
     }
     Item {
         id: header
@@ -113,7 +113,7 @@ Item {
                 glyph: "expand"
                 hint: qsTr("Full window")
                 objectName: "restore"
-                onClicked: app.switchSize()
+                onClicked: app.togglePlayerSize()
             }
             ActionKey {
                 width: 34
