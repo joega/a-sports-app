@@ -467,10 +467,15 @@ func (c *converter) convert(write func([]int16) error, pcm []int16, rate, target
 			c.phase = rate
 		} else {
 			for c.phase <= target {
-				for k := 0; k < 2; k++ {
-					a := int64(c.previous[k])
-					b := int64(pcm[i+k])
-					c.buf = append(c.buf, int16(a+(b-a)*int64(c.phase)/int64(target)))
+				// Keep the common 48 kHz divisor constant so the compiler
+				// can replace both signed divisions with exact multiplies.
+				left, right := int64(c.previous[0]), int64(c.previous[1])
+				dl := (int64(pcm[i]) - left) * int64(c.phase)
+				dr := (int64(pcm[i+1]) - right) * int64(c.phase)
+				if target == Rate {
+					c.buf = append(c.buf, int16(left+dl/Rate), int16(right+dr/Rate))
+				} else {
+					c.buf = append(c.buf, int16(left+dl/int64(target)), int16(right+dr/int64(target)))
 				}
 				c.phase += rate
 			}

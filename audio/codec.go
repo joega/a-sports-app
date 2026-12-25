@@ -109,6 +109,10 @@ func decodeMP3(r *bufio.Reader, sink sampleSink) error {
 	var dec C.ma_dr_mp3dec
 	var info C.ma_dr_mp3dec_frame_info
 	var pcm [C.MA_DR_MP3_MAX_SAMPLES_PER_FRAME]int16
+	// Pass a pointer to cgo's void* argument. Converting &pcm[0] inline
+	// makes the generated pointer check box a copy of the entire array
+	// on each frame. dr_mp3 writes synchronously into this same buffer.
+	output := unsafe.Pointer(&pcm[0])
 	C.ma_dr_mp3dec_init(&dec)
 	skipped := 0
 	var frameBytes int
@@ -117,7 +121,7 @@ func decodeMP3(r *bufio.Reader, sink sampleSink) error {
 		if len(data) < 4 {
 			return err
 		}
-		frames := int(C.ma_dr_mp3dec_decode_frame(&dec, (*C.uint8_t)(&data[0]), C.int(len(data)), unsafe.Pointer(&pcm[0]), &info))
+		frames := int(C.ma_dr_mp3dec_decode_frame(&dec, (*C.uint8_t)(&data[0]), C.int(len(data)), output, &info))
 		used := int(info.frame_bytes)
 		if used <= 0 || used > len(data) {
 			return errors.New("invalid MP3 frame length")

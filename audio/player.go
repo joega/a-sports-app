@@ -136,6 +136,13 @@ func (p *player) openOutput(id string, cb malgo.DeviceCallbacks) error {
 	config.Playback.Format = malgo.FormatS16
 	config.Playback.Channels = 2
 	config.SampleRate = uint32(p.rate)
+	// Request one 20 ms timeline block per callback instead of two
+	// 10 ms Go callbacks. Two periods keep the requested device queue
+	// to 40 ms. Drivers may choose a different size, which Render accepts.
+	if p.rate == Rate {
+		config.PeriodSizeInFrames = block
+		config.Periods = 2
+	}
 	p.device, err = initPlayback(ctx.Context, config, native, cb)
 	if err != nil || p.device.Start() != nil {
 		p.pause()
