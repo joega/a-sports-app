@@ -30,7 +30,7 @@ TestCase {
     property var session: ({
         stationId: "a", favorites: [], presets: [], recentStations: [], player: {playing: true},
         radio: {liveRows: {"nhl:12": {masked: dvr.masked}}},
-        catalog: {stationIds: ["a", "b"], stations: {a: {name: "Radio A"}, b: {name: "Radio B"}},
+        catalog: {teams: {}, stationIds: ["a", "b"], stations: {a: {name: "Radio A"}, b: {name: "Radio B"}},
             source: {nowMs: now, liveStatusByLeague: {nhl: health}, cache: {"nhl:20280229": slate}}}
     })
     property var dvr: QtObject {
@@ -65,6 +65,7 @@ TestCase {
     Component { id: recording; Ui.RecordDialog { anchors.fill: parent } }
 
     function init() {
+        failOnWarning(/.*/);
         game = {id: "nhl:12", startTime: "2028-03-01T00:30:00Z", status: "scheduled"};
         health = {state: "fresh", date: "20280229", updatedAt: now - 5000};
         slate = Qt.binding(() => ({hasData: true, games: [game]}));

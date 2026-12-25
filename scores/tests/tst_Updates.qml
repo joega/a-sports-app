@@ -9,7 +9,7 @@ Item {
     height: 780
     property string overlay: "Updates"
     property bool fromSettings: true
-    property string typeface: Qt.font({}).family
+    property string typeface: Qt.application.font.family
     property color mint: "#7df4d2"
     property color dialogShade: "#ad061020"
     property color dialogSurface: "#fc10263c"
