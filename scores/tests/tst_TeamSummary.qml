@@ -16,7 +16,7 @@ TestCase {
         const standings = {hasData: true, rows: [{team: awayTeam, wins: 20, losses: 9, ties: 2}]};
         const overview = () => Summary.summary(team, table, standings, today, {});
         compare(overview().season, "20-9-2");
-        compare(overview().form, "W – L");
+        compare(overview().form, "L – W");
         compare(overview().opponents, ["@ TOR"]);
         compare(overview().latest, table.games[2]);
         compare(overview().next, table.games[4]);

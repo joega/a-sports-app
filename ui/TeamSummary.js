@@ -39,7 +39,7 @@ function summary(team, table, standings, today, teams) {
             opponents.push((away ? "@ " : "vs ") + (teams[side.id]?.code || side.abbreviation || side.name || side.id));
         }
     }
-    return {season: record(team, standings), form: results.slice(-5).join(" "),
+    return {season: record(team, standings), form: results.slice(-5).reverse().join(" "),
         latest, next, opponents};
 }
 

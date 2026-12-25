@@ -377,7 +377,7 @@ SportsDialog {
                 objectName: "teamRecentSummary"
                 visible: !!page.summary?.latest
                 text: qsTr("Recent   %1").arg(page.summary?.form ?? "")
-                hint: qsTr("Jump to the latest result. Recent results run from oldest to newest.")
+                hint: qsTr("Jump to the latest result. The newest result appears first.")
                 px: 18
                 ink: app.mint
                 framed: true
