@@ -28,7 +28,9 @@ TestCase {
     function test_reflow() {
         const view = createTemporaryObject(scores, test);
         compare(view.columns, 1);
-        compare(view.cellHeight, 82);
+        // Four full rows fit in the 290 px viewport without clipping.
+        compare(view.cellHeight, 72);
+        compare(view.pageStep, 4);
         view.focusRow(20);
         tryVerify(() => view.currentItem.activeFocus);
         view.gridMode = true;
@@ -48,6 +50,21 @@ TestCase {
         compare(view.currentIndex, 30);
         view.focusRow(-1);
         compare(view.currentIndex, 0);
+    }
+
+    function test_sparseAndBusy() {
+        const view = createTemporaryObject(scores, test, {width: 1300, gridMode: true, model: 1});
+        compare(view.columns, 1);
+        compare(view.cellHeight, 244);
+        view.model = 31;
+        compare(view.columns, 3);
+        compare(view.cellHeight, 232);
+        view.availableHeight = 850;
+        compare(view.cellHeight, 212);
+        view.gridMode = false;
+        compare(view.cellHeight, 70);
+        view.model = 1;
+        compare(view.cellHeight, 96);
     }
 
     function test_density() {

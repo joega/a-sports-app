@@ -23,7 +23,9 @@ GridView {
         // Fit whole rows when possible, without stretching a short slate or
         // squeezing the status and action lines on a busy day.
         const minimum = gridMode ? 204 : 70;
-        const maximum = gridMode ? 244 : 96;
+        // A lone result gets the full card. On longer slates leave
+        // Comfortable room to enlarge the standard rows.
+        const maximum = rowCount === 1 ? (gridMode ? 244 : 96) : (gridMode ? 232 : 88);
         const fit = Math.max(1, Math.floor(availableHeight / minimum));
         const rows = Math.max(1, Math.min(rowCount, fit));
         return Math.max(minimum, Math.min(maximum, Math.floor(availableHeight / rows)));
