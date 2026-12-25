@@ -265,12 +265,14 @@ GlassCard {
             ink: name === "alert" ? "#ffccaa" : app.mint
         }
         LabelText {
+            objectName: "compactListStatus"
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             px: app.design.caption
             maximumLineCount: Math.max(1, Math.floor(list.height / 20))
-            text: !panel.dvr.available ? (panel.dvr.loading ? panel.dvr.availabilityText
+            text: !panel.dvr.available ? (panel.dvr.loading
+                ? (panel.schedules ? qsTr("Loading schedules…") : panel.dvr.availabilityText)
                 : qsTr("Recorder unavailable. Open Manage for help.")) : panel.dvr.error || (panel.schedules ? qsTr("No schedules yet. Open Manage to add one.")
                 : panel.clips ? qsTr("No clips saved yet.") : filters.filtered && filters.visible ? qsTr("No matches. Choose All to see every show.")
                 : qsTr("No recordings yet."))

@@ -3164,6 +3164,10 @@ class LiveScoreTests : public QObject {
                         for (const auto &tab : {"Library", "Schedules"}) {
                             click(QString("compact") + tab);
                             waitForDelegates(engine);
+                            auto *status = item("compactListStatus");
+                            QVERIFY(status);
+                            QCOMPARE(status->property("text").toString(), QString(tab) == "Schedules"
+                                ? QStringLiteral("Loading schedules…") : QStringLiteral("Loading library…"));
                             auto *manage = item("compactManage");
                             QVERIFY(manage);
                             const auto button = manage->mapRectToScene(manage->boundingRect());
