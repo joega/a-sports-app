@@ -8,10 +8,11 @@ import (
 )
 
 func TestStationCatalog(t *testing.T) {
-	if len(stations) != 93 {
+	if len(stations) != 94 {
 		t.Fatal(len(stations))
 	}
-	if stations["kjr-am"] == stations["kjr-fm"] || stations["wlw-am"] == stations["wcky-am"] ||
+	if stations["kfan"] == stations["kfan-plus"] ||
+		stations["kjr-am"] == stations["kjr-fm"] || stations["wlw-am"] == stations["wcky-am"] ||
 		stations["wepn-am"] == stations["espn-new-york"] || stations["wodc-fm"] == stations["wbns-fm"] {
 		t.Fatal("alternate broadcasts must use separate streams")
 	}
@@ -23,7 +24,7 @@ func TestStationCatalog(t *testing.T) {
 		"wgr-am", "wrfx-fm", "wfnz-fm", "wibc-hd2", "kfnz-fm",
 		"krlv-am", "komp-fm", "kvgs-fm", "koas-fm", "wgfx-fm",
 		"wprt-fm", "kmvp-fm", "wxos-fm", "ktlk-am", "kmox-am",
-		"wdch-fm", "wgrf-fm", "wjr-am"} {
+		"wdch-fm", "wgrf-fm", "wjr-am", "kfan-plus"} {
 		if addr, err := stationURL(id, ""); err != nil || addr == "" {
 			t.Fatal(id, err)
 		}

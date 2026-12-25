@@ -439,6 +439,19 @@
     "category": "sports"
   },
   {
+    "id": "kfan-plus",
+    "name": "KFAN Plus 96.7",
+    "city": "Minneapolis",
+    "country": "US",
+    "subtitle": "SportsRadio 96.7 · Minneapolis–St. Paul",
+    "streamUrl": "https://stream.revma.ihrhls.com/zc6920",
+    "websiteUrl": "https://kfanplus.iheart.com/",
+    "icon": "󰐹",
+    "artwork": "assets/kfan-plus.svg",
+    "artworkBackground": "#4c4176",
+    "category": "sports"
+  },
+  {
     "id": "wgfx-fm",
     "name": "104.5 The Zone",
     "subtitle": "WGFX-FM · Nashville",
