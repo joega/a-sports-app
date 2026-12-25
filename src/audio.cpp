@@ -9,6 +9,7 @@
 #include <QSet>
 #include <QTimeZone>
 #include <QUrl>
+#include <QWindow>
 #include <algorithm>
 #include <cmath>
 #include <tuple>
@@ -451,14 +452,49 @@ void Audio::enqueue(QJsonObject command) {
     dispatch();
 }
 
+void Audio::watchWindow(QWindow *window) {
+    if (!live)
+        return;
+    window->installEventFilter(this);
+    connect(window, &QWindow::visibilityChanged, this, [this, window] { updateExposure(window); });
+    updateExposure(window);
+}
+
+bool Audio::eventFilter(QObject *target, QEvent *event) {
+    // A Wayland workspace switch can suspend a still-visible window.
+    // Losing keyboard focus alone leaves a tiled or compact player visible.
+    if (event->type() == QEvent::Expose)
+        updateExposure(static_cast<QWindow *>(target));
+    return false;
+}
+
+void Audio::updateExposure(QWindow *window) {
+    const bool hidden = !window->isVisible() || !window->isExposed() || window->visibility() == QWindow::Minimized;
+    if (background == hidden)
+        return;
+    background = hidden;
+    emit presentingChanged();
+    dispatch();
+}
+
 void Audio::dispatch() {
-    if (pending || queue.isEmpty() || !failure.isEmpty())
+    if (pending || !failure.isEmpty())
+        return;
+    // Let transport commands go first. Rapid hide/show cycles need at most
+    // one fresh snapshot once the outstanding command has been acknowledged.
+    if (queue.isEmpty() && connected && background != sentBackground)
+        queue.enqueue({{"op", "hello"}});
+    if (queue.isEmpty())
         return;
     auto request = queue.dequeue();
     if (request["op"] == "tune")
         issuedGeneration = request["generation"].toInt();
     pending = ++nextId;
     pendingOp = request["op"].toString();
+    if (live && pendingOp == "hello") {
+        sentBackground = background;
+        request.insert("background", background);
+    }
     request.insert("v", 1);
     request.insert("id", pending);
     const auto bytes = QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n';
@@ -623,7 +659,7 @@ void Audio::accept(const QJsonObject &frame) {
         !std::all_of(samples.constBegin(), samples.constEnd(), normalized))
         return fail(tr("Invalid audio state."));
 
-    // Progress arrives ten times a second. Keep it independent of the station,
+    // Progress can arrive ten times a second. Keep it independent of the station,
     // transport and library bindings that only change on actual transitions.
     const auto state = [this] {
         return std::tuple{transport, station, title, minutes, saved, kind, playbackRate,

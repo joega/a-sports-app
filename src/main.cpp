@@ -265,6 +265,8 @@ static int runWindow(QApplication &app, ImportService &migration, PendingUpdate 
     if (engine.rootObjects().isEmpty())
         return 1;
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+    if (audio && window)
+        audio->watchWindow(window);
     if (updater) {
         QObject::connect(updater.get(), &AppUpdater::restartRequested, window, [&, window] {
             // A show can start while the worker verifies the staged files.

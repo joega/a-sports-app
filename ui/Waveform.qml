@@ -7,6 +7,7 @@ Item {
     property int tick: app.demoCapture ? (app.initialView === "hockey" ? 4 : 5) : 0
     readonly property bool decoded: app.sampleMode || app.liveMode
     readonly property bool presenting: visible && app.visibility !== Window.Hidden && app.visibility !== Window.Minimized
+        && (!app.liveMode || app.audioService?.presenting !== false)
     // The live buffer continues to grow while paused. Sample that background
     // movement once per second, but reflect seeks and resume immediately.
     readonly property bool paused: app.liveMode && presenting && !app.dvr.saved
@@ -49,7 +50,7 @@ Item {
             radius: 3
         }
     }
-    // Live peaks change ten times per second. Paint one strip instead of
+    // Paint the live peaks as one strip instead of
     // resizing and repositioning every bar on each audio update.
     Canvas {
         anchors.fill: parent

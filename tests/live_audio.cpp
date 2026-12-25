@@ -3368,6 +3368,8 @@ class LiveAudioTests : public QObject {
         QCOMPARE(audio.stationId(), "weei-fm");
         QVERIFY(item("waveform"));
         // Backgrounding must leave the same stream and buffer in place.
+        audio.watchWindow(window);
+        QVERIFY(audio.presenting());
         click("liveButton");
         QTRY_VERIFY(audio.positionMs() > 30000);
         QVERIFY(profile.save({{"background", "busy"}}));
@@ -3375,6 +3377,7 @@ class LiveAudioTests : public QObject {
         QVERIFY(!window->isVisible());
         QCOMPARE(desktop.station, "WEEI 93.7");
         QTRY_VERIFY(item("waveform") && !item("waveform")->property("presenting").toBool());
+        QVERIFY(!audio.presenting());
         const auto edgeBeforeHide = audio.durationMs();
         // A growing buffer alone does not mean the live-edge seek has
         // resumed playback. The desktop ignores Pause while buffering.
@@ -3396,6 +3399,7 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(window->isVisible());
         QVERIFY(QTest::qWaitForWindowExposed(window));
         QTRY_VERIFY(item("waveform") && item("waveform")->property("presenting").toBool());
+        QVERIFY(audio.presenting());
         QCOMPARE(item("waveform")->property("peaks").toList(), audio.peaks());
         QCOMPARE(window->findChild<QObject *>("session"), session);
         QCOMPARE(weei, 1);

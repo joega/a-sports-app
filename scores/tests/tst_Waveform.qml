@@ -11,6 +11,7 @@ TestCase {
     height: 120
     property bool compact: true
     property bool liveMode: true
+    property QtObject audioService: QtObject { property bool presenting: true }
     property bool sampleMode: false
     property bool demoCapture: false
     property int visibility: Window.Windowed
@@ -51,6 +52,14 @@ TestCase {
         player.state = "playing"
         player.progress = 0.45
         compare(wave.head, 0.45)
+        // A suspended workspace can leave visibility set to Windowed.
+        audioService.presenting = false
+        compare(wave.values, [])
+        compare(wave.head, 0)
+        player.progress = 0.52
+        audioService.presenting = true
+        compare(wave.head, 0.52)
+        compare(wave.values[1], 0.6)
         app.dvr.saved = true
         compare(wave.values, [])
         app.dvr.saved = false

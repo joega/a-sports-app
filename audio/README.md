@@ -73,6 +73,10 @@ Stop resets the playhead. Quit acknowledges before exiting.
 
 Every reply includes the current snapshot. Responses echo the request ID.
 During playback, unsolicited snapshots use ID zero about every 100 ms.
+A live client can include an optional boolean `background` on `hello` to
+request routine updates every 200 ms when visible or one second when hidden.
+Visible saved playback and clip previews keep the 100 ms cadence. Commands,
+transport changes, device events and recorder updates bypass this limit.
 A malformed request without a usable ID can also produce an ID-zero error.
 
 | Field | Meaning |

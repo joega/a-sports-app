@@ -5,11 +5,14 @@
 #include <QTimer>
 #include <QVariantList>
 
+class QWindow;
+
 // A single child process owns the decoder and device. All state exposed to
 // the screen is acknowledged by that child, including pause and seek.
 class Audio final : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool nullOutput READ nullOutput CONSTANT)
+    Q_PROPERTY(bool presenting READ presenting NOTIFY presentingChanged)
     Q_PROPERTY(bool ready READ ready NOTIFY readyChanged)
     Q_PROPERTY(QString state READ state NOTIFY stateChanged)
     Q_PROPERTY(QString stationId READ stationId NOTIFY stateChanged)
@@ -42,6 +45,8 @@ class Audio final : public QObject {
     ~Audio() override;
     static QString bundledPath();
     bool nullOutput() const { return child.arguments().contains("--null-output"); }
+    void watchWindow(QWindow *window);
+    bool presenting() const { return !background; }
     bool ready() const { return connected; }
     QString state() const { return transport; }
     QString stationId() const { return station; }
@@ -100,6 +105,7 @@ class Audio final : public QObject {
     void stationChecked(const QString &id, const QString &status);
     void libraryChanged();
     void libraryResult(const QVariantMap &result);
+    void presentingChanged();
     void readyChanged();
     void stateChanged();
     void timelineChanged();
@@ -110,6 +116,8 @@ class Audio final : public QObject {
     void airplayStorageFinished(const QString &id, bool forget, bool ok);
 
   private:
+    bool eventFilter(QObject *target, QEvent *event) override;
+    void updateExposure(QWindow *window);
     void launchCheck();
     void finishCheck(const QString &status);
     void startTune(const QString &id, const QString &url);
@@ -151,6 +159,7 @@ class Audio final : public QObject {
     bool reconnectStored = false;
     QString reconnectScan;
     bool switching = false;
+    bool background = false, sentBackground = false;
     bool live = false;
     int generation = 0;
     int issuedGeneration = 0;

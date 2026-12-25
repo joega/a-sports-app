@@ -19,6 +19,7 @@ const (
 )
 
 type request struct {
+	Background *bool           `json:"background,omitempty"`
 	DelayMs    int             `json:"delayMs,omitempty"`
 	Stored     bool            `json:"stored,omitempty"`
 	PIN        *string         `json:"pin,omitempty"`
@@ -119,6 +120,36 @@ func (p *player) tick() (bool, error) {
 	}
 	return true, nil
 }
+
+// Only coalesce routine progress. Keep checking the device, decoder, and
+// recorder every 100 ms, and never retain a library snapshot or a clip here.
+type progressGate struct {
+	previous        LiveFields
+	interval, ticks int
+	previewing      bool
+}
+
+func (g *progressGate) send(frame reply) bool {
+	if frame.LiveFields == nil || g.interval == 0 {
+		return true
+	}
+	urgent := frame.ID != 0 || !frame.OK || frame.Output != nil || *frame.LiveFields != g.previous
+	if frame.dvrFields != nil {
+		urgent = urgent || frame.Library != nil || frame.Result != nil || frame.Previewing != g.previewing
+		g.previewing = frame.Previewing
+		// Keep the visible editor and saved playhead at their original rate.
+		if g.interval == 2 && (frame.Previewing || frame.SavedID != "") {
+			urgent = true
+		}
+	}
+	g.ticks++
+	if !urgent && g.ticks < g.interval {
+		return false
+	}
+	g.previous, g.ticks = *frame.LiveFields, 0
+	return true
+}
+
 func serve(p controller, in io.Reader, out io.Writer) error {
 	defer p.close()
 	// Only the command loop writes responses. A stalled consumer cannot
@@ -143,6 +174,7 @@ func serve(p controller, in io.Reader, out io.Writer) error {
 	enc := json.NewEncoder(out)
 	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()
+	var progress progressGate
 	var lastID uint64
 	ready := false
 	for {
@@ -167,6 +199,12 @@ func serve(p controller, in io.Reader, out io.Writer) error {
 				lastID = cmd.ID
 				ready = true
 				err = p.apply(cmd)
+				if err == nil && cmd.Op == "hello" && cmd.Background != nil {
+					progress.interval = 2
+					if *cmd.Background {
+						progress.interval = 10
+					}
+				}
 			}
 		case <-ticker.C:
 			// A first render can delay Qt's hello. Keep the initial library
@@ -186,6 +224,9 @@ func serve(p controller, in io.Reader, out io.Writer) error {
 		}
 		frame := p.snapshot(cmd.ID, err)
 		frame.Output = outputs
+		if !progress.send(frame) {
+			continue
+		}
 		if writeErr := enc.Encode(frame); writeErr != nil {
 			return writeErr
 		}
