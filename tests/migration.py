@@ -170,17 +170,35 @@ def upgrade_game(previous, executable, library, mp3):
             assert first["gameId"] == game
             old.kill()
         with helper(executable, library, strict=True) as candidate:
-            candidate.wait(recording_ready)
+            candidate.wait(lambda reply: recording_ready(reply) and any(
+                r["status"] == "recording" and r.get("growingFrames", 0) >= 48000
+                for r in reply["library"]["recordings"]))
             resumed, = [r for r in candidate.library["recordings"] if r["status"] == "recording"]
             assert resumed["parentId"] == first["id"] and resumed["gameId"] == game
+            # Only the candidate writes a bookmark while the file is growing.
+            # The baseline must still read it after the new writer finalizes.
+            candidate.dvr("playGrowing", kind="recording", id=resumed["id"], positionMs=0)
+            candidate.wait(lambda r: r.get("savedId") == resumed["id"] and r["positionMs"] > 100)
+            candidate.send("pause")
+            candidate.dvr("bookmark", kind="recording", id=resumed["id"])
+            marked, = [r for r in candidate.library["recordings"] if r["id"] == resumed["id"]]
+            mark, = marked["bookmarks"]
+            assert marked["status"] == "recording" and mark["id"] and mark["position"] > 0
+            seconds = int(mark["position"])
+            assert mark["name"] == f"{seconds // 60:02d}:{seconds % 60:02d}"
+            candidate.send("stop")
             candidate.dvr("stopRecord", id=resumed["id"])
             if candidate.library["activeCount"]:
                 candidate.wait(lambda reply: reply.get("library", {}).get("activeCount") == 0)
+            saved, = [r for r in candidate.library["recordings"] if r["id"] == resumed["id"]]
+            assert saved["bookmarks"] == [mark] and mark["position"] <= saved["durationSeconds"]
         for reader in (previous, executable):
             with helper(reader, library, strict=True) as player:
                 parts = player.library["recordings"]
                 assert {r["id"] for r in parts} == {first["id"], resumed["id"]}
                 assert all(r["playable"] and r["gameId"] == game for r in parts)
+                for row in parts:
+                    assert row.get("bookmarks", []) == ([mark] if row["id"] == resumed["id"] else [])
                 assert not player.library["activeCount"]
         assert connections == ["/radio.mp3", "/radio.mp3"]
 
@@ -464,6 +482,7 @@ def run(app, executable, mp3, root, previous_app=None):
         upgrade_stops(previous, executable, root / "Stop history", mp3)
         print("Verified saved playback and Stop reasons across rollback and reinstall.")
     upgrade_game(previous, executable, root / "Linked game", mp3)
+    print("Verified an instant bookmark on the resumed game part through finalization and reopen.")
     print("Verified private scoreboard layout and cross-league pins across rollback.")
     print("Verified private recording preferences and linked recovery parts across rollback.")
 
