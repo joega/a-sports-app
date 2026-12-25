@@ -1,19 +1,34 @@
 import QtQuick
 
-Canvas {
+Item {
     id: icon
     property string name
     property color ink: "white"
-    property real pen: 1.8
-    onInkChanged: requestPaint()
-    onPenChanged: requestPaint()
-    onNameChanged: requestPaint()
-    onWidthChanged: requestPaint()
-    onHeightChanged: requestPaint()
-    onPaint: {
-        const c = getContext("2d");
+    // Qt already gives Canvas the screen's device pixel ratio. Account for the
+    // extra transform on the desktop, rounding once per backing-store size.
+    readonly property real viewScale: typeof stage !== "undefined" && stage.unit > 0 ? stage.unit : 1
+    readonly property int extent: Math.max(1, Math.round(Math.min(width, height) * viewScale))
+    // Keep fine lines visible when the slim toolbar is scaled down.
+    readonly property real pen: Math.min(2.5, Math.max(1.9, 36 / extent))
+    onInkChanged: surface.requestPaint()
+    onNameChanged: surface.requestPaint()
+    Canvas {
+        id: surface
+        // Match the rounded texture size even at fractional display scales.
+        // Canvas already antialiases the paths, so avoid a second blur.
+        readonly property real pixels: width * Screen.devicePixelRatio
+        smooth: false
+        width: icon.extent
+        height: width
+        anchors.centerIn: parent
+        anchors.alignWhenCentered: false
+        scale: Math.round(pixels) / pixels / icon.viewScale
+        onCanvasSizeChanged: requestPaint()
+        onPaint: icon.draw(getContext("2d"))
+    }
+    function draw(c) {
         c.reset();
-        c.scale(width / 24, height / 24);
+        c.scale(extent / 24, extent / 24);
         c.strokeStyle = ink;
         c.fillStyle = ink;
         c.lineWidth = pen;
@@ -64,8 +79,8 @@ Canvas {
             break;
         case "speaker":
             c.strokeRect(5, 2, 14, 20);
-            ring(12, 7, 1.4);
-            ring(12, 15, 3.8);
+            ring(12, 7, 1.5, 0, 2 * Math.PI, true);
+            ring(12, 14.5, 3.5);
             break;
         case "airplay":
             line([5, 17, 2, 17, 2, 4, 22, 4, 22, 17, 19, 17]);
@@ -73,8 +88,8 @@ Canvas {
             break;
         case "cast":
             line([2, 8, 2, 4, 22, 4, 22, 20, 15, 20]);
-            ring(2, 20, 10, -Math.PI / 2, 0);
-            ring(2, 20, 6, -Math.PI / 2, 0);
+            ring(2, 20, 9, -Math.PI / 2, 0);
+            ring(2, 20, 5, -Math.PI / 2, 0);
             ring(3, 19, 1.5, 0, 2 * Math.PI, true);
             break;
         case "external":
@@ -84,8 +99,7 @@ Canvas {
             break;
         case "window":
             c.strokeRect(2, 4, 20, 16);
-            line([2, 9, 22, 9]);
-            line([5, 6.5, 6, 6.5]);
+            line([2, 10, 22, 10]);
             break;
         case "pin":
         case "pinned":
@@ -116,10 +130,10 @@ Canvas {
             break;
         case "settings":
             for (let i = 0; i < 3; i++) {
-                let y = 5 + i * 7, x = [15, 8, 14][i];
+                let y = 5 + i * 7, x = [15, 8, 15][i];
                 line([2, y, x - 2.3, y]);
                 line([x + 2.3, y, 22, y]);
-                ring(x, y, 2.3);
+                ring(x, y, 2.5);
             }
             break;
         case "compact":
@@ -162,8 +176,8 @@ Canvas {
                 c.translate(24, 0);
                 c.scale(-1, 1);
             }
-            line([3, 4, 17, 12, 3, 20], true);
-            c.fillRect(17, 4, 3, 16);
+            line([3, 4, 16, 12, 3, 20], true);
+            c.fillRect(18, 4, 3, 16);
             break;
         case "back":
         case "forward":
@@ -172,8 +186,8 @@ Canvas {
                 c.translate(24, 0);
                 c.scale(-1, 1);
             }
-            ring(12, 13, 9, -1.6, 3.8);
-            line([13, 0, 7, 4, 13, 8], true);
+            ring(12, 13, 9, -1.6, 3.68);
+            line([13, 0.5, 7, 4, 13, 7.5], true);
             c.restore();
             break;
         case "headphones":
@@ -188,8 +202,8 @@ Canvas {
         case "mute":
             line([2, 9, 6, 9, 12, 4, 12, 20, 6, 15, 2, 15], true);
             if (name === "volume") {
-                ring(10, 12, 6, -0.65, 0.65);
-                ring(10, 12, 10, -0.72, 0.72);
+                ring(10, 12, 6.5, -0.57, 0.57);
+                ring(10, 12, 11, -0.72, 0.72);
             } else {
                 line([16, 9, 22, 15]);
                 line([16, 15, 22, 9]);
@@ -235,13 +249,15 @@ Canvas {
             break;
         }
     }
-    LabelText {
-        visible: icon.name === "back" || icon.name === "forward"
-        text: "30"
-        bold: true
-        px: Math.round(icon.height * 0.37)
-        color: icon.ink
+    Loader {
+        active: icon.name === "back" || icon.name === "forward"
         anchors.centerIn: parent
-        anchors.verticalCenterOffset: height * 0.14
+        anchors.verticalCenterOffset: icon.height / 16
+        sourceComponent: LabelText {
+            text: "30"
+            bold: true
+            px: Math.round(icon.height * 0.39)
+            color: icon.ink
+        }
     }
 }
