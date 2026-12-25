@@ -1,4 +1,5 @@
 #include "LocalServer.h"
+#include "backend.h"
 #include <QFont>
 #include <QGuiApplication>
 #include <QQmlContext>
@@ -12,6 +13,7 @@ public slots:
     void applicationAvailable()
     {
         registerScoreTransport();
+        qmlRegisterType<Frost>("Sports", 1, 0, "Frost");
 #if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
         // The offscreen theme supplies "Sans Serif" even for native controls
         // that inherit the application font before QML applies its own family.
@@ -29,6 +31,9 @@ public slots:
 
     void qmlEngineAvailable(QQmlEngine *engine)
     {
+        auto *photos = new ScenePhotos;
+        engine->addImageProvider("scenes", photos);
+        engine->rootContext()->setContextProperty("scenePhotos", photos);
         auto *server = new LocalServer(engine);
         auto *http = new HttpTransport(server->serverPort(), engine, 600);
         auto *bulkHttp = new HttpTransport(server->serverPort(), engine);

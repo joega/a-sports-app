@@ -13,32 +13,51 @@ Item {
 
     property Layer current: first
     readonly property Layer incoming: current === first ? second : first
-    property real blend: 0
+    readonly property var emptySample: scenePhotos.sample("")
+    property real progress: 0
+    readonly property real blend: (1 - Math.cos(progress * Math.PI)) / 2
     readonly property Layer displayedLayer: blend > 0 ? incoming : current
     readonly property string displayed: displayedLayer.key
     readonly property rect frame: displayedLayer.frame
     readonly property rect currentFrame: current.frame
-    readonly property string tintPreset: displayedLayer.spec.tint
-    // Team labels sit on the bright horizon when the skyline backs a score.
-    readonly property color overlayTint: tintPreset === "city"
-        ? (cityFallback === "neutral" ? "#11031725" : "#4c031725")
-        : tintPreset === "basketball" ? "#69001523" : "#29001523"
-    readonly property color cardTint: tintPreset === "arena" ? "#a5265279" : tintPreset === "fenway" ? "#b41e3541" : "#b51d324b"
-    readonly property color playerTint: tintPreset === "arena" ? "#be103859" : "#bf132d40"
+    readonly property color overlayTint: mix(current.overlayTint, incoming.overlayTint)
+    readonly property color cardTint: mix(current.cardTint, incoming.cardTint)
+    readonly property color playerTint: mix(current.playerTint, incoming.playerTint)
     property bool initialized: false
 
-    // Treat the overlay stops too, so a monochrome sky stays neutral.
+    function mix(a, b) {
+        if (!blend || a === b)
+            return a;
+        return Qt.rgba(a.r + (b.r - a.r) * blend, a.g + (b.g - a.g) * blend,
+                       a.b + (b.b - a.b) * blend, a.a + (b.a - a.a) * blend);
+    }
+
+    // Keep the overlay in step with the photograph when changing treatments.
     function shade(color) {
-        return scenePhotos.treatedColor(color, displayedLayer.treatment);
+        const base = scenePhotos.treatedColor(color, current.treatment);
+        return !blend || current.treatment === incoming.treatment ? base
+            : mix(base, scenePhotos.treatedColor(color, incoming.treatment));
     }
 
     function select(key) {
+        // Both photos are still resident. Reverse from this frame without
+        // dropping the less visible photo or requesting another decode.
+        if (fade.running && !synchronous) {
+            if (key === current.key && treatment === current.treatment) {
+                animateTo(0);
+                return;
+            }
+            if (key === incoming.key && treatment === incoming.treatment) {
+                animateTo(1);
+                return;
+            }
+        }
         // Reuse the less visible slot on interruption. Clearing its source
         // cancels any pending Qt image request before the slot is reused.
         fade.stop();
         if (blend >= 0.5)
             current = incoming;
-        blend = 0;
+        progress = 0;
         incoming.clear();
         if (key === current.key && treatment === current.treatment)
             return;
@@ -52,14 +71,23 @@ Item {
 
     function ready() {
         if (initialized && motion && !synchronous)
-            fade.start();
+            animateTo(1);
         else
             finish();
     }
 
-    function finish() {
-        current = incoming;
-        blend = 0;
+    function animateTo(end) {
+        fade.stop();
+        fade.from = progress;
+        fade.to = end;
+        fade.duration = Math.round(280 * Math.abs(end - progress));
+        fade.start();
+    }
+
+    function finish(end = 1) {
+        if (end)
+            current = incoming;
+        progress = 0;
         incoming.clear();
     }
 
@@ -76,17 +104,13 @@ Item {
     onCityFallbackChanged: if (missingCity) select(Catalog.get(cityFallback).id)
     onMotionChanged: if (!motion && fade.running) {
         fade.stop();
-        finish();
+        finish(fade.to);
     }
     NumberAnimation {
         id: fade
         target: deck
-        property: "blend"
-        from: 0
-        to: 1
-        duration: 280
-        easing.type: Easing.InOutSine
-        onFinished: deck.finish()
+        property: "progress"
+        onFinished: deck.finish(to)
     }
 
     component Layer: Item {
@@ -97,7 +121,14 @@ Item {
         readonly property var spec: Catalog.get(key)
         readonly property rect frame: Catalog.crop(spec, deck.width, deck.height, deck.compact)
         property alias photo: image
-        property var sample: scenePhotos.sample("")
+        property var sample: deck.emptySample
+        // Score labels cross the brightest part of city and stadium photos.
+        readonly property color overlayTint: spec.tint === "city"
+            ? (deck.cityFallback === "neutral" ? "#11031725" : "#4c031725")
+            : spec.tint === "basketball" ? "#69001523" : "#29001523"
+        readonly property color cardTint: spec.tint === "arena" ? "#cc1d405e"
+            : spec.tint === "fenway" ? "#b41e3541" : "#b51d324b"
+        readonly property color playerTint: spec.tint === "arena" ? "#be103859" : "#bf132d40"
         anchors.fill: parent
         z: deck.current === slot ? 0 : 1
         opacity: deck.current === slot ? 1 : deck.blend
@@ -105,7 +136,7 @@ Item {
         function clear() {
             image.source = "";
             key = "neutral";
-            sample = scenePhotos.sample("");
+            sample = deck.emptySample;
         }
 
         Rectangle {

@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import "../../ui" as Ui
 import "../providers/NhlProvider.js" as Nhl
 import "../providers/EspnProvider.js" as Espn
 import "../providers/MlbStatsProvider.js" as Stats
@@ -17,6 +18,79 @@ TestCase {
     function init() {
         failOnWarning(/.*/)
         Scenes.resolve(null, null, 0, false)
+    }
+
+    Component {
+        id: sceneFixture
+        Item {
+            id: app
+            property bool highContrast: false
+            readonly property bool compact: false
+            readonly property var design: ({panelRadius: 20})
+            property alias backdrop: deck
+            property alias card: pane
+            property alias paints: changes
+            width: 940
+            height: 720
+            Ui.SceneBackdrop {
+                id: deck
+                anchors.fill: parent
+                requested: "arena"
+                synchronous: true
+                motion: true
+            }
+            Ui.GlassCard { id: pane; width: 420; height: 250 }
+            SignalSpy { id: changes; target: pane; signalName: "appearanceChanged" }
+        }
+    }
+
+    function test_reverseSceneFade() {
+        const fixture = createTemporaryObject(sceneFixture, this)
+        verify(fixture)
+        const deck = fixture.backdrop
+        compare(deck.current.resource, "arena/soft-dusk")
+        const original = deck.current
+        deck.synchronous = false
+        deck.requested = "boston"
+        tryVerify(() => deck.blend > 0.5)
+        const before = deck.blend
+        verify(before < 1)
+        const start = original.cardTint
+        const end = deck.incoming.cardTint
+        fuzzyCompare(fixture.card.fillTint.a, start.a + before * (end.a - start.a), 0.005)
+        fuzzyCompare(deck.overlayTint.a, (41 - 24 * before) / 255, 0.005)
+        deck.requested = "arena"
+        compare(deck.blend, before)
+        compare(deck.current, original)
+        compare(deck.current.photo.status, Image.Ready)
+        compare(deck.incoming.photo.status, Image.Ready)
+        tryCompare(deck, "blend", 0)
+        compare(deck.current, original)
+        compare(deck.incoming.photo.status, Image.Null)
+        compare(fixture.card.fillTint, start)
+    }
+
+    function test_highContrastAndReducedMotion() {
+        const fixture = createTemporaryObject(sceneFixture, this)
+        const deck = fixture.backdrop
+        const card = fixture.card
+        fixture.highContrast = true
+        compare(card.fillTint.a, 1)
+        fixture.paints.clear()
+        deck.synchronous = false
+        deck.treatment = "monochrome"
+        tryVerify(() => deck.blend > 0)
+        compare(card.blend, 0)
+        compare(card.region.width, 0)
+        deck.treatment = "soft-dusk"
+        deck.motion = false
+        compare(deck.blend, 0)
+        compare(deck.current.resource, "arena/soft-dusk")
+        compare(deck.incoming.photo.status, Image.Null)
+        compare(fixture.paints.count, 0)
+        fixture.highContrast = false
+        verify(card.region.width > 0)
+        compare(card.fillTint, deck.cardTint)
     }
 
     function test_views() {

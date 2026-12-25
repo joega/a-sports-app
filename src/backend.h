@@ -32,7 +32,7 @@ class Frost : public QQuickPaintedItem {
     Q_PROPERTY(QRectF incomingRegion MEMBER incomingRegion NOTIFY appearanceChanged)
     Q_PROPERTY(qreal blend MEMBER blend NOTIFY appearanceChanged)
     Q_PROPERTY(QRectF region MEMBER region NOTIFY appearanceChanged)
-    Q_PROPERTY(QColor tint MEMBER tint NOTIFY appearanceChanged)
+    Q_PROPERTY(QColor fillTint MEMBER tint NOTIFY appearanceChanged)
     Q_PROPERTY(qreal radius MEMBER radius NOTIFY appearanceChanged)
   public:
     Frost();
