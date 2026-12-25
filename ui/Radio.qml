@@ -89,6 +89,7 @@ Item {
         y: Math.max(8, (fullPlayer.y - height) * 0.4)
         spacing: radio.heroHeight < 240 ? app.design.gap : 14
         Artwork {
+            objectName: "radioStationArtwork"
             sample: app.sampleMode
             width: Math.min(150, radio.heroHeight - (radio.shortPage ? 136 : 164), stage.height * 0.13)
             height: width
@@ -97,8 +98,14 @@ Item {
         Row {
             id: stationTitle
             anchors.horizontalCenter: parent.horizontalCenter
+            // Keep the name on the artwork axis. Yield only the room the
+            // trailing tools need when a station has a long name.
+            anchors.horizontalCenterOffset: Math.min((width - stationName.width) / 2,
+                Math.max(0, (radio.width - width) / 2))
             spacing: app.design.inset
             LabelText {
+                id: stationName
+                objectName: "radioStationName"
                 text: app.dvr.saved ? app.dvr.title(app.dvr.playingRow) : app.sampleMode ? "Ballpark" : app.session.station.name
                 width: app.liveMode ? Math.min(implicitWidth, radio.width - (site.visible ? 130 : 80)) : implicitWidth
                 fontSizeMode: Text.HorizontalFit

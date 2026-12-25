@@ -60,7 +60,7 @@ Item {
         readonly property var levels: wave.values
         readonly property int boundary: wave.playedBars
         readonly property color played: app.mint
-        readonly property color buffered: wave.decoded ? app.accentFill(0x99, "#9983e3cc") : "#60bdc9d4"
+        readonly property color buffered: app.highContrast ? "#ccffffff" : wave.decoded ? app.accentFill(0x99, "#9983e3cc") : "#60bdc9d4"
         readonly property int spacing: wave.step
         readonly property int phase: wave.decoded ? 0 : wave.tick
         onVisibleChanged: if (visible) requestPaint()
@@ -94,7 +94,7 @@ Item {
         }
     }
     Rectangle {
-        x: parent.width * wave.head - 1.5
+        x: Math.max(0, (parent.width - width) * wave.head)
         width: app.compact ? 1.5 : 3
         height: parent.height
         radius: 1
@@ -144,13 +144,12 @@ Item {
         case Qt.Key_End: audioSource.scrub(1); break;
         }
     }
-    Rectangle {
+    ControlSurface {
         anchors.fill: parent
         anchors.margins: -4
         color: "transparent"
         radius: 6
-        border.width: 2
-        border.color: app.mint
+        focused: true
         visible: wave.activeFocus
     }
     Loader {
@@ -161,7 +160,7 @@ Item {
             width: 2
             height: wave.height
             color: app.mint
-            Rectangle {
+            ControlSurface {
                 x: Math.max(-marker.x, Math.min(wave.width - marker.x - width, -width / 2))
                 y: -height - 4
                 width: stamp.implicitWidth + 18

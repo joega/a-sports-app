@@ -263,13 +263,13 @@ Item {
             width: list.width - 16
             height: directory.compact ? 53 : directory.pairing ? 62
                 : Math.max(52, list.height / Math.max(2, Math.round(list.height / (directory.narrow ? 60 : 72))))
-            Rectangle {
+            ControlSurface {
                 anchors.fill: parent
                 anchors.margins: 1
-                color: row.selected ? app.accentFill(0x2d, "#2d7ae6c7") : "transparent"
-                radius: 10
-                border.width: list.currentIndex === row.index && (list.activeFocus || search.activeFocus) ? 2 : 0
-                border.color: app.mint
+                color: row.selected ? app.design.selected : "transparent"
+                outlined: row.selected
+                border.color: focused ? app.mint : app.design.selectedStroke
+                focused: list.currentIndex === row.index && (list.activeFocus || search.activeFocus)
             }
             ActionKey {
                 objectName: directory.pairing ? "pairingStation" + row.index : "station-" + row.modelData
@@ -304,7 +304,7 @@ Item {
                     height: parent.height
                     text: row.info?.call || ""
                     color: app.design.muted
-                    px: app.design.action
+                    px: app.design.body
                 }
                 LabelText {
                     x: directory.compact ? 62 : parent.width * (directory.pairing ? 0.63 : row.teamHit ? 0.42 : 0.685)

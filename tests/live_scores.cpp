@@ -312,7 +312,7 @@ class LiveScoreTests : public QObject {
             } else {
                 QCOMPARE(window->property("page").toInt(), 1);
                 click("tab0");
-                QTRY_VERIFY(item("followingScores"));
+                QTRY_VERIFY(!item("followingScores"));
                 QTRY_VERIFY(item("emptyChooseTeams"));
                 click("emptyChooseTeams");
                 QTRY_COMPARE(window->property("overlay").toString(), "Following");
@@ -497,7 +497,45 @@ class LiveScoreTests : public QObject {
                 QVERIFY(name);
                 QVERIFY(name->mapToItem(venue, QPointF()).y() >= venue->height() + 16);
             }
+            auto *picker = item("favoritePicker");
+            QVERIFY(picker);
+            const auto content = picker->property("contentItem").value<QQuickItem *>();
+            const auto arrow = picker->property("indicator").value<QQuickItem *>();
+            QVERIFY(content && arrow);
+            QVERIFY(content->x() >= 12 && content->x() + content->width() + 6 <= arrow->x());
+            QVERIFY(!content->property("truncated").toBool());
+            const auto center = [](QQuickItem *key) { return key->mapToScene(key->boundingRect().center()).y(); };
+            for (const auto &name : {"heroGameDay", "heroDetails", "hideScore", "watchGame", "automatic"}) {
+                auto *key = item(name);
+                QVERIFY2(key, name);
+                QVERIFY2(qAbs(center(key) - center(item("listenGame"))) < 1, name);
+            }
             capture(QString("matchup-%1").arg(size.width()));
+            if (size.width() == 760 && QGuiApplication::platformName() == "offscreen") {
+                // Compare actual painted edges, not just the border.width property.
+                // At 80% scale a non-antialiased 1px stroke used to lose its bottom.
+                const QImage framed = window->grabWindow();
+                engine.globalObject().setProperty("filterControl", engine.newQObject(picker));
+                evaluate(engine, "filterControl.background.border.color = 'transparent'");
+                const QImage blank = window->grabWindow();
+                QVERIFY(!framed.isNull() && blank.size() == framed.size());
+                const QRectF rect = picker->mapRectToScene(picker->boundingRect());
+                // The software backend can return a physical image tagged 1x.
+                const auto dpr = qreal(framed.width()) / window->width();
+                for (const auto &point : {QPointF(rect.center().x(), rect.top()), QPointF(rect.center().x(), rect.bottom()),
+                                          QPointF(rect.left(), rect.center().y()), QPointF(rect.right(), rect.center().y())}) {
+                    const auto mid = (point * dpr).toPoint();
+                    bool ink = false;
+                    for (int i = -2; i <= 2; ++i)
+                        for (int j = -2; j <= 2; ++j) {
+                            const auto pixel = mid + QPoint(i, j);
+                            if (framed.rect().contains(pixel) &&
+                                qAbs(qGray(framed.pixel(pixel)) - qGray(blank.pixel(pixel))) > 12)
+                                ink = true;
+                        }
+                    QVERIFY2(ink, qPrintable(QString("Missing picker border at %1,%2").arg(mid.x()).arg(mid.y())));
+                }
+            }
         }
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
@@ -967,7 +1005,20 @@ class LiveScoreTests : public QObject {
                 const auto box = panel->mapRectToScene(panel->boundingRect());
                 QVERIFY(box.isValid() && QRectF(QPointF(), size).contains(box));
                 QVERIFY(box.top() >= tools.bottom());
+                if (page == 2) {
+                    auto *sheet = item("standingsSurface");
+                    auto *notice = item("standingsPlaceholder");
+                    QVERIFY(sheet && notice);
+                    QVERIFY(sheet->height() < panel->height() / 2);
+                    QVERIFY(notice->y() > sheet->height());
+                    QVERIFY(notice->y() + notice->height() < panel->height());
+                }
                 if (page == 3) {
+                    auto *mark = item("radioStationArtwork");
+                    auto *title = item("radioStationName");
+                    QVERIFY(mark && title);
+                    const auto mid = [](QQuickItem *item) { return item->mapToScene(item->boundingRect().center()).x(); };
+                    QVERIFY(qAbs(mid(mark) - mid(title)) < 1.5);
                     auto *player = item("radioPlayer");
                     QVERIFY(player);
                     QVERIFY(player->mapRectToScene(player->boundingRect()).bottom() < box.top());
