@@ -102,9 +102,10 @@ to see games with a matching station. Pin games in Scores and use
 **Ctrl+Shift+P** to switch broadcasts from the full or compact player.
 
 Choose **Listen** on a matchup to pair its broadcast with the game. If
-there are several feeds, pick a side or station. If there's no match, use
-**Details → Game radio settings** to choose a station yourself. Online
-programming can differ from the local broadcast, and regional limits apply.
+there are several feeds, compare the home and away stations and their
+regional limits. If there's no match, use **Details → Game radio settings**
+to choose a station yourself. Online programming can differ from the local
+broadcast.
 Open **Details** to see whether a match comes from a game listing or a
 team’s usual station. Select **Wrong broadcast?** to flag a feed for one
 game on this device.
@@ -129,9 +130,9 @@ its usual teams, today’s available games and regional restrictions.
 **Check stream** tests for audio without starting playback. A successful
 check can’t confirm which game is on the stream.
 
-In **Radio**, press
-**Play** to hear the selected station, initially WEEI 93.7. Drag the
-waveform to rewind, skip 30 seconds or click the delay to go live.
+In **Radio**, press **Play** to hear the selected station, initially WEEI 93.7.
+Hover over the waveform to preview the delay, then drag and release to seek.
+Use `[` and `]` to skip 30 seconds or choose **Go live** to catch up.
 **Ctrl+E** switches to the compact player without losing your place.
 Changing games keeps the station playing. If a stream drops, press **R**
 in the player to retry without losing buffered audio. Stopping or
