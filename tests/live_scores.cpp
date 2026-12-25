@@ -64,6 +64,13 @@ class LiveScoreTests : public QObject {
         QVERIFY(!engine.rootObjects().isEmpty());
         window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
         QVERIFY(window);
+        // Most recorded game scenarios exercise an established fan's feed.
+        // Supply their teams in memory so first-run and write-failure tests
+        // can still start with a pristine directory.
+        if (!welcome && !profile.settings().contains("favoriteTeams")) {
+            auto catalog = engine.newQObject(window).property("session").property("catalog");
+            catalog.setProperty("favoriteTeams", engine.toScriptValue(QStringList{"nhl:6", "mlb:2"}));
+        }
         if (!profile.startsCompact())
             window->resize(1120, 896);
         QVERIFY(QTest::qWaitForWindowExposed(window));
@@ -270,7 +277,7 @@ class LiveScoreTests : public QObject {
         QTest::addColumn<QString>("action");
         QTest::newRow("teams") << QString("welcomeTeams");
         QTest::newRow("radio") << QString("welcomeRadio");
-        QTest::newRow("defaults") << QString("welcomeDone");
+        QTest::newRow("scores") << QString("welcomeDone");
     }
 
     void firstVisit() {
@@ -282,6 +289,10 @@ class LiveScoreTests : public QObject {
             QQmlApplicationEngine engine;
             openUi(engine, audio, profile, nullptr, true);
             QTRY_VERIFY(item(action) && item(action)->isVisible());
+            engine.globalObject().setProperty("win", engine.newQObject(window));
+            QCOMPARE(engine.evaluate("win.session.catalog.favoriteTeams.length").toInt(), 0);
+            QCOMPARE(label("welcomeDone"), "Browse scores");
+            QVERIFY(!item("followingScores"));
             if (action == "welcomeTeams")
                 capture("first-visit");
             window->resize(760, 560);
@@ -298,8 +309,15 @@ class LiveScoreTests : public QObject {
             else if (action == "welcomeRadio") {
                 QTRY_COMPARE(window->property("page").toInt(), 3);
                 QTRY_VERIFY(item("searchStations") && item("searchStations")->hasActiveFocus());
-            } else
-                QCOMPARE(window->property("page").toInt(), 0);
+            } else {
+                QCOMPARE(window->property("page").toInt(), 1);
+                click("tab0");
+                QTRY_VERIFY(item("followingScores"));
+                QTRY_VERIFY(item("emptyChooseTeams"));
+                click("emptyChooseTeams");
+                QTRY_COMPARE(window->property("overlay").toString(), "Following");
+            }
+            QCOMPARE(engine.evaluate("win.session.catalog.favoriteTeams.length").toInt(), 0);
             QVERIFY(!profile.settings().contains("favoriteTeams"));
             QVERIFY(!profile.settings().contains("favoriteStations"));
             QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
@@ -307,6 +325,7 @@ class LiveScoreTests : public QObject {
         Profile reopened(tmp.path());
         QVERIFY(reopened.isOpen());
         QVERIFY(!reopened.needsWelcome());
+        QVERIFY(!reopened.settings().contains("favoriteTeams"));
     }
 
     void scoreRecovery() {
@@ -832,6 +851,7 @@ class LiveScoreTests : public QObject {
         window->resize(760, 560);
         QTest::keyClick(window, Qt::Key_F6);
         QTRY_VERIFY(focused("tab0"));
+        QTRY_VERIFY(item("heroScore"));
         const auto font = item("heroScore")->property("font").value<QFont>();
         QCOMPARE(font.weight(), QFont::Bold);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
@@ -2423,7 +2443,9 @@ class LiveScoreTests : public QObject {
                 {id:"show", label:"Afternoon sports", stationName:"WEEI", enabled:true, nextStart:start(3, 14)});
             win.dvr.recordings.push({id:"saved", label:"Morning show", status:"complete", endedAt:start(0, 10)});
         )JS");
+        QTRY_VERIFY(item("openDailyAgenda"));
         click("openDailyAgenda");
+        QTRY_VERIFY(item("dailyAgendaList"));
         QTRY_COMPARE(item("dailyAgendaList")->property("count").toInt(), 3);
         QVERIFY(engine.evaluate("Object.keys(feed.schedule.cache).length === 0").toBool());
         click("agendaRange");
@@ -3016,13 +3038,19 @@ class LiveScoreTests : public QObject {
                     const auto box = deck->mapRectToScene(deck->boundingRect());
                     QVERIFY(box.width() <= 534 && box.height() <= 247);
                     QVERIFY(qAbs(box.center().x() - size.width() / 2.) <= 1);
+                    const auto *bar = item("compactHeader");
+                    QVERIFY(bar);
+                    const auto barBox = bar->mapRectToScene(bar->boundingRect());
+                    QVERIFY(qAbs(barBox.center().x() - box.center().x()) <= 1);
+                    QVERIFY(barBox.width() <= 560);
+                    QVERIFY(box.bottom() - barBox.top() <= 540);
                     auto *play = item("play");
                     QVERIFY(play->mapRectToScene(play->boundingRect()).height() <= 74);
                     auto *station = item("compactStations");
                     QVERIFY(station->mapRectToScene(station->boundingRect()).bottom() + 8 <= box.top());
                     const auto key = QString("compact-%1x%2").arg(size.width()).arg(size.height());
                     capture(key + "-listen");
-                    if (size.width() <= 480) {
+                    if (size.width() <= 480 || size.height() > 540) {
                         for (const auto &tab : {"Library", "Schedules"}) {
                             click(QString("compact") + tab);
                             waitForDelegates(engine);
@@ -3032,6 +3060,7 @@ class LiveScoreTests : public QObject {
                             QVERIFY(QRectF(QPointF(), size).contains(button));
                             auto *header = item("compactHeader");
                             QVERIFY(header);
+                            QCOMPARE(header->mapRectToScene(header->boundingRect()), barBox);
                             QVERIFY(header->mapRectToScene(header->boundingRect()).bottom() < button.top());
                             capture(key + "-" + tab);
                         }

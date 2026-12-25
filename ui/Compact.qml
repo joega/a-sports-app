@@ -11,7 +11,7 @@ Item {
         tabKeys.itemAt(next).forceActiveFocus(Qt.TabFocusReason);
     }
     readonly property bool tall: app.tallRadio
-    readonly property real reminderY: listening ? 52 + inset : 52
+    readonly property real reminderY: 52 + inset
     readonly property bool listening: tab === "Listen"
     // Keep the station and transport together even in a full-height tile.
     readonly property real listenWidth: Math.min(width, 560)
@@ -35,10 +35,25 @@ Item {
         onPressed: app.startSystemMove()
         onDoubleClicked: app.togglePlayerSize()
     }
+    // A compositor can give the mini player an entire tile. Keep the
+    // controls in one place when switching tabs and leave the skyline visible.
+    Rectangle {
+        visible: compact.inset >= 16 || compact.width - width >= 32
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: compact.inset
+        width: compact.listenWidth
+        height: parent.height - 2 * y
+        radius: app.design.panelRadius
+        color: app.highContrast ? app.design.dialog : "#8c0b1c30"
+        border.width: 1
+        border.color: app.design.divider
+    }
     Item {
         id: header
         objectName: "compactHeader"
-        width: parent.width
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: compact.inset
+        width: compact.listenWidth
         height: 50
         Row {
             id: tabs
@@ -283,9 +298,12 @@ Item {
     }
     Loader {
         active: !compact.listening
-        anchors.fill: parent
-        anchors.margins: 12
-        anchors.topMargin: header.height + 4
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: compact.listenWidth - 24
+        anchors.top: header.bottom
+        anchors.topMargin: 4
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: compact.inset + 12
         sourceComponent: CompactLibrary {
             schedules: compact.tab === "Schedules"
             onListen: compact.tab = "Listen"
