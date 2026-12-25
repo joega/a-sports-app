@@ -438,7 +438,12 @@ class LiveScoreTests : public QObject {
         QTRY_COMPARE(label("heroVenue"), "crypto.com Arena   ·   TV  NBA TV, Spectrum");
         QCOMPARE(label("heroName-nba:11"), "Indiana Pacers");
         QCOMPARE(label("heroName-nba:13"), "Los Angeles Lakers");
-        QVERIFY(!item("listenGame")); // Neither team's radio station is in the catalog.
+        // The Lakers now have a usual station. Keep the extra action in
+        // the narrow layout and distinguish it from a confirmed listing.
+        QTRY_VERIFY(item("listenGame"));
+        const auto radioHint = item("listenGame")->property("hint").toString();
+        QVERIFY2(radioHint.contains("ESPN LA 710") && radioHint.contains("unconfirmed"),
+                 qPrintable(radioHint));
         for (const auto size : {QSize(920, 800), QSize(760, 560)}) {
             window->resize(size);
             QVERIFY(QTest::qWaitForWindowExposed(window));
