@@ -22,6 +22,9 @@ Item {
     }
     readonly property bool empty: app.liveMode && !app.session.gameId
     readonly property var catalog: app.liveMode ? app.session.catalog : null
+    readonly property bool unconfigured: empty && !!catalog && !catalog.favoriteTeams.length
+        && !catalog.followedLeagues.length && !Object.keys(catalog.watches).length
+        && !filterLeague && !liveOnly
     readonly property string filterLeague: catalog?.followingFilter?.split(":")[0] ?? ""
     readonly property var recoveryLeagues: !empty || !catalog ? [] : filterLeague ? [filterLeague]
         : catalog.enabledLeagues.filter(id => catalog.followingChoices.includes(id))
@@ -46,7 +49,7 @@ Item {
     Loader {
         active: app.welcome && !following.agenda
         width: parent.width
-        height: following.hero
+        height: Math.max(following.hero, parent.height * 0.86)
         sourceComponent: Item {
             // Keep the welcome copy legible across bright skyline horizons.
             Rectangle {
@@ -81,7 +84,7 @@ Item {
                 LabelText {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
-                    text: qsTr("Start with the Bruins and Red Sox, or pick your own teams and leagues.")
+                    text: qsTr("Choose teams and leagues to see their games here.")
                     px: 22
                     shadow: true
                     wrapMode: Text.Wrap
@@ -112,11 +115,8 @@ Item {
                     }
                     StartAction {
                         objectName: "welcomeDone"
-                        text: qsTr("Keep these teams")
-                        onClicked: {
-                            app.finishWelcome();
-                            stage.forceActiveFocus();
-                        }
+                        text: qsTr("Browse scores")
+                        onClicked: app.navigate(1)
                     }
                 }
             }
@@ -134,7 +134,8 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             fontSizeMode: Text.HorizontalFit
             minimumPixelSize: 24
-            text: following.recovery ? (following.recoveryLeagues.some(id => following.catalog.health(id).state === "fresh")
+            text: following.unconfigured ? qsTr("Your games will appear here")
+                : following.recovery ? (following.recoveryLeagues.some(id => following.catalog.health(id).state === "fresh")
                     ? qsTr("Some scores unavailable") : qsTr("Scores unavailable"))
                 : following.liveOnly ? qsTr("No live games in this view")
                 : !following.catalog ? "" : following.catalog.followingFilter
@@ -153,7 +154,8 @@ Item {
             wrapMode: Text.Wrap
             maximumLineCount: 2
             objectName: "followingFeedStatus"
-            text: following.recovery ? following.recovery
+            text: following.unconfigured ? qsTr("Choose a team or league, or watch a game from Scores.")
+                : following.recovery ? following.recovery
                 : !following.catalog ? "" : following.catalog.followingFilter
                 ? following.catalog.status(following.catalog.followingFilter.split(":")[0]) : following.catalog.summary
             px: app.design.lead
@@ -182,6 +184,15 @@ Item {
             spacing: 18
             scale: Math.min(1, (following.width - 8) / Math.max(1, implicitWidth))
             GameAction {
+                visible: following.unconfigured
+                objectName: "emptyChooseTeams"
+                text: qsTr("Choose teams")
+                glyph: "heart"
+                fill: app.mint
+                ink: app.design.ink
+                onClicked: app.overlay = "Following"
+            }
+            GameAction {
                 visible: following.liveOnly
                 objectName: "clearFollowingLive"
                 text: qsTr("Show all")
@@ -204,7 +215,7 @@ Item {
                 onClicked: app.session.catalog.source.refresh()
             }
             ActionKey {
-                visible: app.liveMode && !!app.session.catalog.enabledLeagues.length && !app.session.catalog.waiting && !following.recovery
+                visible: app.liveMode && !following.unconfigured && !!app.session.catalog.enabledLeagues.length && !app.session.catalog.waiting && !following.recovery
                 text: "Next day"
                 framed: true
                 onClicked: {
@@ -575,9 +586,10 @@ Item {
     }
     Component { id: sampleScores; GameList {} }
     Loader {
+        active: !app.welcome
         sourceComponent: app.liveMode ? liveScores : sampleScores
         objectName: "followingScores"
-        visible: !following.agenda
+        visible: active && !following.agenda
         width: parent.width
         y: following.hero + (overview.visible ? overview.height + 8 : 0)
         height: parent.height - y

@@ -48,7 +48,7 @@ QtObject {
     function selectDate(key) {
         dateKey = key === Qt.formatDate(new Date(), "yyyyMMdd") ? "" : key;
     }
-    property var favoriteTeams: Array.from(profile?.settings.favoriteTeams ?? ["nhl:6", "mlb:2"])
+    property var favoriteTeams: Array.from(profile?.settings.favoriteTeams ?? [])
     property var enabledLeagues: Array.from(profile?.settings.enabledLeagues ?? ["nhl", "mlb"])
     property var followedLeagues: Array.from(profile?.settings.followedLeagues ?? [])
     property var watches: profile?.settings.watchedGames ?? ({})

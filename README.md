@@ -19,7 +19,7 @@ These screenshots use sample games and broadcasts. Select one to see it full siz
 
 | Choose your teams | Record one station while listening to another |
 | :--- | :--- |
-| [![First visit with options to choose teams, find a station or keep the starter favorites](media/welcome.png)](media/welcome.png) | [![Library recording a Boston show while WEEI plays in the dock](media/library.png)](media/library.png) |
+| [![First visit with options to choose teams, find a station or browse scores](media/welcome.png)](media/welcome.png) | [![Library recording a Boston show while WEEI plays in the dock](media/library.png)](media/library.png) |
 
 | Follow a game without spoilers | Listen to the broadcast |
 | :--- | :--- |

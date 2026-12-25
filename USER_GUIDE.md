@@ -22,9 +22,9 @@ demo sessions leave both profiles alone. Legacy data is imported only on request
 
 On your first live visit to Following, **Choose teams** opens the team
 editor. **Find a station** takes you to Radio with search focused and
-playback stopped. **Keep these teams** starts with the Bruins and Red Sox.
-You can go straight to a game or another tab. An existing or imported
-profile opens as usual. No import is required.
+playback stopped. **Browse scores** opens the scoreboard without following
+any teams. New profiles start without team favorites. You can change your
+selections at any time. Existing and imported favorites are preserved.
 
 Live mode checks scores on startup.
 Open **Teams** to reorder favorites, pick other teams, follow a whole

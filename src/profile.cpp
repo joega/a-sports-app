@@ -723,7 +723,7 @@ bool Profile::needsWelcome() const {
 
 bool Profile::finishWelcome() {
     // An empty versioned profile acknowledges the defaults without adding
-    // a setting older readers would reject, or pinning the starter teams.
+    // a setting older readers would reject or creating any favorites.
     return saveSettings({}, true);
 }
 

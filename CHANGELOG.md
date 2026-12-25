@@ -61,7 +61,7 @@
 - Portable builds with a trusted update channel recheck the download folder before opening it.
 - Extra scores windows can show Following with their own date and filters.
 - Windows can use available media keys in the background. macOS adds remote playback controls and Now Playing. Recording and clip titles stay private.
-- New listeners can choose teams, find a station or keep the starter teams on Following. Settings search distinguishes profile backups from the recording library.
+- New listeners can choose teams, find a station or browse scores without any preselected teams. Settings search distinguishes profile backups from the recording library.
 - Move a favorite team with Ctrl+Up or Ctrl+Down. The same team stays focused.
 - Five new stations bring the directory to 70. Team radio now covers the Twins, Marlins, Texans, Warriors and Florida Panthers. Actual online programming varies.
 - Eight more venues use their local skyline. Score errors explain retry timing, and R retries a disconnected station while preserving buffered playback.

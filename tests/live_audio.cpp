@@ -2964,7 +2964,8 @@ class LiveAudioTests : public QObject {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
         Profile profile(tmp.path());
-        QVERIFY(profile.save({{"volume", 0.32}, {"stationId", "weei-fm"}}));
+        QVERIFY(profile.save({{"volume", 0.32}, {"stationId", "weei-fm"},
+                              {"favoriteTeams", QStringList{"nhl:6", "mlb:2"}}}));
         if (league == "dvr")
             QVERIFY(profile.save({{"alerts", true}, {"desktopAlerts", false}}));
         if (league == "presets")
