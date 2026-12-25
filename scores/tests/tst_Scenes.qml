@@ -39,10 +39,10 @@ TestCase {
     Image { id: photo; cache: false; visible: false }
 
     function test_artwork() {
-        const cities = ["atlanta", "baltimore", "boston", "charlotte", "chicago", "cincinnati", "cleveland", "columbus",
-            "dallas", "denver", "detroit", "dublin", "houston", "kansas-city", "london", "los-angeles",
-            "manhattan", "miami", "minneapolis", "montreal", "philadelphia", "phoenix",
-            "pittsburgh", "salt-lake-city", "san-diego", "san-francisco", "seattle", "tampa",
+        const cities = ["atlanta", "baltimore", "boston", "buffalo", "charlotte", "chicago", "cincinnati", "cleveland", "columbus",
+            "dallas", "denver", "detroit", "dublin", "houston", "indianapolis", "kansas-city", "las-vegas", "london", "los-angeles",
+            "manhattan", "miami", "milwaukee", "minneapolis", "montreal", "nashville", "philadelphia", "phoenix",
+            "pittsburgh", "salt-lake-city", "san-diego", "san-francisco", "seattle", "st-louis", "tampa",
             "toronto", "washington"]
         const venues = {"fenway":"baseball", "yankee":"baseball", "united-ice":"arena", "united-court":"basketball"}
         const sports = ["arena", "baseball", "basketball", "football", "soccer"]
@@ -234,6 +234,12 @@ TestCase {
     function test_customStationSkylines() {
         const game = {id: "1", league: "NHL", venue: "TD Garden"}
         for (const [city, scene] of [
+            ["Milwaukee, WI", "milwaukee"], ["Milwaukee, OR", "neutral"],
+            ["St. Louis, MO", "st-louis"], ["Saint Louis, Missouri", "st-louis"], ["St. Louis, MI", "neutral"],
+            ["Buffalo, NY", "buffalo"], ["Buffalo, Wyoming", "neutral"],
+            ["Indianapolis, IN", "indianapolis"], ["Indianapolis, IA", "neutral"],
+            ["Nashville, TN", "nashville"], ["Nashville, IN", "neutral"],
+            ["Las Vegas, Nevada", "las-vegas"], ["Las Vegas, NM", "neutral"], ["Paradise", "neutral"],
             ["Baltimore, MD", "baltimore"], ["Baltimore, Ohio", "neutral"],
             ["Charlotte, North Carolina", "charlotte"], ["Charlotte, MI", "neutral"],
             ["Kansas City, KS", "kansas-city"], ["Kansas City, MO", "kansas-city"],
@@ -256,6 +262,8 @@ TestCase {
         for (const [id, name, city, state, scene] of [
             ["2", "Oriole Park at Camden Yards", "Baltimore", "MD", "baltimore"],
             ["7", "Kauffman Stadium", "Kansas City", "MO", "kansas-city"],
+            ["32", "American Family Field", "Milwaukee", "WI", "milwaukee"],
+            ["2889", "Busch Stadium", "St. Louis", "MO", "st-louis"],
             ["2395", "Oracle Park", "San Francisco", "CA", "san-francisco"],
             ["4169", "loanDepot park", "Miami", "FL", "miami"],
             ["2392", "Daikin Park", "Houston", "TX", "houston"],
@@ -276,6 +284,22 @@ TestCase {
 
     function test_gameMarkets_data() {
         return [
+            ["MLB", "Miller Park", "milwaukee"],
+            ["NBA", "Fiserv Forum, Milwaukee, WI", "milwaukee"],
+            ["NHL", "Enterprise Center · Saint Louis, Missouri", "st-louis"],
+            ["USA.1", "Energizer Park", "st-louis"],
+            ["NHL", "KeyBank Center", "buffalo"],
+            ["NFL", "Highmark Stadium, Orchard Park, NY", "buffalo"],
+            ["NFL", "Highmark Stadium, Pittsburgh, PA", "football"],
+            ["NBA", "Gainbridge Fieldhouse", "indianapolis"],
+            ["NFL", "Lucas Oil Stadium, Indianapolis, IN", "indianapolis"],
+            ["NHL", "Bridgestone Arena", "nashville"],
+            ["NFL", "Nissan Stadium, Nashville, TN", "nashville"],
+            ["USA.1", "GEODIS Park", "nashville"],
+            ["NHL", "T-Mobile Arena · Las Vegas, NV", "las-vegas"],
+            ["NFL", "Allegiant Stadium, Paradise, Nevada", "las-vegas"],
+            ["NFL", "Allegiant Stadium, Las Vegas, NM", "football"],
+            ["NHL", "T-Mobile Arena, Kansas City, MO", "arena"],
             ["MLB", "Oracle Park", "san-francisco"],
             ["NFL", "Levi’s Stadium, Santa Clara, CA", "san-francisco"],
             ["NBA", "Chase Center", "san-francisco"],
@@ -499,6 +523,8 @@ TestCase {
 
     function test_metroAddresses() {
         for (const [venueCity, venueState, scene] of [["Sunrise","FL","miami"], ["Brooklyn","NY","manhattan"],
+                ["Orchard Park","NY","buffalo"], ["Paradise","NV","las-vegas"], ["Las Vegas","NV","las-vegas"],
+                ["Buffalo","NY","buffalo"], ["Nashville","TN","nashville"], ["St. Louis","MO","st-louis"],
                 ["Newark","NJ","manhattan"], ["Elmont","NY","manhattan"], ["Harrison","NJ","manhattan"]]) {
             const game = {league: "NHL", venueCity, venueState, venueCountry: "US"}
             compare(Scenes.resolve(game, boston, 0, false), scene, venueCity)

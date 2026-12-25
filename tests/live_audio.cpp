@@ -207,7 +207,9 @@ class LiveAudioTests : public QObject {
             {"Oracle Park", "san-francisco"}, {"loanDepot park", "miami"}, {"Daikin Park", "houston"},
             {"Chase Field", "phoenix"}, {"Tropicana Field", "tampa"}, {"Delta Center", "salt-lake-city"},
             {"Oriole Park at Camden Yards", "baltimore"}, {"Spectrum Center", "charlotte"},
-            {"Kauffman Stadium", "kansas-city"}};
+            {"Kauffman Stadium", "kansas-city"}, {"American Family Field", "milwaukee"},
+            {"Busch Stadium", "st-louis"}, {"KeyBank Center", "buffalo"}, {"Lucas Oil Stadium", "indianapolis"},
+            {"Bridgestone Arena", "nashville"}, {"T-Mobile Arena", "las-vegas"}};
         QHash<QString, QImage> samples;
         // Extra rounds exercise the real player, recorder and scene cache in
         // one process. Keep the second pass rapid in the ordinary CI test.
@@ -665,7 +667,7 @@ class LiveAudioTests : public QObject {
             QCoreApplication::processEvents();
         };
         auto favorites = [&] { return profile.settings()["favoriteStations"].toStringList(); };
-        QCOMPARE(count(), 75);
+        QCOMPARE(count(), 92);
         capture("directory");
         QTest::keyClick(window, Qt::Key_K, Qt::ControlModifier);
         QTRY_VERIFY(item("searchStations")->hasActiveFocus());
@@ -692,9 +694,9 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(item("searchStations")->hasActiveFocus());
         enter("searchStations", {});
         click("filterSports");
-        QCOMPARE(count(), 52);
+        QCOMPARE(count(), 66);
         click("filterNews");
-        QCOMPARE(count(), 23);
+        QCOMPARE(count(), 26);
         // WBUR follows WBZ-AM in the catalog. F moves it to the top and
         // a second F must still target WBUR after the list reorders.
         enter("searchStations", "Boston");
@@ -878,7 +880,7 @@ class LiveAudioTests : public QObject {
         QCOMPARE(count(), 0);
         QVERIFY(!favorites().contains(id));
         QCOMPARE(profile.settings()["stationId"].toString(), "weei-fm");
-        QCOMPARE(Stations(profile.directory()).entries().size(), 75);
+        QCOMPARE(Stations(profile.directory()).entries().size(), 92);
         QCOMPARE(original, 1);
 
         // A concurrent profile replacement must not leave a phantom favorite.

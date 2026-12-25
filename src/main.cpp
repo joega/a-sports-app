@@ -52,8 +52,8 @@ int exerciseArtwork() {
     for (const auto &file : QDir(":/assets/scenes").entryInfoList(QDir::Files))
         ids.append(file.completeBaseName());
     ids.removeDuplicates();
-    if (ids.size() < 39)
-        return report(QString("Expected at least 39 bundled scenes, found %1.").arg(ids.size()));
+    if (ids.size() < 45)
+        return report(QString("Expected at least 45 bundled scenes, found %1.").arg(ids.size()));
     ScenePhotos photos;
     for (const auto &id : ids) {
         // Check the original dimensions independently from the provider.

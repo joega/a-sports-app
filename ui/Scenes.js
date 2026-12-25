@@ -55,9 +55,16 @@ const charlotte = {scene: "charlotte", countries: us, states: ["nc", "north caro
 // The two Kansas Cities share scenery. Keep their states separate for venues.
 const kansasCity = {scene: "kansas-city", countries: us, states: ["mo", "missouri"], cities: ["kansas city"]}
 const kansasCityKS = {scene: "kansas-city", countries: us, states: ["ks", "kansas"], cities: ["kansas city"]}
+const milwaukee = {scene: "milwaukee", countries: us, states: ["wi", "wisconsin"], cities: ["milwaukee"]}
+const stLouis = {scene: "st-louis", countries: us, states: kansasCity.states, cities: ["st louis", "saint louis"]}
+const buffalo = {scene: "buffalo", countries: us, states: ny.states, cities: ["buffalo"]}
+const indianapolis = {scene: "indianapolis", countries: us, states: ["in", "indiana"], cities: ["indianapolis"]}
+const nashville = {scene: "nashville", countries: us, states: ["tn", "tennessee"], cities: ["nashville"]}
+const lasVegas = {scene: "las-vegas", countries: us, states: ["nv", "nevada"], cities: ["las vegas"]}
 const markets = [boston, chicago, ny, la, london, dallas, fortWorth, toronto, atlanta, philadelphia,
     montreal, detroit, seattle, minneapolis, sanDiego, denver, pittsburgh, columbus, cincinnati, cleveland, dublin, washington,
-    bay, miami, houston, phoenix, tampa, saltLake, baltimore, charlotte, kansasCity, kansasCityKS]
+    bay, miami, houston, phoenix, tampa, saltLake, baltimore, charlotte, kansasCity, kansasCityKS,
+    milwaukee, stLouis, buffalo, indianapolis, nashville, lasVegas]
 
 // Keep the actual city and state for each site, including New York teams
 // playing in New Jersey. Most suburbs only identify a market for games.
@@ -103,15 +110,18 @@ const glendale = suburb(phoenix, ["glendale"])
 const tempe = suburb(phoenix, ["tempe"])
 const stPetersburg = suburb(tampa, ["st petersburg", "saint petersburg"])
 const sandy = suburb(saltLake, ["sandy"])
+const orchardPark = suburb(buffalo, ["orchard park"])
+// Both the resort corridor address and the Las Vegas postal city are used.
+const paradise = district(lasVegas, ["paradise"])
 const sites = markets.concat([bronx, queens, brooklyn, elmont, meadowlands, newark, harrison,
     foxborough, inglewood, pasadena, carson,
     anaheim, brentford, tottenham, wembley, arlington, frisco, chester, villanova, saintPaul,
     laJolla, commerceCity, boulder, landover, santaClara, sanJose, berkeley, stanford,
-    miamiGardens, sunrise, fortLauderdale, glendale, tempe, stPetersburg, sandy])
+    miamiGardens, sunrise, fortLauderdale, glendale, tempe, stPetersburg, sandy, orchardPark, paradise])
 
 // Exact names are also usable when the provider omits its address. A named
 // venue constrains all supplied location fields and any known provider ID.
-// MLB StatsAPI /api/v1/venues?venueIds=17,3289,22,3,3313,4,5325,14,4705,2681,24,5209,2394,680,3312,2680,19,31,5,3309,2395,4169,2392,15,12&hydrate=location
+// MLB StatsAPI /api/v1/venues?venueIds=17,3289,22,3,3313,4,5325,14,4705,2681,24,5209,2394,680,3312,2680,19,31,5,3309,2395,4169,2392,15,12,2,7,32,2889&hydrate=location
 const venues = [
     {site: boston, names: ["fenway park"], mlbId: "3", scenes: {MLB: "fenway"}},
     {site: bronx, names: ["yankee stadium"], mlbId: "3313", scenes: {MLB: "yankee"}},
@@ -228,6 +238,16 @@ const venues = [
     {site: kansasCity, names: ["kauffman stadium", "royals stadium"], mlbId: "7"},
     {site: kansasCity, names: ["arrowhead stadium", "geha field at arrowhead stadium", "t mobile center"]},
     {site: kansasCityKS, names: ["sporting park", "children's mercy park", "childrens mercy park"]},
+    {site: milwaukee, names: ["american family field", "miller park"], mlbId: "32"},
+    {site: milwaukee, names: ["fiserv forum", "fiservforum"]},
+    {site: stLouis, names: ["busch stadium"], mlbId: "2889"},
+    {site: stLouis, names: ["enterprise center", "scottrade center", "energizer park", "citypark"]},
+    {site: buffalo, names: ["keybank center", "key bank center", "sahlen field"]},
+    {site: orchardPark, names: ["highmark stadium", "new highmark stadium", "bills stadium", "ralph wilson stadium"]},
+    {site: indianapolis, names: ["lucas oil stadium", "gainbridge fieldhouse", "bankers life fieldhouse",
+        "conseco fieldhouse", "hinkle fieldhouse"]},
+    {site: nashville, names: ["bridgestone arena", "nissan stadium", "geodis park", "firstbank stadium"]},
+    {site: paradise, names: ["allegiant stadium", "t mobile arena", "thomas & mack center", "thomas and mack center"]},
     {site: dublin, names: ["aviva stadium", "croke park"]}
 ]
 
@@ -241,8 +261,8 @@ function key(value) {
 
 // A country alone cannot distinguish Brooklyn, NY from Brooklyn, MI.
 function countryLocatesSite(site) {
-    return (markets.includes(site) && site !== columbus && site !== cleveland && site !== washington)
-        || (site.parent && site !== brooklyn)
+    return (markets.includes(site) && ![columbus, cleveland, washington, buffalo, nashville, stLouis, lasVegas].includes(site))
+        || (site.parent && site !== brooklyn && site !== paradise)
 }
 
 function matchesCity(site, city, qualified) {
