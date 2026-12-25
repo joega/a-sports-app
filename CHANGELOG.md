@@ -2,6 +2,10 @@
 
 ## 0.2.0 — in development
 
+- Switch faster between Following and Scores. Larger scoreboards, station lists, standings and recordings reuse rows as you scroll.
+- Matchups, TV listings and station names have more space in smaller windows. Glass panels follow the skyline as it fades between cities.
+- Library keeps its controls in place while connecting and makes recovery actions easier to find. Settings adapts to the entries available on this device.
+
 - Use **F6** to reach the current tab and **Ctrl+Tab** to cycle sections in either layout. Keyboard focus follows playback controls between the full and compact players.
 - Scores and clocks hold steady as digits change. Toolbar and player icons stay sharper on scaled displays. Focus, reduced motion and high contrast skip the tab fade.
 
