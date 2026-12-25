@@ -83,9 +83,9 @@ Rectangle {
             }
         }
         HoverTip {
-            active: choice.hovered && nameLabel.truncated
+            active: choice.visible && choice.hovered && nameLabel.truncated
             delay: 600
-            label: "<span>" + choice.deviceName.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</span>"
+            label: choice.deviceName
         }
         contentItem: Item {
             Glyph {

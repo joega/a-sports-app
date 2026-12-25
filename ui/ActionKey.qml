@@ -29,7 +29,7 @@ AbstractButton {
     hoverEnabled: true
     Accessible.name: hint
     HoverTip {
-        active: key.enabled && key.hovered && !key.down && !!key.hint && (key.hint !== key.text || caption.truncated)
+        active: key.hovered && key.visible && key.enabled && !key.down && !!key.hint && (key.hint !== key.text || caption.truncated)
         label: key.hint
     }
     background: Rectangle {
@@ -74,6 +74,10 @@ AbstractButton {
             Glyph {
                 visible: key.glyph !== ""
                 name: key.glyph
+                // Reuse the press wash for a small heart tap, without moving
+                // the hit target or starting a new animation on row reuse.
+                scale: (name === "heart" || name === "outline") && key.animateFeedback
+                    ? 1 - Math.max(0, wash.opacity - 0.10) : 1
                 ink: key.ink
                 width: key.iconSize
                 height: width

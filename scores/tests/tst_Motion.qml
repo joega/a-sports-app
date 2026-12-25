@@ -90,6 +90,20 @@ TestCase {
         compare(Qt.size(tab.width, tab.height), size);
     }
 
+    function test_favoritePress() {
+        action.glyph = "outline";
+        const icon = action.contentItem.children[0].children[0];
+        const size = Qt.size(action.width, action.height);
+        mousePress(action, 20, 20);
+        verify(icon.scale < 1);
+        action.glyph = "heart";
+        compare(Qt.size(action.width, action.height), size);
+        motion = false;
+        compare(icon.scale, 1);
+        mouseRelease(action, 20, 20);
+        action.glyph = "";
+    }
+
     function test_pressAndRelease() {
         mouseMove(action, 20, 20);
         mousePress(action, 20, 20);
