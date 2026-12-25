@@ -3,6 +3,16 @@ import QtQuick
 Item {
     id: following
     property bool agenda: false
+    function closeAgenda() {
+        agenda = false;
+        (empty ? emptyAgendaButton : agendaButton).forceActiveFocus(Qt.TabFocusReason);
+    }
+    Binding {
+        target: app
+        property: "pageBack"
+        when: following.agenda
+        value: following.closeAgenda
+    }
     readonly property string agendaHint: !overview.visible && overview.panel?.summary
         ? qsTr("Daily agenda") + "\n" + overview.panel.summary : qsTr("Daily agenda")
     // Size the matchup against the window so starting or stopping audio
@@ -524,10 +534,7 @@ Item {
             DailyAgenda {
                 anchors.fill: parent
                 anchors.margins: 20
-                onClosed: {
-                    following.agenda = false;
-                    (following.empty ? emptyAgendaButton : agendaButton).forceActiveFocus(Qt.TabFocusReason);
-                }
+                onClosed: following.closeAgenda()
             }
         }
     }

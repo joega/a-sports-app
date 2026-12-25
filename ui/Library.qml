@@ -5,6 +5,16 @@ Item {
     readonly property var dvr: app.dvr
     readonly property int header: stage.pageHeader
     property bool reliability: false
+    function closeReliability() {
+        reliability = false;
+        health.forceActiveFocus(Qt.TabFocusReason);
+    }
+    Binding {
+        target: app
+        property: "pageBack"
+        when: library.reliability
+        value: library.closeReliability
+    }
     Connections {
         target: library.dvr
         function onLibraryOpened(id) { library.reliability = false; }
@@ -131,10 +141,6 @@ Item {
             anchors.margins: 22
             sourceComponent: Component { RecordingReliability {} }
             onLoaded: item.forceActiveFocus()
-            Keys.onEscapePressed: {
-                library.reliability = false;
-                health.forceActiveFocus();
-            }
         }
     }
 }

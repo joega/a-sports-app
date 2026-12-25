@@ -163,7 +163,9 @@ class LiveAudioTests : public QObject {
         click("libraryReliability");
         QTRY_VERIFY(item("libraryReliability") && !item("stopRecord"));
         capture("reliability");
-        click("libraryReliability");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(item("libraryReliability") && item("libraryReliability")->hasActiveFocus());
+        QCOMPARE(window->property("page").toInt(), 4);
         click("shows-active");
         QTRY_VERIFY(item("stopRecord"));
         capture("recording");

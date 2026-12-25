@@ -2212,7 +2212,11 @@ class LiveScoreTests : public QObject {
         click("agendaRange");
         QTRY_COMPARE(item("dailyAgendaList")->property("count").toInt(), 3);
         QCOMPARE(engine.evaluate("catalog.dateKey").toString(), "20300418");
-        click("closeDailyAgenda");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!item("dailyAgendaList"));
+        // Changing the date may have replaced the featured game with an empty slate.
+        QTRY_VERIFY((item("openDailyAgenda") && item("openDailyAgenda")->hasActiveFocus())
+                    || (item("emptyDailyAgenda") && item("emptyDailyAgenda")->hasActiveFocus()));
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
