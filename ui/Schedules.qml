@@ -8,6 +8,23 @@ Item {
     function padding(seconds) {
         return seconds % 60 ? seconds + " sec" : (seconds || 0) / 60 + " min";
     }
+    function captureRange(start, end) {
+        const from = new Date(start);
+        const to = new Date(end);
+        const clock = from.getSeconds() || to.getSeconds() ? "HH:mm:ss" : "HH:mm";
+        // Keep both zone labels if the clock changes during a recording.
+        if (from.toDateString() !== to.toDateString() || from.getTimezoneOffset() !== to.getTimezoneOffset())
+            return Qt.formatDateTime(from, "MMM d " + clock + " t") + " – " + Qt.formatDateTime(to, "MMM d " + clock + " t");
+        return Qt.formatDateTime(from, "MMM d " + clock) + "–" + Qt.formatDateTime(to, clock + " t");
+    }
+    function margins(row) {
+        const parts = [];
+        if (row.preRollSeconds)
+            parts.push(qsTr("%1 early").arg(padding(row.preRollSeconds)));
+        if (row.postRollSeconds)
+            parts.push(qsTr("%1 extra").arg(padding(row.postRollSeconds)));
+        return parts.length ? "   ·   " + parts.join(", ") : "";
+    }
     // Keep the recorder's exact reason visible alongside a suggested next step.
     function guidance(row) {
         switch (row.reason) {
@@ -104,8 +121,7 @@ Item {
                         : !line.row.enabled ? "Paused"
                         : !line.row.nextCaptureStart ? "No upcoming capture"
                         : (Date.parse(line.row.nextCaptureStart) > Date.now() ? "Next   " : "Started   ")
-                          + Qt.formatDateTime(new Date(line.row.nextCaptureStart), "MMM d HH:mm:ss t")
-                          + " – " + Qt.formatDateTime(new Date(line.row.nextCaptureEnd), "MMM d HH:mm:ss t")
+                          + page.captureRange(line.row.nextCaptureStart, line.row.nextCaptureEnd)
                 }
                 Row {
                     width: parent.width
@@ -159,8 +175,7 @@ Item {
                     text: line.missed ? "Missed   ·   " + Qt.formatDateTime(new Date(line.row.plannedStart), "ddd MMM d, HH:mm t")
                         : (line.row.teamGame ? "Game starts " + Qt.formatDateTime(
                             new Date(line.row.date + "T" + line.row.startTime + ":00Z"), "ddd MMM d, HH:mm t")
-                            : Forms.ruleText(line.row)) + "   ·   " + page.padding(line.row.preRollSeconds) + " early, "
-                            + page.padding(line.row.postRollSeconds) + " extra"
+                            : Forms.ruleText(line.row)) + page.margins(line.row)
                 }
             }
             Row {

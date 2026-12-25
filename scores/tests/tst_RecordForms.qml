@@ -814,6 +814,11 @@ TestCase {
             label: "Missed", stationName: "Radio B", reason: "Out of space"}];
         const page = createTemporaryObject(schedules, app);
         verify(page);
+        compare(page.margins({preRollSeconds: 0, postRollSeconds: 0}), "");
+        verify(page.margins({postRollSeconds: 15}).includes("15 sec extra"));
+        const from = new Date(2028, 0, 1, 23, 30);
+        verify(page.captureRange(from, new Date(2028, 0, 1, 23, 45)).includes("23:30–23:45"));
+        verify(page.captureRange(from, new Date(2028, 0, 2, 0, 45, 15)).includes("00:45:15"));
         const notice = findChild(page, "schedulesNotice");
         dvr.teams = {problem:"Not enough recording space for this game."};
         verify(notice.text.includes("Not enough recording space"));
