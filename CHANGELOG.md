@@ -2,6 +2,10 @@
 
 ## 0.2.0 — in development
 
+- Scores fits more games in narrow windows and waits for the selected leagues before offering to reset filters. Live game cards show the clock beside the live indicator.
+- Radio briefly keeps the other player layout ready when you change window size. Short peaks stay visible on the compact waveform, and high contrast adds shade beneath labels over bright skylines.
+- Library groups recording tools together. Open **File actions** on a saved recording or clip to rename it, show it in its folder or remove it.
+
 - Buttons, filters and menus keep their outlines in narrow windows and on scaled displays. Game day and the main tabs share keyboard focus and reduced-motion feedback.
 - Following groups game actions and removes the empty calendar until you follow a team, league or game. Empty Standings and Library views leave more of the scene visible.
 - Radio centers the station name under its artwork. Switching between the desktop and compact players builds fewer controls, and live MP3 playback allocates less memory per frame.

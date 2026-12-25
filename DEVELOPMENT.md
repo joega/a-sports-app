@@ -87,6 +87,11 @@ measurements exclude display latency, decoding and station startup.
 The Linux driver samples process RSS before navigation, after four warmups,
 after 40 switches and after 52 player round trips. Compare runs on the same
 host, since RSS includes shared pages and memory the allocator can reuse.
+Pass `--settled` to stay in compact Radio for 32 seconds, verify that
+the hidden player was released and time the first restore. Report that
+single result separately from the rapid-toggle medians. For paired runs,
+use identical Qt builds and fixtures, then reverse the order and report
+both results. Use `--headless-wayland` for a separate private Sway check.
 
 For the live UI with local scores, run
 `SPORTS_MEASURE_TABS=1 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software build/live_score_tests repeatedSportsTabs scoreboardBusyDay`.
@@ -217,6 +222,14 @@ the five tabs, team picker, compact layouts and radio choices with local
 fixtures. Use separate directories for each scale. At 200% use a virtual
 screen at least 960 physical pixels wide and tall so the preferred
 480 × 480 window fits.
+
+Build the `screenshot_diff` target and run
+`build/screenshot_diff BEFORE AFTER OUTPUT` on two PNG trees. Use the same
+Qt version, fonts and display scale and choose a new output directory
+outside the input trees. Open `OUTPUT/index.html` locally for changed pixels
+and `OUTPUT/report.json` for all image sizes and bounds. Unmatched, unreadable
+or resized images return 2. With `--strict`, changed pixels return 1. Clocks,
+playheads and feed timestamps can change between otherwise identical runs.
 
 The game-night tests replay hockey and baseball in live mode with synthetic scores
 and local MP3 streams. Set `SPORTS_GAME_CAPTURES` to an existing absolute

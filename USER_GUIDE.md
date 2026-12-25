@@ -934,8 +934,11 @@ listings arrive. Use the refresh button after reconnecting the recorder.
   position in the original recording, even after several trims.
 - **Play original** in Clips opens the source recording at the start of the clip,
   including the correct part of a recovered show. Use **Locate file** on a
-  missing recording to reconnect it after a move. **Remove entry** keeps the
-  file on disk. **Delete audio** asks before erasing the audio.
+  missing recording to reconnect it after a move.
+- Select a saved recording or clip and open **File actions** to rename it
+  or reveal a playable file in its folder. **Remove entry** keeps the file
+  on disk. **Delete audio** asks before erasing the audio. Stop playback
+  first to make removal available.
 
 ### Storage
 
@@ -955,7 +958,7 @@ later of recording end or last playback. This feature defaults to off.
 **Each deletion requires your confirmation.** Review removes no files
 on its own.
 
-Select **Keep** on a recording to exclude it. Cleanup also skips current
+Select **File actions → Keep** on a recording to exclude it. Cleanup also skips current
 playback, incomplete or missing recordings, multipart shows, bookmarked
 audio and recordings used by clips. Keep applies to this cleanup list.
 You can still delete a recording manually. Keep choices, cleanup settings
