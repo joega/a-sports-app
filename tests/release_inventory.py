@@ -59,7 +59,9 @@ class CandidateTests(unittest.TestCase):
             tile = ET.parse(folder / name)
             title = tile.findtext("{*}title")
             call, band = station_id.upper().split("-")
-            if band.startswith("HD"):
+            if station_id == "kfan-plus":
+                self.assertEqual(title, "KFAN Plus 96.7 FM")
+            elif band.startswith("HD"):
                 self.assertEqual(title, f"{call} {band}")
             else:
                 frequency = r"[0-9]{2,3}\.[0-9]" if band == "FM" else r"[0-9]{3,4}"

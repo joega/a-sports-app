@@ -170,6 +170,7 @@ shows the HD channel shared by [93.5 and 107.5 FM](https://1075thefan.com/58503/
 | `kabc-am.svg` | [KABC 790 AM](https://www.kabc.com/) | Original station tile |
 | `kall-am.svg` | [KALL 700 AM](https://espn700sports.com/) | Original station tile |
 | `kbme-am.svg` | [KBME 790 AM](https://sportstalk790.iheart.com/) | Original station tile |
+| `kfan-plus.svg` | [KFAN Plus 96.7 FM](https://kfanplus.iheart.com/) | Original station tile |
 | `kfnz-fm.svg` | [KFNZ 96.5 FM](https://www.audacy.com/965thefan) | Original station tile |
 | `kgmz-fm.svg` | [KGMZ 95.7 FM](https://www.audacy.com/957thegame) | Original station tile |
 | `kilt-am.svg` | [KILT 610 AM](https://www.audacy.com/957thefan) | Original station tile |
