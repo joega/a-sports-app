@@ -3,7 +3,8 @@
 ## 0.2.0 — in development
 
 - Scores fits more games in narrow windows and waits for the selected leagues before offering to reset filters. Live game cards show the clock beside the live indicator.
-- Radio briefly keeps the other player layout ready when you change window size. Short peaks stay visible on the compact waveform, and high contrast adds shade beneath labels over bright skylines.
+- The compact player resizes smoothly between short and tall layouts. Library and Schedules show station artwork and keep playback controls in the same place. On Hyprland, retiling and closing preserves the last floating size.
+- Radio releases the previous layout when you switch sizes. The compact waveform keeps short peaks visible and shows seek previews beside the pointer. High contrast adds shade beneath labels over bright skylines.
 - Library groups recording tools together. Open **File actions** on a saved recording or clip to rename it, show it in its folder or remove it.
 
 - Buttons, filters and menus keep their outlines in narrow windows and on scaled displays. Game day and the main tabs share keyboard focus and reduced-motion feedback.

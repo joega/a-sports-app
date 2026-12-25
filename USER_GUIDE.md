@@ -488,6 +488,9 @@ control you were using if it’s available in the new layout.
   Choose a rule to edit it in the full window. **Manage** opens the
   corresponding full Library section.
 
+On **Library** and **Schedules**, the bottom bar shows the current station
+or saved audio. Use its play or pause button without leaving the list.
+
 When a game reminder appears on **Listen**, the banner identifies the
 current station or saved show. Playback controls stay available underneath.
 
@@ -502,6 +505,7 @@ Expanding the player restores a previously maximized or full-screen view.
 On Omarchy with Hyprland, live mode uses `hyprctl` to float the compact
 player at your preferred size. Press **Ctrl+E** again to return to a tile
 if you started tiled. A full window that started floating stays floating.
+If you tile the compact player yourself, the app keeps its last floating size.
 This affects only the app’s main window and leaves desktop rules alone.
 
 Other tiling desktops may override the requested size. You can float the
