@@ -72,7 +72,10 @@ TestCase {
         const field = findChild(directoryView, "searchStations");
         const list = findChild(directoryView, "stationsList");
         const clear = findChild(directoryView, "clearStationSearch");
+        list.forceActiveFocus(Qt.TabFocusReason);
+        verify(list.activeFocus);
         field.text = "no such station";
+        tryCompare(field, "activeFocus", true);
         tryCompare(list, "count", 0);
         verify(!list.activeFocusOnTab);
         clear.forceActiveFocus(Qt.TabFocusReason);

@@ -227,7 +227,11 @@ Item {
         cacheBuffer: 0
         reuseItems: true
         model: directory.matches
-        activeFocusOnTab: count > 0
+        // Qt cannot remove the current focus item from Tab traversal.
+        // Hand focus back before dropping an empty list from the chain.
+        activeFocusOnTab: activeFocus || count > 0
+        onCountChanged: if (!count && activeFocus && visible && !directory.matches.length)
+            search.forceActiveFocus(Qt.TabFocusReason)
         Keys.onDownPressed: event => {
             if (directory.ordering && event.modifiers === Qt.AltModifier)
                 directory.move(directory.matches[currentIndex], 1);
