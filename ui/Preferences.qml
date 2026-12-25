@@ -260,12 +260,7 @@ Rectangle {
             font.pixelSize: 21
             color: "white"
             placeholderTextColor: "#b9c7d5"
-            background: Rectangle {
-                color: "#32172232"
-                radius: app.design.controlRadius
-                border.width: search.activeFocus ? 2 : 1
-                border.color: search.activeFocus ? app.mint : app.design.stroke
-            }
+            background: ControlSurface { focused: search.activeFocus }
         }
         LabelText {
             anchors.centerIn: teams

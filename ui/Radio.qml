@@ -246,16 +246,13 @@ Item {
                 onClicked: preview.favoritesOnly = !preview.favoritesOnly
             }
         }
-        Rectangle {
+        ControlSurface {
             y: 14
             anchors.right: parent.right
             anchors.rightMargin: 28
             width: 355
             height: 46
-            color: "#24122131"
-            radius: 12
-            border.width: search.activeFocus ? 2 : 1
-            border.color: search.activeFocus ? app.design.focus : app.design.stroke
+            focused: search.activeFocus
             Glyph {
                 x: 15
                 width: 24

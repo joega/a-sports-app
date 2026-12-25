@@ -68,7 +68,7 @@ Row {
     visible: byShow.size > 0
     spacing: 7
     height: 38
-    component Picker: ComboBox {
+    component Picker: FilterPicker {
         id: picker
         required property string selected
         required property string caption
@@ -77,42 +77,19 @@ Row {
         model: [["", caption]].concat(choices)
         currentIndex: model.findIndex(item => item[0] === selected)
         height: bar.height
-        indicator: Glyph {
-            anchors.right: parent.right
-            anchors.rightMargin: 7
-            anchors.verticalCenter: parent.verticalCenter
-            width: 18
-            height: 18
-            ink: app.mint
-            name: "down"
-        }
-        rightPadding: 28
-        palette.buttonText: app.mint
-        palette.window: app.dialogSurface
-        palette.base: app.dialogSurface
-        palette.highlight: "#305269"
-        background: Rectangle {
-            radius: 11
-            color: "#240a1b30"
-            border.color: picker.activeFocus ? app.mint : "#7fffffff"
-        }
-        contentItem: LabelText {
-            text: picker.model[picker.currentIndex]?.[1] ?? picker.caption
-            color: picker.selected ? app.mint : "white"
-            px: 16
-            leftPadding: 4
-        }
+        px: app.design.caption
+        ink: selected ? app.mint : app.design.text
+        displayText: model[currentIndex]?.[1] ?? caption
         delegate: ItemDelegate {
             required property var modelData
             required property int index
             width: picker.popup.width - 2
+            leftPadding: picker.leftPadding
             height: 40
             highlighted: picker.highlightedIndex === index
             contentItem: LabelText { text: modelData[1]; px: 17 }
         }
         popup.width: 330
-        popup.x: width - popup.width
-        onVisibleChanged: if (!visible) popup.close()
     }
     Picker {
         objectName: "recordingLeague"

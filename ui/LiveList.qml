@@ -193,15 +193,10 @@ GlassCard {
         anchors.rightMargin: 20
         y: panel.allGames ? panel.headerGap : 11
         spacing: panel.narrow ? 8 : 18
-        Rectangle {
+        ControlSurface {
             visible: panel.allGames
             width: 152
             height: 48
-            radius: app.design.controlRadius
-            color: "#550a1b30"
-            antialiasing: true
-            border.pixelAligned: false
-            border.color: app.design.stroke
             Row {
                 anchors.centerIn: parent
                 Repeater {
@@ -237,7 +232,7 @@ GlassCard {
             fill: panel.boardFollowing ? app.mint : "transparent"
             onClicked: panel.board.following = !panel.boardFollowing
         }
-        ComboBox {
+        FilterPicker {
             id: picker
             objectName: "favoritePicker"
             visible: (!panel.allGames || panel.boardFollowing) && count > 1
@@ -252,37 +247,12 @@ GlassCard {
             }
             width: panel.narrow || app.agendaOrigin ? 168 : 210
             height: 48
-            indicator: Glyph {
-                name: "right"
-                rotation: 90
-                width: 18
-                height: width
-                x: picker.width - width - 12
-                y: (picker.height - height) / 2
-                ink: app.mint
-            }
-            palette.buttonText: app.mint
-            palette.text: "white"
-            palette.window: app.dialogSurface
-            palette.base: app.dialogSurface
-            palette.highlight: "#305269"
-            palette.highlightedText: app.mint
-            background: Rectangle {
-                radius: 13
-                color: "#240a1b30"
-                border.pixelAligned: false
-                border.color: picker.activeFocus ? app.mint : "#7fffffff"
-            }
-            contentItem: LabelText {
-                text: panel.dataSource.filterLabel(panel.followingFilter, true)
-                color: app.mint
-                px: 18
-                leftPadding: 6
-            }
+            displayText: panel.dataSource.filterLabel(panel.followingFilter, true)
             delegate: ItemDelegate {
                 required property string modelData
                 required property int index
                 width: picker.popup.width - 2
+                leftPadding: picker.leftPadding
                 height: 44
                 highlighted: picker.highlightedIndex === index
                 contentItem: LabelText {
@@ -291,7 +261,6 @@ GlassCard {
                 }
             }
             popup.width: 320
-            popup.x: width - popup.width
         }
         ActionKey {
             visible: !panel.allGames && !!panel.dataSource.followingTeam
@@ -482,11 +451,7 @@ GlassCard {
             placeholderTextColor: "#c4d5e2"
             leftPadding: 14
             rightPadding: 44
-            background: Rectangle {
-                radius: 13
-                color: "#240a1b30"
-                border.color: search.activeFocus ? app.mint : "#7fffffff"
-            }
+            background: ControlSurface { focused: search.activeFocus }
             ActionKey {
                 anchors.right: parent.right
                 visible: search.text !== ""

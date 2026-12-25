@@ -35,12 +35,11 @@ AbstractButton {
         active: key.hovered && key.visible && key.enabled && !key.down && !!key.hint && (key.hint !== key.text || caption.truncated)
         label: key.hint
     }
-    background: Rectangle {
-        antialiasing: true
-        border.pixelAligned: false
+    background: ControlSurface {
+        focused: key.visualFocus
+        outlined: key.outlined
         radius: key.round ? height / 2 : Math.min(app.design?.controlRadius ?? 12, height * 0.25)
         color: key.fill.a ? key.fill : key.framed ? app.design?.surface ?? "#9213263d" : "transparent"
-        border.width: key.visualFocus ? 2.5 : key.outlined ? 1.25 : 0
         border.color: key.visualFocus ? (key.lightFill ? "#091d30" : app.mint)
             : key.highlighted ? app.design?.selectedStroke ?? app.mint : app.design?.stroke ?? "#63d9eaff"
         Rectangle {

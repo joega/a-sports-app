@@ -25,16 +25,12 @@ Column {
         height: 48
         color: app.design?.text ?? "white"
         selectByMouse: true
-        leftPadding: 12
+        leftPadding: 14
+        rightPadding: 14
         font.family: app.typeface
         font.pixelSize: app.design?.action ?? 20
         placeholderTextColor: app.design?.subtle ?? "#b6c9da"
         Accessible.name: field.caption
-        background: Rectangle {
-            color: "#5808192d"
-            radius: app.design?.controlRadius ?? 12
-            border.width: input.activeFocus ? 2 : 1
-            border.color: input.activeFocus ? app.mint : app.design?.stroke ?? "#63d9eaff"
-        }
+        background: ControlSurface { focused: input.activeFocus }
     }
 }

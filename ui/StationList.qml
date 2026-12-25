@@ -132,7 +132,7 @@ Item {
             }
         }
     }
-    Rectangle {
+    ControlSurface {
         id: searchBox
         anchors.right: parent.right
         anchors.rightMargin: directory.compact ? 48 : 8
@@ -140,10 +140,7 @@ Item {
         width: (directory.compact ? parent.width - 52 : directory.pairing ? 356
             : directory.narrow ? Math.min(340, parent.width * 0.34) : 342) - (clearRecent.visible ? clearRecent.width + 8 : 0)
         height: directory.compact ? 40 : 46
-        color: "#42122131"
-        radius: 12
-        border.width: search.activeFocus ? 2 : 1
-        border.color: search.activeFocus ? app.design.focus : app.design.stroke
+        focused: search.activeFocus
         Glyph {
             x: 14
             width: 23

@@ -85,7 +85,7 @@ TestCase {
         tryCompare(field, "activeFocus", true);
         compare(field.text, "");
         compare(field.parent.border.color, design.focus);
-        compare(field.parent.border.width, 2);
+        compare(field.parent.border.width, 2.5);
         tryVerify(() => list.activeFocusOnTab);
         keyClick(Qt.Key_B);
         compare(field.text.toLowerCase(), "b");
