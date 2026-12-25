@@ -85,7 +85,7 @@
     "streamUrl": "https://stream.revma.ihrhls.com/zc1697",
     "websiteUrl": "https://espn1530.iheart.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/wcky-am.svg",
     "artworkBackground": "#843529",
     "category": "sports"
   },
@@ -98,7 +98,7 @@
     "streamUrl": "https://stream.revma.ihrhls.com/zc1701",
     "websiteUrl": "https://webn.iheart.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/webn-fm.svg",
     "artworkBackground": "#5c2f48",
     "category": "sports"
   },
@@ -124,7 +124,7 @@
     "streamUrl": "https://stream.revma.ihrhls.com/zc1741",
     "websiteUrl": "https://wmms.iheart.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/wmms-fm.svg",
     "artworkBackground": "#843c24",
     "category": "sports"
   },
@@ -200,7 +200,7 @@
     "streamUrl": "https://playerservices.streamtheworld.com/api/livestream-redirect/WCSXFMAAC.aac",
     "websiteUrl": "https://wcsx.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/wcsx-fm.svg",
     "artworkBackground": "#344a72",
     "category": "sports"
   },
@@ -213,7 +213,7 @@
     "streamUrl": "https://stream.revma.ihrhls.com/zc2257",
     "websiteUrl": "https://sportstalk790.iheart.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/kbme-am.svg",
     "artworkBackground": "#88401f",
     "category": "sports"
   },
@@ -226,7 +226,7 @@
     "streamUrl": "https://live.amperwave.net/manifest/audacy-kiltamaac-imc",
     "websiteUrl": "https://www.audacy.com/957thefan",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/kilt-am.svg",
     "artworkBackground": "#244670",
     "category": "sports"
   },
@@ -265,7 +265,7 @@
     "streamUrl": "https://stream.revma.ihrhls.com/zc557",
     "websiteUrl": "https://big1059.iheart.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/wbgg-fm.svg",
     "artworkBackground": "#1b676e",
     "category": "sports"
   },
@@ -278,7 +278,7 @@
     "streamUrl": "https://stream.revma.ihrhls.com/zc565",
     "websiteUrl": "https://foxsports940.iheart.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/winz-am.svg",
     "artworkBackground": "#893446",
     "category": "sports"
   },
@@ -291,7 +291,7 @@
     "streamUrl": "https://live.amperwave.net/manifest/audacy-wqamamaac-imc",
     "websiteUrl": "https://www.audacy.com/wqam",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/wqam-am.svg",
     "artworkBackground": "#156861",
     "category": "sports"
   },
@@ -356,7 +356,7 @@
     "streamUrl": "https://stream.revma.ihrhls.com/zc1465",
     "websiteUrl": "https://q1043.iheart.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/waxq-fm.svg",
     "artworkBackground": "#603a6a",
     "category": "sports"
   },
@@ -408,7 +408,7 @@
     "streamUrl": "https://stream.revma.ihrhls.com/zc2017",
     "websiteUrl": "https://dve.iheart.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/wdve-fm.svg",
     "artworkBackground": "#745117",
     "category": "sports"
   },
@@ -421,7 +421,7 @@
     "streamUrl": "https://stream.revma.ihrhls.com/zc2033",
     "websiteUrl": "https://1059thex.iheart.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/wxdx-fm.svg",
     "artworkBackground": "#454972",
     "category": "sports"
   },
@@ -434,7 +434,7 @@
     "streamUrl": "https://ais-sa1.streamon.fm/7349_48k.aac",
     "websiteUrl": "https://espn700sports.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/kall-am.svg",
     "artworkBackground": "#8c2833",
     "category": "sports"
   },
@@ -473,7 +473,7 @@
     "streamUrl": "https://playerservices.streamtheworld.com/api/livestream-redirect/KNBRAM.mp3",
     "websiteUrl": "https://www.knbr.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/knbr-am.svg",
     "artworkBackground": "#91411c",
     "category": "sports"
   },
@@ -486,7 +486,7 @@
     "streamUrl": "https://live.amperwave.net/manifest/audacy-kgmzfmaac-imc",
     "websiteUrl": "https://www.audacy.com/957thegame",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/kgmz-fm.svg",
     "artworkBackground": "#23477f",
     "category": "sports"
   },
@@ -524,7 +524,7 @@
     "streamUrl": "https://stream.revma.ihrhls.com/zc2565",
     "websiteUrl": "https://950kjr.iheart.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/kjr-am.svg",
     "artworkBackground": "#12645e",
     "category": "sports"
   },
@@ -537,7 +537,7 @@
     "streamUrl": "https://stream.revma.ihrhls.com/zc673",
     "websiteUrl": "https://957wdae.iheart.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/wdae-fm.svg",
     "artworkBackground": "#1d4d7b",
     "category": "sports"
   },
@@ -550,7 +550,7 @@
     "streamUrl": "https://stream.revma.ihrhls.com/zc697",
     "websiteUrl": "https://98rock.iheart.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/wxtb-fm.svg",
     "artworkBackground": "#793243",
     "category": "sports"
   },
@@ -576,7 +576,7 @@
     "streamUrl": "https://live.amperwave.net/manifest/audacy-wtemamaac-imc",
     "websiteUrl": "https://www.audacy.com/theteam980",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/wtem-am.svg",
     "artworkBackground": "#792643",
     "category": "sports"
   },
@@ -740,7 +740,7 @@
     "streamUrl": "https://playerservices.streamtheworld.com/api/livestream-redirect/KABCAMAAC.aac",
     "websiteUrl": "https://www.kabc.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/kabc-am.svg",
     "artworkBackground": "#335784",
     "category": "news"
   },
@@ -818,7 +818,7 @@
     "streamUrl": "https://stream.revma.ihrhls.com/zc1713",
     "websiteUrl": "https://700wlw.iheart.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/wlw-am.svg",
     "artworkBackground": "#752e42",
     "category": "news"
   },
@@ -831,7 +831,7 @@
     "streamUrl": "https://stream.revma.ihrhls.com/zc1749",
     "websiteUrl": "https://wtam.iheart.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/wtam-am.svg",
     "artworkBackground": "#885228",
     "category": "news"
   },
@@ -883,7 +883,7 @@
     "streamUrl": "https://stream.revma.ihrhls.com/zc2277",
     "websiteUrl": "https://kprcradio.iheart.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/kprc-am.svg",
     "artworkBackground": "#345677",
     "category": "news"
   },
@@ -896,7 +896,7 @@
     "streamUrl": "https://stream.revma.ihrhls.com/zc2285",
     "websiteUrl": "https://ktrh.iheart.com/",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/ktrh-am.svg",
     "artworkBackground": "#244965",
     "category": "news"
   },
@@ -922,7 +922,7 @@
     "streamUrl": "https://live.amperwave.net/manifest/audacy-wccoamaac-imc",
     "websiteUrl": "https://www.audacy.com/wccoradio",
     "icon": "󰐹",
-    "artwork": "assets/radio.svg",
+    "artwork": "assets/wcco-am.svg",
     "artworkBackground": "#275775",
     "category": "news"
   },
