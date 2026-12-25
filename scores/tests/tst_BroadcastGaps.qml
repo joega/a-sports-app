@@ -24,7 +24,7 @@ TestCase {
     function test_partialCoverage() {
         const result = {feeds:[{station:"weei-fm"}], missing:[{side:"away", label:"Local 123"}]}
         compare(Discovery.explainGap({}, result), "Away broadcast unavailable in this player (Local 123).")
-        compare(Discovery.explainGap({masked:true}, result), "")
+        compare(Discovery.explainGap({masked:true}, result), "Away broadcast unavailable in this player.")
         result.feeds = []
         for (const label of ["<b>unknown</b>", "https://private/", "x".repeat(43)]) {
             result.missing[0].label = label

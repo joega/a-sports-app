@@ -43,15 +43,15 @@ function discover(rows, resolve, pins) {
 // inferring a game's status from raw listings when its score is hidden.
 function explainGap(game, result) {
     const hasFeed = result.feeds.length > 0
-    if (game.masked)
-        return hasFeed ? "" : qsTr("No matching station. You can choose one manually.")
     const sides = {home: qsTr("Home"), away: qsTr("Away"), national: qsTr("National")}
     const messages = result.missing.map(row => {
-        const label = typeof row.label === "string" && /^[A-Za-z0-9 .&'()-]{1,42}$/.test(row.label)
+        const label = !game.masked && typeof row.label === "string" && /^[A-Za-z0-9 .&'()-]{1,42}$/.test(row.label)
             ? " (" + row.label + ")" : ""
         return qsTr("%1 broadcast unavailable in this player%2.").arg(sides[row.side]).arg(label)
     })
-    if (!hasFeed && result.overlap)
+    if (game.masked && !messages.length && !hasFeed)
+        return qsTr("No matching station. You can choose one manually.")
+    if (!game.masked && !hasFeed && result.overlap)
         messages.push(qsTr("Another game overlaps on the usual station. Check the station before listening."))
     if (messages.length || hasFeed)
         return messages.join(" ")
