@@ -199,6 +199,7 @@ shows the HD channel shared by [93.5 and 107.5 FM](https://1075thefan.com/58503/
 | `wgrf-fm.svg` | [WGRF 96.9 FM](https://www.97rock.com/) | Original station tile |
 | `wibc-hd2.svg` | [WIBC HD2](https://1075thefan.com/) | Original station tile |
 | `winz-am.svg` | [WINZ 940 AM](https://foxsports940.iheart.com/) | Original station tile |
+| `wjr-am.svg` | [WJR 760 AM](https://www.wjr.com/) | Original station tile |
 | `wlw-am.svg` | [WLW 700 AM](https://700wlw.iheart.com/) | Original station tile |
 | `wmms-fm.svg` | [WMMS 100.7 FM](https://wmms.iheart.com/) | Original station tile |
 | `wprt-fm.svg` | [WPRT 102.5 FM](https://www.thegamenashville.com/) | Original station tile |
