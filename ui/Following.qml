@@ -260,16 +260,18 @@ Item {
         readonly property real centerWidth: 2 * teamOffset - teamWidth - 20
         // A fallback font can be wider than the design face. Move the badges
         // only as far as needed, keeping the full team labels inside the page.
-        readonly property real badgeGap: width < 1000 ? 12 : 48
+        readonly property real badgeGap: width < 1000 ? 36 : 56
         readonly property real teamOffset: Math.min(width * 0.33, 448,
-            Math.max(width * 0.284, (venueMetrics.advanceWidth + 4 + markSize + badgeGap) / 2))
+            Math.max(width * 0.295, (venueMetrics.advanceWidth + 4 + markSize + badgeGap) / 2))
         TextMetrics {
             id: venueMetrics
             font.family: app.typeface
             font.pixelSize: venueRow.minimumPixelSize
             text: venueRow.text
         }
-        readonly property real markSize: Math.min(width < 1000 ? 128 : 178, height * 0.39, markBottom - 48)
+        // Long TV listings need clear space on both sides even at minimum width.
+        readonly property real markSize: Math.max(76, Math.min(width < 1000 ? 120 : 178,
+            height * 0.37, markBottom - 56, width * 0.66 - venueMetrics.advanceWidth - badgeGap - 4))
         readonly property real markBottom: Math.min(height * 0.575, height - 114)
         // Shade the busy skyline behind the small type without dimming the sky.
         Rectangle {
@@ -383,7 +385,7 @@ Item {
                 }
                 LabelText {
                     objectName: "heroName-" + modelData
-                    y: matchup.markBottom + 6
+                    y: matchup.markBottom + app.design.inset
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     px: app.design.title
@@ -413,7 +415,7 @@ Item {
             objectName: matchup.upcoming ? "heroScore" : "heroSituation"
             visible: !!text
             anchors.horizontalCenter: parent.horizontalCenter
-            y: matchup.markBottom + 6
+            y: matchup.markBottom + app.design.inset
             width: matchup.centerWidth
             height: 36
             horizontalAlignment: Text.AlignHCenter
@@ -430,7 +432,7 @@ Item {
             id: venueRow
             objectName: "heroVenue"
             // Use the space between badges, above even the longest team names.
-            y: parent.markBottom - height - 12
+            y: parent.markBottom - height - app.design.inset
             width: 2 * parent.teamOffset - parent.markSize - parent.badgeGap
             fontSizeMode: Text.HorizontalFit
             minimumPixelSize: 17
@@ -444,8 +446,9 @@ Item {
             objectName: "matchupActions"
             scale: Math.min(1, (parent.width - 8) / Math.max(1, implicitWidth))
             anchors.horizontalCenter: parent.horizontalCenter
-            spacing: following.width < 1100 ? app.design.gap : app.design.inset
-            y: parent.height - height - (parent.height < 310 ? 10 : 26)
+            spacing: following.width < 1100 ? app.design.inset : 18
+            // Split spare height between the team labels and the next panel.
+            y: parent.height - height - Math.max(10, Math.min(52, (parent.height - parent.markBottom - 50 - height) / 2))
             ActionKey {
                 id: listen
                 objectName: "listenGame"

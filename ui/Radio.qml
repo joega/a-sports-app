@@ -15,9 +15,23 @@ Item {
     // At tiled widths, reserve the skyline around the station mark and
     // put the secondary tools in compact, labelled-on-hover controls.
     readonly property bool smallTools: width < 1100
+    // The skyline moves as the window is tiled. Keep the shade under the
+    // station name and metadata, leaving the artwork and sky clear.
+    Rectangle {
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: stage.width
+        y: identity.y + stationTitle.y - 28
+        height: identity.y + identity.height + 44 - y
+        gradient: Gradient {
+            GradientStop { position: 0; color: "#00081324" }
+            GradientStop { position: 0.42; color: "#54081324" }
+            GradientStop { position: 0.70; color: "#80081324" }
+            GradientStop { position: 1; color: "#00081324" }
+        }
+    }
     LastStation {
         y: health.y
-        x: health.visible ? health.width + 10 : app.dvr.activeCount ? radio.width * 0.32 + 8 : 0
+        x: health.visible ? health.width + app.design.inset : app.dvr.activeCount ? radio.width * 0.32 + 8 : 0
         height: health.height
         text: radio.smallTools || app.dvr.activeCount ? qsTr("Last") : qsTr("Last station")
     }
@@ -41,7 +55,7 @@ Item {
         objectName: "pinnedRadio"
         visible: app.liveMode && app.session.catalog.scorePins.length > 0
         anchors.right: options.left
-        anchors.rightMargin: 10
+        anchors.rightMargin: app.design.inset
         y: options.y
         height: options.height
         iconSize: 21
@@ -69,18 +83,21 @@ Item {
         onClicked: app.overlay = "Playback"
     }
     Column {
+        id: identity
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.max(8, (fullPlayer.y - height) * 0.32)
-        spacing: radio.shortPage ? 4 : 10
+        // Leave room below the metadata before the transport starts.
+        y: Math.max(8, (fullPlayer.y - height) * 0.4)
+        spacing: radio.heroHeight < 240 ? app.design.gap : 14
         Artwork {
             sample: app.sampleMode
-            width: Math.min(150, radio.heroHeight - (radio.shortPage ? 132 : 158), stage.height * 0.13)
+            width: Math.min(150, radio.heroHeight - (radio.shortPage ? 136 : 164), stage.height * 0.13)
             height: width
             anchors.horizontalCenter: parent.horizontalCenter
         }
         Row {
+            id: stationTitle
             anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 7
+            spacing: app.design.inset
             LabelText {
                 text: app.dvr.saved ? app.dvr.title(app.dvr.playingRow) : app.sampleMode ? "Ballpark" : app.session.station.name
                 width: app.liveMode ? Math.min(implicitWidth, radio.width - (site.visible ? 130 : 80)) : implicitWidth
