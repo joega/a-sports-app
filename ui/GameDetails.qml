@@ -114,7 +114,7 @@ SportsDialog {
             id: content
             width: parent.width - 24
             x: 12
-            spacing: 18
+            spacing: 12
             LabelText {
                 objectName: "agendaDetailSource"
                 visible: !!detail.entry && !!detail.game.id
@@ -131,7 +131,7 @@ SportsDialog {
             }
             Item {
                 width: parent.width
-                height: 178
+                height: 146
                 visible: !!detail.game.id
                 LabelText {
                     objectName: "detailScore"
@@ -159,13 +159,13 @@ SportsDialog {
                         TeamMark {
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: 8
-                            width: 86
+                            width: 76
                             height: width
                             teamId: team.modelData
                         }
                         LabelText {
                             id: name
-                            y: 103
+                            y: 88
                             width: parent.width
                             text: detail.catalog.teams[team.modelData]?.name ||
                                 (team.index ? detail.entry?.homeTeam.name : detail.entry?.awayTeam.name) || team.modelData
@@ -175,7 +175,7 @@ SportsDialog {
                             minimumPixelSize: 16
                         }
                         LabelText {
-                            y: 141
+                            y: 121
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: qsTr("Team page  ›")
                             color: app.mint
@@ -224,20 +224,23 @@ SportsDialog {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                text: [detail.game.venue, detail.game.tv, detail.cached ? "" : detail.catalog.status(detail.game.league.toLowerCase(), false)].filter(Boolean).join("    ·    ")
+                text: {
+                    if (!visible)
+                        return "";
+                    const league = detail.game.league.toLowerCase();
+                    const time = detail.cached ? "" : detail.catalog.status(league, false);
+                    return [detail.game.venue, detail.game.tv ? qsTr("TV   %1").arg(detail.game.tv) : "",
+                            time && detail.catalog.health(league).state === "fresh" ? qsTr("Updated %1").arg(time) : time]
+                        .filter(Boolean).join("    ·    ");
+                }
                 px: 20
                 color: detail.game.stale ? "#ffcf9a" : "#cad9ea"
             }
-            Rectangle {
-                visible: !!detail.game.id
+            PregameComparison {
                 width: parent.width
-                height: 1
-                color: app.divider
-            }
-            GamePlayback {
-                id: catchUp
-                width: parent.width
-                gameId: detail.game.id || ""
+                records: detail.records
+                recent: detail.recent
+                codes: [detail.code("away"), detail.code("home")]
             }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -267,12 +270,33 @@ SportsDialog {
                     onClicked: detail.catalog.save({showOdds: !detail.showOdds})
                 }
                 ActionKey {
-                    objectName: "recordTeam"
-                    visible: app.dvr.available
-                    text: "Record by team"
+                    text: "Feature game"
                     px: 21
-                    onClicked: app.dvr.openTeams(detail.gameId)
+                    onClicked: app.chooseGame(detail.gameId)
                 }
+            }
+            Row {
+                visible: !!detail.game.id && !detail.cached
+                width: parent.width
+                spacing: 16
+                LabelText {
+                    id: broadcastTitle
+                    text: qsTr("Radio")
+                    color: "#cad9ea"
+                    bold: true
+                    px: 20
+                }
+                Rectangle {
+                    width: parent.width - broadcastTitle.width - parent.spacing
+                    height: 1
+                    color: app.divider
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+            }
+            GamePlayback {
+                id: catchUp
+                width: parent.width
+                gameId: detail.game.id || ""
             }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -308,12 +332,11 @@ SportsDialog {
                     onClicked: app.dvr.openRecord("once", "", detail.gameId)
                 }
                 ActionKey {
-                    text: "Feature game"
+                    objectName: "recordTeam"
+                    visible: app.dvr.available
+                    text: "Record by team"
                     px: 21
-                    fill: detail.canListen ? "transparent" : app.mint
-                    ink: detail.canListen ? "white" : "#10263c"
-                    framed: true
-                    onClicked: app.chooseGame(detail.gameId)
+                    onClicked: app.dvr.openTeams(detail.gameId)
                 }
             }
             Column {
@@ -381,7 +404,7 @@ SportsDialog {
                     readonly property var odds: detail.showOdds ? detail.game.odds : null
                     Rectangle {
                         visible: !!(parent.lines || parent.stats || parent.situation || detail.showOdds
-                            || detail.links.length || detail.records || detail.recent.some(Boolean)
+                            || detail.links.length
                             || detail.game.goals?.goals?.length || detail.game.leaders?.length)
                         width: parent.width
                         height: 1
@@ -407,29 +430,6 @@ SportsDialog {
                                 }
                             }
                         }
-                    }
-                    LabelText {
-                        objectName: "detailSeasonRecords"
-                        visible: !!detail.records
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        px: 21
-                        text: detail.records ? [detail.code("away") + "  " + detail.records.away,
-                            qsTr("Season record"), detail.code("home") + "  " + detail.records.home].join("     ·     ") : ""
-                        Accessible.description: detail.records?.updatedAt ? qsTr("Standings updated %1")
-                            .arg(Qt.formatDateTime(new Date(detail.records.updatedAt), "MMM d h:mm AP")) : ""
-                    }
-                    LabelText {
-                        objectName: "detailRecentForm"
-                        visible: detail.recent.some(Boolean)
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        px: 21
-                        wrapMode: Text.Wrap
-                        text: visible ? qsTr("Last five, newest first") + "     ·     " +
-                            detail.recent.map((results, index) => results ?
-                                detail.code(index ? "home" : "away") + "   " + results.join("  ") : "")
-                                .filter(Boolean).join("     ·     ") : ""
                     }
                     LabelText {
                         objectName: "oddsLine"
