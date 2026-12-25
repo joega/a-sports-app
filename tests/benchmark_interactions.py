@@ -23,7 +23,10 @@ import tempfile
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("build", type=Path)
-    parser.add_argument("--settled", action="store_true",
+    expiry = parser.add_mutually_exclusive_group()
+    expiry.add_argument("--first-restore", action="store_true",
+                        help="measure only the first 32-second compact visit without prior toggles or seeks")
+    expiry.add_argument("--settled", action="store_true",
                         help="also verify release and time one restore after 32 seconds in compact Radio")
     surfaces = parser.add_mutually_exclusive_group()
     surfaces.add_argument("--headless-wayland", action="store_true",
@@ -68,7 +71,11 @@ def main():
             # Let Qt choose the display's normal graphics backend.
             env.pop("QT_QUICK_BACKEND")
         env["QSG_RENDER_LOOP"] = "basic"
-        command = [driver, "--settled"] if args.settled else [driver]
+        command = [driver]
+        if args.first_restore:
+            command.append("--first-restore")
+        elif args.settled:
+            command.append("--settled")
         subprocess.run(command, cwd=temp, env=env, check=True, timeout=100 if args.settled else 60)
 
 

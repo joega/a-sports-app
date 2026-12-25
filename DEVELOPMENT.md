@@ -89,7 +89,8 @@ after 40 switches and after 52 player round trips. Compare runs on the same
 host, since RSS includes shared pages and memory the allocator can reuse.
 Pass `--settled` to stay in compact Radio for 32 seconds, verify that
 the hidden player was released and time the first restore. Report that
-single result separately from the rapid-toggle medians. For paired runs,
+single result separately from the rapid-toggle medians. Use `--first-restore`
+to measure the same visit without warming up with 52 round trips. For paired runs,
 use identical Qt builds and fixtures, then reverse the order and report
 both results. Use `--headless-wayland` for a separate private Sway check.
 
