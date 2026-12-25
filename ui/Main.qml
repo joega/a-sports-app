@@ -389,6 +389,8 @@ ApplicationWindow {
     }
     property bool clipOpen: false
     property Item outputOrigin: null
+    readonly property Loader pageLoader: compact ? compactLoader : desktopLoader
+    property bool switchingSize: false
     property Item pageFocus: null
     onActiveFocusItemChanged: {
         if (!overlay && pageLoader?.activeFocus && activeFocusItem)
@@ -773,14 +775,17 @@ ApplicationWindow {
         overlay = "";
         if (!compact)
             leavingPage(-1);
-        // Tear down the outgoing page before the stage changes scale. Its
-        // lists and canvases should never lay out at the other mode's size.
-        pageLoader.active = false;
+        // A quick reversal should only resize the incoming player. Drop
+        // the hidden surface once the user settles or leaves Radio.
+        if (page === 3)
+            pageLoader.hold();
+        stage.forceActiveFocus();
+        switchingSize = true;
         compact = !compact;
         const s = compact ? fitCompact(smallSize) : fullSize;
         width = s.width;
         height = s.height;
-        pageLoader.active = true;
+        switchingSize = false;
         if (!compact && fullVisibility === Window.Maximized)
             showMaximized();
         else if (!compact && fullVisibility === Window.FullScreen)
@@ -955,12 +960,37 @@ ApplicationWindow {
                 }
             }
         }
-        Loader {
-            anchors.fill: parent
-            id: pageLoader
-            // Keep keyboard traversal inside a modal panel while it is open.
-            enabled: !app.overlay
-            source: app.compact ? "Compact.qml" : "Desktop.qml"
+        // Only retain a visited pair of players on Radio. Other routes
+        // still release their lists, subviews and pending requests.
+        component PlayerSurface: Loader {
+            required property bool selected
+            function hold() { expiry.restart(); }
+            Timer { id: expiry; interval: 30000 }
+            onVisibleChanged: if (visible) expiry.stop()
+            onActiveChanged: if (!active) expiry.stop()
+            visible: selected && !app.switchingSize
+            enabled: visible && !app.overlay
+            active: visible || (app.page === 3 && expiry.running)
+            Binding on width {
+                when: selected && !app.switchingSize
+                value: stage.width
+                restoreMode: Binding.RestoreNone
+            }
+            Binding on height {
+                when: selected && !app.switchingSize
+                value: stage.height
+                restoreMode: Binding.RestoreNone
+            }
+        }
+        PlayerSurface {
+            id: desktopLoader
+            selected: !app.compact
+            source: "Desktop.qml"
+        }
+        PlayerSurface {
+            id: compactLoader
+            selected: app.compact
+            source: "Compact.qml"
         }
         Loader {
             id: panelLoader

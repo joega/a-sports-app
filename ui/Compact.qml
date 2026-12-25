@@ -4,6 +4,7 @@ Item {
     id: compact
     readonly property alias activePlayer: player
     property string tab: "Listen"
+    onVisibleChanged: if (!visible) tab = "Listen"
     readonly property int currentTab: tabKeys.model.indexOf(tab)
     function selectTab(index) {
         const next = (index + tabKeys.count) % tabKeys.count;
@@ -23,7 +24,7 @@ Item {
 
     Shortcut {
         sequence: "Ctrl+4"
-        enabled: app.liveMode && !app.overlay
+        enabled: compact.visible && app.liveMode && !app.overlay
         onActivated: compact.tab = "Library"
     }
     Connections {

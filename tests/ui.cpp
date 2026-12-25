@@ -255,6 +255,8 @@ class DemoWindowTests : public QObject {
         const auto full = window->size();
         const auto volume = session->property("volume");
         const auto playing = session->property("playing");
+        QPointer<QQuickItem> desktopWave = find("waveform");
+        QPointer<QQuickItem> compactWave;
         for (const auto &name : {"play", "rewind", "waveform", "mute", "volume"}) {
             auto *control = find(name);
             QVERIFY2(control && control->isEnabled(), name);
@@ -266,6 +268,12 @@ class DemoWindowTests : public QObject {
                 QCOMPARE(window->size(), small ? compactSize : full);
                 auto *surface = find(small ? "compactPlayer" : "radioPlayer");
                 QVERIFY(surface);
+                if (!compactWave)
+                    compactWave = find("waveform");
+                const auto hidden = small ? desktopWave : compactWave;
+                QVERIFY(hidden && !hidden->isVisible() && !hidden->isEnabled());
+                QVERIFY(!hidden->property("presenting").toBool());
+                QCOMPARE(find("waveform"), (small ? compactWave : desktopWave).data());
                 // Controls for other playback modes should not be built and hidden.
                 if (small) {
                     QVERIFY(!surface->findChild<QQuickItem *>("compactSpeed"));
@@ -280,6 +288,7 @@ class DemoWindowTests : public QObject {
         }
         window->setProperty("smallSize", original);
         click("tab0");
+        QTRY_VERIFY(!desktopWave && !compactWave);
     }
     void radioAndCompact() {
         const auto fullSize = window->size();

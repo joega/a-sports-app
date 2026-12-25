@@ -207,7 +207,7 @@ Item {
             anchors.fill: parent
             anchors.margins: 14
             anchors.topMargin: 14 + (onAir.height ? onAir.height + 6 : 0)
-            active: app.liveMode
+            active: app.liveMode && radio.visible
             sourceComponent: StationList {
                 selected: app.session.stationId
                 onChosen: id => app.session.tune(id)
