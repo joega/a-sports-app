@@ -93,7 +93,11 @@ while browsing another date in the main window.
 
 ## Listen alongside a game
 
-Find live matchups in **Radio → On air now**, or turn on **Listen** in Scores
+Click **Listen** or the headphones on a Following or Scores row, or press
+**Shift+Enter** on the matchup. If you’re already listening, **Radio** returns
+to your player with the rewind buffer intact.
+
+Find live matchups in **Radio → On air now**, or turn on **Has radio** in Scores
 to see games with a matching station. Pin games in Scores and use
 **Ctrl+Shift+P** to switch broadcasts from the full or compact player.
 
