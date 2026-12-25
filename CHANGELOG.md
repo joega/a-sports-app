@@ -2,6 +2,11 @@
 
 ## 0.2.0 — in development
 
+- Compare home and away radio feeds by team and station. Listen, Retry and regional restrictions appear together.
+- Preview a position on the timeline before releasing to seek. Quick 30-second skips now add up even while the player is catching up with earlier commands.
+- See when playback is paused or behind live across Radio, the dock and both compact layouts. Library tabs stay in place while the recorder connects.
+- Speed up skyline changes while preserving the colors of all six background treatments.
+
 - Listen directly from Following and Scores, or press **Shift+Enter** on a game. Return to a linked stream without losing the rewind buffer. Use **Has radio** to filter the board.
 
 - Keep your place across tabs and compact mode. Escape returns from the daily agenda and recording reliability to their parent screens.

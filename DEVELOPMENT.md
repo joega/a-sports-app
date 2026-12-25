@@ -76,6 +76,15 @@ temporary profile, isolated session buses and silent audio. It needs
 `kwin_wayland`, Hyprland with Lua dispatchers, `hyprctl`, `dbus-daemon`
 and `wtype`. Set `KWIN_PREFIX` for a staged KWin installation.
 
+For input timing on Linux, build the Release `sports_tests` target with
+Ninja. With the matching Qt development libraries on the pkg-config path,
+run `python3 tests/benchmark_interactions.py build` from the checkout.
+The benchmark reuses that build’s embedded QML. It reports median, 95th
+percentile and maximum milliseconds from a click to the first offscreen
+software frame for tab changes, replay steps and switching player size.
+The frame interval during rapid seeks includes input dispatch. These demo
+measurements exclude display latency, decoding and station startup.
+
 For desktop measurements, run
 `python3 tools/benchmark_desktop.py --sports /path/to/a-sports-app` with
 the extracted Wayland executable. The script uses Sway, `dbus-python` and
