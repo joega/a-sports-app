@@ -49,10 +49,15 @@ QImage ScenePhotos::requestImage(const QString &id, QSize *size, const QSize &) 
         // work or shader dependency, including on Qt Quick's software backend.
         if (look->opacity != 100 || look->saturation != 100) {
             photo.convertTo(QImage::Format_RGB32);
-            for (int y = 0; y < photo.height(); ++y) {
+            // Keep Qt accessors out of the inner loop. With a fixed row
+            // length and a local treatment the compiler can process pixels
+            // in batches, preserving the same integer rounding on every CPU.
+            const auto treatment = *look;
+            const int width = photo.width(), height = photo.height();
+            for (int y = 0; y < height; ++y) {
                 auto *line = reinterpret_cast<QRgb *>(photo.scanLine(y));
-                for (int x = 0; x < photo.width(); ++x)
-                    line[x] = look->apply(line[x]);
+                for (int x = 0; x < width; ++x)
+                    line[x] = treatment.apply(line[x]);
             }
         }
         auto blur = photo.scaled(76, 61, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)

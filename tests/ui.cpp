@@ -74,6 +74,17 @@ class DemoWindowTests : public QObject {
         QVERIFY(photos.sample("boston/monochrome").allGray());
         const auto original = photos.requestImage("boston/original", nullptr, {});
         QVERIFY(!original.allGray());
+        // Check the optimized full image against the single-color path
+        // used for the gradient, including the last pixel on each axis.
+        for (const auto &entry : photos.treatments()) {
+            const auto id = entry.toMap()["id"].toString();
+            const auto treated = photos.requestImage("boston/" + id, nullptr, {});
+            QCOMPARE(treated.size(), original.size());
+            for (int y : {0, original.height() / 2, original.height() - 1}) {
+                for (int x : {0, original.width() / 2, original.width() - 1})
+                    QCOMPARE(treated.pixel(x, y), photos.treatedColor(original.pixelColor(x, y), id).rgba());
+            }
+        }
         QVERIFY(!photos.sample("boston/original").allGray());
         QVERIFY(photos.sample("boston/monochrome").allGray());
         QCOMPARE(photos.requestImage("boston/unknown", nullptr, {}).size(), QSize(1, 1));
