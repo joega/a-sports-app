@@ -49,10 +49,12 @@ TestCase {
         verify(fixture)
         const deck = fixture.backdrop
         compare(deck.current.resource, "arena/soft-dusk")
+        compare(fixture.card.incomingRegion.width, 0)
         const original = deck.current
         deck.synchronous = false
         deck.requested = "boston"
         tryVerify(() => deck.blend > 0.5)
+        verify(fixture.card.incomingRegion.width > 0)
         const before = deck.blend
         verify(before < 1)
         const start = original.cardTint
@@ -68,6 +70,7 @@ TestCase {
         compare(deck.current, original)
         compare(deck.incoming.photo.status, Image.Null)
         compare(fixture.card.fillTint, start)
+        compare(fixture.card.incomingRegion.width, 0)
     }
 
     function test_highContrastAndReducedMotion() {

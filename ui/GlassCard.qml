@@ -9,10 +9,13 @@ Frost {
     // A solid panel keeps contrast constant and needs no repaint during fades.
     fillTint: app.highContrast ? Qt.rgba(tint.r, tint.g, tint.b, 1) : tint
     frostSample: app.highContrast ? backdrop.emptySample : backdrop.current.sample
-    incoming: app.highContrast ? backdrop.emptySample : backdrop.incoming.sample
+    // The second photo can be decoding while the current scene is still static.
+    // Do not invalidate a pane or map a second crop until the first blended frame.
+    readonly property bool blending: !app.highContrast && backdrop.blend > 0
+    incoming: blending ? backdrop.incoming.sample : backdrop.emptySample
     blend: app.highContrast ? 0 : backdrop.blend
     region: app.highContrast ? Qt.rect(0, 0, 0, 0) : crop(backdrop.currentFrame)
-    incomingRegion: app.highContrast ? Qt.rect(0, 0, 0, 0) : crop(backdrop.incoming.frame)
+    incomingRegion: blending ? crop(backdrop.incoming.frame) : Qt.rect(0, 0, 0, 0)
 
     function crop(frame) {
         if (!frame.width || !frame.height)

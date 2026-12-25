@@ -16,7 +16,14 @@ Rectangle {
         width: parent.width * (artwork.info.inset ? 0.88 : 0.90)
         height: width
         fillMode: Image.PreserveAspectFit
-        source: parent.sample || !artwork.info.art ? "../share/a-sports-app.svg" : "../assets/stations/" + artwork.info.art
+        source: {
+            const art = artwork.info.art;
+            if (artwork.sample || !art)
+                return "../share/a-sports-app.svg";
+            if (art.endsWith(".webp") && app.liveMode && sourceSize.width * Screen.devicePixelRatio <= 256)
+                return "qrc:/previews/" + art.slice(0, -5) + ".png";
+            return "../assets/stations/" + art;
+        }
         mipmap: true
         sourceSize.width: Math.max(1, Math.ceil(width * stage.unit))
     }

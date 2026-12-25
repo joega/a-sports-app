@@ -38,5 +38,21 @@ foreach(master IN LISTS masters)
     list(APPEND art "${image}")
 endforeach()
 
+# Qt may decode a full WebP before scaling it down for the station list.
+# Keep the originals available for large windows and high-DPI displays.
+file(GLOB station_images RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS
+    assets/stations/*.webp)
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/packed/stations")
+foreach(master IN LISTS station_images)
+    get_filename_component(name "${master}" NAME_WLE)
+    set(image "${CMAKE_CURRENT_BINARY_DIR}/packed/stations/${name}.png")
+    add_custom_command(OUTPUT "${image}"
+        COMMAND pack_artwork station "${CMAKE_CURRENT_SOURCE_DIR}/${master}" "${image}"
+        DEPENDS pack_artwork "${master}"
+        VERBATIM)
+    set_source_files_properties("${image}" PROPERTIES QT_RESOURCE_ALIAS "previews/${name}.png")
+    list(APPEND art "${image}")
+endforeach()
+
 # Embed large images directly in object files instead of compiling generated C++.
 qt_add_resources(sports_core "artwork" BIG_RESOURCES PREFIX "/" FILES ${art} OPTIONS -no-compress)

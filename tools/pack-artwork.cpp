@@ -23,9 +23,16 @@ int main(int argc, char **argv) {
     if (!input.open(QIODevice::ReadOnly))
         return error(input.errorString());
     const auto original = input.readAll();
-    const auto image = QImage::fromData(original, "png");
+    const auto image = QImage::fromData(original);
     if (image.isNull())
-        return error("Invalid PNG master");
+        return error("Invalid artwork master");
+    if (args[1] == "station") {
+        const auto preview = image.width() > 256 ? image.scaledToWidth(256, Qt::SmoothTransformation) : image;
+        QSaveFile output(args[3]);
+        if (!output.open(QIODevice::WriteOnly) || !preview.save(&output, "png") || !output.commit())
+            return error(output.errorString());
+        return 0;
+    }
 
     QBuffer buffer;
     buffer.open(QIODevice::WriteOnly);

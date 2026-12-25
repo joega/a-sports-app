@@ -1,5 +1,6 @@
 #include "QuickItems.h"
 #include "backend.h"
+#include <QDir>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQuickStyle>
@@ -62,6 +63,19 @@ class DemoWindowTests : public QObject {
         QCOMPARE(player, session->property("player").value<QObject *>());
         QCOMPARE(session, window->findChild<QObject *>("session"));
         QVERIFY2(warnings.empty(), qPrintable(warnings.join('\n')));
+    }
+    void stationPreviews() {
+        const QDir originals(":/assets/stations");
+        const auto names = originals.entryList({"*.webp"}, QDir::Files);
+        QVERIFY(!names.isEmpty());
+        for (const auto &name : names) {
+            const QImage master(originals.filePath(name));
+            QVERIFY2(!master.isNull(), qPrintable(name));
+            const QImage preview(":/previews/" + QFileInfo(name).completeBaseName() + ".png");
+            const auto expected = master.width() > 256 ? master.scaledToWidth(256, Qt::SmoothTransformation) : master;
+            const auto format = QImage::Format_ARGB32_Premultiplied;
+            QCOMPARE(preview.convertToFormat(format), expected.convertToFormat(format));
+        }
     }
     void treatmentColors() {
         ScenePhotos photos;
