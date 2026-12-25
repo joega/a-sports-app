@@ -143,6 +143,30 @@ Item {
     Player {
         id: dock
         objectName: "playerStrip"
+        // Only animate the incoming strip. Relayout the scoreboard once,
+        // and drop the strip immediately when playback or recording ends.
+        onVisibleChanged: {
+            appearance.stop();
+            if (visible && app.motion && !app.demoCapture)
+                appearance.start();
+        }
+        NumberAnimation {
+            id: appearance
+            target: dock
+            property: "opacity"
+            from: 0.48
+            to: 1
+            duration: 150
+            easing.type: Easing.OutQuad
+            onStopped: dock.opacity = 1
+        }
+        Connections {
+            target: app
+            function onMotionChanged() {
+                if (!app.motion)
+                    appearance.stop();
+            }
+        }
         visible: app.page !== 3 && (app.session.player.hasSession || app.dvr.activeCount > 0)
         mode: "strip"
         x: stage.gutter

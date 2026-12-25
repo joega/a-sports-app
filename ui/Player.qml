@@ -99,9 +99,11 @@ GlassCard {
         objectName: "waveform"
         visible: player.showWave && !(player.strip && alternatives.visible)
         x: player.strip ? transport.x + transport.width + (player.narrow ? 12 : 36) : 34
-        y: player.strip ? (parent.height - height) / 2 : 28
+        y: player.strip ? (parent.height - height) / 2 : player.tight ? 16 : 22
         width: player.strip ? Math.max(1, (live.visible ? live.x : volumeRow.x) - (player.narrow ? 10 : 22) - x) : parent.width - 2 * x - (alternatives.visible && player.showWave ? alternatives.width + 14 : bookmark.visible ? bookmark.width + 14 : 0)
-        height: player.strip ? 54 : Math.max(26, parent.height * 0.41 - y)
+        // Keep the timeline, live status and bottom transport in separate bands.
+        height: player.strip ? 54 : Math.max(26, Math.min(parent.height * 0.39,
+            player.center - 32 - live.height - 6) - y)
     }
     ActionKey {
         id: recording
@@ -182,10 +184,13 @@ GlassCard {
     }
     LabelText {
         visible: player.full && !player.sample && player.showWave
-        text: player.saved ? player.savedTime + "   ·   " + app.dvr.speed + "×" : player.sample ? "" : app.clock(player.source.buffered) + " buffered" + (player.radio ? "   ·   " + player.source.status : "")
-        x: 34
-        y: wave.y + wave.height + 4
-        px: 20
+        text: player.saved ? player.savedTime + "   ·   " + app.dvr.speed + "×" : app.clock(player.source.buffered) + " buffered" + (player.radio ? "   ·   " + player.source.status : "")
+        x: wave.x
+        y: live.y
+        height: live.height
+        width: Math.max(0, transport.x - x - 8)
+        color: app.design.muted
+        px: player.tight ? 17 : app.design.action
     }
     ActionKey {
         id: live
@@ -220,9 +225,9 @@ GlassCard {
             : player.showWave && player.full ? app.design.selected : "transparent"
         emphatic: player.full && !player.saved
         px: player.radio && (player.strip || player.tight) ? 17 : player.labelSize
-        height: player.full ? 38 : 44
+        height: player.full ? (player.tight ? 32 : 38) : 44
         x: player.strip ? volumeRow.x - width - (player.narrow ? 10 : 24) : parent.width - width - 27
-        y: player.full ? wave.y + wave.height - 8 : (parent.height - height) / 2
+        y: player.full ? wave.y + wave.height + 6 : (parent.height - height) / 2
         onClicked: {
             if (player.saved)
                 player.source.goLive();

@@ -84,7 +84,7 @@ Item {
         property: "blend"
         from: 0
         to: 1
-        duration: 420
+        duration: 280
         easing.type: Easing.InOutSine
         onFinished: deck.finish()
     }

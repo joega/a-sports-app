@@ -920,8 +920,16 @@ ApplicationWindow {
                 : parent.height * 0.32
             width: Math.min(parent.width - 24, message.implicitWidth + 44)
             height: message.height + 22
-            radius: height / 2
-            color: "#f2112639"
+            radius: Math.min(height / 2, app.design.panelRadius)
+            color: app.design.dialog
+            border.color: app.session.radio.protectionUnsaved ? "#ffcf9a" : app.design.stroke
+            border.width: 1
+            // A short fade for ordinary confirmations. Privacy warnings are immediate.
+            opacity: visible ? 1 : 0
+            Behavior on opacity {
+                enabled: app.motion && !app.demoCapture && !app.session.radio.protectionUnsaved
+                NumberAnimation { duration: app.design.hoverMs }
+            }
             ActionKey {
                 objectName: "openNotice"
                 anchors.fill: parent
