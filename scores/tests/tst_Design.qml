@@ -1,0 +1,97 @@
+import QtQuick
+import QtTest
+import "../../ui" as Ui
+
+TestCase {
+    id: app
+    name: "Design"
+    when: windowShown
+    visible: true
+    width: 500
+    height: 240
+    property color mint: "#7df4d2"
+    property bool motion: false
+    property bool highContrast: false
+    readonly property string typeface: Qt.application.font.family
+    readonly property Ui.Design design: Ui.Design {}
+    readonly property bool liveMode: false
+    readonly property var session: ({ready: true, playing: false})
+    readonly property var dvr: ({previewing: false, pending: ""})
+    function accentFill(alpha) {
+        return Qt.rgba(mint.r, mint.g, mint.b, alpha / 255);
+    }
+
+    Ui.ActionKey {
+        id: action
+        x: 10
+        y: 10
+        width: 148
+        text: "Station details"
+        px: 18
+        glyph: "pulse"
+        framed: true
+    }
+    Component {
+        id: transport
+        Ui.TransportRow {
+            y: 95
+            playSize: 74
+            skipSize: 28
+        }
+    }
+    function init() {
+        failOnWarning(/.*/);
+        action.enabled = true;
+        action.highlighted = false;
+        app.highContrast = false;
+        app.motion = false;
+        app.mint = "#7df4d2";
+    }
+    function test_palette() {
+        const normalStroke = design.stroke.a;
+        const selected = design.selected.toString();
+        action.highlighted = true;
+        compare(action.fill.toString(), selected);
+        app.mint = "#ffe484";
+        compare(action.ink, app.mint);
+        verify(action.fill.toString() !== selected);
+        app.highContrast = true;
+        verify(design.stroke.a > normalStroke);
+        compare(design.muted, design.text);
+        compare(design.hoverMs, 0);
+        app.motion = true;
+        verify(design.hoverMs > 0);
+    }
+    function test_feedback() {
+        const width = action.implicitWidth;
+        action.forceActiveFocus(Qt.TabFocusReason);
+        tryCompare(action, "visualFocus", true);
+        compare(action.background.border.color, app.mint);
+        mouseMove(action, 20, 20);
+        tryCompare(action, "hovered", true);
+        const wash = action.background.children[0];
+        const hover = wash.opacity;
+        verify(hover > 0);
+        mousePress(action, 20, 20);
+        verify(wash.opacity > hover);
+        mouseRelease(action, 20, 20);
+        compare(wash.opacity, hover);
+        action.enabled = false;
+        compare(wash.opacity, 0);
+        verify(action.opacity < 1);
+        compare(action.implicitWidth, width);
+    }
+    function test_transport() {
+        const row = createTemporaryObject(transport, app);
+        verify(row);
+        const play = findChild(row, "play");
+        verify(play);
+        compare(play.iconSize, 37);
+        play.forceActiveFocus(Qt.TabFocusReason);
+        tryCompare(play, "visualFocus", true);
+        verify(play.background.border.color !== play.fill);
+        row.playSize = 58;
+        compare(play.iconSize, 29);
+        compare(play.width, 58);
+    }
+}

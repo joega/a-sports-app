@@ -40,7 +40,7 @@ Row {
         fill: app.mint
         round: true
         ink: "#0c2433"
-        iconSize: width * 0.5
+        iconSize: controls.playSize * 0.5
         glyph: app.session.playing ? "pause" : "play"
         objectName: "play"
         enabled: !app.liveMode || app.session.player.canToggle
