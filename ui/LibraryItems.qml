@@ -22,7 +22,7 @@ Item {
         for (const file of dvr.recordings) {
             for (const mark of file.bookmarks || []) {
                 marks.push({id: file.id + "/" + mark.id, file, mark, label: dvr.masked ? "Bookmark" : mark.name,
-                    stationName: file.stationName, playable: file.playable && file.status !== "recording"});
+                    stationName: file.stationName, playable: canPlayBookmark(file, mark)});
             }
         }
         return marks;
@@ -53,6 +53,19 @@ Item {
     property string selectedId: ""
     property string pendingRemoval: ""
     onSelectedIdChanged: pendingRemoval = ""
+    function canPlayBookmark(file, mark) {
+        if (!Number.isFinite(mark.position) || mark.position < 0)
+            return false;
+        return file.status === "recording" ? file.growingFrames > 0 && mark.position <= file.growingFrames / 48000
+            : !!file.playable;
+    }
+    function playBookmark(file, mark) {
+        if (dvr.busy || !canPlayBookmark(file, mark))
+            return;
+        dvr.send(file.status === "recording" ? "playGrowing" : "playSaved", {
+            kind: "recording", id: file.id, positionMs: Math.round(mark.position * 1000),
+            speed: file.id === dvr.savedId ? dvr.speed : 1});
+    }
     function removeBookmark(fileId, markId) {
         if (dvr.busy)
             return;
@@ -126,9 +139,8 @@ Item {
     function playSelection() {
         if (bookmarks) {
             const r = selected;
-            if (r?.playable && !dvr.busy)
-                dvr.send("playSaved", {kind: "recording", id: r.file.id, positionMs: Math.round(r.mark.position * 1000),
-                    speed: r.file.id === dvr.savedId ? dvr.speed : 1});
+            if (r?.mark)
+                playBookmark(r.file, r.mark);
             return;
         }
         if (selected?.status === "recording") {

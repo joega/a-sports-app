@@ -98,7 +98,7 @@ GlassCard {
         visible: player.showWave && !(player.strip && alternatives.visible)
         x: player.strip ? transport.x + transport.width + (player.narrow ? 12 : 36) : 34
         y: player.strip ? (parent.height - height) / 2 : 28
-        width: player.strip ? Math.max(1, (live.visible ? live.x : volumeRow.x) - (player.narrow ? 10 : 22) - x) : parent.width - 2 * x - (alternatives.visible && player.showWave ? alternatives.width + 14 : 0)
+        width: player.strip ? Math.max(1, (live.visible ? live.x : volumeRow.x) - (player.narrow ? 10 : 22) - x) : parent.width - 2 * x - (alternatives.visible && player.showWave ? alternatives.width + 14 : bookmark.visible ? bookmark.width + 14 : 0)
         height: player.strip ? 54 : Math.max(26, parent.height * 0.41 - y)
     }
     ActionKey {
@@ -118,6 +118,23 @@ GlassCard {
         dot: true
         px: player.strip ? 17 : 20
         onClicked: app.dvr.showLibrary("Recordings", player.job?.id)
+    }
+    ActionKey {
+        id: bookmark
+        objectName: "playerBookmark"
+        visible: player.full && player.showWave && app.dvr.bookmarkable
+        enabled: app.dvr.canBookmark
+        opacity: enabled ? 1 : 0.5
+        text: app.dvr.bookmarkSaved ? qsTr("Saved") : qsTr("Bookmark")
+        hint: qsTr("Bookmark the current position (B)")
+        ink: app.dvr.bookmarkSaved ? app.mint : "white"
+        framed: true
+        px: 17
+        width: 134
+        height: 40
+        x: wave.x + wave.width + 14
+        y: Math.min(wave.y + (wave.height - height) / 2, live.y - height - 4)
+        onClicked: app.dvr.bookmarkNow()
     }
     ActionKey {
         id: alternatives

@@ -34,6 +34,7 @@ SportsDialog {
             ["Ctrl+Shift+P", "Listen to a pinned game"],
             ["Ctrl+4", "Library"],
             ["Ctrl+R", "Open recording form"],
+            ["B", qsTr("Bookmark recording now")],
             ["C", "Clip playing audio"],
             ["Esc", "Dismiss panel"]
         ] : [
@@ -65,7 +66,8 @@ SportsDialog {
             ["Ctrl+← / →", "Previous / next station"],
             ["G / R", "Go live / Start or retry radio"],
             ["Ctrl+R", "Open recording form"],
-            ["Ctrl+B", "Bookmark recording (full view)"],
+            ["B", qsTr("Bookmark recording now")],
+            ["Ctrl+B", qsTr("Name a bookmark in a finished recording (full view)")],
             ["C / Ctrl+Shift+C", "Clip radio or trim saved audio"],
             ["Clip editor"],
             ["I / O", "Mark start / end at cursor"],

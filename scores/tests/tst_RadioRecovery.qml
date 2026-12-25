@@ -18,7 +18,9 @@ TestCase {
             property var outputs: ({delayMs: 0})
             property alias input: editor
             property alias audio: station
-            property var dvr: ({saved: !!station.savedId, available: false, busy: false})
+            property int bookmarks: 0
+            property var dvr: ({saved: !!station.savedId, available: false, busy: false,
+                canBookmark: !!station.savedId, bookmarkNow: () => ++app.bookmarks})
             property var session: QtObject {
                 property var presets: []
                 property bool ready: true
@@ -53,6 +55,28 @@ TestCase {
 
     function test_retry_data() {
         return [{tag: "radio", compact: false}, {tag: "compact", compact: true}]
+    }
+
+    function test_bookmark_data() { return test_retry_data() }
+
+    function test_bookmark(data) {
+        failOnWarning(/.*/)
+        const host = createTemporaryObject(harness, this)
+        host.compact = data.compact
+        if (host.compact)
+            host.page = 0
+        keyClick(Qt.Key_B)
+        compare(host.bookmarks, 0)
+        host.audio.savedId = "recording"
+        host.overlay = "Settings"
+        keyClick(Qt.Key_B)
+        host.overlay = ""
+        host.activeFocusItem = host.input
+        keyClick(Qt.Key_B)
+        compare(host.bookmarks, 0)
+        host.activeFocusItem = null
+        keyClick(Qt.Key_B)
+        compare(host.bookmarks, 1)
     }
 
     function test_retry(data) {

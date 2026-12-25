@@ -282,6 +282,12 @@ Flickable {
                 onClicked: detail.send("playSaved", {positionMs: 0, speed: detail.current ? detail.dvr.speed : 1})
             }
             Button {
+                objectName: "recordingMoments"
+                visible: detail.playable && !detail.library.clips && !!detail.row.gameId && !app.compact && !detail.dvr.masked
+                text: qsTr("Game moments")
+                onClicked: app.openRecordingMoments(detail.row.id)
+            }
+            Button {
                 objectName: "playOriginal"
                 visible: detail.library.clips && !!detail.row.sourceRecordingId
                 enabled: visible && !detail.dvr.busy && detail.dvr.canPlayOriginal(detail.row)
@@ -351,7 +357,7 @@ Flickable {
             width: parent.width
             height: Math.min(168, contentHeight)
             visible: count > 0
-            model: detail.playable ? detail.row.bookmarks || [] : []
+            model: detail.playable || detail.active ? detail.row.bookmarks || [] : []
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
@@ -364,8 +370,8 @@ Flickable {
                     objectName: "jumpBookmark-" + mark.modelData.id
                     width: parent.width - removeMark.width
                     hint: "Play from " + mark.label
-                    onClicked: detail.send("playSaved", {positionMs: Math.round(mark.modelData.position * 1000),
-                        speed: detail.current ? detail.dvr.speed : 1})
+                    enabled: !detail.dvr.busy && detail.library.canPlayBookmark(detail.row, mark.modelData)
+                    onClicked: detail.library.playBookmark(detail.row, mark.modelData)
                     LabelText {
                         x: 10
                         width: parent.width - 20

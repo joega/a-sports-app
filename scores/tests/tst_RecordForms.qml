@@ -17,6 +17,7 @@ TestCase {
     readonly property color dialogSurface: "#fc10263c"
     readonly property color divider: "#39ffffff"
     property string overlay: ""
+    property bool compact: false
     property var session: ({
         stationId: "a", favorites: [], presets: [], recentStations: [], player: {positionMs: 1000, playing: true},
         catalog: {teams: {a:{name:"Boston Bears", code:"BOS"}, b:{name:"Toronto Owls", code:"TOR"},
@@ -557,6 +558,42 @@ TestCase {
         dvr.recordings = [saved, active];
         dvr.libraryOpened("a");
         compare(page.selectedId, "a");
+    }
+    function test_recordingMomentsVisibility() {
+        failOnWarning(/.*/);
+        const file = {id: "part", gameId: "nhl:1", stationName: "FM", status: "partial", playable: true};
+        dvr.recordings = [file];
+        const page = createTemporaryObject(items, app);
+        const moments = findChild(page, "recordingMoments");
+        verify(moments.visible);
+        dvr.masked = true;
+        verify(!moments.visible);
+        dvr.masked = false;
+        dvr.recordings = [Object.assign({}, file, {status: "recording", playable: false})];
+        verify(!moments.visible);
+    }
+    function test_growingBookmark() {
+        failOnWarning(/.*/);
+        const file = {id: "growing", stationName: "FM", status: "recording", growingFrames: 48000,
+            bookmarks: [{id: "mark", name: "00:01", position: 1.125}]};
+        dvr.recordings = [file];
+        const page = createTemporaryObject(items, app);
+        const marks = findChild(page, "savedBookmarks");
+        tryVerify(() => !!marks.itemAtIndex(0));
+        verify(!findChild(marks.itemAtIndex(0), "jumpBookmark-mark").enabled);
+        findChild(page, "libraryBookmarks").clicked();
+        verify(!findChild(page, "playBookmark").enabled);
+        page.playSelection();
+        compare(dvr.action, "");
+        dvr.recordings = [Object.assign({}, file, {growingFrames: 96000})];
+        verify(findChild(page, "playBookmark").enabled);
+        page.playSelection();
+        compare(dvr.action, "playGrowing");
+        compare(dvr.fields, {kind: "recording", id: "growing", positionMs: 1125, speed: 1});
+        dvr.recordings = [Object.assign({}, file, {status: "partial", playable: true})];
+        page.playSelection();
+        compare(dvr.action, "playSaved");
+        compare(dvr.fields.positionMs, 1125);
     }
     function test_bookmarkBrowser() {
         dvr.recordings = [

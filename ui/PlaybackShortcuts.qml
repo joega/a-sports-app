@@ -83,6 +83,11 @@ Item {
         }
     }
     Key {
+        sequence: "B"
+        enabled: keys.listening && keys.dvr.canBookmark
+        onActivated: keys.dvr.bookmarkNow()
+    }
+    Key {
         sequence: "Ctrl+B"
         enabled: keys.listening && !app.compact && !keys.dvr.busy && !!keys.dvr.playingRow
             && !keys.dvr.chasing && keys.dvr.service.savedType === "recording"

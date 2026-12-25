@@ -136,25 +136,13 @@ GlassCard {
         }
         Control {
             objectName: "compactBookmark"
-            visible: deck.editable && !deck.isClip
-            enabled: !app.dvr.busy
+            visible: app.dvr.bookmarkable
+            enabled: app.dvr.canBookmark
             width: 98
-            text: marked.running ? qsTr("Saved") : qsTr("Bookmark")
-            ink: marked.running ? app.mint : "white"
-            hint: qsTr("Save the current position in Library")
-            onClicked: {
-                if (!app.dvr.send("bookmark", {kind: "recording", id: app.dvr.savedId}))
-                    app.notify(app.dvr.error);
-            }
-            Timer { id: marked; interval: 1600 }
-            Connections {
-                target: app.dvr
-                function onCompleted(action, success) {
-                    if (action === "bookmark" && success)
-                        marked.restart();
-                }
-                function onSavedIdChanged() { marked.stop(); }
-            }
+            text: app.dvr.bookmarkSaved ? qsTr("Saved") : qsTr("Bookmark")
+            ink: app.dvr.bookmarkSaved ? app.mint : "white"
+            hint: qsTr("Bookmark the current position (B)")
+            onClicked: app.dvr.bookmarkNow()
         }
         Control {
             objectName: "compactClip"
