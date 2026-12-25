@@ -504,7 +504,7 @@ class LiveScoreTests : public QObject {
             << QString("nba") << QString("Xfinity Mobile Arena") << 2 << 20 << QString("philadelphia");
         market("montreal", "montreal", {"tsn-690"})
             << QString("nhl") << QString("Centre Bell") << 10 << 8 << QString("montreal");
-        market("detroit", "detroit", {"wxyt-fm", "wwj-am", "wcsx-fm"})
+        market("detroit", "detroit", {"wxyt-fm", "wwj-am", "wcsx-fm", "wjr-am"})
             << QString("mlb") << QString("Comerica Park") << 5 << 6 << QString("detroit");
         market("seattle", "seattle", {"kiro-am", "kuow", "kjr-fm", "kjr-am"})
             << QString("nfl") << QString("Lumen Field") << 25 << 26 << QString("seattle");
@@ -1605,6 +1605,19 @@ class LiveScoreTests : public QObject {
         const auto first = label("onAirMatchup");
         QVERIFY(first.contains("BOS"));
         capture("radio-on-air");
+        QTRY_VERIFY(item("searchStations"));
+        QVERIFY(item("searchStations")->setProperty("text", "Red Sox"));
+        QTRY_VERIFY(item("stationInfo-weei-fm"));
+        QTRY_VERIFY(label("stationContext-weei-fm").contains("Listed"));
+        capture("station-search");
+        click("stationInfo-weei-fm");
+        QTRY_VERIFY(item("infoTeam-mlb:2") && item("infoGame-mlb:789"));
+        QVERIFY(label("infoRestrictions").contains("New England"));
+        QCOMPARE(audio.state(), "idle");
+        capture("station-info");
+        click("closeSports");
+        QTRY_VERIFY(item("searchStations"));
+        QVERIFY(item("searchStations")->setProperty("text", ""));
         click("onAirNext");
         QTRY_VERIFY(label("onAirMatchup") != first);
         click("onAirPrevious");
@@ -1627,6 +1640,12 @@ class LiveScoreTests : public QObject {
         click("closeSports");
         click("tab3");
         QTRY_VERIFY(item("onAirNow") && !item("onAirNext"));
+        QTRY_VERIFY(item("stationInfo-weei-fm"));
+        click("stationInfo-weei-fm");
+        QTRY_VERIFY(item("infoTeam-mlb:2"));
+        QVERIFY(!item("infoGame-mlb:789"));
+        capture("station-info-hidden");
+        click("closeSports");
         QVERIFY(!label("onAirMatchup").contains("NYY"));
         evaluate(engine, "win.session.radio.toggleScore('nhl:123')");
         QTRY_VERIFY(!item("onAirNow"));

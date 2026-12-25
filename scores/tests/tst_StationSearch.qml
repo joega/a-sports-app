@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import "../../ui/StationSearch.js" as Search
 import "../../ui" as Ui
 
 TestCase {
@@ -111,6 +112,26 @@ TestCase {
         session.radio.showContext = false;
         compare(list.matches, ["weei-fm"]);
     }
+    function test_stationSchedule() {
+        const today = {id:"now", live:true}
+        const later = {id:"later", status:"scheduled", start:1000}
+        const feed = {station:"weei-fm", reason:"Team radio"}
+        const radio = {showContext:true, liveRows:{later, today}, reportToday: () => ({feeds:[feed]})}
+        const visible = () => Search.todaysGames(radio, "weei-fm").map(row => row.game.id)
+        compare(visible(), ["now", "later"])
+        for (const change of [{masked:true}, {stale:true}, {state:"Partial"}, {status:"final"}]) {
+            radio.liveRows.later = Object.assign({}, later, change)
+            compare(visible(), ["now"])
+        }
+        for (const change of [{failed:true}, {review:true}, {issue:"local"}, {station:"wfan"}, {reason:"Saved for team"}]) {
+            radio.reportToday = () => ({feeds:[Object.assign({}, feed, change)]})
+            compare(visible(), [])
+        }
+        radio.showContext = false
+        radio.reportToday = () => { fail("Disabled game context must not query a feed") }
+        compare(visible(), [])
+    }
+
     function test_details() {
         const list = createTemporaryObject(directory, app);
         findChild(list, "searchStations").text = "Red Sox";

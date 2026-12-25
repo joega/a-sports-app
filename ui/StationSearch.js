@@ -77,3 +77,20 @@ function matches(stations, ids, filter, query, favorites = [], favoritesOnly = f
     }
     return first.concat(rest);
 }
+
+// Use the same public slate and resolver as On Air, regardless of the day
+// selected on Scores. Do not imply that a preset is a station assignment.
+function todaysGames(radio, station) {
+    if (!radio.showContext)
+        return [];
+    const entries = [];
+    for (const game of Object.values(radio.liveRows)) {
+        if (game.masked || game.stale || game.state === "Partial" || (!game.live && game.status !== "scheduled"))
+            continue;
+        const feed = radio.reportToday(game.id).feeds.find(f => f.station === station && Discovery.usable(f)
+            && ["Game listing", "Club schedule", "MLB listing", "Team listing", "Team radio"].includes(f.reason));
+        if (feed)
+            entries.push({game, feed});
+    }
+    return entries.sort((a, b) => Number(!!b.game.live) - Number(!!a.game.live) || a.game.start - b.game.start);
+}

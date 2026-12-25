@@ -31,6 +31,13 @@ ApplicationWindow {
     property var migration: null
     property var stationStore: null
     property string editingStation: ""
+    property string stationInfoId: ""
+    function openStationInfo(id) {
+        if (liveMode && session.catalog.stations[id]) {
+            stationInfoId = id;
+            overlay = "StationInfo";
+        }
+    }
     property bool liveMode: false
     property bool welcome: false
     function finishWelcome() {
@@ -829,6 +836,7 @@ ApplicationWindow {
             active: app.overlay !== ""
             source: ({"PinnedRadio": "PinnedRadio.qml", "Updates": "Updates.qml", "Notifications": "NotificationCenter.qml", "Settings": app.liveMode ? "SettingsIndex.qml" : "Overlay.qml", "Broadcasts": "GameBroadcasts.qml", "Background": "BackgroundPicker.qml", "Personalization": "Personalization.qml", "Providers": "ProviderStatus.qml", "Outputs": "OutputPicker.qml",
                       "Retention": "RetentionDialog.qml", "Recorder": "RecorderDialog.qml", "Metadata": "MetadataDialog.qml", "TeamRecord": "TeamRecordDialog.qml", "Health": "StationHealthDialog.qml",
+                      "StationInfo": "StationInfo.qml",
                       "ProfileBackups": "ProfileBackups.qml",
                       "Import": "ImportDialog.qml", "Record": "RecordDialog.qml", "RecordingWeek": "RecordingWeekDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",
                       "LibraryEdit": "LibraryEdit.qml", "Clip": "ClipDialog.qml", "Following": "Preferences.qml", "Details": "GameDetails.qml", "GameDay": "GameDay.qml",
