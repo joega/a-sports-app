@@ -47,16 +47,59 @@ class RadioAuditTests(unittest.TestCase):
 
     def test_utc_window_and_alternates(self):
         self.data["dated"] = [
-            {"team": "nhl:3", "utc": "2026-12-23T23:59:59Z", "bundled": True},
-            {"team": "nhl:29", "utc": "2026-12-24T00:00Z", "bundled": False},
-            {"team": "nhl:29", "utc": "2027-01-22T23:59:59Z", "bundled": True},
-            {"team": "college-football:999", "utc": "2027-01-23T00:00Z", "bundled": True},
+            {"team": "nhl:3", "utc": "2026-12-23T23:59:59Z", "station": "radio", "source": "NhlRadio.js"},
+            {"team": "nhl:29", "utc": "2026-12-24T00:00Z", "station": "", "source": "NhlRadio.js"},
+            {"team": "nhl:29", "utc": "2027-01-22T23:59:59Z", "station": "radio", "source": "NhlRadio.js"},
+            {"team": "college-football:999", "utc": "2027-01-23T00:00Z", "station": "radio", "source": "NhlRadio.js"},
         ]
         report, failed = self.report()
         self.assertFalse(failed)
         self.assertIn("nhl:3 | 1 | 1 | 0 | 0 | 2026-12-23 | expired", report)
         self.assertIn("nhl:29 | 2 | 0 | 2 | 1 | 2027-01-22 | expiring", report)
         self.assertIn("college-football:999 | 1 | 0 | 0 | 0 | 2027-01-23 | current", report)
+
+    def test_refresh_order_and_missing_groups(self):
+        def row(team, day, station="", missing="", source="NhlRadio.js"):
+            return {"team": team, "utc": day + "T12:00Z", "source": source,
+                    "station": station, "missing": missing}
+
+        self.data["dated"] = [
+            row("nhl:29", "2027-01-21", missing="alternate"),
+            row("nhl:3", "2026-12-23", missing="alternate"),
+            row("nhl:3", "2026-12-24", missing="alternate"),
+            row("nhl:29", "2027-01-18", missing="https://private/?token=test"),
+            row("nhl:29", "2027-01-22", "radio", source="NhlRadioSchedule.js"),
+            row("college-football:999", "2026-12-02", "news", source="CollegeRadio.js"),
+        ]
+        report, failed = self.report()
+        self.assertFalse(failed)
+        self.assertIn("Refresh by last published date (3 team schedules, UTC)", report)
+        self.assertLess(report.index("2026-12-02 expired"), report.index("2026-12-24 expiring"))
+        self.assertIn("2027-01-22 expiring | nhl:29 | ui/NhlRadioSchedule.js | usual: none", report)
+        self.assertIn("Picker teams with future listings but no usual station: nhl:29", report)
+        self.assertIn("Upcoming listings outside the catalog (3 sides)", report)
+        self.assertIn("2026-12-24 | alternate | 2 | nhl:29 nhl:3", report)
+        self.assertIn("2027-01-18 | unrecognized | 1 | nhl:29", report)
+        self.assertNotIn("private", report)
+        self.data["dated"].reverse()
+        self.assertEqual(self.report()[0], report)
+
+    def test_missing_usual_station(self):
+        self.data["teams"].update({"nhl:3": "gone", "nhl:29": "gone"})
+        report, failed = self.report()
+        self.assertTrue(failed)
+        self.assertIn("Missing usual station gone: nhl:29 nhl:3", report)
+
+    def test_recheck_priority(self):
+        self.data["dated"] = [
+            {"team": "nhl:3", "utc": day + "T00:00Z", "station": station, "source": "NhlRadio.js"}
+            for day, station in [("2026-12-23", "news"), ("2026-12-25", "news"),
+                                 ("2027-01-22", "radio"), ("2027-01-23", "radio")]
+        ]
+        report, failed = self.report(["radio timeout", "news restricted"])
+        self.assertFalse(failed)
+        self.assertLess(report.index("news | 2026-12-25 | 1 | 1"), report.index("radio | 2027-01-22 | 1 | 1"))
+        self.assertNotIn("Recheck saved failures", self.report(["radio ok"])[0])
 
     def test_stream_output(self):
         results = ["radio timeout", "news\trestricted", "radio ok", "custom ok", "news https://private",

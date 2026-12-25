@@ -26,7 +26,13 @@ for (const [key, station] of Object.entries(aliases)) {
 
 const dated = [];
 const seen = new Set();
-function schedule(league, rows) {
+// Only reviewed alternates can be reported by name when the player lacks
+// a station. Unrecognized provider labels stay out of the exported inventory.
+const alternates = new Map([
+    ['KTLK (103.5FM & AM 1130)', 'ktlk-am'],
+    ['Bloomberg 99.1', 'wdch-fm']
+]);
+function schedule(league, source, rows) {
     if (!Object.keys(rows).length)
         broken.push('empty schedule ' + league);
     for (const [id, [away, home, utc, first, second]] of Object.entries(rows)) {
@@ -60,17 +66,16 @@ function schedule(league, rows) {
             }
             const station = radio.listed(radio.stationLabels(game, side, listing), stations);
             // These published alternates intentionally prevent a flagship fallback.
-            const alternate = league.includes('college')
-                && ['KTLK (103.5FM & AM 1130)', 'Bloomberg 99.1'].includes(label);
-            if (!station && !alternate)
+            const missing = league.includes('college') ? alternates.get(label) : undefined;
+            if (!station && (!missing || stations.includes(missing)))
                 broken.push('station ' + id + ' ' + side);
-            dated.push({team, utc, bundled: !!station});
+            dated.push({team, utc, source, station, missing: station ? undefined : missing});
         }
     }
 }
-schedule('nhl', runInContext('assignments', radio.Nhl));
-schedule('nhl', runInContext('schedule', radio.Nhl.Schedule));
-schedule('nba', runInContext('schedule', radio.Raptors));
-schedule('mens-college-basketball', runInContext('schedule', radio.College));
+schedule('nhl', 'NhlRadio.js', runInContext('assignments', radio.Nhl));
+schedule('nhl', 'NhlRadioSchedule.js', runInContext('schedule', radio.Nhl.Schedule));
+schedule('nba', 'RaptorsRadio.js', runInContext('schedule', radio.Raptors));
+schedule('mens-college-basketball', 'CollegeRadio.js', runInContext('schedule', radio.College));
 
 console.log(JSON.stringify({teams, picker, aliases: Object.keys(aliases).length, dated, broken}));

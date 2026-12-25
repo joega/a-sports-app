@@ -50,12 +50,16 @@ def audit(catalog, data, art, as_of, checks=None):
     picker = data["picker"]
     usual = data["teams"]
     valid = {}
+    missing_usual = defaultdict(list)
     for team, station in usual.items():
         league = team.partition(":")[0]
         # College teams may come from the live slate outside the static picker.
-        if (station not in ids or league not in picker or not re.fullmatch(r"[a-z0-9.-]+:[0-9]+", team)
-                or ("college" not in league and team not in picker[league])):
+        known_team = (league in picker and re.fullmatch(r"[a-z0-9.-]+:[0-9]+", team)
+                      and ("college" in league or team in picker[league]))
+        if station not in ids or not known_team:
             broken.append("team " + team)
+            if known_team and station not in ids and re.fullmatch(r"[a-z0-9-]+", station):
+                missing_usual[station].append(team)
         else:
             valid[team] = station
 
@@ -68,23 +72,62 @@ def audit(catalog, data, art, as_of, checks=None):
         gaps = sorted(code for team, code in teams.items() if team not in valid)
         lines.append(f"{league} | {count} | {len(teams) - len(gaps)}/{len(teams)} | " + (" ".join(gaps) or "none"))
 
+    for key, teams in sorted(missing_usual.items()):
+        lines.append(f"Missing usual station {key}: " + " ".join(sorted(teams)))
+
     lines.extend(["", f"Dated assignments by team (UTC, one per published side): {len(data['dated'])}",
                   "Team | Total | Past | Next 30 days | Outside catalog | Last date | Schedule"])
     grouped = defaultdict(list)
+    missing = defaultdict(list)
+    upcoming = defaultdict(list)
+    dated_only = set()
     for entry in data["dated"]:
-        stamp = entry["utc"]
+        team, stamp, source = entry["team"], entry["utc"], entry["source"]
+        if not re.fullmatch(r"[a-z0-9.-]+:[0-9]+", team) or not re.fullmatch(r"[A-Za-z]+[.]js", source):
+            raise ValueError("Invalid dated assignment")
         if not stamp.endswith("Z"):
-            broken.append("non-UTC assignment " + entry["team"])
+            broken.append("non-UTC assignment " + team)
             continue
         day = datetime.fromisoformat(stamp[:-1]).date()
-        grouped[entry["team"]].append((day, entry["bundled"]))
+        station = entry["station"]
+        if station and station not in ids:
+            broken.append("dated station " + team)
+        bundled = station in ids
+        grouped[team].append((day, source, bundled))
+        if day < as_of:
+            continue
+        if bundled:
+            upcoming[station].append(day)
+            if team not in valid and team in picker.get(team.partition(":")[0], {}):
+                dated_only.add(team)
+        else:
+            candidate = station or entry.get("missing", "")
+            key = candidate if re.fullmatch(r"[a-z0-9-]+", candidate) else "unrecognized"
+            missing[key].append((day, team))
+
+    refresh = []
     for team, rows in sorted(grouped.items()):
-        last = max(day for day, _ in rows)
+        last, source, _ = max(rows)
         status = "expired" if last < as_of else "expiring" if (last - as_of).days < 30 else "current"
-        past = sum(day < as_of for day, _ in rows)
-        soon = sum(0 <= (day - as_of).days < 30 for day, _ in rows)
-        outside = sum(not bundled for _, bundled in rows)
+        past = sum(day < as_of for day, _, _ in rows)
+        soon = sum(0 <= (day - as_of).days < 30 for day, _, _ in rows)
+        outside = sum(not bundled for _, _, bundled in rows)
         lines.append(f"{team} | {len(rows)} | {past} | {soon} | {outside} | {last} | {status}")
+        if status != "current":
+            refresh.append((last, team, source, status))
+
+    lines.extend(["", "Picker teams with future listings but no usual station: " + (" ".join(sorted(dated_only)) or "none"),
+                  f"Refresh by last published date ({len(refresh)} team schedules, UTC)"])
+    for last, team, source, status in sorted(refresh):
+        fallback = valid.get(team, "none")
+        lines.append(f"{last} {status} | {team} | ui/{source} | usual: {fallback}")
+
+    lines.append(f"Upcoming listings outside the catalog ({sum(map(len, missing.values()))} sides)")
+    if missing:
+        lines.append("First date | Station | Sides | Teams")
+    for key, rows in sorted(missing.items(), key=lambda item: (min(item[1])[0], item[0])):
+        teams = " ".join(sorted({team for _, team in rows}))
+        lines.append(f"{min(rows)[0]} | {key} | {len(rows)} | {teams}")
 
     lines.extend(["", f"Broken mappings or assets: {len(broken)}"])
     lines.extend(problem if re.fullmatch(r"[A-Za-z0-9 +:._-]+", problem) else "invalid mapping key"
@@ -95,6 +138,19 @@ def audit(catalog, data, art, as_of, checks=None):
         for status, count in sorted(Counter(results.values()).items()):
             names = sorted(key for key, value in results.items() if value == status)
             lines.append(f"{status}: {count}" + (" " + " ".join(names) if status != "ok" else ""))
+        affected = Counter(valid.values())
+        # Saved results have no timestamp. Prioritize a recheck without
+        # treating a historical failure as a current outage.
+        priorities = []
+        for station, status in results.items():
+            if status == "ok":
+                continue
+            soon = [day for day in upcoming[station] if (day - as_of).days < 30]
+            priorities.append((min(soon, default=date.max), -len(soon), -affected[station], station))
+        if priorities:
+            lines.append("Recheck saved failures | Next date | Next 30 days | Usual teams")
+            for first, count, team_count, station in sorted(priorities):
+                lines.append(f"{station} | {first if count else 'none'} | {-count} | {-team_count}")
     else:
         lines.append("Stream reachability: not checked")
     return "\n".join(lines), bool(broken)
@@ -108,6 +164,7 @@ def main():
                         help="UTC calendar date YYYY-MM-DD (default today). Expiring means the final "
                              "listing falls within 30 days, counting the given date as day one.")
     parser.add_argument("--checks", type=Path, help="Saved stdout from tools/check-stations.py or bin/check-stations. "
+                        "Failures are ranked by next listing within 30 days, then assignment counts. "
                         "No network checks are run. Only known bundled IDs and statuses are read.")
     args = parser.parse_args()
     try:
