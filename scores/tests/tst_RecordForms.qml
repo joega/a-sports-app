@@ -717,8 +717,10 @@ TestCase {
         const file = findChild(page, "recordingFilename");
         const details = findChild(page, "recordingDetails");
         verify(!planned.visible && !file.visible);
+        compare(details.Accessible.name, "Show recording details");
         details.clicked();
         verify(planned.visible && file.visible);
+        compare(details.Accessible.name, "Hide recording details");
         const stamp = raw => Qt.formatDateTime(new Date(raw), "MMM d, yyyy HH:mm:ss t");
         compare(planned.text, stamp(plannedStart) + " – " + stamp(plannedEnd));
         compare(padded.text, stamp(active.captureStart) + " – " + stamp(active.captureEnd));

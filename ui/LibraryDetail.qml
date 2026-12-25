@@ -400,7 +400,7 @@ Flickable {
             enabled: true
             // Interrupted shows make timing useful when checking gaps between parts.
             property bool expanded: !!detail.part
-            Accessible.expanded: expanded
+            hint: expanded ? qsTr("Hide recording details") : qsTr("Show recording details")
             glyph: expanded ? "down" : "right"
             iconSize: 16
             text: qsTr("Recording details")
