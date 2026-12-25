@@ -14,11 +14,14 @@ Item {
     property bool favoritesOnly: !app.liveMode
     readonly property var matches: app.liveMode ? [] : StationSearch.matches(app.session.catalog.stations,
         app.session.catalog.stationIds.filter(id => !favoritesOnly || app.session.favorites.includes(id)), "All", search.text)
+    // At tiled widths, reserve the skyline around the station mark and
+    // put the secondary tools in compact, labelled-on-hover controls.
+    readonly property bool smallTools: width < 1100
     LastStation {
         y: health.y
-        x: health.visible ? health.width + 10 : 0
+        x: health.visible ? health.width + 10 : app.dvr.activeCount ? radio.width * 0.32 + 8 : 0
         height: health.height
-        text: radio.width < 1070 ? qsTr("Last") : qsTr("Last station")
+        text: radio.smallTools || app.dvr.activeCount ? qsTr("Last") : qsTr("Last station")
     }
     ActionKey {
         id: health
@@ -27,7 +30,10 @@ Item {
         objectName: "stationHealth"
         framed: true
         readonly property int count: app.stationHealth.issues.length
-        text: count ? qsTr("Station health · %1").arg(count) : qsTr("Station health")
+        text: radio.smallTools ? (count ? String(count) : "") : hint
+        hint: count ? qsTr("Station health · %1").arg(count) : qsTr("Station health")
+        height: 42
+        iconSize: 22
         ink: count ? "#ffccaa" : "white"
         glyph: "pulse"
         px: 20
@@ -39,6 +45,8 @@ Item {
         anchors.right: options.left
         anchors.rightMargin: 10
         y: options.y
+        height: options.height
+        iconSize: 21
         framed: true
         glyph: "pinned"
         text: radio.width >= 1160 ? qsTr("Pinned games") : ""
@@ -53,8 +61,12 @@ Item {
         y: 16
         objectName: "playbackOptions"
         framed: true
-        text: app.session.sleepUntil ? "Sleep at " + Qt.formatTime(new Date(app.session.sleepUntil), "h:mm AP") : "Listening options"
-        glyph: "settings"
+        text: app.session.sleepUntil ? "Sleep at " + Qt.formatTime(new Date(app.session.sleepUntil), "h:mm AP")
+            : radio.smallTools ? qsTr("Options") : qsTr("Listening options")
+        height: 42
+        hint: app.session.sleepUntil ? text + " · " + qsTr("Listening options") : qsTr("Listening options")
+        glyph: app.session.sleepUntil ? "moon" : "settings"
+        iconSize: 22
         px: 20
         onClicked: app.overlay = "Playback"
     }
@@ -83,10 +95,13 @@ Item {
             ActionKey {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !app.sampleMode && !app.dvr.saved
-                glyph: app.session.favorites.includes(app.session.stationId) ? "heart" : "outline"
-                iconSize: 37
-                ink: app.mint
-                hint: "Toggle favorite"
+                readonly property bool favorite: app.session.favorites.includes(app.session.stationId)
+                glyph: favorite ? "heart" : "outline"
+                iconSize: radio.shortPage ? 29 : 34
+                ink: favorite ? app.mint : app.design.text
+                Accessible.role: Accessible.CheckBox
+                Accessible.checked: favorite
+                hint: favorite ? qsTr("Remove from favorites") : qsTr("Add to favorites")
                 onClicked: app.session.toggleFavorite(app.session.stationId)
             }
             ActionKey {
@@ -95,8 +110,9 @@ Item {
                 readonly property string address: app.liveMode && !app.dvr.saved ? app.session.station?.website || "" : ""
                 visible: !!address
                 anchors.verticalCenter: parent.verticalCenter
-                text: "↗"
-                px: 30
+                glyph: "external"
+                iconSize: 23
+                ink: app.design.muted
                 hint: qsTr("Open station website in your browser") + "  ·  " + address.split(/[?#]/)[0]
                 onClicked: {
                     if (address && !Qt.openUrlExternally(address))
@@ -114,7 +130,7 @@ Item {
             px: 22
             iconSize: 20
             ink: app.mint
-            glyph: radio.linkedGame?.masked ? "hide" : "panel"
+            glyph: radio.linkedGame?.masked ? "hide" : "pulse"
             text: {
                 const game = radio.linkedGame;
                 if (!game)

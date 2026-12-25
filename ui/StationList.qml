@@ -103,8 +103,8 @@ Item {
                 height: directory.compact ? 34 : 48
                 readonly property bool selected: text === "Favorites" ? directory.favoritesOnly : directory.filter === text
                 Accessible.checked: selected
-                ink: selected ? app.mint : "#ebf3ff"
-                fill: selected ? app.accentFill(0x34, "#343ab49e") : "transparent"
+                highlighted: selected
+                Accessible.role: modelData === "Favorites" ? Accessible.CheckBox : Accessible.RadioButton
                 width: directory.compact ? (directory.width - 28) / 6 : implicitWidth + (directory.narrow ? 6 : 12)
                 onClicked: {
                     if (text === "Favorites") {
@@ -159,6 +159,7 @@ Item {
             font.pixelSize: directory.compact ? 17 : 20
             font.family: app.typeface
             color: "white"
+            Accessible.name: qsTr("Search stations, teams or locations")
             placeholderTextColor: "#cfdfec"
             placeholderText: directory.recent ? (width < 150 ? qsTr("Search") : qsTr("Search recent"))
                 : directory.narrow ? qsTr("Station or team") : qsTr("Station, team or location")
@@ -255,7 +256,7 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: 1
-                color: row.selected ? app.accentFill(0x36, "#367ae6c7") : "transparent"
+                color: row.selected ? app.accentFill(0x2d, "#2d7ae6c7") : "transparent"
                 radius: 10
                 border.width: list.currentIndex === row.index && (list.activeFocus || search.activeFocus) ? 2 : 0
                 border.color: app.mint
@@ -303,7 +304,7 @@ Item {
                     objectName: "stationContext-" + row.modelData
                     text: row.problem || row.teamHit || [directory.ordering ? qsTr("Preset %1").arg(row.index + 1) : "",
                         directory.compact ? row.info?.call : "", row.info?.location || row.info?.city].filter(Boolean).join("   ·   ")
-                    color: row.problem ? "#ffccaa" : "#fcfdff"
+                    color: row.problem ? "#ffccaa" : row.teamHit ? app.mint : "#d3e1ed"
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: directory.compact ? 14 : 17
                     px: directory.compact ? 14 : 20
@@ -370,22 +371,47 @@ Item {
                 anchors.right: parent.right
                 anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
-                glyph: app.session.favorites.includes(row.modelData) ? "heart" : "outline"
+                readonly property bool favorite: app.session.favorites.includes(row.modelData)
+                glyph: favorite ? "heart" : "outline"
+                Accessible.role: Accessible.CheckBox
+                Accessible.checked: favorite
                 hint: "Toggle favorite " + (row.info?.name || "")
                 iconSize: directory.compact ? 23 : 29
-                ink: app.mint
+                ink: favorite ? app.mint : "#d3e1ed"
                 onClicked: directory.favorite(row.modelData)
             }
         }
     }
-    LabelText {
+    Column {
         visible: !list.count
         width: parent.width
-        y: list.y
-        height: list.height
-        horizontalAlignment: Text.AlignHCenter
-        text: directory.recent && !search.text ? qsTr("Stations appear here after you listen.")
-            : !directory.compact && !directory.favoritesOnly && directory.filter === "Custom" && !search.text ? "Add a direct stream to see it here." : "No matching stations"
-        px: 22
+        y: list.y + Math.max(0, (list.height - height) / 2)
+        spacing: 8
+        LabelText {
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            text: search.text.trim() ? qsTr("No matching stations")
+                : directory.recent ? qsTr("Stations appear here after you listen.")
+                : directory.favoritesOnly ? qsTr("No favorites in this view")
+                : !directory.compact && directory.filter === "Custom" ? qsTr("Add a direct stream to see it here.")
+                : qsTr("No matching stations")
+            px: directory.compact ? 16 : 20
+        }
+        ActionKey {
+            objectName: "resetStationFilters"
+            visible: list.height >= 78
+            anchors.horizontalCenter: parent.horizontalCenter
+            height: 38
+            px: directory.compact ? 15 : 18
+            ink: app.mint
+            framed: true
+            text: qsTr("Show all stations")
+            onClicked: {
+                directory.filter = "All";
+                directory.favoritesOnly = false;
+                search.clear();
+                directory.focusSearch();
+            }
+        }
     }
 }

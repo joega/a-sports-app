@@ -68,6 +68,11 @@ Canvas {
             ring(2, 20, 6, -Math.PI / 2, 0);
             ring(3, 19, 1.5, 0, 2 * Math.PI, true);
             break;
+        case "external":
+            line([13, 4, 20, 4, 20, 11]);
+            line([20, 4, 10, 14]);
+            line([9, 5, 4, 5, 4, 20, 19, 20, 19, 15]);
+            break;
         case "window":
             c.strokeRect(2, 4, 20, 16);
             line([2, 9, 22, 9]);

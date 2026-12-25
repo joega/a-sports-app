@@ -81,14 +81,16 @@ GlassCard {
                 color: "#ccdeee"
             }
         }
-        MouseArea {
+        ActionKey {
             parent: identity.parent
-            x: identity.x
-            y: identity.y
-            width: identity.width
-            height: identity.height
+            objectName: "dockOpenRadio"
+            x: identity.x - 6
+            y: identity.y - 3
+            width: identity.width + 12
+            height: identity.height + 6
             visible: identity.visible
-            cursorShape: Qt.PointingHandCursor
+            hint: qsTr("Open Radio")
+            Keys.onReturnPressed: clicked()
             onClicked: app.navigate(3)
         }
     }
@@ -107,7 +109,8 @@ GlassCard {
         // Keep the recording indicator in the artwork margin on Radio.
         parent: player.strip ? player : player.parent
         visible: player.visible && app.dvr.activeCount > 0
-        readonly property int limit: player.strip && player.narrow ? 9 : 20
+        readonly property int limit: player.narrow ? 9 : 20
+        width: Math.min(implicitWidth, player.full ? player.width * 0.32 : player.recordingOnly ? wave.width : identity.width)
         text: "Recording " + player.abbreviated(player.recordingStation, limit)
               + (app.dvr.activeCount > 1 ? " +" + (app.dvr.activeCount - 1) : "")
         hint: "Open recording in Library · " + player.recordingStation
@@ -212,9 +215,12 @@ GlassCard {
                 return "−" + (app.outputs.delayMs / 1000).toFixed(1) + " s";
             return app.session.playing ? "●  LIVE" : "Paused";
         }
-        ink: app.mint
+        ink: player.failed || player.reconnect ? "#ffd0b8" : app.mint
+        fill: player.failed || player.reconnect ? "#593c2527"
+            : player.showWave && player.full ? app.design.selected : "transparent"
+        emphatic: player.full && !player.saved
         px: player.radio && (player.strip || player.tight) ? 17 : player.labelSize
-        height: 44
+        height: player.full ? 38 : 44
         x: player.strip ? volumeRow.x - width - (player.narrow ? 10 : 24) : parent.width - width - 27
         y: player.full ? wave.y + wave.height - 8 : (parent.height - height) / 2
         onClicked: {
@@ -322,8 +328,10 @@ GlassCard {
         ActionKey {
             visible: player.radio ? player.source.canStop : player.sample && app.session.ready
             objectName: player.radio || (player.sample && !player.strip) ? "stop" : ""
-            text: player.radio ? "Stop playback" : "Stop"
-            hint: "Stop playback"
+            text: player.radio && (player.narrow || player.strip) ? "" : qsTr("Stop")
+            glyph: "stop"
+            iconSize: 19
+            hint: qsTr("Stop playback")
             framed: !player.strip
             px: player.strip || player.narrow ? 17 : 20
             height: 49
