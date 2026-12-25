@@ -85,6 +85,16 @@ software frame for tab changes, replay steps and switching player size.
 The frame interval during rapid seeks includes input dispatch. These demo
 measurements exclude display latency, decoding and station startup.
 
+Add `--headless-wayland` to exercise the compositor in a disposable Sway
+session. Use `--wayland` on an active Linux desktop to show the silent
+demo on the current display. The window must float for the resize checks.
+The driver switches between Radio and each compact size, verifies the same
+session and checks the geometry again after Wayland configure events settle.
+The extra 100 ms settling time is outside the measured click interval.
+The Wayland runs report seek intervals longer than 1.5 refresh periods.
+This measures Qt frame swaps under sustained input. It cannot determine when
+pixels reached the monitor or how many frames the display dropped.
+
 For desktop measurements, run
 `python3 tools/benchmark_desktop.py --sports /path/to/a-sports-app` with
 the extracted Wayland executable. The script uses Sway, `dbus-python` and

@@ -1,8 +1,10 @@
 #include "QuickItems.h"
 #include "backend.h"
 #include <QQuickStyle>
+#include <QScreen>
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 static void report(const char *name, QList<double> samples) {
     std::sort(samples.begin(), samples.end());
@@ -24,7 +26,10 @@ int main(int argc, char **argv) {
         qFatal("Demo window unavailable");
     QTest::qWait(500);
     const auto full = window->size();
-    printf("Qt %s offscreen software demo %dx%d\n", qVersion(), full.width(), full.height());
+    setvbuf(stdout, nullptr, _IOLBF, 0);
+    const double hz = window->screen()->refreshRate();
+    printf("Qt %s %s demo %dx%d, reported refresh %.2f Hz, DPR %.2f\n", qVersion(),
+           qPrintable(app.platformName()), full.width(), full.height(), hz, window->devicePixelRatio());
     auto visible = [&](const QString &name) { return QuickItems::visible(window->contentItem(), name); };
 
     QElapsedTimer clock;
@@ -34,14 +39,18 @@ int main(int argc, char **argv) {
     timeout.setSingleShot(true);
     QObject::connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
     qint64 swap = 0;
-    // The basic software loop emits on the GUI thread, sometimes inside mouseClick.
+    QSize targetSize;
+    // The basic render loop emits on the GUI thread, sometimes inside mouseClick.
     QObject::connect(window, &QQuickWindow::frameSwapped, &loop, [&] {
-        if (!swap) {
+        // Wayland can present the old surface once more before acknowledging
+        // the resize. Only count a frame at the requested geometry.
+        if (!swap && (!targetSize.isValid() || window->size() == targetSize)) {
             swap = clock.nsecsElapsed();
             loop.quit();
         }
     });
-    auto click = [&](const QString &name) {
+    auto click = [&](const QString &name, QSize size = {}) {
+        targetSize = size;
         auto *key = visible(name);
         if (!key || !key->isEnabled())
             qFatal("Missing control %s", qPrintable(name));
@@ -55,11 +64,12 @@ int main(int argc, char **argv) {
             timeout.stop();
         }
         if (!swap)
-            qFatal("No frame after %s", qPrintable(name));
+            qFatal("No matching frame after %s, expected %dx%d but got %dx%d",
+                   qPrintable(name), size.width(), size.height(), window->width(), window->height());
         return (swap - start) / 1e6;
     };
 
-    QList<double> tabs, seeks, intervals, compact, restore;
+    QList<double> tabs, seeks, intervals;
     for (int i = -4; i < 40; ++i) {
         const bool scores = i % 2 == 0;
         const double ms = click(scores ? "tab1" : "tab0");
@@ -84,21 +94,43 @@ int main(int argc, char **argv) {
         if (i > 0)
             intervals << (swap - previous) / 1e6;
     }
-    for (int i = -2; i < 24; ++i) {
-        const double enter = click("compactButton");
-        if (window->size() != QSize(480, 480) || !visible("compactPlayer"))
-            qFatal("Compact failed");
-        const double leave = click("restore");
-        if (window->size() != full || !visible("radioPlayer"))
-            qFatal("Restore failed");
-        if (i >= 0) {
-            compact << enter;
-            restore << leave;
+    auto switchPlayer = [&](bool small) {
+        QList<double> entering, leaving;
+        const QSize expected(480, small ? 320 : 480);
+        window->setProperty("smallSize", expected);
+        for (int i = -2; i < 24; ++i) {
+            const double enter = click("compactButton", expected);
+            if (app.platformName() == "wayland")
+                QTest::qWait(100); // let any outstanding surface configures land
+            if (window->size() != expected || !visible("compactPlayer")
+                || window->property("tallRadio").toBool() == small)
+                qFatal("Compact failed. Use a floating window for this benchmark.");
+            const double leave = click("restore", full);
+            if (app.platformName() == "wayland")
+                QTest::qWait(100);
+            if (window->size() != full || !visible("radioPlayer")
+                || window->findChild<QObject *>("session") != session)
+                qFatal("Restore %d failed: expected %dx%d, got %dx%d, radio=%d, same session=%d", i,
+                       full.width(), full.height(), window->width(), window->height(), !!visible("radioPlayer"),
+                       window->findChild<QObject *>("session") == session);
+            if (i >= 0) {
+                entering << enter;
+                leaving << leave;
+            }
         }
-    }
+        report(small ? "compact_short" : "compact", entering);
+        report(small ? "restore_short" : "restore", leaving);
+    };
     report("following_scores", tabs);
     report("seek", seeks);
     report("seek_frame_interval", intervals);
-    report("compact", compact);
-    report("restore", restore);
+    if (app.platformName() == "wayland" && hz > 0) {
+        // Long intervals can include input and compositor delays. These are
+        // Qt swaps, not hardware presentation timestamps or a dropped-frame count.
+        const auto slow = std::count_if(intervals.begin(), intervals.end(),
+                                        [hz](double ms) { return ms > 1500.0 / hz; });
+        printf("seek_intervals_over_1.5_periods=%lld/%lld\n", qlonglong(slow), qlonglong(intervals.size()));
+    }
+    switchPlayer(false);
+    switchPlayer(true);
 }

@@ -11,6 +11,9 @@ including input dispatch and state checks. It is not a display refresh interval.
 """
 
 import argparse
+from contextlib import ExitStack
+import os
+import sys
 from pathlib import Path
 import shlex
 import subprocess
@@ -20,6 +23,11 @@ import tempfile
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("build", type=Path)
+    surfaces = parser.add_mutually_exclusive_group()
+    surfaces.add_argument("--headless-wayland", action="store_true",
+                          help="Use a private Sway compositor with software rendering")
+    surfaces.add_argument("--wayland", action="store_true",
+                          help="Show the demo on the current Wayland display (use a floating window)")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
 
@@ -33,13 +41,31 @@ def main():
         parser.error("Expected the Linux Ninja sports_tests link inputs")
     flags = subprocess.check_output(["pkg-config", "--cflags", "Qt6QuickTest", "Qt6QuickControls2",
                                      "Qt6Svg", "Qt6Test"], text=True)
-    with tempfile.TemporaryDirectory() as temp:
+    with tempfile.TemporaryDirectory() as temp, ExitStack() as stack:
         driver = Path(temp) / "benchmark"
         subprocess.run(["c++", "-fPIC", "-O2", "-std=c++20", "-I", root / "src", "-I", root / "scores",
                         *shlex.split(flags), Path(__file__).with_suffix(".cpp").resolve(), *inputs, "-o", driver],
                        cwd=args.build, check=True)
         env = dict(PATH="/usr/bin:/bin", HOME=temp, XDG_RUNTIME_DIR=temp, LANG="C.UTF-8",
-                   QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software", QSG_RENDER_LOOP="basic")
+                   QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")
+        if args.headless_wayland:
+            sys.path.insert(0, str(root / "tools"))
+            from benchmark_desktop import desktop
+            env, msg, _ = desktop(Path(temp), stack)
+            # Only the private compositor receives this rule. Resizing is part of the test.
+            result = msg('for_window [title="^A Sports App"] floating enable')
+            if not result[0].get("success"):
+                raise RuntimeError("Could not float the private benchmark window")
+        elif args.wayland:
+            name = os.getenv("WAYLAND_DISPLAY")
+            runtime = os.getenv("XDG_RUNTIME_DIR")
+            if not name or not runtime:
+                parser.error("Run --wayland inside an active Wayland session")
+            env.update(QT_QPA_PLATFORM="wayland", WAYLAND_DISPLAY=str(Path(runtime) / name),
+                       DBUS_SESSION_BUS_ADDRESS="disabled:")
+            # Let Qt choose the display's normal graphics backend.
+            env.pop("QT_QUICK_BACKEND")
+        env["QSG_RENDER_LOOP"] = "basic"
         subprocess.run([driver], cwd=temp, env=env, check=True, timeout=60)
 
 
