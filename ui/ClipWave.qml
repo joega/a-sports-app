@@ -2,7 +2,7 @@ import QtQuick
 
 // Both views use milliseconds relative to the same frozen audio. Only redraw
 // the peaks when the viewport moves, keeping the preview cursor independent.
-Rectangle {
+ControlSurface {
     id: wave
     required property var peaks
     required property int duration
@@ -15,8 +15,8 @@ Rectangle {
     readonly property real gain: 0.85 / Math.max(0.01, Math.max.apply(null, peaks))
     color: "#66102133"
     radius: 10
-    border.color: activeFocus ? app.mint : "transparent"
-    border.width: 2
+    outlined: false
+    focused: activeFocus
 
     function xFor(ms) {
         return Math.max(0, Math.min(width, width * (ms - firstMs) / span));

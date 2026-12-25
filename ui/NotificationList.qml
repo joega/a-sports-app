@@ -51,17 +51,14 @@ Item {
         width: clear.x - 14
         height: 46
         leftPadding: 14
+        rightPadding: 14
         font.family: app.typeface
         font.pixelSize: 19
         color: "white"
         placeholderTextColor: "#c4d5e2"
         placeholderText: qsTr("Search notifications")
         Accessible.name: placeholderText
-        background: Rectangle {
-            color: "#38122131"
-            radius: 12
-            border.color: search.activeFocus ? app.mint : "#70ffffff"
-        }
+        background: ControlSurface { focused: search.activeFocus }
         onTextChanged: center.confirming = false
         Keys.onDownPressed: if (list.count) list.forceActiveFocus(Qt.TabFocusReason)
         onAccepted: center.open(center.results[0])

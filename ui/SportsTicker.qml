@@ -105,7 +105,8 @@ Window {
     }
     Shortcut { sequence: "Ctrl+W"; onActivated: ticker.dismiss() }
 
-    Rectangle {
+    ControlSurface {
+        radius: 0
         anchors.fill: parent
         color: "transparent"
         border.color: app.highContrast ? "white" : "#43586b"
@@ -166,10 +167,11 @@ Window {
                 Keys.onEnterPressed: ticker.activate(game)
                 Accessible.name: matchup + "  " + detail
                 onClicked: ticker.activate(game)
-                background: Rectangle {
+                background: ControlSurface {
+                    radius: 0
                     color: cell.hovered ? "#214158" : "transparent"
-                    border.width: cell.visualFocus ? 2 : 0
-                    border.color: app.mint
+                    outlined: false
+                    focused: cell.visualFocus
                     Rectangle {
                         width: 1
                         height: parent.height - 24

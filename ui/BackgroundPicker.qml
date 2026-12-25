@@ -4,7 +4,7 @@ import QtQuick
 // and station list in place at their normal brightness.
 MouseArea {
     onClicked: app.overlay = ""
-    Rectangle {
+    ControlSurface {
         id: strip
         readonly property bool inHeader: app.liveMode
         readonly property bool narrow: width < 1100
@@ -17,7 +17,7 @@ MouseArea {
         height: inHeader ? 60 : 164
         radius: inHeader ? 16 : 24
         color: "#fa10263c"
-        border.color: "#65ffffff"
+        border.color: app.design.stroke
         MouseArea { anchors.fill: parent }
         ActionKey {
             id: back

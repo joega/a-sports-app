@@ -1,6 +1,6 @@
 import QtQuick
 
-Rectangle {
+ControlSurface {
     id: banner
     objectName: "reminderBanner"
     readonly property bool small: app.compact

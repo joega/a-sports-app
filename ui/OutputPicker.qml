@@ -68,10 +68,10 @@ Rectangle {
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         Keys.onReturnPressed: clicked()
         Keys.onEnterPressed: clicked()
-        background: Rectangle {
+        background: ControlSurface {
             radius: 10
-            border.width: choice.visualFocus ? 2 : 0
-            border.color: app.mint
+            outlined: false
+            focused: choice.visualFocus
             color: choice.down ? "#44ffffff" : choice.selected ? app.accentFill(0x30, "#303fcfbd") : choice.hovered ? "#22ffffff" : "transparent"
         }
         onClicked: {
@@ -138,7 +138,7 @@ Rectangle {
         anchors.fill: parent
         onClicked: app.backFromPanel()
     }
-    Rectangle {
+    ControlSurface {
         anchors.centerIn: parent
         width: picker.small ? Math.min(490, parent.width - 20) : 670
         // Fit short lists without hiding the scene. Longer lists scroll
@@ -150,7 +150,7 @@ Rectangle {
                          + notes.implicitHeight + picker.inset + (picker.small ? 18 : 30))
         color: app.dialogSurface
         radius: picker.small ? 16 : 24
-        border.color: "#65ffffff"
+        border.color: app.design.stroke
         MouseArea { anchors.fill: parent }
         LabelText {
             x: picker.inset
@@ -226,11 +226,7 @@ Rectangle {
                     inputMethodHints: Qt.ImhDigitsOnly | Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
                     validator: RegularExpressionValidator { regularExpression: /[0-9]{4}/ }
                     onAccepted: pairButton.clicked()
-                    background: Rectangle {
-                        radius: 10
-                        color: "#32172232"
-                        border.color: pin.activeFocus ? app.mint : "#6cffffff"
-                    }
+                    background: ControlSurface { focused: pin.activeFocus }
                 }
                 OutputKey {
                     id: pairButton

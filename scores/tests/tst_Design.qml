@@ -98,6 +98,29 @@ TestCase {
         verify(key.background.border.width > 0);
         verify(key.background.border.color !== key.fill);
     }
+    function test_framedControl_data() {
+        return [0.75, 0.8, 1, 1.25, 1.5, 2].map(scale => ({tag: String(scale), scale}));
+    }
+    function test_framedControl(data) {
+        const key = createTemporaryObject(primary, app, {
+            fill: design.surface, ink: design.text, scale: data.scale
+        });
+        verify(key);
+        verify(key.outlined);
+        verify(key.background.antialiasing);
+        verify(!key.background.border.pixelAligned);
+        const stroke = key.background.border.width;
+        verify(stroke * data.scale >= 1);
+        const row = key.contentItem.children[0];
+        tryVerify(() => row.width > 0);
+        verify(Math.abs(row.x + row.width / 2 - key.contentItem.width / 2) <= 0.5);
+        verify(Math.abs(row.y + row.height / 2 - key.contentItem.height / 2) <= 0.5);
+        verify(row.x >= design.inset);
+        const bounds = Qt.rect(row.x, row.y, row.width, row.height);
+        key.forceActiveFocus(Qt.TabFocusReason);
+        tryVerify(() => key.background.border.width > stroke);
+        compare(Qt.rect(row.x, row.y, row.width, row.height), bounds);
+    }
     function test_palette() {
         const normalStroke = design.stroke.a;
         const selected = design.selected.toString();

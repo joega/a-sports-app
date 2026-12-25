@@ -153,7 +153,7 @@ SportsDialog {
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {}
         model: JSON.parse(planner.keys)
-        delegate: Rectangle {
+        delegate: ControlSurface {
             id: entry
             required property string modelData
             readonly property var row: planner.entries.get(modelData) ?? ({})
@@ -161,7 +161,7 @@ SportsDialog {
             width: list.width - 16
             height: content.height + 22
             radius: 12
-            border.width: planner.selectedKey === modelData ? 1 : 0
+            outlined: planner.selectedKey === modelData
             border.color: app.mint
             color: row.conflict ? "#483e3027" : "#4216283d"
             Column {

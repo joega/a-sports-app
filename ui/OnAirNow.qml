@@ -1,6 +1,6 @@
 import QtQuick
 
-Rectangle {
+ControlSurface {
     id: strip
     objectName: "onAirNow"
     readonly property var entries: app.liveMode ? app.session.radio.onAir : []

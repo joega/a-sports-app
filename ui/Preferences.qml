@@ -32,7 +32,7 @@ Rectangle {
         anchors.fill: parent
         onClicked: app.overlay = ""
     }
-    Rectangle {
+    ControlSurface {
         anchors.centerIn: parent
         id: panel
         width: Math.min(parent.width - 28, 1180)
@@ -41,9 +41,6 @@ Rectangle {
         readonly property real rightX: leagueWidth + 48
         readonly property real rowHeight: Math.floor((height - 224) / 8) - 6
         color: app.dialogSurface
-        border.width: 1.25
-        border.pixelAligned: false
-        antialiasing: true
         border.color: app.design.stroke
         radius: app.design.dialogRadius
         MouseArea {
@@ -116,7 +113,7 @@ Rectangle {
             Repeater {
                 model: !picker.leagueOrder ? picker.dataSource.leagues
                     : picker.dataSource.followedLeagues.map(id => picker.dataSource.leagues.find(row => row.id === id))
-                Rectangle {
+                ControlSurface {
                     id: leagueRow
                     required property var modelData
                     required property int index
@@ -128,7 +125,8 @@ Rectangle {
                     height: panel.rowHeight
                     radius: 13
                     color: selected ? app.accentFill(0x24) : "#13ffffff"
-                    border.color: selected ? app.mint : "transparent"
+                    outlined: selected
+                    border.color: app.mint
                     Row {
                         visible: picker.leagueOrder
                         anchors.right: parent.right

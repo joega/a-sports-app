@@ -8,7 +8,7 @@ Rectangle {
         anchors.fill: parent
         onClicked: app.overlay = ""
     }
-    Rectangle {
+    ControlSurface {
         x: overlayLayer.pairing ? (parent.width - width) / 2 : stage.gutter
         y: overlayLayer.pairing ? (parent.height - height) / 2 : 82
         width: overlayLayer.pairing ? 740 : 540

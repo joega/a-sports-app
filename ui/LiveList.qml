@@ -592,16 +592,14 @@ GlassCard {
                 function onMotionChanged() { row.observe(); }
             }
             Timer { id: pulse; interval: 2200 }
-            Rectangle {
+            ControlSurface {
                 visible: panel.gridMode
                 anchors.fill: parent
                 radius: app.design.controlRadius
                 color: app.design.surface
-                antialiasing: true
-                border.pixelAligned: false
                 border.color: pin.pinned ? app.mint : app.design.stroke
             }
-            Rectangle {
+            ControlSurface {
                 objectName: "featured-" + row.modelData
                 visible: row.featured
                 width: parent.width

@@ -2,7 +2,7 @@ import QtQuick
 
 // Transient notices only. NoticeHistory independently reconciles durable
 // outcomes, including those recorded while the desktop was closed.
-Rectangle {
+ControlSurface {
     id: banner
     objectName: "recordingBanner"
     readonly property var dvr: app.dvr

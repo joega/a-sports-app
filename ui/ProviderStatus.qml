@@ -149,12 +149,13 @@ SportsDialog {
             height: 126
             Accessible.role: Accessible.StaticText
             Accessible.name: [league.text, statusText.text, source.text, success.text, next.text, failure.text].join(", ")
-            Rectangle {
+            ControlSurface {
                 width: parent.width
                 height: parent.height - 9
                 radius: 15
                 color: row.current ? app.accentFill(0x1c) : "#11ffffff"
-                border.color: row.current ? app.mint : "transparent"
+                outlined: row.current
+                border.color: app.mint
                 LabelText {
                     id: league
                     x: 20

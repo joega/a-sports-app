@@ -151,7 +151,7 @@ SportsDialog {
                 path.text = pathName;
         }
     }
-    component Grip: Rectangle {
+    component Grip: ControlSurface {
         required property var handle
         required property bool start
         objectName: start ? "clipStart" : "clipEnd"
@@ -162,7 +162,8 @@ SportsDialog {
         x: range.leftPadding + handle.visualPosition * (range.availableWidth - width)
         radius: 7
         color: handle.pressed ? "white" : app.mint
-        border.width: activeFocus ? 3 : 0
+        focused: activeFocus
+        outlined: false
         border.color: "white"
         Keys.onPressed: event => {
             const delta = editor.nudge(event);

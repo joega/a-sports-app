@@ -24,7 +24,7 @@ Rectangle {
         parent: dialog
         anchors.fill: parent
         onClicked: dialog.dismiss()
-        Rectangle {
+        ControlSurface {
             id: surface
             anchors.centerIn: parent
             anchors.verticalCenterOffset: (height - Math.min(Math.max(dialog.reservedHeight, dialog.panelHeight), availableHeight)) * scale / 2
@@ -37,9 +37,6 @@ Rectangle {
             readonly property int header: dialog.compactHeader ? 48 : 76
             radius: app.design?.dialogRadius ?? 24
             color: app.dialogSurface
-            border.width: 1.25
-            border.pixelAligned: false
-            antialiasing: true
             border.color: app.design?.stroke ?? "#63d9eaff"
             MouseArea { anchors.fill: parent }
             ActionKey {

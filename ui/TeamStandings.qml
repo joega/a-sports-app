@@ -125,7 +125,7 @@ Item {
         }
         onModelChanged: Qt.callLater(revealTeam)
         onCurrentIndexChanged: Qt.callLater(revealTeam)
-        delegate: Rectangle {
+        delegate: ControlSurface {
             id: row
             required property var modelData
             required property int index
@@ -136,7 +136,8 @@ Item {
             height: contextLabel.text ? 64 : Math.max(46, Math.min(60, Math.floor(list.height / Math.max(list.count, 1))))
             radius: 9
             color: selected ? app.accentFill(0x36) : index % 2 ? "#12ffffff" : "transparent"
-            border.color: selected ? app.mint : "transparent"
+            outlined: selected
+            border.color: app.mint
             LabelText {
                 width: 56
                 height: parent.height

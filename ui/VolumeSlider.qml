@@ -42,14 +42,13 @@ Slider {
                 NumberAnimation { duration: app.design.hoverMs; easing.type: Easing.OutQuad }
             }
         }
-        Rectangle {
+        ControlSurface {
             visible: volume.visualFocus
             anchors.fill: parent
             anchors.margins: -5
             radius: width / 2
             color: "transparent"
-            border.width: 2
-            border.color: app.design.focus
+            focused: true
         }
     }
 }

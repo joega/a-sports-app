@@ -1000,7 +1000,7 @@ ApplicationWindow {
             anchors.horizontalCenter: parent.horizontalCenter
             y: app.compact ? (pageLoader.item?.reminderY ?? 52) : 84
         }
-        Rectangle {
+        ControlSurface {
             visible: app.session.radio.protectionUnsaved || (app.notice !== "" && app.noticeType !== "pregame-reminder"
                 && (!app.compact || !app.noticeGame))
             anchors.horizontalCenter: parent.horizontalCenter
@@ -1012,7 +1012,6 @@ ApplicationWindow {
             radius: Math.min(height / 2, app.design.panelRadius)
             color: app.design.dialog
             border.color: app.session.radio.protectionUnsaved ? "#ffcf9a" : app.design.stroke
-            border.width: 1
             // A short fade for ordinary confirmations. Privacy warnings are immediate.
             opacity: visible ? 1 : 0
             Behavior on opacity {

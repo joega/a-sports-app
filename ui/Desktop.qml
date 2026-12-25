@@ -56,11 +56,11 @@ Item {
                 text: following.text + scores.text + standings.text
             }
             readonly property int tabSize: Math.max(16, Math.floor(normalTabs.font.pixelSize
-                * Math.min(1, (width / 2 - 3 * 12 - 2 * sports.spacing - 12) / Math.max(1, normalTabs.advanceWidth))))
+                * Math.min(1, (width / 2 - 3 * 22 - 2 * sports.spacing - 12) / Math.max(1, normalTabs.advanceWidth))))
             // Keep a little space on both sides of the longer group when tiled.
             readonly property real sportsWidth: following.implicitWidth + scores.implicitWidth
                                                 + standings.implicitWidth + 2 * sports.spacing
-            readonly property real tabPadding: Math.max(0, Math.min(stage.narrow ? 14 : 26,
+            readonly property real tabPadding: Math.max(10, Math.min(stage.narrow ? 14 : 26,
                                                                     (width / 2 - sportsWidth - 24) / 3))
             Row {
                 id: sports
@@ -78,18 +78,14 @@ Item {
             }
         }
 
-        Rectangle {
+        ControlSurface {
             id: toolbar
             objectName: "navigationTools"
             anchors.right: parent.right
             width: tools.width + 8
             height: header.height
             radius: app.design.controlRadius + 4
-            antialiasing: true
             color: app.design.surface
-            border.pixelAligned: false
-            border.color: app.design.divider
-            border.width: 1.2
             Row {
                 id: tools
                 anchors.centerIn: parent

@@ -13,13 +13,13 @@ Item {
         mipmap: true
         sourceSize: Qt.size(Math.ceil(width * stage.unit), Math.ceil(height * stage.unit))
     }
-    Rectangle {
+    ControlSurface {
         visible: !badge.hasLogo
         anchors.fill: parent
         anchors.margins: parent.width * 0.05
         color: badge.info?.color || "#203a54"
         border.color: "#bbffffff"
-        border.width: Math.max(1, width * 0.016)
+        border.width: Math.max(1.5, width * 0.016)
         radius: width / 2
         Rectangle {
             anchors.fill: parent

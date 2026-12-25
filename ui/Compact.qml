@@ -37,7 +37,7 @@ Item {
     }
     // A compositor can give the mini player an entire tile. Keep the
     // controls in one place when switching tabs and leave the skyline visible.
-    Rectangle {
+    ControlSurface {
         visible: compact.inset >= 16 || compact.width - width >= 32
         anchors.horizontalCenter: parent.horizontalCenter
         y: compact.inset
@@ -45,7 +45,6 @@ Item {
         height: parent.height - 2 * y
         radius: app.design.panelRadius
         color: app.highContrast ? app.design.dialog : "#8c0b1c30"
-        border.width: 1
         border.color: app.design.divider
     }
     Item {

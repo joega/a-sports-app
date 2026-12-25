@@ -41,7 +41,7 @@ Loader {
                 font.pixelSize: 15
                 color: "#f8fbff"
             }
-            background: Rectangle {
+            background: ControlSurface {
                 radius: 10
                 color: "#0c1e32"
                 border.color: "#80d3e1ed"

@@ -18,15 +18,12 @@ SportsDialog {
         color: "white"
         selectByMouse: true
         onTextEdited: editor.problem = ""
-        leftPadding: 15
+        leftPadding: 14
+        rightPadding: 14
         font.family: app.typeface
         font.pixelSize: 23
         placeholderTextColor: "#a7bdd5"
-        background: Rectangle {
-            color: "#32172232"
-            radius: 12
-            border.color: parent.activeFocus ? app.mint : "#6cffffff"
-        }
+        background: ControlSurface { focused: parent.activeFocus }
     }
     Column {
         width: parent.width
