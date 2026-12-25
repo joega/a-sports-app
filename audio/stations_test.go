@@ -8,7 +8,7 @@ import (
 )
 
 func TestStationCatalog(t *testing.T) {
-	if len(stations) != 102 {
+	if len(stations) != 121 {
 		t.Fatal(len(stations))
 	}
 	if stations["kfan"] == stations["kfan-plus"] ||
@@ -26,7 +26,11 @@ func TestStationCatalog(t *testing.T) {
 		"wprt-fm", "kmvp-fm", "wxos-fm", "ktlk-am", "kmox-am",
 		"wdch-fm", "wgrf-fm", "wjr-am", "kfan-plus",
 		"writ-fm", "wjxl-am", "kfi-am", "wwl-am", "wbig-fm",
-		"kste-am", "wcnn-am", "klaa-am"} {
+		"kste-am", "wcnn-am", "klaa-am",
+		"chqr-am", "ched-am", "cjob-am", "tsn-1200", "ckks-fm",
+		"ktck-am", "kkse-fm", "wmfs-fm", "whpt-fm", "woai-am",
+		"wygm-am", "wcmc-fm", "wwls-fm", "kzns-fm", "khtk-am",
+		"wrcn-fm", "ducks-stream", "sharks-audio", "kpoj-am"} {
 		if addr, err := stationURL(id, ""); err != nil || addr == "" {
 			t.Fatal(id, err)
 		}

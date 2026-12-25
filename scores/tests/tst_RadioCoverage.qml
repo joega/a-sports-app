@@ -292,7 +292,8 @@ TestCase {
     }
 
     function test_splitRights() {
-        compare(feeds({a:"mens-college-basketball:135", b:"nba:16"}), [])
+        compare(feeds({a:"mens-college-basketball:135", b:"nba:28"}), [])
+        compare(feeds({a:"nba:16", b:"nba:28"}), [{station:"wcco-am", side:"away", reason:"Team radio"}])
         const game = {league:"ENG.1", a:"eng.1:359", b:"eng.1:364", start:Date.UTC(2026, 11, 19, 15)}
         compare(feeds(game), [])
         game.radio = {national:["talkSPORT 2"]}
