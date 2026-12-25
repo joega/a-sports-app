@@ -1,6 +1,7 @@
 #include "QuickItems.h"
 #include "backend.h"
 #include <QFile>
+#include <QPointer>
 #include <QQuickStyle>
 #include <QScreen>
 #include <algorithm>
@@ -159,4 +160,24 @@ int main(int argc, char **argv) {
     switchPlayer(false);
     switchPlayer(true);
     memory("after_52_round_trips");
+    if (app.arguments().contains("--settled")) {
+        // Rapid toggles reuse the previous surface. Exercise the more typical
+        // case of listening for a while before returning to the full player.
+        QPointer<QQuickItem> previous = visible("radioPlayer");
+        if (!previous)
+            qFatal("Missing full player before the settled check");
+        const QSize mini(480, 320);
+        click("compactButton", mini);
+        if (!visible("compactPlayer"))
+            qFatal("Missing compact player before the settled check");
+        memory("compact_before_expiry");
+        QTest::qWait(32000);
+        if (previous || !visible("compactPlayer") || window->size() != mini)
+            qFatal("The hidden player was retained or the compact player changed");
+        memory("compact_after_expiry");
+        const double ms = click("restore", full);
+        if (!visible("radioPlayer") || window->findChild<QObject *>("session") != session)
+            qFatal("Failed to restore Radio with the original session after expiry");
+        printf("restore_after_expiry single_ms=%.2f\n", ms);
+    }
 }
