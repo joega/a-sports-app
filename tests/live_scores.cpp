@@ -515,25 +515,34 @@ class LiveScoreTests : public QObject {
                 // Compare actual painted edges, not just the border.width property.
                 // At 80% scale a non-antialiased 1px stroke used to lose its bottom.
                 const QImage framed = window->grabWindow();
-                engine.globalObject().setProperty("filterControl", engine.newQObject(picker));
-                evaluate(engine, "filterControl.background.border.color = 'transparent'");
+                const QStringList controls{"favoritePicker", "heroGameDay", "automatic",
+                                           "matchupTools", "navigationTools", "tab0"};
+                for (const auto &name : controls) {
+                    auto *control = item(name);
+                    QVERIFY2(control, qPrintable(name));
+                    engine.globalObject().setProperty("edgeProbe", engine.newQObject(control));
+                    evaluate(engine, "(edgeProbe.background || edgeProbe).border.color = 'transparent'");
+                }
                 const QImage blank = window->grabWindow();
                 QVERIFY(!framed.isNull() && blank.size() == framed.size());
-                const QRectF rect = picker->mapRectToScene(picker->boundingRect());
                 // The software backend can return a physical image tagged 1x.
                 const auto dpr = qreal(framed.width()) / window->width();
-                for (const auto &point : {QPointF(rect.center().x(), rect.top()), QPointF(rect.center().x(), rect.bottom()),
-                                          QPointF(rect.left(), rect.center().y()), QPointF(rect.right(), rect.center().y())}) {
-                    const auto mid = (point * dpr).toPoint();
-                    bool ink = false;
-                    for (int i = -2; i <= 2; ++i)
-                        for (int j = -2; j <= 2; ++j) {
-                            const auto pixel = mid + QPoint(i, j);
-                            if (framed.rect().contains(pixel) &&
-                                qAbs(qGray(framed.pixel(pixel)) - qGray(blank.pixel(pixel))) > 12)
-                                ink = true;
-                        }
-                    QVERIFY2(ink, qPrintable(QString("Missing picker border at %1,%2").arg(mid.x()).arg(mid.y())));
+                for (const auto &name : controls) {
+                    const auto *control = item(name);
+                    const QRectF rect = control->mapRectToScene(control->boundingRect());
+                    for (const auto &point : {QPointF(rect.center().x(), rect.top()), QPointF(rect.center().x(), rect.bottom()),
+                                              QPointF(rect.left(), rect.center().y()), QPointF(rect.right(), rect.center().y())}) {
+                        const auto mid = (point * dpr).toPoint();
+                        bool ink = false;
+                        for (int i = -2; i <= 2; ++i)
+                            for (int j = -2; j <= 2; ++j) {
+                                const auto pixel = mid + QPoint(i, j);
+                                if (framed.rect().contains(pixel) &&
+                                    qAbs(qGray(framed.pixel(pixel)) - qGray(blank.pixel(pixel))) > 12)
+                                    ink = true;
+                            }
+                        QVERIFY2(ink, qPrintable(QString("Missing %1 border at %2,%3").arg(name).arg(mid.x()).arg(mid.y())));
+                    }
                 }
             }
         }
