@@ -100,6 +100,7 @@ class Audio final : public QObject {
     Q_INVOKABLE void pause() { enqueue({{"op", "pause"}}); }
     Q_INVOKABLE void stop() { enqueue({{"op", "stop"}}); }
     Q_INVOKABLE void seek(int absoluteMs);
+    Q_INVOKABLE void skip(int deltaMs);
     Q_INVOKABLE void setVolume(double value);
   signals:
     void stationChecked(const QString &id, const QString &status);
@@ -149,6 +150,7 @@ class Audio final : public QObject {
     int nextId = 0;
     int pending = 0;
     QString pendingOp;
+    int pendingSeekMs = 0;
     QVariantList devices;
     QString selectedOutput, deviceError, pairingOutput;
     bool answeringPairing = false;

@@ -32,7 +32,7 @@ QtObject {
     }
     function skip(seconds) {
         if (ready)
-            service.seek(Math.max(0, Math.min(durationMs - 1, positionMs + seconds * 1000)));
+            service.skip(Math.round(seconds * 1000));
     }
     function scrub(fraction) {
         if (ready)

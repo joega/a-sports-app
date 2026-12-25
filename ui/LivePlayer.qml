@@ -88,7 +88,7 @@ QtObject {
         if (canSeek) {
             if (seconds < 0)
                 delaying();
-            service.seek(positionMs + seconds * 1000);
+            service.skip(Math.round(seconds * 1000));
         }
     }
     function scrub(fraction) {

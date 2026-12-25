@@ -339,6 +339,20 @@ void Audio::seek(int absoluteMs) {
     enqueue({{"op", "seek"}, {"positionMs", qBound(0, absoluteMs, duration)}});
 }
 
+void Audio::skip(int deltaMs) {
+    if (!connected || duration <= 0)
+        return;
+    // A second key press can arrive before the first seek is acknowledged.
+    // Extend the most recent target, leaving the reported clock authoritative.
+    int base = position;
+    if (!queue.isEmpty() && queue.last()["op"] == "seek")
+        base = queue.last()["positionMs"].toInt();
+    else if (queue.isEmpty() && pending && pendingOp == "seek")
+        base = pendingSeekMs;
+    const auto end = live ? duration : duration - 1;
+    seek(int(qBound(qint64(0), qint64(base) + deltaMs, qint64(end))));
+}
+
 void Audio::setVolume(double value) {
     if (std::isfinite(value))
         enqueue({{"op", "volume"}, {"volume", qBound(0.0, value, 1.0)}});
@@ -491,6 +505,8 @@ void Audio::dispatch() {
         issuedGeneration = request["generation"].toInt();
     pending = ++nextId;
     pendingOp = request["op"].toString();
+    if (pendingOp == "seek")
+        pendingSeekMs = request["positionMs"].toInt();
     if (live && pendingOp == "hello") {
         sentBackground = background;
         request.insert("background", background);

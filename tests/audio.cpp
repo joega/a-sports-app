@@ -499,6 +499,29 @@ class AudioTests : public QObject {
         QCOMPARE(audio.retryLimit(), 0);
         QVERIFY(!audio.stationUnavailable());
     }
+    void consecutiveSkips() {
+        Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "live", "--live"});
+        audio.retry();
+        QTRY_VERIFY(audio.ready());
+        audio.tune("weei-fm");
+        QTRY_COMPARE(audio.positionMs(), 65000);
+        // No event processing between presses. Exercise both in-flight
+        // and coalesced seeks, including reversals at the buffer boundary.
+        audio.skip(-30000);
+        audio.skip(-30000);
+        QTRY_COMPARE(audio.positionMs(), 5000);
+        audio.seek(41000);
+        audio.skip(-30000);
+        audio.skip(-30000);
+        audio.skip(30000);
+        QTRY_COMPARE(audio.positionMs(), 30000);
+        audio.skip(30000);
+        audio.skip(30000);
+        QTRY_COMPARE(audio.positionMs(), 65000);
+        audio.skip(-30000);
+        audio.seek(12000);
+        QTRY_COMPARE(audio.positionMs(), 12000);
+    }
     void retune() {
         Audio audio(QCoreApplication::applicationFilePath(), {"--fake", "live", "--live"});
         audio.retry();
