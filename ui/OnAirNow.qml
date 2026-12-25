@@ -1,0 +1,164 @@
+import QtQuick
+
+Rectangle {
+    id: strip
+    objectName: "onAirNow"
+    readonly property var entries: app.liveMode ? app.session.radio.onAir : []
+    readonly property bool narrow: width < 1060
+    readonly property bool paging: entries.length > 1
+    // Follow the same matchup through score refreshes and changes in ranking.
+    property string selectedId: ""
+    onEntriesChanged: {
+        if (!entries.some(row => row.id === selectedId))
+            selectedId = entries[0]?.id ?? "";
+    }
+    readonly property int index: Math.max(0, entries.findIndex(row => row.id === selectedId))
+    readonly property var entry: entries[index]
+    readonly property var game: entry?.game
+    readonly property var feed: entry?.feeds[0]
+    readonly property var catalog: app.session.catalog
+    readonly property string matchup: game ? [game.a, game.b].map(id =>
+        catalog.teams[id]?.code || catalog.teams[id]?.name || id).join(" vs ") : ""
+    function move(step) {
+        if (paging)
+            selectedId = entries[(index + step + entries.length) % entries.length].id;
+    }
+
+    visible: !!entry
+    implicitHeight: entry ? 66 : 0
+    radius: 12
+    color: "#78102a40"
+    border.color: "#35ffffff"
+
+    component AirAction: ActionKey {
+        height: 44
+        px: strip.narrow ? 18 : 20
+        iconSize: 20
+        Keys.onShortcutOverride: event => {
+            if (event.key === Qt.Key_Space)
+                event.accepted = true;
+        }
+        Keys.onReturnPressed: clicked()
+        Keys.onEnterPressed: clicked()
+        Keys.onLeftPressed: strip.move(-1)
+        Keys.onRightPressed: strip.move(1)
+    }
+
+    Column {
+        id: heading
+        x: 16
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 2
+        LabelText {
+            text: qsTr("On air now")
+            color: app.mint
+            bold: true
+            px: strip.narrow ? 19 : 22
+        }
+        LabelText {
+            text: strip.paging ? qsTr("%1 of %2").arg(strip.index + 1).arg(strip.entries.length) : ""
+            visible: strip.paging
+            color: "#cfdfec"
+            px: 17
+        }
+    }
+    Row {
+        id: marks
+        anchors.left: heading.right
+        anchors.leftMargin: strip.narrow ? 16 : 30
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 4
+        TeamMark {
+            teamId: strip.game?.a ?? ""
+            width: strip.narrow ? 38 : 46
+            height: width
+        }
+        TeamMark {
+            teamId: strip.game?.b ?? ""
+            width: strip.narrow ? 38 : 46
+            height: width
+        }
+    }
+    Column {
+        id: teams
+        anchors.left: marks.right
+        anchors.leftMargin: 12
+        anchors.verticalCenter: parent.verticalCenter
+        width: (actions.x - x - 20) * 0.42
+        LabelText {
+            objectName: "onAirMatchup"
+            width: parent.width
+            text: strip.matchup
+            px: strip.narrow ? 20 : 23
+            bold: true
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: 16
+        }
+        LabelText {
+            width: parent.width
+            text: strip.game ? strip.catalog.leagueName(strip.game.league) : ""
+            color: "#cfdfec"
+            px: 17
+        }
+    }
+    Column {
+        anchors.left: teams.right
+        anchors.leftMargin: 10
+        anchors.right: actions.left
+        anchors.rightMargin: 10
+        anchors.verticalCenter: parent.verticalCenter
+        LabelText {
+            objectName: "onAirStation"
+            width: parent.width
+            text: strip.feed?.name ?? ""
+            px: strip.narrow ? 19 : 22
+            bold: true
+        }
+        LabelText {
+            objectName: "onAirConfidence"
+            width: parent.width
+            text: strip.feed ? app.session.radio.confidence(strip.feed) : ""
+            color: "#cfdfec"
+            px: 17
+        }
+    }
+    Row {
+        id: actions
+        anchors.right: parent.right
+        anchors.rightMargin: 10
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 6
+        AirAction {
+            objectName: "onAirListen"
+            text: strip.entry?.feeds.length > 1 ? qsTr("Listen (%1)").arg(strip.entry.feeds.length) : qsTr("Listen")
+            hint: strip.entry ? qsTr("Listen to %1 · %2\nOnline streams may differ from broadcast listings.").arg(strip.matchup)
+                .arg(strip.entry.feeds.map(row => row.name).join(", ")) : ""
+            glyph: "play"
+            ink: app.mint
+            fill: app.accentFill(0x38, "#383ab49e")
+            framed: true
+            onClicked: if (strip.entry) app.listenOnAir(strip.entry.id)
+        }
+        AirAction {
+            objectName: "onAirGameDay"
+            text: qsTr("Game day")
+            hint: qsTr("Open Game day for %1").arg(strip.matchup)
+            framed: true
+            onClicked: if (strip.entry) app.openOnAirGame(strip.entry.id)
+        }
+        AirAction {
+            objectName: "onAirPrevious"
+            visible: strip.paging
+            glyph: "left"
+            hint: qsTr("Previous game on air")
+            onClicked: strip.move(-1)
+        }
+        AirAction {
+            objectName: "onAirNext"
+            visible: strip.paging
+            glyph: "right"
+            hint: qsTr("Next game on air")
+            onClicked: strip.move(1)
+        }
+    }
+}

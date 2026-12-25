@@ -34,6 +34,20 @@ Item {
         onClicked: app.overlay = "Health"
     }
     ActionKey {
+        objectName: "pinnedRadio"
+        visible: app.liveMode && app.session.catalog.scorePins.length > 0
+        anchors.right: options.left
+        anchors.rightMargin: 10
+        y: options.y
+        framed: true
+        glyph: "pinned"
+        text: radio.width >= 1160 ? qsTr("Pinned games") : ""
+        hint: qsTr("Pinned games  ·  Ctrl+Shift+P")
+        px: 20
+        onClicked: app.openPinnedRadio()
+    }
+    ActionKey {
+        id: options
         visible: app.liveMode
         anchors.right: parent.right
         y: 16
@@ -144,9 +158,16 @@ Item {
         anchors.bottom: parent.bottom
         width: parent.width
         height: radio.stationsHeight
+        OnAirNow {
+            id: onAir
+            x: 14
+            y: 14
+            width: parent.width - 28
+        }
         Loader {
             anchors.fill: parent
             anchors.margins: 14
+            anchors.topMargin: 14 + (onAir.height ? onAir.height + 6 : 0)
             active: app.liveMode
             sourceComponent: StationList {
                 selected: app.session.stationId

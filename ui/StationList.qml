@@ -224,7 +224,7 @@ Item {
             readonly property bool selected: modelData === directory.selected
             width: list.width - 16
             height: directory.compact ? 53 : directory.pairing ? 62
-                : list.height / Math.max(2, Math.round(list.height / (directory.narrow ? 60 : 72)))
+                : Math.max(52, list.height / Math.max(2, Math.round(list.height / (directory.narrow ? 60 : 72))))
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: 1
