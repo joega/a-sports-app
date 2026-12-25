@@ -276,10 +276,11 @@ Item {
             }
         }
     }
-    StationPresets {
+    Loader {
         id: presets
-        objectName: "stationPresets"
-        visible: toggle.visible && app.session.presetsExpanded
+        active: toggle.visible && app.session.presetsExpanded
+        visible: active
+        sourceComponent: StationPresets { objectName: "stationPresets" }
         anchors.horizontalCenter: parent.horizontalCenter
         width: compact.listenWidth - 26
         // Preserve both 26 px station actions and the two 6 px gaps.

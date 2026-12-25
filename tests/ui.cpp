@@ -242,7 +242,15 @@ class DemoWindowTests : public QObject {
         QVERIFY(session->property("hiddenScore").toBool());
         click("hideScore");
     }
+    void keyboardPlayerResize_data() {
+        QTest::addColumn<QSize>("compactSize");
+        QTest::newRow("short") << QSize(480, 320);
+        QTest::newRow("tall") << QSize(480, 480);
+    }
     void keyboardPlayerResize() {
+        QFETCH(QSize, compactSize);
+        const auto original = state("smallSize");
+        window->setProperty("smallSize", compactSize);
         click("tab3");
         const auto full = window->size();
         const auto volume = session->property("volume");
@@ -255,11 +263,22 @@ class DemoWindowTests : public QObject {
                 QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
                 QTRY_COMPARE(state("compact").toBool(), small);
                 QTRY_VERIFY2(find(name) && find(name)->hasActiveFocus(), name);
-                QCOMPARE(window->size(), small ? QSize(480, 480) : full);
+                QCOMPARE(window->size(), small ? compactSize : full);
+                auto *surface = find(small ? "compactPlayer" : "radioPlayer");
+                QVERIFY(surface);
+                // Controls for other playback modes should not be built and hidden.
+                if (small) {
+                    QVERIFY(!surface->findChild<QQuickItem *>("compactSpeed"));
+                    QVERIFY(!surface->findChild<QQuickItem *>("compactClip"));
+                } else {
+                    QVERIFY(!surface->findChild<QQuickItem *>("dockArtwork"));
+                    QVERIFY(!surface->findChild<QQuickItem *>("playerBookmark"));
+                }
                 QCOMPARE(session->property("volume"), volume);
                 QCOMPARE(session->property("playing"), playing);
             }
         }
+        window->setProperty("smallSize", original);
         click("tab0");
     }
     void radioAndCompact() {

@@ -98,37 +98,43 @@ GlassCard {
         // Saved clips can show speed, bookmark, trim, stop and an active
         // sleep timer together, even at the minimum logical width of 480.
         spacing: deck.saved ? 5 : deck.tall ? 30 : 22
-        Control {
-            objectName: "compactSpeed"
-            visible: deck.saved
-            enabled: !app.dvr.busy
-            readonly property var rates: [0.75, 1, 1.25, 1.5, 1.75, 2]
-            readonly property real nextRate: rates[(rates.indexOf(app.dvr.speed) + 1) % rates.length]
-            text: app.dvr.speed + "×"
-            width: 52
-            ink: app.mint
-            hint: qsTr("Playback speed %1× · Switch to %2×").arg(app.dvr.speed).arg(nextRate)
-            onClicked: app.dvr.send("speed", {speed: nextRate})
-        }
-        Control {
-            objectName: "compactBookmark"
-            visible: app.dvr.bookmarkable
-            enabled: app.dvr.canBookmark
-            width: 92
-            text: app.dvr.bookmarkSaved ? qsTr("Saved") : qsTr("Bookmark")
-            ink: app.dvr.bookmarkSaved ? app.mint : "white"
-            hint: qsTr("Bookmark the current position (B)")
-            onClicked: app.dvr.bookmarkNow()
-        }
-        Control {
-            objectName: "compactClip"
-            visible: deck.editable
-            enabled: !app.dvr.busy
-            width: deck.isClip ? 116 : 70
-            glyph: "clip"
-            text: deck.isClip ? qsTr("Trim a copy") : qsTr("Clip")
-            hint: qsTr("Open the full clip editor at this position")
-            onClicked: app.dvr.openClip(app.dvr.service.savedType, app.dvr.savedId)
+        Loader {
+            active: deck.saved
+            visible: active
+            sourceComponent: Row {
+                spacing: 5
+                Control {
+                    objectName: "compactSpeed"
+                    enabled: !app.dvr.busy
+                    readonly property var rates: [0.75, 1, 1.25, 1.5, 1.75, 2]
+                    readonly property real nextRate: rates[(rates.indexOf(app.dvr.speed) + 1) % rates.length]
+                    text: app.dvr.speed + "×"
+                    width: 52
+                    ink: app.mint
+                    hint: qsTr("Playback speed %1× · Switch to %2×").arg(app.dvr.speed).arg(nextRate)
+                    onClicked: app.dvr.send("speed", {speed: nextRate})
+                }
+                Control {
+                    objectName: "compactBookmark"
+                    visible: app.dvr.bookmarkable
+                    enabled: app.dvr.canBookmark
+                    width: 92
+                    text: app.dvr.bookmarkSaved ? qsTr("Saved") : qsTr("Bookmark")
+                    ink: app.dvr.bookmarkSaved ? app.mint : "white"
+                    hint: qsTr("Bookmark the current position (B)")
+                    onClicked: app.dvr.bookmarkNow()
+                }
+                Control {
+                    objectName: "compactClip"
+                    visible: deck.editable
+                    enabled: !app.dvr.busy
+                    width: deck.isClip ? 116 : 70
+                    glyph: "clip"
+                    text: deck.isClip ? qsTr("Trim a copy") : qsTr("Clip")
+                    hint: qsTr("Open the full clip editor at this position")
+                    onClicked: app.dvr.openClip(app.dvr.service.savedType, app.dvr.savedId)
+                }
+            }
         }
         Control {
             visible: !app.sampleMode && !deck.saved

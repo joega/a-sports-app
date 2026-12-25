@@ -30,77 +30,81 @@ GlassCard {
     readonly property int center: idle ? height / 2 : full ? height * 0.74 : height / 2
     // Reserve space for both ends of the dock. Only the waveform stretches
     // between the transport and the live/volume controls.
-    readonly property real titleWidth: Math.max(0, Math.min(310, transport.x - identity.x - cover.width - identity.spacing - 12))
     readonly property int gutter: narrow ? 16 : 26
     readonly property int statusTop: tight ? 8 : 14
     tint: app.highContrast ? "#f5102030" : backdrop.playerTint
-    Row {
-        id: identity
-        visible: !player.full
+    Loader {
+        id: dock
+        active: player.strip
         x: player.gutter
         y: (parent.height - height) / 2
-        spacing: player.narrow ? 12 : 18
-        Artwork {
-            id: cover
-            sample: player.sample
-            objectName: "dockArtwork"
-            width: player.narrow ? 66 : 80
-            anchors.verticalCenter: parent.verticalCenter
-            height: width
-        }
-        Column {
-            id: captions
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: player.recordingAlongside ? -recording.height / 2 : 0
-            spacing: 3
-            LabelText {
-                id: title
-                objectName: "dockTitle"
-                text: player.saved ? app.dvr.title(app.dvr.playingRow) : player.sample ? (player.source.silent ? "Silent sample" : "Ballpark") : app.session.station.name
-                prominent: true
-                px: player.narrow ? app.design.lead : 26
-                width: player.titleWidth
-                fontSizeMode: Text.HorizontalFit
-                minimumPixelSize: 17
+        sourceComponent: Row {
+            id: identity
+            readonly property real titleWidth: Math.max(0, Math.min(310, transport.x - dock.x - cover.width - spacing - 12))
+            readonly property real recordingX: captions.x - 6
+            readonly property real recordingY: captions.y + captions.height
+            spacing: player.narrow ? 12 : 18
+            Artwork {
+                id: cover
+                sample: player.sample
+                objectName: "dockArtwork"
+                width: player.narrow ? 66 : 80
+                anchors.verticalCenter: parent.verticalCenter
+                height: width
             }
-            LabelText {
-                visible: player.strip
-                objectName: player.sample && player.strip ? "samplePosition" : "playerContext"
-                text: {
-                    if (player.saved) {
-                        if (live.paused)
-                            return qsTr("Paused") + "  ·  " + live.savedTime;
-                        if (player.strip && player.titleWidth < 254)
-                            return (app.dvr.chasing ? qsTr("Behind live") : player.savedClip ? "Clip" : "Saved") + "  ·  " + app.clock(Math.floor(player.source.positionMs / 1000));
-                        return player.savedKind + "  ·  " + live.savedTime;
-                    }
-                    if (player.recordingOnly)
-                        return qsTr("Ready to play");
-                    if (player.showWave && !player.sample)
-                        return [live.status, player.radio ? app.session.radio.matchup : app.session.station.call].filter(Boolean).join("  ·  ");
-                    if (player.sample)
-                        return "Local audio   ·   " + live.elapsed;
-                    return app.session.station.call + "  ·  " + app.session.station.city.split(",")[0];
+            Column {
+                id: captions
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: player.recordingAlongside ? -recording.height / 2 : 0
+                spacing: 3
+                LabelText {
+                    id: title
+                    objectName: "dockTitle"
+                    text: player.saved ? app.dvr.title(app.dvr.playingRow) : player.sample ? (player.source.silent ? "Silent sample" : "Ballpark") : app.session.station.name
+                    prominent: true
+                    px: player.narrow ? app.design.lead : 26
+                    width: identity.titleWidth
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 17
                 }
-                px: app.design.action
-                fontSizeMode: Text.HorizontalFit
-                minimumPixelSize: 16
-                width: player.titleWidth
-                color: (live.paused || live.delayed) && player.showWave ? app.mint : app.design.muted
+                LabelText {
+                    objectName: player.sample ? "samplePosition" : "playerContext"
+                    text: {
+                        if (player.saved) {
+                            if (live.paused)
+                                return qsTr("Paused") + "  ·  " + live.savedTime;
+                            if (identity.titleWidth < 254)
+                                return (app.dvr.chasing ? qsTr("Behind live") : player.savedClip ? "Clip" : "Saved") + "  ·  " + app.clock(Math.floor(player.source.positionMs / 1000));
+                            return player.savedKind + "  ·  " + live.savedTime;
+                        }
+                        if (player.recordingOnly)
+                            return qsTr("Ready to play");
+                        if (player.showWave && !player.sample)
+                            return [live.status, player.radio ? app.session.radio.matchup : app.session.station.call].filter(Boolean).join("  ·  ");
+                        if (player.sample)
+                            return "Local audio   ·   " + live.elapsed;
+                        return app.session.station.call + "  ·  " + app.session.station.city.split(",")[0];
+                    }
+                    px: app.design.action
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 16
+                    width: identity.titleWidth
+                    color: (live.paused || live.delayed) && player.showWave ? app.mint : app.design.muted
+                }
             }
-        }
-        ActionKey {
-            parent: identity.parent
-            objectName: "dockOpenRadio"
-            x: identity.x - 6
-            y: identity.y - 3
-            width: identity.width + 12
-            height: player.recordingAlongside ? recording.y - y : identity.height + 6
-            visible: identity.visible
-            hint: qsTr("Open Radio")
-            Accessible.description: title.text
-            Keys.onReturnPressed: clicked()
-            onClicked: app.navigate(3)
+            ActionKey {
+                parent: identity.parent
+                objectName: "dockOpenRadio"
+                x: identity.x - 6
+                y: identity.y - 3
+                width: identity.width + 12
+                height: player.recordingAlongside ? identity.recordingY - y : identity.height + 6
+                visible: identity.visible
+                hint: qsTr("Open Radio")
+                Accessible.description: title.text
+                Keys.onReturnPressed: clicked()
+                onClicked: app.navigate(3)
+            }
         }
     }
     Waveform {
@@ -116,53 +120,59 @@ GlassCard {
             : parent.width - 2 * x - (!player.showWave && live.visible ? live.width + 12 : 0)
         height: player.strip ? 50 : Math.max(26, player.center - transport.playSize / 2 - 10 - y)
     }
-    ActionKey {
+    Loader {
         id: recording
-        objectName: "recordingStatus"
         // Keep the recording indicator in the artwork margin on Radio.
         parent: player.strip ? player : player.parent
-        visible: player.visible && app.dvr.activeCount > 0
-        readonly property int limit: player.narrow ? 9 : 20
-        // The selected station can differ from the one the recorder is capturing.
-        leftPadding: player.recordingOnly ? 56 : 0
-        width: Math.min(implicitWidth + leftPadding, player.full ? player.width * 0.32
-            : player.recordingOnly ? wave.width : player.titleWidth)
-        Artwork {
-            visible: player.recordingOnly
-            stationId: player.recordingOnly ? player.job?.stationId ?? "" : ""
-            width: 46
-            height: width
-            x: 8
-            anchors.verticalCenter: parent.verticalCenter
-        }
-        text: "Recording " + player.abbreviated(player.recordingStation, limit)
-              + (app.dvr.activeCount > 1 ? " +" + (app.dvr.activeCount - 1) : "")
-        hint: "Open recording in Library · " + player.recordingStation
-        x: player.recordingOnly ? wave.x + (wave.width - width) / 2 : player.strip ? identity.x + captions.x - 6 : 0
-        y: player.recordingOnly ? (parent.height - height) / 2 : player.strip ? identity.y + captions.y + captions.height : 16
+        active: app.dvr.activeCount > 0
+        visible: active && player.visible
+        x: player.recordingOnly ? wave.x + (wave.width - width) / 2 : player.strip ? dock.x + (dock.item?.recordingX ?? 0) : 0
+        y: player.recordingOnly ? (parent.height - height) / 2 : player.strip ? dock.y + (dock.item?.recordingY ?? 0) : 16
         height: player.recordingOnly ? 62 : player.full ? 46 : 32
-        emphatic: player.strip
-        framed: player.full || player.recordingOnly
-        dot: true
-        px: player.strip ? 17 : 20
-        onClicked: app.dvr.showLibrary("Recordings", player.job?.id)
+        sourceComponent: ActionKey {
+            objectName: "recordingStatus"
+            readonly property int limit: player.narrow ? 9 : 20
+            // The selected station can differ from the one the recorder is capturing.
+            leftPadding: player.recordingOnly ? 56 : 0
+            width: Math.min(implicitWidth + leftPadding, player.full ? player.width * 0.32
+                : player.recordingOnly ? wave.width : (dock.item?.titleWidth ?? 0))
+            Artwork {
+                visible: player.recordingOnly
+                stationId: player.recordingOnly ? player.job?.stationId ?? "" : ""
+                width: 46
+                height: width
+                x: 8
+                anchors.verticalCenter: parent.verticalCenter
+            }
+            text: "Recording " + player.abbreviated(player.recordingStation, limit)
+                  + (app.dvr.activeCount > 1 ? " +" + (app.dvr.activeCount - 1) : "")
+            hint: "Open recording in Library · " + player.recordingStation
+            emphatic: player.strip
+            framed: player.full || player.recordingOnly
+            dot: true
+            px: player.strip ? 17 : 20
+            onClicked: app.dvr.showLibrary("Recordings", player.job?.id)
+        }
     }
-    ActionKey {
+    Loader {
         id: bookmark
-        objectName: "playerBookmark"
-        visible: player.full && player.showWave && app.dvr.bookmarkable
-        enabled: app.dvr.canBookmark
-        opacity: enabled ? 1 : 0.5
-        text: app.dvr.bookmarkSaved ? qsTr("Saved") : qsTr("Bookmark")
-        hint: qsTr("Bookmark the current position (B)")
-        ink: app.dvr.bookmarkSaved ? app.mint : "white"
-        framed: true
-        px: 17
-        width: 134
+        active: player.full && player.showWave && app.dvr.bookmarkable
+        visible: active
         x: live.x - width - 10
         y: live.y
         height: live.height
-        onClicked: app.dvr.bookmarkNow()
+        width: 134
+        sourceComponent: ActionKey {
+            objectName: "playerBookmark"
+            enabled: app.dvr.canBookmark
+            opacity: enabled ? 1 : 0.5
+            text: app.dvr.bookmarkSaved ? qsTr("Saved") : qsTr("Bookmark")
+            hint: qsTr("Bookmark the current position (B)")
+            ink: app.dvr.bookmarkSaved ? app.mint : "white"
+            framed: true
+            px: 17
+            onClicked: app.dvr.bookmarkNow()
+        }
     }
     ActionKey {
         id: alternatives
