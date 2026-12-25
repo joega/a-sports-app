@@ -527,7 +527,7 @@ confirm **Clear all?** to forget the list without changing favorites.
 
 ### Finding stations
 
-Try a team name, nickname or abbreviation such as `Red Sox` or `NYY`.
+Search for a team by name, nickname or abbreviation.
 **Usual station** means a team normally airs there. In the full Radio
 view, **Listed** means a current live game names that station for the
 team. A listed station can still substitute other programming online.
@@ -1167,8 +1167,8 @@ Use these keyboard shortcuts in the full window unless a view is specified.
 
 | Shortcut | Action |
 | --- | --- |
-| Ctrl+1 | Feature an MLB game, preferring followed games (Red Sox in the preview) |
-| Ctrl+2 | Feature an NHL game, preferring followed games (Bruins in the preview) |
+| Ctrl+1 | Feature an MLB game, preferring followed games |
+| Ctrl+2 | Feature an NHL game, preferring followed games |
 | Ctrl+3 / Ctrl+4 | Open Radio / Recordings. In compact mode, open the station picker / Library |
 | F1 | Show keyboard shortcuts in live mode |
 | F6 | Focus the active tab in either layout. Press again to return to the previous control on that page |

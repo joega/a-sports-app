@@ -2,6 +2,11 @@
 
 ## 0.2.0 — in development
 
+- Choose teams, find a station or browse scores on your first visit. Following now starts without preselected teams.
+- Scoreboards adapt to a single pinned game or a busy slate. Compact radio keeps the tabs, station and controls together in a large tile.
+- The player identifies a recording even when you’re listening to another station. Library distinguishes paused playback from a stopped recording and keeps bookmark actions in reach.
+- Compatible MP3 streams start with less waiting. Station lists use smaller artwork previews and keep keyboard focus in search when the last match disappears.
+
 - Switch faster between Following and Scores. Larger scoreboards, station lists, standings and recordings reuse rows as you scroll.
 - Matchups, TV listings and station names have more space in smaller windows. Glass panels follow the skyline as it fades between cities.
 - Library keeps its controls in place while connecting and makes recovery actions easier to find. Settings adapts to the entries available on this device.
@@ -61,7 +66,7 @@
 - Portable builds with a trusted update channel recheck the download folder before opening it.
 - Extra scores windows can show Following with their own date and filters.
 - Windows can use available media keys in the background. macOS adds remote playback controls and Now Playing. Recording and clip titles stay private.
-- New listeners can choose teams, find a station or browse scores without any preselected teams. Settings search distinguishes profile backups from the recording library.
+- Settings search distinguishes profile backups from the recording library.
 - Move a favorite team with Ctrl+Up or Ctrl+Down. The same team stays focused.
 - Five new stations bring the directory to 70. Team radio now covers the Twins, Marlins, Texans, Warriors and Florida Panthers. Actual online programming varies.
 - Eight more venues use their local skyline. Score errors explain retry timing, and R retries a disconnected station while preserving buffered playback.

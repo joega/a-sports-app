@@ -120,6 +120,13 @@ listening, restoring, pausing, resuming and stopping in one process. Compare
 stopped RSS and `open_fds` between cycles. The check rejects stalled playback,
 cursor drift while paused or stopped and unexpected reconnects.
 
+To measure startup separately, add `--startup-only --runs 10` to the
+`--sports` command above. Exclude launch 0 when comparing warm medians.
+The script records window mapping, the updater readiness acknowledgement,
+the first stream request and the first advancing MPRIS position. Readiness
+is polled every 250 ms. The position reflects helper and bus update intervals.
+Neither measurement establishes when a listener hears sound.
+
 To check recording and rewind together on Linux, use the same desktop
 dependencies plus FFmpeg. Keep the executable beside its matching audio
 helper. The test creates a temporary home, private session bus, local fixture

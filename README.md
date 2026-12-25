@@ -68,9 +68,9 @@ See [how updates work](USER_GUIDE.md#app-updates) for signed builds and rollback
 
 ## Scores and standings
 
-On your first live visit, choose teams, find a station or keep the Bruins
-and Red Sox. You can change your picks any time with the heart in the
-toolbar. In **Teams**, use **Ctrl+Up** or **Ctrl+Down** on a favorite to
+New profiles start without favorite teams. Choose teams and leagues,
+find a station or browse scores. Use the heart in the toolbar to change
+your picks at any time. In **Teams**, use **Ctrl+Up** or **Ctrl+Down** on a favorite to
 move it in the list. NHL and MLB start enabled.
 You can add the NBA, NFL, NCAA football, NCAA men's basketball, Premier
 League and MLS.
@@ -127,8 +127,8 @@ ahead of your TV, use **Audio output → Output & delay** to add up to
 ## Radio
 
 Press **Ctrl+K** and search by station, city, team name or abbreviation.
-Try **Red Sox** to find WEEI. Open **Details** beside a station to see
-its usual teams, today’s available games and regional restrictions.
+Open **Details** beside a station to see its usual teams, today’s available
+games and regional restrictions.
 **Check stream** tests for audio without starting playback. A successful
 check can’t confirm which game is on the stream.
 
