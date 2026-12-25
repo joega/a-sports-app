@@ -860,13 +860,14 @@ GlassCard {
                 }
                 ScoreAction {
                     id: watch
-                    width: panel.narrow || panel.gridMode ? 44 : 130
+                    readonly property bool iconOnly: panel.gridMode || panel.width < 1260
+                    width: iconOnly ? 44 : 130
                     height: 42
                     visible: !row.game.masked && panel.dataSource.canWatch(row.modelData, row.game)
                     objectName: "watch-" + row.modelData
                     readonly property bool watched: !!panel.dataSource.watches[row.modelData]
                     ink: watched ? app.mint : "#deeaf8"
-                    text: panel.narrow || panel.gridMode ? "" : watched ? "Watching" : "Watch"
+                    text: iconOnly ? "" : watched ? "Watching" : "Watch"
                     hint: watched ? qsTr("Stop watching this game (W)") : qsTr("Watch game (W)")
                     Accessible.name: watched ? qsTr("Stop watching %1").arg(row.matchup) : qsTr("Watch %1").arg(row.matchup)
                     px: 20

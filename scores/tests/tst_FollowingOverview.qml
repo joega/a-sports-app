@@ -114,6 +114,21 @@ TestCase {
         schedule.games = [Object.assign({}, upcoming, {dateKey:"2030-04-27"})];
         compare(view.summary, "");
     }
+    function test_responsiveAction() {
+        const view = createTemporaryObject(strip, app, {width:940});
+        const action = findChild(view, "followingNextGame");
+        const summary = view.summary;
+        for (const width of [940, 400, 619, 620, 1120]) {
+            view.width = width;
+            compare(action.wide, width >= 620);
+            compare(view.summary, summary);
+            tryCompare(view, "height", 58);
+            compare(action.width, width);
+        }
+        radio.spoilerMode = true;
+        verify(!action.visible);
+        compare(view.summary, "");
+    }
     function test_recordings() {
         const part = {showId:"show", label:"Sensitive", stationName:"FM", playable:true,
             showResumeId:"p2", showResumeState:"resume"};

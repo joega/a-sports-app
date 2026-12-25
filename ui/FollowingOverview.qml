@@ -70,10 +70,14 @@ Row {
         id: action
         required property string heading
         required property string detail
+        property var matchup: null
+        property string symbol: ""
+        readonly property bool wide: width >= 620
+        readonly property int inset: width < 220 ? 9 : 16
         width: overview.cellWidth
         height: 58
         visible: !!heading
-        fill: "#a0102134"
+        fill: app.highContrast ? "#fa102134" : "#bb102134"
         ink: app.mint
         hint: heading ? [heading, detail].join(" · ") : ""
         Keys.onShortcutOverride: event => {
@@ -82,28 +86,88 @@ Row {
         }
         Keys.onReturnPressed: clicked()
         Keys.onEnterPressed: clicked()
-        Column {
-            anchors.centerIn: parent
-            width: parent.width - (parent.width < 220 ? 14 : 28)
-            spacing: 2
+        // Collapse decoration before shortening the action or its subject.
+        Loader {
+            id: marks
+            active: !!action.matchup && action.width >= 400 && !!app.liveMode
+            x: action.inset
+            anchors.verticalCenter: parent.verticalCenter
+            sourceComponent: Row {
+                spacing: 4
+                Repeater {
+                    model: action.matchup ? [action.matchup.a, action.matchup.b] : []
+                    TeamMark {
+                        required property string modelData
+                        teamId: modelData
+                        width: 36
+                        height: width
+                    }
+                }
+            }
+        }
+        Glyph {
+            id: symbol
+            visible: !!action.symbol && action.width >= 312
+            x: action.inset
+            anchors.verticalCenter: parent.verticalCenter
+            width: 24
+            height: width
+            name: action.symbol
+            ink: action.ink
+        }
+        Glyph {
+            id: arrow
+            visible: action.width >= 240
+            anchors.right: parent.right
+            anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            width: 20
+            height: width
+            name: "right"
+            ink: action.ink
+        }
+        Item {
+            x: action.inset + (marks.active ? marks.width + 14 : symbol.visible ? symbol.width + 12 : 0)
+            width: Math.max(0, parent.width - x - (arrow.visible ? 42 : action.inset))
+            height: parent.height
+            TextMetrics {
+                id: headingMetrics
+                font: title.font
+                text: action.heading
+            }
             LabelText {
-                width: parent.width
+                id: title
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: action.wide ? 0 : -11
+                width: action.wide ? Math.min(Math.ceil(headingMetrics.advanceWidth) + 2, parent.width * 0.48) : parent.width
                 text: action.heading
                 color: action.ink
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 13
-                px: 15
+                px: action.wide ? 19 : 16
                 bold: true
             }
+            Rectangle {
+                visible: action.wide
+                x: title.width + 18
+                anchors.verticalCenter: parent.verticalCenter
+                width: 1
+                height: 24
+                color: app.design?.divider ?? "#36dbeaff"
+            }
             LabelText {
-                width: parent.width
+                x: action.wide ? title.width + 36 : 0
+                width: Math.max(0, parent.width - x)
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: action.wide ? 0 : 11
                 text: action.detail
-                px: 17
+                px: action.wide ? 20 : 17
             }
         }
     }
     SummaryAction {
         id: nextGame
+        matchup: overview.game
         objectName: "followingNextGame"
         heading: overview.game ? (width < 220 ? qsTr("Next · %1") : qsTr("Next game · %1")).arg(overview.time(overview.game.start)) : ""
         detail: overview.game ? qsTr("%1 at %2 · %3").arg(overview.team(overview.game.a))
@@ -112,6 +176,7 @@ Row {
     }
     SummaryAction {
         id: activeShow
+        symbol: "pulse"
         objectName: "followingRecording"
         heading: overview.recording ? qsTr("Recording now") : ""
         detail: overview.recording ? overview.dvr.title(overview.recording) : ""
@@ -119,6 +184,7 @@ Row {
     }
     SummaryAction {
         id: resumeShow
+        symbol: "headphones"
         objectName: "followingContinue"
         heading: overview.unfinished ? qsTr("Continue listening") : ""
         detail: overview.unfinished ? overview.dvr.title(overview.unfinished) : ""
@@ -126,6 +192,7 @@ Row {
     }
     SummaryAction {
         id: nextBooking
+        symbol: "clock"
         objectName: "followingNextBooking"
         heading: !overview.booking ? "" : (width < 290 ? qsTr("Booked · %1") : qsTr("Next recording · %1"))
             .arg(overview.time(Date.parse(overview.booking.nextCaptureStart || overview.booking.nextStart)))
@@ -134,9 +201,10 @@ Row {
     }
     SummaryAction {
         id: review
+        symbol: "alert"
         objectName: "followingAttention"
         heading: overview.attention
-        detail: overview.changed ? qsTr("Review schedules ›") : qsTr("Review week ›")
+        detail: overview.changed ? qsTr("Review schedules") : qsTr("Review week")
         ink: "#ffcf9a"
         onClicked: {
             if (overview.changed)

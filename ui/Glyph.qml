@@ -47,6 +47,15 @@ Canvas {
             c.closePath();
             c.stroke();
             break;
+        case "clock":
+            ring(12, 12, 9);
+            line([12, 6, 12, 12, 16, 14]);
+            break;
+        case "alert":
+            ring(12, 12, 9);
+            line([12, 7, 12, 13]);
+            ring(12, 17, 1.2, 0, 2 * Math.PI, true);
+            break;
         case "stop":
             c.fillRect(5, 5, 14, 14);
             break;
