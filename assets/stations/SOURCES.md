@@ -150,3 +150,25 @@ These sources identify broadcasts on existing stations. A local radio listing do
 - [95.7 The Game KGMZ](https://www.audacy.com/957thegame) in San Francisco
 - [The Team 980 WTEM](https://www.audacy.com/theteam980) in Washington, DC
 - [830 WCCO](https://www.audacy.com/wccoradio) in Minneapolis
+
+## Baltimore, Chicago, Los Angeles and Milwaukee
+
+Checked December 24, 2026. All five stations use the shared radio icon above.
+The official listings below establish local coverage. The bundled stream URLs
+in `audio/stations.json` each passed `bin/check-stations` without playback or
+recording. A working station feed does not establish online game rights.
+
+- [WBAL NewsRadio 1090](https://www.wbal.com/audio) and [98 Rock WIYY](https://www.98online.com/) are both listed for the [Orioles](https://www.mlb.com/orioles/schedule/watch) and [Ravens](https://www.baltimoreravens.com/schedule/). Use WBAL as the usual station and offer WIYY when listed. The 98 Rock brand and frequency also occur in Tampa.
+- [WGN Radio 720](https://wgnradio.com/) carries [Chicago Blackhawks games](https://www.nhl.com/blackhawks/news/release-blackhawks-and-wgn-radio-agree-to-multi-year-radio-rights-extension).
+- [ESPN LA 710 KSPN](https://goodkarmasports.com/espn-la/) is the [Lakers flagship](https://www.nba.com/lakers/broadcast/watch-listen). The [Rams schedule](https://www.therams.com/schedule/2026/) lists it alongside additional local outlets.
+- [Newsradio 620 WTMJ](https://wtmj.com/about-us/) identifies itself as the flagship for both the Bucks and [Brewers](https://www.mlb.com/brewers/schedule/brewers-radio-network).
+
+[MLB’s June 19 schedule](https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2026-06-19&hydrate=team,linescore,broadcasts)
+supplies the reviewed Baltimore and Milwaukee labels. Radio Browser provided
+[WGN](https://de1.api.radio-browser.info/json/stations/byname/WGN),
+[WTMJ](https://de1.api.radio-browser.info/json/stations/byname/WTMJ),
+[WBAL](https://de1.api.radio-browser.info/json/stations/byname/WBAL) and
+[WIYY](https://de1.api.radio-browser.info/json/stations/byname/WIYY) endpoint
+leads. The catalog uses the broadcasters’ AmperWave and StreamTheWorld feeds
+directly, including the Good Karma KSPN call-sign manifest. The app makes
+no directory lookup.

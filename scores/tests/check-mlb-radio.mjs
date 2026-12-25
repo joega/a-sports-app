@@ -38,7 +38,8 @@ const reviewed = new Map({
         ['mlb:824345', {home: 'koa-am'}],
         ['mlb:824663', {away: 'sportsnet-590', home: 'wscr'}],
         ['mlb:824264', {away: 'wmvp-am'}],
-        ['mlb:823936', {home: 'klac'}],
+        ['mlb:824910', {away: 'wtmj-am'}],
+        ['mlb:823936', {away: 'wbal-am', home: 'klac'}],
         ['mlb:823124', {away: 'weei-fm', home: 'kiro-am'}]
     ]
 }[day]);
@@ -60,6 +61,11 @@ for (const [i, game] of games.entries()) {
         listed++;
         const ids = choices.filter(row => row.side === side).map(row => row.station);
         const expected = new Set(labels.flatMap(label => broadcasts.listedStations([label], stations)));
+        // Baltimore and Tampa share the brand and frequency. Only the
+        // Orioles side identifies this listing as Baltimore's WIYY.
+        const team = side === 'away' ? slate[i].a : slate[i].b;
+        if (team === 'mlb:1' && labels.includes('98 Rock 97.9 FM'))
+            expected.add('wiyy-fm');
         assert.deepEqual(new Set(ids), expected, game.id + ' ' + side);
         if (ids.length) matched++;
         console.log(' ', side, JSON.stringify(labels), '=>', ids.join(', ') || 'unmatched');
