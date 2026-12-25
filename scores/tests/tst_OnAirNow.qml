@@ -17,7 +17,8 @@ TestCase {
             width: 882
             height: 80
             property bool liveMode: true
-            property string typeface: "Sans Serif"
+            property font defaultFont
+            readonly property string typeface: defaultFont.family
             property color mint: "aquamarine"
             property string played: ""
             property string opened: ""

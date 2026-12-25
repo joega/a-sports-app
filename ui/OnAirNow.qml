@@ -84,8 +84,11 @@ Rectangle {
         anchors.left: marks.right
         anchors.leftMargin: 12
         anchors.verticalCenter: parent.verticalCenter
-        width: (actions.x - x - 20) * 0.42
+        // Let wider fonts use spare room without crowding out the station.
+        readonly property real available: Math.max(0, actions.x - x - 20)
+        width: Math.min(available * 0.55, Math.max(available * 0.42, matchupLabel.implicitWidth))
         LabelText {
+            id: matchupLabel
             objectName: "onAirMatchup"
             width: parent.width
             text: strip.matchup
