@@ -2,6 +2,10 @@
 
 ## 0.2.0 — in development
 
+- Find a station by team name or code. Open station details for current games, usual teams, regional limits and a silent stream check.
+- Choose from 94 stations in 36 markets. Every bundled station now has a local skyline and a station mark.
+- Added alternate broadcasts for Minnesota and Georgetown, along with new college and professional radio assignments.
+
 - Jump to timed scoring plays and chapters in saved games. Adjust for radio delay or open a clip around a play. Protected games keep their events hidden.
 - Press **B** while listening to a recording to bookmark the current position, even before the recording finishes.
 - Give wider team abbreviations more room in Radio’s **On air now** strip.

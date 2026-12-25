@@ -486,6 +486,17 @@ confirm **Clear all?** to forget the list without changing favorites.
 
 ### Finding stations
 
+Try a team name, nickname or abbreviation such as `Red Sox` or `NYY`.
+**Usual station** means a team normally airs there. In the full Radio
+view, **Listed** means a current live game names that station for the
+team. A listed station can still substitute other programming online.
+
+Choose **Details** beside a station in Radio to see its usual teams,
+today’s available games and any known regional limits. **Game day**
+opens the matchup. **Check stream** checks for audio without playing it.
+Opening details leaves the current station alone. **Listen** starts the
+selected station. Protected games stay out of the listings.
+
 Click the station name in compact mode
 or press **Ctrl+K** to find stations. Combine words in any order, such as
 `Hub Boston`. Press **Down** to focus results, **F** to toggle a favorite and
