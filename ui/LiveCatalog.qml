@@ -358,7 +358,9 @@ QtObject {
         const start = Date.parse(g.startTime) || 0;
         const live = ["live", "intermission"].includes(g.status);
         const finished = g.status === "final";
-        const detail = g.status === "scheduled" ? (g.timeKnown === false ? qsTr("Time TBD") : GameTime.format(start) || qsTr("Time TBD")) : live ? [g.periodLabel || g.statusDetail, g.clock].filter(Boolean).join("  ") || "Live" : ({
+        // Some soccer feeds put the same minute in both fields.
+        const period = g.periodLabel || g.statusDetail;
+        const detail = g.status === "scheduled" ? (g.timeKnown === false ? qsTr("Time TBD") : GameTime.format(start) || qsTr("Time TBD")) : live ? [period, period === g.clock ? "" : g.clock].filter(Boolean).join("  ") || "Live" : ({
                 postponed: "Postponed",
                 canceled: "Canceled",
                 "final": "Final"

@@ -384,7 +384,7 @@ class LiveScoreTests : public QObject {
             }
             var match = Object.assign(fixture("eng.1", 320, 362, 363, 20), {
                 venue:"Stamford Bridge", broadcasts:["USA Net","Universo"],
-                status:"live", clock:"37′", awayScore:1, homeScore:0});
+                status:"live", periodLabel:"37′", clock:"37′", awayScore:1, homeScore:0});
             function update() { feed.applyFixture("eng.1",[match],Date.now(),""); }
             update();
             feed.applyFixture("nfl",[fixture("nfl",500,17,12,25)],Date.now(),"");
@@ -395,6 +395,7 @@ class LiveScoreTests : public QObject {
             win.session.catalog.feature(match.id);
         )JS");
         QTRY_COMPARE(label("heroScore"), "1 – 0");
+        QCOMPARE(label("heroDetail").count("37′"), 1);
         QCOMPARE(label("listenGame"), "Listen");
         QVERIFY(item("listenGame")->property("hint").toString().contains("talkSPORT"));
         QVERIFY(!item("favoriteStations") && !item("playerStrip"));
@@ -2042,6 +2043,14 @@ class LiveScoreTests : public QObject {
         QCOMPARE(label("scorePoints-nhl:123-0"), "1");
         QCOMPARE(label("scorePoints-nhl:123-1"), "2");
         QCOMPARE(label("liveDetail-nhl:123"), "BOS power play");
+        waitForDelegates(engine);
+        auto *marker = item("liveMarker-nhl:123");
+        auto *clock = item("status-nhl:123");
+        QVERIFY(marker && clock);
+        const auto dot = marker->mapRectToItem(clock, marker->boundingRect());
+        QVERIFY(dot.right() < clock->width() - clock->property("paintedWidth").toReal());
+        QVERIFY(qAbs(dot.center().y() - clock->height() / 2) < 1);
+        QVERIFY(!item("liveMarker-mlb:789"));
         click("pin-nhl:123");
         click("pin-mlb:789");
         QTRY_COMPARE(profile.scoreboardSettings()["pins"].toList().size(), 2);
@@ -2062,6 +2071,7 @@ class LiveScoreTests : public QObject {
         QCOMPARE(label("scorePoints-nhl:123-0"), "•");
         QCOMPARE(label("scorePoints-nhl:123-1"), "•");
         QVERIFY(!item("liveDetail-nhl:123") && !item("watch-nhl:123"));
+        QVERIFY(!item("liveMarker-nhl:123"));
         window->resize(760, 560);
         waitForDelegates(engine);
         QTRY_COMPARE(window->width(), 760);

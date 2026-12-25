@@ -314,11 +314,21 @@ Item {
             hint: following.agendaHint
             onClicked: following.agenda = true
         }
+        // Keep the time and league legible against bright skies without
+        // tinting the rest of the photograph or enlarging the header.
+        ControlSurface {
+            anchors.centerIn: matchStatus
+            height: matchStatus.height + 4
+            width: matchStatus.width + 28
+            color: app.design.surface
+            outlined: false
+        }
         Row {
+            id: matchStatus
             anchors.horizontalCenter: parent.horizontalCenter
             y: 4
             height: 38
-            spacing: 12
+            spacing: app.design.inset
             LabelText {
                 objectName: "heroLeague"
                 anchors.verticalCenter: parent.verticalCenter
@@ -368,7 +378,7 @@ Item {
                     return detail ? "·   " + detail : "";
                 }
                 width: Math.min(implicitWidth, app.liveMode ? Math.max(60,
-                    matchup.width - 2 * (Math.max(agendaButton.width, liveButton.width) + 14) - x) : 650)
+                    matchup.width - 2 * (Math.max(agendaButton.width, liveButton.width) + 26) - x) : 650)
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: app.design.caption
                 px: app.design.section
@@ -416,7 +426,7 @@ Item {
         }
         LabelText {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 44
+            y: 48
             height: venueRow.y - y - 6
             width: Math.min(venueRow.width, 560)
             horizontalAlignment: Text.AlignHCenter

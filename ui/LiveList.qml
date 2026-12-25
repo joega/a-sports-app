@@ -174,6 +174,9 @@ GlassCard {
     }
     readonly property bool narrow: width < 1100
     readonly property bool headerOnly: !allGames && (!ids.length || (ids.length === 1 && ids[0] === app.session.gameId))
+    // Compact the controls before spending another whole row on filters.
+    // The league labels remain intact. The pin has a tooltip and accessible name.
+    readonly property bool tightFilters: narrow && !boardFollowing && dataSource.enabledLeagues.length >= 4
     readonly property bool wrapFilters: allGames && !boardFollowing && leagues.width + filters.width + 62 > width
     // Keep date navigation, filters and the first score visually distinct.
     readonly property int headerGap: narrow ? app.design.inset : 16
@@ -352,7 +355,7 @@ GlassCard {
         visible: panel.allGames && !panel.boardFollowing
         x: 18
         y: panel.filterY
-        spacing: panel.narrow ? 8 : 12
+        spacing: panel.tightFilters ? 4 : panel.narrow ? 8 : 12
         Repeater {
             model: panel.allGames ? [""].concat(panel.dataSource.enabledLeagues) : []
             ActionKey {
@@ -364,7 +367,7 @@ GlassCard {
                 Accessible.checked: selected
                 text: modelData ? panel.dataSource.leagueName(modelData) : "All leagues"
                 px: panel.dataSource.enabledLeagues.length > 6 ? 18 : 19
-                width: Math.max(56, implicitWidth + (panel.narrow ? 4 : 12))
+                width: Math.max(56, implicitWidth + (panel.tightFilters ? 0 : panel.narrow ? 4 : 12))
                 emphatic: selected
                 onClicked: panel.selectedLeague = modelData
             }
@@ -386,10 +389,11 @@ GlassCard {
         anchors.right: parent.right
         anchors.rightMargin: 25
         y: panel.filterY + (panel.wrapFilters ? 48 + panel.headerGap : 0)
-        spacing: panel.narrow ? 10 : 14
+        spacing: panel.tightFilters ? 6 : panel.narrow ? 10 : 14
         ScoreFilter {
             objectName: "pinnedOnly"
-            text: qsTr("Pinned")
+            text: panel.tightFilters ? "" : qsTr("Pinned")
+            width: panel.tightFilters ? height : implicitWidth - (panel.narrow ? 16 : 0)
             hint: qsTr("Show pinned games only")
             glyph: "pin"
             iconSize: 18
@@ -431,7 +435,7 @@ GlassCard {
         TextField {
             id: search
             objectName: "searchScores"
-            width: panel.narrow ? 168 : 232
+            width: panel.tightFilters ? 148 : panel.narrow ? 168 : 232
             height: 48
             placeholderText: panel.narrow ? "Find team" : "Find team   Ctrl+F"
             color: "white"
@@ -439,7 +443,7 @@ GlassCard {
             font.pixelSize: 19
             placeholderTextColor: "#c4d5e2"
             leftPadding: 14
-            rightPadding: 44
+            rightPadding: text ? 44 : 14
             background: ControlSurface { focused: search.activeFocus }
             ActionKey {
                 anchors.right: parent.right
@@ -541,6 +545,7 @@ GlassCard {
             // sports add context such as runners or possession below the clock.
             readonly property string liveText: game.masked || game.stale ? "" : game.liveDetail || ""
             readonly property bool replacesClock: !!liveText && panel.basketball(game)
+            readonly property bool onField: !game.masked && !game.stale && !!game.live
             readonly property string statusText: replacesClock ? liveText : game.state || ""
             // As in Sportray's GameRow, never read a result or clock into a protected label.
             readonly property string announcement: game.masked ? qsTr("Score protected")
@@ -600,11 +605,14 @@ GlassCard {
             }
             Rectangle {
                 // Only use the public row. Protected games have no live marker.
-                visible: !row.game.masked && !row.game.stale && !!row.game.live
-                width: 4
-                height: Math.min(36, row.height * 0.56)
-                anchors.verticalCenter: parent.verticalCenter
-                radius: 2
+                objectName: "liveMarker-" + row.modelData
+                visible: row.onField
+                // A dot belongs with the grid clock, not beside one of the teams.
+                width: panel.gridMode ? 9 : 4
+                height: panel.gridMode ? width : Math.min(36, row.height * 0.56)
+                x: panel.gridMode ? status.x + status.width - status.paintedWidth - width - 8 : 0
+                y: panel.gridMode ? (36 - height) / 2 : (parent.height - height) / 2
+                radius: width / 2
                 color: app.mint
             }
             Rectangle {
@@ -655,13 +663,13 @@ GlassCard {
                 readonly property bool card: panel.gridMode
                 readonly property real leagueWidth: panel.narrow ? 72 : 90
                 readonly property real scoreWidth: card ? 64 : panel.narrow ? 106 : 140
-                readonly property real statusWidth: card ? width - leagueWidth - 136 : Math.min(200, width * 0.19)
+                readonly property real statusWidth: card ? width - leagueWidth - 58 : Math.min(200, width * 0.19)
                 readonly property real teamWidth: card ? width - 32 : (width - leagueWidth - scoreWidth - statusWidth - 14) / 2
                 width: panel.gridMode ? row.width : actions.x - 6
                 height: panel.gridMode ? row.height - 46 : row.height
                 onClicked: panel.open(row.modelData, false)
                 LabelText {
-                    x: 12
+                    x: select.card ? 16 : 12
                     width: select.leagueWidth - x - 6
                     height: select.card ? 36 : parent.height
                     text: panel.dataSource.leagueName(row.game.league)
@@ -697,7 +705,9 @@ GlassCard {
                             height: parent.height
                             readonly property var info: panel.dataSource.teams[side.modelData]
                             text: info?.name || info?.code || ""
-                            bold: true
+                            // Only a confirmed final result can quiet the losing side.
+                            bold: outcome.text !== "L"
+                            color: outcome.text === "L" ? app.design.muted : app.design.text
                             px: !select.card && panel.narrow ? app.design.body : app.design.lead
                             wrapMode: select.card ? Text.NoWrap : Text.WordWrap
                             maximumLineCount: select.card ? 1 : 2
@@ -726,7 +736,8 @@ GlassCard {
                             height: parent.height
                             horizontalAlignment: Text.AlignRight
                             text: !visible ? "" : row.game.masked ? "•" : side.index ? row.game.scoreSample.homeScore : row.game.scoreSample.awayScore
-                            prominent: true
+                            prominent: outcome.text !== "L"
+                            color: outcome.text === "L" ? app.design.muted : app.design.text
                             px: Math.min(app.design.title, height - 2)
                             fontSizeMode: Text.HorizontalFit
                             minimumPixelSize: 18
@@ -738,18 +749,18 @@ GlassCard {
                     objectName: "score-" + row.modelData
                     readonly property string text: row.game.score || "vs"
                     x: select.card ? select.leagueWidth : select.leagueWidth + select.teamWidth
-                    width: select.card ? 112 : select.scoreWidth
+                    width: select.card ? 24 : select.scoreWidth
                     height: select.card ? 36 : parent.height
                     LabelText {
                         anchors.fill: parent
                         objectName: "dayLabel-" + row.modelData
                         fontSizeMode: Text.HorizontalFit
                         minimumPixelSize: app.design.caption
-                        horizontalAlignment: select.card ? Text.AlignLeft : Text.AlignHCenter
+                        horizontalAlignment: Text.AlignHCenter
                         prominent: !select.card && !!row.game.score
-                        px: select.card ? app.design.caption : !row.game.score ? app.design.body : panel.narrow ? 27 : app.design.title
-                        color: select.card ? app.mint : row.game.score ? app.design.text : app.design.subtle
-                        text: select.card ? qsTr("Game day ›") : parent.text
+                        px: select.card ? app.design.section : !row.game.score ? app.design.body : panel.narrow ? 27 : app.design.title
+                        color: select.card || !row.game.score ? app.design.subtle : app.design.text
+                        text: select.card ? "›" : parent.text
                     }
                 }
                 Glyph {
@@ -762,15 +773,15 @@ GlassCard {
                 }
                 LabelText {
                     id: status
-                    x: parent.width - width - (select.card ? 12 : 0)
+                    x: parent.width - width - (select.card ? 16 : 0)
                     horizontalAlignment: select.card ? Text.AlignRight : Text.AlignLeft
                     width: select.statusWidth - (row.game.masked ? 24 : 0)
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: 18
                     height: select.card ? 36 : liveDetail.visible ? parent.height / 2 : parent.height
                     px: app.design.action
-                    bold: !!row.game.live && !row.game.stale && !row.game.masked
-                    color: row.game.stale ? "#ffcf9a" : bold ? app.mint : app.design.muted
+                    bold: row.onField || !!row.game.finished && !row.game.masked
+                    color: row.game.stale ? "#ffcf9a" : row.onField ? app.mint : row.game.finished ? app.design.text : app.design.muted
                     objectName: "status-" + row.modelData
                     text: row.statusText
                 }
