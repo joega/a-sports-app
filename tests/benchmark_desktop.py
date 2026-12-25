@@ -70,6 +70,34 @@ class EnduranceTests(unittest.TestCase):
                 endurance.check_release(1, folder, 0)
 
 
+class StartupTests(unittest.TestCase):
+    def exercise(self, requests=1, status="Playing", initial=0):
+        self.requests = 4
+        self.status = status
+        self.position = initial
+        self.new_requests = requests
+        with patch.object(bench.time, "monotonic", side_effect=[1.5, 1.875]), \
+                patch.object(bench, "wait", lambda check: self.assertTrue(check())):
+            return bench.first_progress(self, self, self, start=1, ready=1.4)
+
+    def Get(self, interface, key, timeout):
+        return {"PlaybackStatus": self.status, "Position": self.position}[key]
+
+    def Play(self, timeout):
+        self.request_at = 1.503
+        self.requests += self.new_requests
+        self.position = 10000
+
+    def test_relative_timings(self):
+        self.assertEqual(self.exercise(), dict(ready_ack_ms=400, play_to_request_ms=3,
+                                               play_to_progress_ms=375, launch_to_progress_ms=875))
+
+    def test_rejects_invalid_sessions(self):
+        for case in (dict(requests=2), dict(status="Paused"), dict(initial=100)):
+            with self.subTest(case=case), self.assertRaises(RuntimeError):
+                self.exercise(**case)
+
+
 class SoakTests(unittest.TestCase):
     def setUp(self):
         self.status = "Playing"

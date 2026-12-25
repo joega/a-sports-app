@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import select
 import signal
 from statistics import median
 import subprocess
@@ -97,6 +98,7 @@ class Station(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "audio/mpeg")
         self.end_headers()
+        self.server.request_at = time.monotonic()
         self.server.requests += 1
         deadline = time.monotonic()
         try:
@@ -208,7 +210,43 @@ def soak(pid, player, props, msg, mapped, server, cycles, seconds):
         window("stopped", "Stopped")
 
 
-def exercise(name, exe, runs, seconds, cycles=0):
+def startup(app, bus, service, server, start):
+    """Time the updater's readiness ACK and first published null-output progress.
+
+    The ACK checks window visibility, audio hello and library availability on
+    a 250 ms timer. Position is also sampled by the helper, so both are upper
+    bounds. No physical device or speaker latency is measured.
+    """
+    import dbus
+
+    if not select.select([app.stdout], [], [], 12)[0] or not os.read(app.stdout.fileno(), 128).startswith(b"ready "):
+        raise RuntimeError("Missing desktop readiness acknowledgment")
+    ready = time.monotonic()
+    obj = bus.get_object(service, "/org/mpris/MediaPlayer2")
+    player = dbus.Interface(obj, MPRIS + ".Player")
+    props = dbus.Interface(obj, dbus.PROPERTIES_IFACE)
+    return first_progress(player, props, server, start, ready)
+
+
+def first_progress(player, props, server, start, ready):
+    requests = server.requests
+    interface = MPRIS + ".Player"
+    if props.Get(interface, "Position", timeout=3) != 0:
+        raise RuntimeError("Unexpected initial playback position")
+    play = time.monotonic()
+    player.Play(timeout=3)
+    wait(lambda: server.requests > requests and props.Get(interface, "Position", timeout=3) > 0)
+    progressed = time.monotonic()
+    if server.requests != requests + 1 or server.request_at < play or props.Get(
+            interface, "PlaybackStatus", timeout=3) != "Playing":
+        raise RuntimeError("Unexpected station request or playback state")
+    return dict(ready_ack_ms=round((ready - start) * 1000, 1),
+                play_to_request_ms=round((server.request_at - play) * 1000, 1),
+                play_to_progress_ms=round((progressed - play) * 1000, 1),
+                launch_to_progress_ms=round((progressed - start) * 1000, 1))
+
+
+def exercise(name, exe, runs, seconds, cycles=0, startup_only=False):
     import dbus
 
     with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
@@ -228,9 +266,15 @@ def exercise(name, exe, runs, seconds, cycles=0):
                 "yakker": ["-null", "-expanded", "-stream", url],
                 "owner": ["-null", "-background", "-stream", url]}[name]
         service = MPRIS + (".ASportsApp" if name == "sports" else ".Yakker")
+        command = [exe, *args]
+        if startup_only:
+            # Preserve the child PID for Sway and reserve fd 3 for the same
+            # private readiness pipe used during an installed update.
+            env["SPORTS_UPDATE_ACK"] = "3"
+            command = ["/bin/sh", "-c", 'exec "$@" 3>&1 1>&2', "startup", *command]
         for run in range(1 if name == "owner" else runs + 1):
             start = time.monotonic()
-            with process([exe, *args], env) as app:
+            with process(command, env, stdout=subprocess.PIPE if startup_only else None) as app:
                 def mapped():
                     if app.poll() is not None:
                         raise RuntimeError(f"{name} exited before mapping")
@@ -241,8 +285,14 @@ def exercise(name, exe, runs, seconds, cycles=0):
                     wait(lambda: bus.name_has_owner(service))
                 else:
                     window = wait(mapped)
-                    emit(app=name, launch=run, map_ms=round(1000 * (time.monotonic() - start), 1),
-                         rect=window["window_rect"])
+                    map_ms = round(1000 * (time.monotonic() - start), 1)
+                    timings = startup(app, bus, service, server, start) if startup_only else {}
+                    emit(app=name, launch=run, map_ms=map_ms, rect=window["window_rect"], **timings)
+                    if startup_only:
+                        app.stdout.close()
+                        dbus.Interface(bus.get_object(service, "/org/mpris/MediaPlayer2"), MPRIS).Quit(timeout=3)
+                        app.wait(timeout=5)
+                        continue
                     if run < runs:
                         msg(f'[con_id={window["id"]}] kill')
                         app.wait(timeout=5)
@@ -287,14 +337,18 @@ if __name__ == "__main__":
     parser.add_argument("--seconds", type=int, default=10, help="seconds per sampling window")
     parser.add_argument("--cycles", type=int, default=0,
                         help="extra background, pause, resume and stop cycles for --sports")
+    parser.add_argument("--startup-only", action="store_true",
+                        help="time --sports through readiness and first null-output cursor progress per launch")
     args = parser.parse_args()
     apps = {k: v for k, v in vars(args).items() if isinstance(v, Path)}
     if not apps or args.runs < 1 or args.seconds < 1:
         parser.error("Select at least one executable and positive sampling parameters.")
+    if args.startup_only and (set(apps) != {"sports"} or args.cycles):
+        parser.error("--startup-only requires --sports alone without cycles.")
     if args.cycles < 0 or (args.cycles and not args.sports):
         parser.error("Use a nonnegative cycle count with --sports.")
     # MPRIS position is relative to the sliding 30-minute rewind buffer.
     if args.cycles and args.seconds > 300:
         parser.error("Use at most 300 seconds per window and increase the cycle count instead.")
     for name, path in apps.items():
-        exercise(name, path.resolve(strict=True), args.runs, args.seconds, args.cycles)
+        exercise(name, path.resolve(strict=True), args.runs, args.seconds, args.cycles, args.startup_only)

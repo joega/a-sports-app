@@ -61,7 +61,7 @@ func decode(r *bufio.Reader, sink sampleSink) error {
 	// A direct relay may join mid-frame. Search within the MP3 decoder's
 	// normal lookahead without consuming any MP3 bytes. Require a second
 	// header at the declared frame boundary to reject incidental sync words.
-	probe, _ := r.Peek(2048)
+	probe, _ := r.Peek(mp3Lookahead)
 	for i, limit := 1, len(probe); i+7 <= limit; i++ {
 		n := adtsLength(probe[i:])
 		if n == 0 {
@@ -77,18 +77,43 @@ func decode(r *bufio.Reader, sink sampleSink) error {
 	return decodeMP3(r, sink)
 }
 
-// Supply enough lookahead for a full standard Layer III frame and its
-// next header. The high-level file reader buffers too much for live radio.
+const mp3Lookahead = 2048
+
+// After synchronization dr_mp3 only needs this frame and the next header.
+// Waiting for 2 KiB on every frame adds ~180 ms at 80 kb/s. Keep the full
+// search window for free format, bitrate changes and resynchronization.
+func peekMP3(r *bufio.Reader, frameBytes int, header [4]C.uint8_t) ([]byte, error) {
+	if frameBytes == 0 || r.Buffered() >= mp3Lookahead {
+		return r.Peek(mp3Lookahead)
+	}
+	matches := func(h []byte) bool {
+		// Same sync, version, layer, protection, bitrate and sample rate.
+		return h[0] == 0xff && h[1] == byte(header[1]) && h[2]&0xfc == byte(header[2])&0xfc
+	}
+	head, err := r.Peek(4)
+	if err != nil {
+		return head, err
+	}
+	if matches(head) {
+		n := frameBytes + int(head[2]>>1&1) // Layer III padding byte
+		pair, err := r.Peek(n + 4)
+		if err != nil || matches(pair[n:]) {
+			return pair, err
+		}
+	}
+	return r.Peek(mp3Lookahead)
+}
+
 func decodeMP3(r *bufio.Reader, sink sampleSink) error {
-	const lookahead = 2048
-	r = bufio.NewReaderSize(r, lookahead)
+	r = bufio.NewReaderSize(r, mp3Lookahead)
 	var dec C.ma_dr_mp3dec
 	var info C.ma_dr_mp3dec_frame_info
 	var pcm [C.MA_DR_MP3_MAX_SAMPLES_PER_FRAME]int16
 	C.ma_dr_mp3dec_init(&dec)
 	skipped := 0
+	var frameBytes int
 	for {
-		data, err := r.Peek(lookahead)
+		data, err := peekMP3(r, frameBytes, dec.header)
 		if len(data) < 4 {
 			return err
 		}
@@ -97,6 +122,7 @@ func decodeMP3(r *bufio.Reader, sink sampleSink) error {
 		if used <= 0 || used > len(data) {
 			return errors.New("invalid MP3 frame length")
 		}
+		frameBytes = 0
 		if frames == 0 {
 			// A failed search may include the beginning of a valid frame.
 			// Keep enough overlap to decode it on the next read.
@@ -114,6 +140,10 @@ func decodeMP3(r *bufio.Reader, sink sampleSink) error {
 		skipped = 0
 		if info.layer != 3 || (info.channels != 1 && info.channels != 2) || frames > len(pcm)/2 {
 			return errors.New("unsupported MP3 frame")
+		}
+		if dec.header[2]>>4 != 0 {
+			// Samples per frame × bytes per second / samples per second.
+			frameBytes = frames * int(info.bitrate_kbps) * 125 / int(info.sample_rate)
 		}
 		if info.channels == 1 {
 			for i := frames - 1; i >= 0; i-- {
