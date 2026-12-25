@@ -1568,6 +1568,36 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void navigationContinuity() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        click("tab1");
+        click("filter-nhl");
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(item("searchScores")->hasActiveFocus());
+        for (char key : QByteArray("bruins"))
+            QTest::keyClick(window, key);
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_VERIFY(item("game-nhl:123") && item("game-nhl:123")->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_D);
+        QTRY_VERIFY(item("detailScore"));
+        QTest::keyClick(window, Qt::Key_Left, Qt::AltModifier);
+        QTRY_VERIFY(item("game-nhl:123")->hasActiveFocus());
+        click("tab2");
+        QTRY_VERIFY(!item("searchScores"));
+        click("tab1");
+        QTRY_COMPARE(label("searchScores").toLower(), "bruins");
+        QVERIFY(item("filter-nhl")->property("selected").toBool());
+        QCOMPARE(item("scoreRows")->property("count").toInt(), 1);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(window->property("page").toInt(), 0);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void browseScores() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());
@@ -2966,6 +2996,8 @@ class LiveScoreTests : public QObject {
         QTRY_VERIFY(item("scheduleGame-nhl:123"));
         click("closeSports");
         click("tab1");
+        QVERIFY(item("filter-nba")->property("selected").toBool());
+        click("filter-");
         click("game-nhl:123");
         click("hideScore");
         click("tab2");

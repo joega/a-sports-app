@@ -337,6 +337,14 @@ class LiveAudioTests : public QObject {
         QTRY_COMPARE(label("bookmarkTitle"), "Second inning");
         QCOMPARE(item("libraryList")->property("count").toInt(), 1);
         capture("bookmarks");
+        click("libraryRecordings");
+        QCOMPARE(label("searchLibrary"), "");
+        click("libraryBookmarks");
+        QTRY_COMPARE(label("searchLibrary"), "inning");
+        click("tab3");
+        click("tab4");
+        QTRY_COMPARE(label("searchLibrary"), "inning");
+        QTRY_COMPARE(label("bookmarkTitle"), "Second inning");
         click("showBookmarkRecording");
         QTRY_VERIFY(item("addBookmark"));
         click("tab3");
@@ -667,7 +675,7 @@ class LiveAudioTests : public QObject {
         QVERIFY(store);
         auto *list = item("stationsList");
         QVERIFY(list);
-        auto count = [list] { return list->property("count").toInt(); };
+        auto count = [&list] { return list->property("count").toInt(); };
         auto enter = [this](const QString &field, const QString &text) {
             auto *input = item(field);
             QVERIFY2(input && input->setProperty("text", text), qPrintable(field));
@@ -702,6 +710,17 @@ class LiveAudioTests : public QObject {
         enter("searchStations", {});
         click("filterSports");
         QCOMPARE(count(), 91);
+        QVERIFY(list->setProperty("currentIndex", 32));
+        QTRY_VERIFY(list->property("contentY").toReal() > 0);
+        const auto offset = list->property("contentY").toReal();
+        click("tab4");
+        QTRY_VERIFY(!item("stationsList"));
+        click("tab3");
+        list = item("stationsList");
+        QVERIFY(list);
+        QCOMPARE(count(), 91);
+        QTRY_COMPARE(list->property("currentIndex").toInt(), 32);
+        QTRY_COMPARE(list->property("contentY").toReal(), offset);
         click("filterNews");
         QCOMPARE(count(), 30);
         // WBUR follows WBZ-AM in the catalog. F moves it to the top and
@@ -709,6 +728,14 @@ class LiveAudioTests : public QObject {
         enter("searchStations", "Boston");
         QTRY_COMPARE(count(), 2);
         click("searchStations");
+        QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
+        QTRY_VERIFY(window->property("compact").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(item("searchStations") && item("searchStations")->hasActiveFocus());
+        QCOMPARE(label("searchStations"), "Boston");
+        list = item("stationsList");
+        QVERIFY(list);
+        QCOMPARE(count(), 2);
         QTest::keyClick(window, Qt::Key_Down);
         QTest::keyClick(window, Qt::Key_Down);
         QTRY_COMPARE(list->property("currentIndex").toInt(), 1);
