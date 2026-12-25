@@ -108,7 +108,7 @@ Item {
                 id: heading
                 visible: line.index === 0 || line.index === app.dvr.schedules.length
                 height: visible ? 40 : 0
-                px: 19
+                px: app.design?.action ?? 20
                 bold: true
                 color: line.missed ? "#ffccaa" : app.design?.text ?? "white"
                 text: line.missed ? qsTr("Missed recordings  ·  %1").arg(page.missed.length)
@@ -139,7 +139,7 @@ Item {
                     }
                     LabelText {
                         width: parent.width - (app.dvr.masked ? 30 : 0)
-                        px: 21
+                        px: app.design?.lead ?? 22
                         bold: true
                         wrapMode: Text.Wrap
                         maximumLineCount: 2
@@ -153,7 +153,7 @@ Item {
                 LabelText {
                     width: parent.width
                     wrapMode: Text.Wrap
-                    px: 19
+                    px: app.design?.action ?? 20
                     color: line.missed ? "#ffccaa" : app.mint
                     objectName: "scheduleStatus-" + line.row.id
                     text: line.missed ? [line.help[0], line.row.reason || "No reason reported"].filter(Boolean).join("  ·  ")
@@ -191,7 +191,7 @@ Item {
                     width: parent.width
                     wrapMode: Text.Wrap
                     px: 18
-                    color: "#dce5f2"
+                    color: app.design?.muted ?? "#d3e1ed"
                     text: line.missed ? "Missed   ·   " + Qt.formatDateTime(new Date(line.row.plannedStart), "ddd MMM d, HH:mm t")
                         : (line.row.teamGame ? "Game starts " + Qt.formatDateTime(
                             new Date(line.row.date + "T" + line.row.startTime + ":00Z"), "ddd MMM d, HH:mm t")
@@ -258,18 +258,18 @@ Item {
         Column {
             anchors.centerIn: parent
             visible: !list.count
-            spacing: 14
+            spacing: app.design?.inset ?? 12
             LabelText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: qsTr("No schedules yet")
-                px: app.design?.section ?? 24
+                px: list.height < 190 ? app.design?.section ?? 24 : app.design?.title ?? 30
                 bold: true
             }
             LabelText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 visible: list.height >= 170
                 text: qsTr("Choose a station and time, or follow a team’s games.")
-                px: app.design?.body ?? 18
+                px: app.design?.action ?? 20
                 color: app.design?.muted ?? "#d3e1ed"
             }
             ActionKey {

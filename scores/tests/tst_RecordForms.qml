@@ -412,6 +412,33 @@ TestCase {
         compare(page.ids.length, 2);
         stage.unit = 1;
     }
+    function test_emptyLibrary() {
+        const page = createTemporaryObject(items, app, {width: 850});
+        verify(page);
+        verify(page.emptyCollection);
+        verify(page.implicitHeight < page.height);
+        page.height = page.implicitHeight;
+        const search = findChild(page, "searchLibrary");
+        const start = search.mapToItem(page, 0, 0);
+        const action = findChild(page, "libraryEmptyAction");
+        const schedule = findChild(page, "libraryEmptySchedule");
+        tryVerify(() => schedule.visible && schedule.x > action.x + action.width);
+        verify(schedule.mapToItem(page, schedule.width, schedule.height).y <= page.height);
+        compare(action.text, "Record now");
+        dvr.recordings = [{id: "a", label: "Pregame", status: "complete", playable: true, stationName: "Radio A"}];
+        search.text = "unknown";
+        tryCompare(findChild(page, "libraryList"), "count", 0);
+        verify(!page.emptyCollection);
+        compare(action.text, "Clear search");
+        action.clicked();
+        tryCompare(findChild(page, "libraryList"), "count", 1);
+        compare(search.mapToItem(page, 0, 0), start);
+        dvr.schedules = [];
+        dvr.tab = "Schedules";
+        verify(page.emptyCollection);
+        dvr.recordings = [{id: "m", status: "missed", stationName: "Radio A"}];
+        verify(!page.emptyCollection);
+    }
     function test_listeningFilters() {
         const show = {playable: true, durationSeconds: 5000, status: "completed", stationName: "Radio A"};
         dvr.recordings = [

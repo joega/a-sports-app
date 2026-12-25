@@ -7,8 +7,7 @@ Item {
     id: page
     readonly property var dvr: app.dvr
     readonly property bool schedules: dvr.tab === "Schedules"
-    readonly property bool showAvailability: !dvr.available && (schedules
-        ? !dvr.schedules.length && !dvr.recordings.some(r => r.status === "missed") : !rows.length)
+    readonly property bool showAvailability: !dvr.available && emptyCollection
     readonly property bool clips: dvr.tab === "Clips"
     readonly property bool bookmarks: dvr.tab === "Bookmarks"
     readonly property string kind: clips ? "clip" : "recording"
@@ -27,6 +26,11 @@ Item {
         }
         return marks;
     }
+    // Only an empty collection can shrink. Keep the results viewport stable
+    // while editing a query, resetting filters or browsing missed captures.
+    readonly property bool emptyCollection: schedules ? !dvr.schedules.length
+        && !dvr.recordings.some(r => r.status === "missed") : !rows.length
+    implicitHeight: list.y + 304
     function rowTitle(row) {
         return row?.mark ? row.label : dvr.title(row);
     }
@@ -247,7 +251,8 @@ Item {
         return stamp ? Qt.formatDateTime(new Date(stamp), "MMM d, yyyy  HH:mm") : "";
     }
     Row {
-        spacing: 10
+        id: tabs
+        spacing: app.design.gap
         Repeater {
             model: ["Recordings", "Bookmarks", "Clips", "Schedules"]
             ActionKey {
@@ -258,8 +263,8 @@ Item {
                 emphatic: highlighted
                 Accessible.role: Accessible.PageTab
                 Accessible.selected: highlighted
-                width: Math.min(172, (page.width - search.width - 44) / 4)
-                px: page.width < 810 ? 16 : page.width < 1050 ? 19 : 23
+                width: Math.min(172, (page.width - search.width - 3 * tabs.spacing - app.design.inset) / 4)
+                px: page.width < 810 ? app.design.caption : page.width < 1050 ? app.design.body : app.design.lead
                 onClicked: {
                     if (page.dvr.tab !== text) {
                         page.saveLibrary();
@@ -277,7 +282,7 @@ Item {
         opacity: enabled ? 1 : 0.5
         anchors.right: parent.right
         text: "Record by team"
-        px: page.width < 880 ? 17 : 20
+        px: page.width < 880 ? app.design.body : app.design.action
         framed: true
         dot: true
         onClicked: page.dvr.openTeams()
@@ -290,29 +295,33 @@ Item {
         opacity: enabled ? 1 : 0.5
         anchors.right: parent.right
         width: Math.min(440, page.width * 0.31)
-        height: 48
-        leftPadding: 46
-        rightPadding: 48
+        height: app.design.controlHeight
+        leftPadding: 44
+        rightPadding: 52
         font.family: app.typeface
-        font.pixelSize: page.width < 880 ? 17 : 20
+        font.pixelSize: page.width < 880 ? app.design.body : app.design.action
         Keys.onDownPressed: if (list.count) list.forceActiveFocus()
         onAccepted: page.playSelection()
         placeholderText: page.width < 880 ? "Search" : "Search " + page.dvr.tab.toLowerCase()
-        placeholderTextColor: "#c4d5e2"
-        color: "white"
+        placeholderTextColor: app.design.muted
+        Accessible.name: placeholderText
+        color: app.design.text
         selectByMouse: true
-        background: Rectangle {
-            radius: 12
-            color: "#42122131"
-            border.color: search.activeFocus ? app.mint : "#70ffffff"
+        background: ControlSurface { focused: search.activeFocus }
+        Glyph {
+            x: 13
+            width: app.design.lead
+            height: width
+            ink: app.design.muted
+            name: "search"
+            anchors.verticalCenter: parent.verticalCenter
         }
-        Glyph { x: 13; width: 22; height: 22; name: "search"; anchors.verticalCenter: parent.verticalCenter }
         ActionKey {
             visible: !!search.text
             anchors.right: parent.right
             hint: "Clear search"
             glyph: "close"
-            iconSize: 18
+            iconSize: app.design.body
             onClicked: search.clear()
         }
     }
@@ -353,10 +362,10 @@ Item {
         readonly property bool offline: page.showAvailability && !page.dvr.loading
         visible: (page.showAvailability || (!page.schedules && !list.count))
             && !(connecting && connectionGrace.running)
-        width: parent.width
+        width: Math.min(parent.width, 720)
         anchors.horizontalCenter: parent.horizontalCenter
         y: list.y + Math.max(0, (list.height - height) / 2)
-        spacing: list.height < 240 ? 8 : 14
+        spacing: list.height < 240 ? app.design.gap : app.design.inset
         Rectangle {
             visible: list.height >= 260 || (emptyState.connecting && list.height >= 140)
             anchors.horizontalCenter: parent.horizontalCenter
@@ -381,7 +390,7 @@ Item {
                 : filters.filter === "active" && !games.filtered ? qsTr("Nothing recording now")
                 : page.filtered ? qsTr("No matches") : page.bookmarks ? qsTr("No bookmarks yet")
                 : page.clips ? qsTr("No clips yet") : qsTr("No recordings yet")
-            px: emptyState.connecting ? app.design.lead : app.design.title
+            px: emptyState.connecting ? app.design.lead : list.height < 240 ? app.design.section : app.design.title
             bold: !emptyState.connecting
             color: emptyState.connecting ? app.design.muted : app.design.text
             Accessible.role: Accessible.StaticText
@@ -415,6 +424,10 @@ Item {
                 ink: app.design.ink
                 px: app.design.action
                 objectName: "libraryEmptyAction"
+                emphatic: true
+                glyph: page.showAvailability ? (page.dvr.reachable ? "settings" : "refresh")
+                    : page.filtered || search.text ? "close" : page.clips ? "headphones" : ""
+                dot: page.shows && !page.showAvailability && !page.filtered && !search.text
                 visible: !page.showAvailability || (!page.dvr.loading && page.dvr.hasRecorder)
                 text: page.showAvailability ? (page.dvr.reachable ? qsTr("Recording settings") : qsTr("Retry"))
                     : page.filtered ? qsTr("Show all recordings") : search.text ? "Clear search" : page.bookmarks ? "Open Recordings" : page.clips ? "Open Radio" : "Record now"
@@ -441,6 +454,7 @@ Item {
             }
             ActionKey {
                 objectName: "libraryEmptySchedule"
+                glyph: page.filtered ? "clock" : "plus"
                 visible: page.shows && !page.showAvailability && !search.text && !games.filtered
                     && (!page.filtered || filters.filter === "active")
                 enabled: page.dvr.available && !page.dvr.busy

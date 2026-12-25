@@ -28,7 +28,7 @@ Item {
         id: libraryStatus
         y: title.y + title.height + 6
         width: Math.max(0, actions.x - 14)
-        px: library.header < 95 ? 17 : 19
+        px: library.header < 95 ? app.design.body : app.design.action
         color: healthSummary.warning && !library.dvr.loading && !items.showAvailability ? "#ffccaa" : app.design.muted
         wrapMode: Text.Wrap
         maximumLineCount: library.header < 110 ? 1 : 2
@@ -44,12 +44,12 @@ Item {
         readonly property bool iconsOnly: library.width < 940
         anchors.right: parent.right
         y: (library.header - height) / 2
-        spacing: actions.condensed ? 6 : 12
+        spacing: actions.condensed ? app.design.gap : app.design.inset
         ActionKey {
             objectName: "libraryWeek"
             text: actions.iconsOnly ? qsTr("Week") : qsTr("Week ahead")
             hint: qsTr("Week ahead")
-            px: actions.condensed ? 18 : 22
+            px: actions.condensed ? app.design.body : app.design.lead
             framed: true
             ink: library.dvr.week.conflicts.length ? "#ffccaa" : "white"
             onClicked: app.overlay = "RecordingWeek"
@@ -57,7 +57,7 @@ Item {
         ActionKey {
             id: health
             objectName: "libraryReliability"
-            px: actions.condensed ? 18 : 22
+            px: actions.condensed ? app.design.body : app.design.lead
             framed: true
             text: library.reliability ? qsTr("Back to library") : qsTr("Reliability")
             hint: library.reliability ? text : qsTr("Recording reliability")
@@ -65,7 +65,7 @@ Item {
             onClicked: library.reliability = !library.reliability
         }
         ActionKey {
-            px: actions.condensed ? 19 : 23
+            px: actions.condensed ? app.design.body : app.design.lead
             objectName: "recordNow"
             text: actions.iconsOnly ? "" : "Record now"
             hint: "Record now"
@@ -79,7 +79,7 @@ Item {
             onClicked: library.dvr.openRecord("now", app.session.stationId, "")
         }
         ActionKey {
-            px: actions.condensed ? 19 : 23
+            px: actions.condensed ? app.design.body : app.design.lead
             objectName: "newSchedule"
             glyph: "plus"
             text: actions.iconsOnly ? "" : "New schedule"
@@ -90,7 +90,7 @@ Item {
             onClicked: library.dvr.openRecord("once", app.session.stationId, "")
         }
         ActionKey {
-            px: actions.condensed ? 19 : 23
+            px: actions.condensed ? app.design.body : app.design.lead
             objectName: "openRecorder"
             text: actions.condensed ? "" : "Recording settings"
             hint: "Recording settings"
@@ -103,7 +103,7 @@ Item {
             }
         }
         ActionKey {
-            px: actions.condensed ? 19 : 23
+            px: actions.condensed ? app.design.body : app.design.lead
             objectName: "libraryRefresh"
             hint: "Refresh library"
             glyph: "refresh"
@@ -116,13 +116,17 @@ Item {
         objectName: "libraryPanel"
         y: library.header
         width: parent.width
-        height: parent.height - y
+        // Reserve the same space for the handshake, Retry and first-use actions.
+        // Searching a populated list and opening Reliability keep the full pane.
+        readonly property int contentTop: healthSummary.y + healthSummary.height + app.design.inset
+        height: library.reliability || !items.emptyCollection ? parent.height - y
+            : Math.min(parent.height - y, contentTop + items.implicitHeight + app.design.padding)
         LibraryHealth {
             id: healthSummary
             unfinished: items.unfinished
-            x: 22
-            y: 14
-            width: parent.width - 44
+            x: app.design.padding
+            y: app.design.inset
+            width: parent.width - 2 * x
             // Keep the tabs and search field stationary as the index arrives.
             visible: !library.reliability
             enabled: !placeholder
@@ -131,13 +135,13 @@ Item {
             id: items
             visible: !library.reliability
             anchors.fill: parent
-            anchors.margins: 22
-            anchors.topMargin: healthSummary.visible ? healthSummary.height + 26 : 22
+            anchors.margins: app.design.padding
+            anchors.topMargin: parent.contentTop
         }
         Loader {
             active: library.reliability
             anchors.fill: parent
-            anchors.margins: 22
+            anchors.margins: app.design.padding
             sourceComponent: Component { RecordingReliability {} }
             onLoaded: item.forceActiveFocus()
         }

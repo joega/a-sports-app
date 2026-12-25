@@ -50,17 +50,17 @@ SportsDialog {
             id: field
             objectName: "searchSettings"
             anchors.right: parent.right
-            anchors.rightMargin: 12
+            anchors.rightMargin: app.design.inset
             anchors.verticalCenter: parent.verticalCenter
             width: 512
-            height: 46
+            height: app.design.controlHeight
             leftPadding: 44
             rightPadding: 52
-            color: "white"
+            color: app.design.text
             font.family: app.typeface
-            font.pixelSize: 20
+            font.pixelSize: app.design.action
             placeholderText: qsTr("Search settings")
-            placeholderTextColor: "#c4d5e2"
+            placeholderTextColor: app.design.muted
             Accessible.name: placeholderText
             selectByMouse: true
             text: app.settingsQuery
@@ -75,16 +75,11 @@ SportsDialog {
                 else
                     settings.move(null, 1);
             }
-            background: Rectangle {
-                radius: 12
-                color: "#32172232"
-                border.width: field.activeFocus ? 2 : 1
-                border.color: field.activeFocus ? app.mint : "#6cffffff"
-            }
+            background: ControlSurface { focused: field.activeFocus }
             Glyph {
                 name: "search"
-                ink: "#c4d5e2"
-                width: 22
+                ink: app.design.muted
+                width: app.design.lead
                 height: width
                 x: 13
                 anchors.verticalCenter: parent.verticalCenter
@@ -96,7 +91,7 @@ SportsDialog {
                 anchors.verticalCenter: parent.verticalCenter
                 height: 42
                 glyph: "close"
-                iconSize: 19
+                iconSize: app.design.body
                 hint: qsTr("Clear search")
                 onClicked: {
                     app.settingsQuery = "";
@@ -110,7 +105,7 @@ SportsDialog {
         readonly property var entries: Array.from(children).reduce((items, group) => items.concat(group.entries), [])
         visible: entries.length > 0
         width: leftColumn.entries.length && rightColumn.entries.length ? (columns.width - columns.spacing) / 2 : columns.width
-        spacing: 16
+        spacing: 2 * app.design.gap
     }
     component Group: Column {
         required property string heading
@@ -119,7 +114,7 @@ SportsDialog {
         width: parent.width
         spacing: 1
         LabelText {
-            x: 8
+            x: app.design.gap
             height: 34
             text: parent.heading
             color: app.mint
@@ -162,22 +157,22 @@ SportsDialog {
                 app.openSetting(panel, objectName, page);
         }
         LabelText {
-            x: 8
+            x: app.design.gap
             height: entry.expanded ? 36 : parent.height
             width: detail.x - 16
             text: entry.caption
-            px: 20
+            px: app.design.action
         }
         LabelText {
             id: summaryText
             visible: entry.expanded
-            x: 8
+            x: app.design.gap
             y: 34
             width: entry.width - 16
             wrapMode: Text.Wrap
             text: entry.summary
-            color: "#c4d5e2"
-            px: 17
+            color: app.design.muted
+            px: app.design.caption
         }
         LabelText {
             id: detail
@@ -185,15 +180,15 @@ SportsDialog {
             anchors.rightMargin: entry.link ? 34 : 10
             height: entry.expanded ? 36 : parent.height
             text: entry.value
-            color: entry.link || entry.value === qsTr("Off") ? "#c4d5e2" : app.mint
-            px: 19
+            color: entry.link || entry.value === qsTr("Off") ? app.design.muted : app.mint
+            px: app.design.body
         }
         Glyph {
             visible: entry.link
             anchors.right: parent.right
-            anchors.rightMargin: 8
+            anchors.rightMargin: app.design.gap
             anchors.verticalCenter: detail.verticalCenter
-            width: 16
+            width: app.design.body
             height: width
             name: "right"
             ink: app.design.muted
@@ -207,12 +202,12 @@ SportsDialog {
         height: 112
         horizontalAlignment: Text.AlignHCenter
         text: qsTr("No settings found. Try “timer”, “ticker” or “backup”.")
-        px: 21
+        px: app.design.lead
     }
     Row {
         id: columns
         width: parent.width
-        spacing: 42
+        spacing: 2 * app.design.padding
         SectionColumn {
             id: leftColumn
             Group {

@@ -24,7 +24,7 @@ GlassCard {
     }
     objectName: schedules ? "compactPlans" : "compactFiles"
     tint: app.highContrast ? "#f5102030" : "#d411273b"
-    radius: 16
+    radius: app.design.controlRadius + 4
     onSectionChanged: {
         if (filters) filters.filter = "all";
         if (list) list.positionViewAtBeginning();
@@ -42,7 +42,11 @@ GlassCard {
                 text: modelData
                 px: 15
                 enabled: !panel.schedules
-                ink: panel.section === text ? app.mint : "white"
+                highlighted: !panel.schedules && panel.section === text
+                emphatic: highlighted || panel.schedules
+                opacity: 1
+                Accessible.role: panel.schedules ? Accessible.StaticText : Accessible.PageTab
+                Accessible.selected: highlighted
                 height: 34
                 onClicked: panel.clips = text === "Clips"
             }
@@ -51,14 +55,14 @@ GlassCard {
     ActionKey {
         objectName: "compactManage"
         anchors.right: parent.right
-        anchors.rightMargin: 13
+        anchors.rightMargin: app.design.inset
         y: 8
         text: qsTr("Manage")
         hint: qsTr("Open %1 in the full window").arg(panel.section)
         glyph: "expand"
         framed: true
         iconSize: 15
-        height: 33
+        height: 34
         px: 15
         onClicked: panel.dvr.showLibrary(panel.section)
     }
@@ -138,7 +142,7 @@ GlassCard {
                         visible: panel.schedules
                         color: entry.row.skipped || !entry.row.enabled || !entry.row.nextStart ? app.design.muted : app.mint
                         bold: true
-                        px: 14
+                        px: app.design.micro
                         text: !panel.schedules ? "" : entry.row.skipped ? qsTr("Skipped")
                             : !entry.row.enabled ? qsTr("Paused") : !entry.row.nextStart ? qsTr("No upcoming capture")
                             : Date.parse(entry.row.nextCaptureStart || entry.row.nextStart) > Date.now() ? qsTr("Next") : qsTr("Started")
@@ -148,8 +152,8 @@ GlassCard {
                     id: detail
                     width: parent.width
                     objectName: "compactProgram-" + entry.row.id
-                    color: entry.active ? "#ffa59d" : "#e0edf7"
-                    px: 14
+                    color: entry.active ? "#ffa59d" : app.design.muted
+                    px: app.design.micro
                     fontSizeMode: panel.schedules ? Text.HorizontalFit : Text.FixedSize
                     minimumPixelSize: 12
                     text: {
@@ -181,7 +185,7 @@ GlassCard {
                     readonly property string range: panel.schedules ? Forms.captureText(entry.row) : ""
                     visible: !!range
                     width: parent.width
-                    px: 14
+                    px: app.design.micro
                     minimumPixelSize: 12
                     fontSizeMode: Text.HorizontalFit
                     color: app.mint
@@ -192,10 +196,10 @@ GlassCard {
                     objectName: "compactZone-" + entry.row.id
                     visible: panel.schedules && !entry.row.skipped
                     width: parent.width
-                    px: 14
+                    px: app.design.micro
                     minimumPixelSize: 12
                     fontSizeMode: Text.HorizontalFit
-                    color: "#c8dae9"
+                    color: app.design.subtle
                     text: panel.schedules ? entry.row.timezone || "" : ""
                 }
             }
@@ -230,7 +234,7 @@ GlassCard {
         width: list.width
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
-        px: 16
+        px: app.design.caption
         maximumLineCount: Math.max(1, Math.floor(list.height / 20))
         text: !panel.dvr.available ? (panel.dvr.loading ? panel.dvr.availabilityText
             : qsTr("Recorder unavailable. Open Manage for help.")) : panel.dvr.error || (panel.schedules ? qsTr("No schedules yet. Open Manage to add one.")

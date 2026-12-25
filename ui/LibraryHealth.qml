@@ -39,7 +39,7 @@ Row {
         return owner + " · " + (next ? (readiness === "ready" ? qsTr("Next capture ready") : qsTr("Next capture pending"))
             : readiness === "idle" ? qsTr("Idle") : qsTr("Checking schedules…"));
     }
-    spacing: narrow ? 6 : 10
+    spacing: narrow ? app.design.gap : app.design.inset
     height: narrow ? 62 : 70
 
     function time(stamp) {
@@ -65,26 +65,26 @@ Row {
         }
         Column {
             anchors.verticalCenter: parent.verticalCenter
-            x: summary.narrow ? 9 : 13
+            x: summary.narrow ? app.design.gap : app.design.inset
             width: parent.width - 2 * x
             spacing: 3
             LabelText {
                 width: parent.width
-                px: summary.narrow ? 15 : 17
+                px: summary.narrow ? 15 : app.design.caption
                 color: metric.alert ? "#ffccaa" : metric.highlighted ? app.mint : app.design.subtle
                 text: metric.caption
             }
             LabelText {
                 id: valueLine
                 width: parent.width
-                px: summary.narrow ? 16 : 19
+                px: summary.narrow ? app.design.caption : app.design.action
                 bold: true
                 text: metric.displayedValue
-                visible: !summary.placeholder
+                visible: !summary.placeholder || !summary.dvr.loading
             }
             Item {
                 // Match the value line so captions stay still when data arrives.
-                visible: summary.placeholder
+                visible: summary.placeholder && !!summary.dvr.loading
                 width: parent.width
                 height: valueLine.implicitHeight
                 Rectangle {
