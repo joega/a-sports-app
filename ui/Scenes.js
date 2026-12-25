@@ -61,10 +61,26 @@ const buffalo = {scene: "buffalo", countries: us, states: ny.states, cities: ["b
 const indianapolis = {scene: "indianapolis", countries: us, states: ["in", "indiana"], cities: ["indianapolis"]}
 const nashville = {scene: "nashville", countries: us, states: ["tn", "tennessee"], cities: ["nashville"]}
 const lasVegas = {scene: "las-vegas", countries: us, states: ["nv", "nevada"], cities: ["las vegas"]}
+const newOrleans = {scene: "new-orleans", countries: us, states: ["la", "louisiana"], cities: ["new orleans"]}
+const jacksonville = {scene: "jacksonville", countries: us, states: miami.states, cities: ["jacksonville"]}
+// MLB's venue feed lists Sacramento for the West Sacramento ballpark.
+const sacramento = {scene: "sacramento", countries: us, states: la.states, cities: ["sacramento", "west sacramento"]}
+const calgary = {scene: "calgary", countries: canada, states: ["ab", "alberta"], cities: ["calgary"]}
+const vancouver = {scene: "vancouver", countries: canada, states: ["bc", "british columbia"], cities: ["vancouver"]}
+const ottawa = {scene: "ottawa", countries: canada, states: toronto.states, cities: ["ottawa"]}
+const memphis = {scene: "memphis", countries: us, states: nashville.states, cities: ["memphis"]}
+const winnipeg = {scene: "winnipeg", countries: canada, states: ["mb", "manitoba"], cities: ["winnipeg"]}
+const edmonton = {scene: "edmonton", countries: canada, states: calgary.states, cities: ["edmonton"]}
+const sanAntonio = {scene: "san-antonio", countries: us, states: dallas.states, cities: ["san antonio"]}
+const orlando = {scene: "orlando", countries: us, states: miami.states, cities: ["orlando"]}
+const portland = {scene: "portland", countries: us, states: ["or", "oregon"], cities: ["portland"]}
+const oklahomaCity = {scene: "oklahoma-city", countries: us, states: ["ok", "oklahoma"], cities: ["oklahoma city"]}
+const raleigh = {scene: "raleigh", countries: us, states: charlotte.states, cities: ["raleigh"]}
 const markets = [boston, chicago, ny, la, london, dallas, fortWorth, toronto, atlanta, philadelphia,
     montreal, detroit, seattle, minneapolis, sanDiego, denver, pittsburgh, columbus, cincinnati, cleveland, dublin, washington,
     bay, miami, houston, phoenix, tampa, saltLake, baltimore, charlotte, kansasCity, kansasCityKS,
-    milwaukee, stLouis, buffalo, indianapolis, nashville, lasVegas]
+    milwaukee, stLouis, buffalo, indianapolis, nashville, lasVegas, newOrleans, jacksonville, sacramento,
+    calgary, vancouver, ottawa, memphis, winnipeg, edmonton, sanAntonio, orlando, portland, oklahomaCity, raleigh]
 
 // Keep the actual city and state for each site, including New York teams
 // playing in New Jersey. Most suburbs only identify a market for games.
@@ -78,6 +94,7 @@ const bronx = district(ny, ["bronx", "the bronx"])
 const queens = district(ny, ["flushing", "queens", "flushing queens"])
 const brooklyn = district(ny, ["brooklyn"])
 const elmont = suburb(ny, ["elmont"])
+const longIsland = suburb(ny, ["long island"])
 const meadowlands = suburb(ny, ["east rutherford"], ["nj", "new jersey"])
 const newark = suburb(ny, ["newark"], meadowlands.states)
 const harrison = suburb(ny, ["harrison"], meadowlands.states)
@@ -113,7 +130,8 @@ const sandy = suburb(saltLake, ["sandy"])
 const orchardPark = suburb(buffalo, ["orchard park"])
 // Both the resort corridor address and the Las Vegas postal city are used.
 const paradise = district(lasVegas, ["paradise"])
-const sites = markets.concat([bronx, queens, brooklyn, elmont, meadowlands, newark, harrison,
+const kanata = district(ottawa, ["kanata"])
+const sites = markets.concat([kanata, bronx, queens, brooklyn, elmont, meadowlands, newark, harrison,
     foxborough, inglewood, pasadena, carson,
     anaheim, brentford, tottenham, wembley, arlington, frisco, chester, villanova, saintPaul,
     laJolla, commerceCity, boulder, landover, santaClara, sanJose, berkeley, stanford,
@@ -121,7 +139,7 @@ const sites = markets.concat([bronx, queens, brooklyn, elmont, meadowlands, newa
 
 // Exact names are also usable when the provider omits its address. A named
 // venue constrains all supplied location fields and any known provider ID.
-// MLB StatsAPI /api/v1/venues?venueIds=17,3289,22,3,3313,4,5325,14,4705,2681,24,5209,2394,680,3312,2680,19,31,5,3309,2395,4169,2392,15,12,2,7,32,2889&hydrate=location
+// MLB StatsAPI /api/v1/venues?venueIds=1,2529,17,3289,22,3,3313,4,5325,14,4705,2681,24,5209,2394,680,3312,2680,19,31,5,3309,2395,4169,2392,15,12,2,7,32,2889&hydrate=location
 const venues = [
     {site: boston, names: ["fenway park"], mlbId: "3", scenes: {MLB: "fenway"}},
     {site: bronx, names: ["yankee stadium"], mlbId: "3313", scenes: {MLB: "yankee"}},
@@ -145,7 +163,8 @@ const venues = [
         "pauley pavilion", "pauley pavilion presented by wescom", "pauley pavilion presented by wescom financial"]},
     {site: pasadena, names: ["rose bowl", "rose bowl stadium"]},
     {site: carson, names: ["dignity health sports park"]},
-    {site: anaheim, names: ["angel stadium", "angel stadium of anaheim", "honda center"]},
+    {site: anaheim, names: ["angel stadium", "angel stadium of anaheim"], mlbId: "1"},
+    {site: anaheim, names: ["honda center"]},
     {site: brentford, names: ["gtech community stadium", "brentford community stadium"]},
     {site: tottenham, names: ["tottenham hotspur stadium"]},
     {site: wembley, names: ["wembley stadium"]},
@@ -248,6 +267,22 @@ const venues = [
         "conseco fieldhouse", "hinkle fieldhouse"]},
     {site: nashville, names: ["bridgestone arena", "nissan stadium", "geodis park", "firstbank stadium"]},
     {site: paradise, names: ["allegiant stadium", "t mobile arena", "thomas & mack center", "thomas and mack center"]},
+    {site: newOrleans, names: ["smoothie king center", "new orleans arena", "caesars superdome",
+        "mercedes benz superdome", "louisiana superdome", "yulman stadium"]},
+    {site: jacksonville, names: ["everbank stadium", "everbank field", "tiaa bank field", "jacksonville municipal stadium"]},
+    {site: sacramento, names: ["golden 1 center", "golden one center"]},
+    {site: sacramento, names: ["sutter health park", "raley field"], mlbId: "2529"},
+    {site: calgary, names: ["scotiabank saddledome", "pengrowth saddledome", "olympic saddledome"]},
+    {site: vancouver, names: ["rogers arena", "general motors place", "bc place", "bc place stadium"]},
+    {site: kanata, names: ["canadian tire centre", "canadian tire center", "centre canadian tire", "scotiabank place"]},
+    {site: memphis, names: ["fedexforum", "fedex forum", "simmons bank liberty stadium", "liberty bowl memorial stadium"]},
+    {site: winnipeg, names: ["canada life centre", "canada life center", "bell mts place", "mts centre"]},
+    {site: edmonton, names: ["rogers place", "rexall place"]},
+    {site: sanAntonio, names: ["frost bank center", "at&t center", "at & t center", "alamodome"]},
+    {site: orlando, names: ["kia center", "amway center", "camping world stadium", "inter&co stadium", "exploria stadium"]},
+    {site: portland, names: ["moda center", "moda center at the rose quarter", "rose garden arena", "providence park"]},
+    {site: oklahomaCity, names: ["paycom center", "chesapeake energy arena"]},
+    {site: raleigh, names: ["lenovo center", "pnc arena", "rbc center", "carter finley stadium"]},
     {site: dublin, names: ["aviva stadium", "croke park"]}
 ]
 
@@ -261,7 +296,8 @@ function key(value) {
 
 // A country alone cannot distinguish Brooklyn, NY from Brooklyn, MI.
 function countryLocatesSite(site) {
-    return (markets.includes(site) && ![columbus, cleveland, washington, buffalo, nashville, stLouis, lasVegas].includes(site))
+    return (markets.includes(site) && ![columbus, cleveland, washington, buffalo, nashville, stLouis, lasVegas,
+        jacksonville, memphis, portland, raleigh].includes(site))
         || (site.parent && site !== brooklyn && site !== paradise)
 }
 
@@ -281,12 +317,18 @@ function matchesCity(site, city, qualified) {
 function stationScene(station) {
     const country = key(station?.country)
     const city = key(station?.city)
-    // Several US states have a St. Paul. Require Minnesota in a custom station label.
-    if ((!country || us.includes(country)) && matchesCity(saintPaul, city, false))
-        return saintPaul.scene
-    const qualified = city !== "washington" && (!!country || !["london", "la", "columbus", "cleveland", "dublin"].includes(city))
+    // Shared metro skylines. Require a state for ambiguous station labels.
+    if (!country || us.includes(country)) {
+        for (const site of [saintPaul, longIsland, sanJose, anaheim]) {
+            if (matchesCity(site, city, site === anaheim && !!country))
+                return site.scene
+        }
+    }
+    // Both Maine and Oregon have a Portland. Require the state even for US stations.
+    const qualified = city !== "washington"
+        && (!!country || !["london", "la", "columbus", "cleveland", "dublin", "jacksonville", "vancouver", "ottawa"].includes(city))
     return markets.find(m => (!country || m.countries.includes(country))
-        && matchesCity(m, city, qualified))?.scene || "neutral"
+        && matchesCity(m, city, qualified && m !== portland))?.scene || "neutral"
 }
 
 function venueScene(game, league) {

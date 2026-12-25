@@ -39,11 +39,13 @@ TestCase {
     Image { id: photo; cache: false; visible: false }
 
     function test_artwork() {
-        const cities = ["atlanta", "baltimore", "boston", "buffalo", "charlotte", "chicago", "cincinnati", "cleveland", "columbus",
-            "dallas", "denver", "detroit", "dublin", "houston", "indianapolis", "kansas-city", "las-vegas", "london", "los-angeles",
-            "manhattan", "miami", "milwaukee", "minneapolis", "montreal", "nashville", "philadelphia", "phoenix",
-            "pittsburgh", "salt-lake-city", "san-diego", "san-francisco", "seattle", "st-louis", "tampa",
-            "toronto", "washington"]
+        const cities = ["atlanta", "baltimore", "boston", "buffalo", "calgary", "charlotte", "chicago", "cincinnati",
+            "cleveland", "columbus", "dallas", "denver", "detroit", "dublin", "edmonton", "houston", "indianapolis",
+            "jacksonville", "kansas-city", "las-vegas", "london", "los-angeles", "manhattan", "memphis", "miami",
+            "milwaukee", "minneapolis", "montreal", "nashville", "new-orleans", "oklahoma-city", "orlando", "ottawa",
+            "philadelphia", "phoenix", "pittsburgh", "portland", "raleigh", "sacramento", "salt-lake-city",
+            "san-antonio", "san-diego", "san-francisco", "seattle", "st-louis", "tampa", "toronto", "vancouver",
+            "washington", "winnipeg"]
         const venues = {"fenway":"baseball", "yankee":"baseball", "united-ice":"arena", "united-court":"basketball"}
         const sports = ["arena", "baseball", "basketball", "football", "soccer"]
         for (const id of cities.concat(Object.keys(venues), sports)) {
@@ -258,8 +260,37 @@ TestCase {
         }
     }
 
+    function test_moreStationMarkets() {
+        for (const [city, country, scene] of [
+            ["Long Island, NY", "US", "manhattan"], ["Long Island, ME", "US", "neutral"],
+            ["San José, CA", "US", "san-francisco"], ["San José", "CR", "neutral"],
+            ["Anaheim", "US", "los-angeles"], ["Anaheim, CA", "CA", "neutral"],
+            ["New Orleans", "US", "new-orleans"], ["Jacksonville", "US", "jacksonville"],
+            ["Sacramento", "US", "sacramento"], ["West Sacramento, CA", "", "sacramento"],
+            ["Calgary", "CA", "calgary"], ["Edmonton, Alberta", "CAN", "edmonton"],
+            ["Vancouver", "CA", "vancouver"], ["Vancouver, B.C.", "", "vancouver"],
+            ["Ottawa", "Canada", "ottawa"], ["Winnipeg, MB", "CA", "winnipeg"],
+            ["Memphis", "US", "memphis"], ["San Antonio", "US", "san-antonio"],
+            ["Orlando", "US", "orlando"], ["Portland, OR", "US", "portland"],
+            ["Oklahoma City", "US", "oklahoma-city"], ["Raleigh", "US", "raleigh"],
+            ["Portland", "US", "neutral"], ["Portland, USA", "", "neutral"],
+            ["Portland, ME", "US", "neutral"], ["Vancouver", "US", "neutral"],
+            ["Vancouver, WA", "CA", "neutral"], ["Ottawa, IL", "US", "neutral"],
+            ["Jacksonville, NC", "US", "neutral"], ["Memphis, TX", "US", "neutral"],
+            ["Raleigh, MS", "US", "neutral"], ["Edmonton, KY", "US", "neutral"]
+        ]) {
+            const station = {city, country}
+            for (const page of [3, 4])
+                compare(Scenes.resolve(null, station, page, false), scene, city)
+            compare(Scenes.resolve({league: "NHL", venue: "TD Garden"}, station, 0, true), scene, city)
+        }
+    }
+
     function test_mlbVenueIds() {
         for (const [id, name, city, state, scene] of [
+            ["1", "Angel Stadium", "Anaheim", "CA", "los-angeles"],
+            ["2529", "Sutter Health Park", "Sacramento", "CA", "sacramento"],
+            ["2529", "Sutter Health Park", "West Sacramento", "CA", "sacramento"],
             ["2", "Oriole Park at Camden Yards", "Baltimore", "MD", "baltimore"],
             ["7", "Kauffman Stadium", "Kansas City", "MO", "kansas-city"],
             ["32", "American Family Field", "Milwaukee", "WI", "milwaukee"],
@@ -284,6 +315,29 @@ TestCase {
 
     function test_gameMarkets_data() {
         return [
+            ["NBA", "Smoothie King Center", "new-orleans"],
+            ["NFL", "Caesars Superdome · New Orleans, LA", "new-orleans"],
+            ["NFL", "EverBank Stadium", "jacksonville"],
+            ["NFL", "EverBank Stadium, Jacksonville, NC", "football"],
+            ["NBA", "Golden 1 Center", "sacramento"],
+            ["MLB", "Sutter Health Park · West Sacramento, CA", "sacramento"],
+            ["NHL", "Scotiabank Saddledome, Calgary, AB", "calgary"],
+            ["NHL", "Rogers Arena · Vancouver, British Columbia", "vancouver"],
+            ["NHL", "Rogers Arena · Vancouver, WA", "arena"],
+            ["NHL", "Canadian Tire Centre, Kanata, ON", "ottawa"],
+            ["NHL", "Canadian Tire Centre, Ottawa, Ontario", "ottawa"],
+            ["NHL", "Canadian Tire Centre, Ottawa, IL", "arena"],
+            ["NBA", "FedExForum", "memphis"],
+            ["NHL", "Canada Life Centre · Winnipeg, Manitoba", "winnipeg"],
+            ["NHL", "Rogers Place · Edmonton, Alberta", "edmonton"],
+            ["NHL", "Rogers Place · Vancouver, BC", "arena"],
+            ["NBA", "Frost Bank Center", "san-antonio"],
+            ["NBA", "Kia Center", "orlando"],
+            ["NBA", "Moda Center", "portland"],
+            ["NBA", "Moda Center, Portland, ME", "basketball"],
+            ["NBA", "Paycom Center", "oklahoma-city"],
+            ["NHL", "Lenovo Center", "raleigh"],
+            ["NHL", "Honda Center · Anaheim, CA", "los-angeles"],
             ["MLB", "Miller Park", "milwaukee"],
             ["NBA", "Fiserv Forum, Milwaukee, WI", "milwaukee"],
             ["NHL", "Enterprise Center · Saint Louis, Missouri", "st-louis"],
@@ -489,7 +543,7 @@ TestCase {
             ["USA.1", "Dick’s Sporting Goods Park, Denver, CO", "soccer"],
             ["NHL", "Ball Arena, Boulder, CO", "arena"],
             ["MLB", "PNC Park, Philadelphia, PA", "baseball"],
-            ["NHL", "PNC Arena", "arena"],
+            ["NHL", "PNC Arena", "raleigh"],
             ["NHL", "Nationwide Arena · Columbus", "columbus"],
             ["USA.1", "ScottsMiracle-Gro Field", "columbus"],
             ["USA.1", "Lower.com Field", "columbus"],
@@ -510,7 +564,7 @@ TestCase {
             ["NFL", "Municipal Stadium", "football"],
             ["NFL", "Croke Park, Dublin, OH", "football"],
             ["COLLEGE-FOOTBALL", "Aviva Stadium, Dublin, California", "football"]
-        ].map(row => ({tag: row[1], league: row[0], venue: row[1], expected: row[2]}))
+        ].map(row => ({tag: row[0] + " " + row[1], league: row[0], venue: row[1], expected: row[2]}))
     }
 
     function test_gameMarkets(data) {
@@ -523,6 +577,8 @@ TestCase {
 
     function test_metroAddresses() {
         for (const [venueCity, venueState, scene] of [["Sunrise","FL","miami"], ["Brooklyn","NY","manhattan"],
+                ["Jacksonville","FL","jacksonville"], ["Portland","OR","portland"], ["Memphis","TN","memphis"],
+                ["Raleigh","NC","raleigh"],
                 ["Orchard Park","NY","buffalo"], ["Paradise","NV","las-vegas"], ["Las Vegas","NV","las-vegas"],
                 ["Buffalo","NY","buffalo"], ["Nashville","TN","nashville"], ["St. Louis","MO","st-louis"],
                 ["Newark","NJ","manhattan"], ["Elmont","NY","manhattan"], ["Harrison","NJ","manhattan"]]) {
