@@ -38,6 +38,8 @@ GlassCard {
     Connections {
         target: panel.board ? null : app
         function onLeavingPage() {
+            if (app.page !== (panel.allGames ? 1 : 0))
+                return;
             app.pageState[panel.stateKey] = app.saveView(games, search, {
                 league: panel.league, pinned: panel.pinnedOnly, listen: panel.listenOnly,
                 live: panel.liveOnly, id: panel.gameIds[games.currentIndex]});
