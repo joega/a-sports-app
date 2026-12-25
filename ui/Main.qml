@@ -178,6 +178,15 @@ ApplicationWindow {
         orderFavoritesOnOpen = true;
         overlay = "Following";
     }
+    function openPinnedRadio() {
+        if (liveMode && !overlay)
+            overlay = "PinnedRadio";
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+P"
+        enabled: app.liveMode && !app.overlay
+        onActivated: app.openPinnedRadio()
+    }
     function listenOnAir(id) {
         if (!overlay && session.radio.onAir.some(entry => entry.id === id))
             session.radio.listenOnAir(id);
@@ -776,7 +785,7 @@ ApplicationWindow {
             id: panelLoader
             anchors.fill: parent
             active: app.overlay !== ""
-            source: ({"Updates": "Updates.qml", "Notifications": "NotificationCenter.qml", "Settings": app.liveMode ? "SettingsIndex.qml" : "Overlay.qml", "Broadcasts": "GameBroadcasts.qml", "Background": "BackgroundPicker.qml", "Personalization": "Personalization.qml", "Providers": "ProviderStatus.qml", "Outputs": "OutputPicker.qml",
+            source: ({"PinnedRadio": "PinnedRadio.qml", "Updates": "Updates.qml", "Notifications": "NotificationCenter.qml", "Settings": app.liveMode ? "SettingsIndex.qml" : "Overlay.qml", "Broadcasts": "GameBroadcasts.qml", "Background": "BackgroundPicker.qml", "Personalization": "Personalization.qml", "Providers": "ProviderStatus.qml", "Outputs": "OutputPicker.qml",
                       "Retention": "RetentionDialog.qml", "Recorder": "RecorderDialog.qml", "Metadata": "MetadataDialog.qml", "TeamRecord": "TeamRecordDialog.qml", "Health": "StationHealthDialog.qml",
                       "ProfileBackups": "ProfileBackups.qml",
                       "Import": "ImportDialog.qml", "Record": "RecordDialog.qml", "RecordingWeek": "RecordingWeekDialog.qml", "Storage": "StorageDialog.qml", "Quit": "QuitDialog.qml",

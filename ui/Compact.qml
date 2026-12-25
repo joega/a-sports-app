@@ -65,6 +65,17 @@ Item {
             y: 9
             spacing: 4
             ActionKey {
+                objectName: "compactPinnedRadio"
+                visible: app.liveMode && app.session.catalog.scorePins.length > 0
+                width: 32
+                height: width
+                iconSize: 17
+                glyph: "pinned"
+                ink: app.mint
+                hint: qsTr("Pinned games  ·  Ctrl+Shift+P")
+                onClicked: app.openPinnedRadio()
+            }
+            ActionKey {
                 objectName: "compactFollowing"
                 visible: app.liveMode
                 width: 34

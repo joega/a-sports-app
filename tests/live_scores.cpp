@@ -1561,6 +1561,87 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void broadcastDiscovery() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        QVERIFY(profile.save({{"motion", false}}));
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        evaluate(engine, R"JS(
+            hockey.radio = {home:["WBZ-FM"],away:["TSN 1050"]};
+            hockey.startTime = new Date(fixtureTime - 1e6).toISOString();
+            hockeyUpdate();
+            baseball.status = "live";
+            baseball.startTime = new Date(fixtureTime - 2e6).toISOString();
+            baseball.radio = {home:["WEEI 93.7"],away:["WFAN"]};
+            baseball.awayScore = 1; baseball.homeScore = 3;
+            baseball.periodLabel = "Top 5th"; baseball.clock = "";
+            baseballUpdate();
+            win.session.catalog.toggleScorePin("mlb:789");
+            win.session.catalog.toggleScorePin("nhl:123");
+        )JS");
+        click("tab3");
+        QTRY_VERIFY(item("onAirNow") && item("onAirNext"));
+        QTRY_COMPARE(label("onAirConfidence"), "Listed");
+        const auto first = label("onAirMatchup");
+        QVERIFY(first.contains("BOS"));
+        capture("radio-on-air");
+        click("onAirNext");
+        QTRY_VERIFY(label("onAirMatchup") != first);
+        click("onAirPrevious");
+        QCOMPARE(label("onAirMatchup"), first);
+        click("onAirListen");
+        QTRY_VERIFY(item("broadcast-weei-fm") && item("broadcast-wfan"));
+        QCOMPARE(audio.state(), "idle");
+        click("closeSports");
+        click("pinnedRadio");
+        QTRY_VERIFY(item("pinFeed-mlb:789-weei-fm") && item("pinFeed-nhl:123-wbz-fm"));
+        capture("pinned-radio");
+        click("closeSports");
+        window->resize(760, 560);
+        QTRY_COMPARE(window->width(), 760);
+        capture("radio-on-air-small");
+        click("onAirGameDay");
+        QTRY_COMPARE(window->property("overlay").toString(), "GameDay");
+        QCOMPARE(window->property("previewId").toString(), "mlb:789");
+        click("dayProtection");
+        click("closeSports");
+        click("tab3");
+        QTRY_VERIFY(item("onAirNow") && !item("onAirNext"));
+        QVERIFY(!label("onAirMatchup").contains("NYY"));
+        evaluate(engine, "win.session.radio.toggleScore('nhl:123')");
+        QTRY_VERIFY(!item("onAirNow"));
+        click("tab1");
+        click("listenOnly");
+        QTRY_COMPARE(item("scoreRows")->property("count").toInt(), 2);
+        QVERIFY(item("listen-mlb:789"));
+        click("scoreGridMode");
+        click("pinnedOnly");
+        QTRY_COMPARE(label("score-mlb:789"), "• – •");
+        capture("listen-filter-small");
+        click("newScoreWindow");
+        auto *view = window->findChild<QQuickWindow *>("scoreWindow");
+        QVERIFY(view && view->isVisible());
+        QTRY_COMPARE(item("scoreRows", view->contentItem())->property("count").toInt(), 3);
+        QuickItems::clickCenter(view, "listenOnly");
+        QTRY_COMPARE(item("scoreRows", view->contentItem())->property("count").toInt(), 2);
+        QVERIFY(view->close());
+        evaluate(engine, "win.session.radio.toggleScore('nhl:123'); win.session.radio.toggleScore('mlb:789')");
+        click("pinnedOnly");
+        click("liveOnly");
+        QTRY_COMPARE(item("scoreRows")->property("count").toInt(), 2);
+        capture("listen-filter-live");
+        click("nextDay");
+        click("tab3");
+        QTRY_VERIFY(item("onAirNow"));
+        QVERIFY(!engine.evaluate("win.session.catalog.dateKey").toString().isEmpty());
+        QCOMPARE(audio.state(), "idle");
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void scoreboardGrid() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());

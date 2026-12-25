@@ -349,6 +349,22 @@ QtObject {
             lines.push(missing);
         return {feeds: result.feeds, summary: lines.join("\n"), missing};
     }
+    function pinnedEntry(id) {
+        const game = liveRows[id];
+        if (!game || !catalog.scorePins.includes(id)
+                || (!game.masked && (game.stale || game.state === "Partial")))
+            return null;
+        const feeds = reportToday(id).feeds.filter(Discovery.usable);
+        return feeds.length ? {game, feeds} : null;
+    }
+    function tunePinned(id, station) {
+        // Revalidate the exact ID and station after any intervening refresh.
+        const entry = pinnedEntry(id);
+        if (!entry?.feeds.some(feed => feed.station === station))
+            return;
+        if (listen(id, station, "once", false, true))
+            app.overlay = "";
+    }
     function listenOnAir(id) {
         if (!Discovery.live(liveRows[id]))
             return;
