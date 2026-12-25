@@ -77,6 +77,12 @@ function history(recordings) {
         const start = Date.parse(row.captureStart || row.plannedStart)
         const last = parts[parts.length - 1]
         const end = Date.parse(last.captureEnd || last.plannedEnd)
+        // Use the last capture's observed end, not audio length. Late starts
+        // and retry gaps consume time too. Match the recorder's 2s tolerance.
+        const ended = Date.parse(last.endedAt)
+        const early = !active && last.status === "partial" && last.playable
+            && ended >= Date.parse(last.startedAt) && end - ended > 2000
+            ? (end - ended) / 1000 : 0
         let seconds = 0, gap = 0
         for (let i = 0; i < parts.length; ++i) {
             seconds += parts[i].durationSeconds || 0
@@ -88,7 +94,7 @@ function history(recordings) {
         }
         const reason = Array.from(new Set(parts.map(outcome).filter(Boolean))).join(" · ")
         rows.push({row, status, reason, start, endedAt: last.endedAt, planned: (end - start) / 1000,
-            seconds, gap, parts: parts.length})
+            seconds, gap, early, parts: parts.length})
     }
     return {counts, rows}
 }

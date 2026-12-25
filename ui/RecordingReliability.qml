@@ -52,6 +52,8 @@ ListView {
             line += qsTr("  ·  %1 parts").arg(entry.parts) + (entry.gap > 0
                 ? qsTr("  ·  About %1 between captures").arg(Reliability.duration(entry.gap))
                 : qsTr("  ·  Gap unknown"));
+        if (entry.early)
+            line += qsTr("  ·  Capture ended %1 early").arg(Reliability.duration(entry.early));
         return line;
     }
     component Note: LabelText {

@@ -102,6 +102,28 @@ TestCase {
         stopped.reason = "stopped by user; recording could not finish cleanly";
         compare(Reliability.history([stopped]).counts.partial, 1);
     }
+    function test_earlyCaptureEnd() {
+        const view = createTemporaryObject(panel, app);
+        const first = Object.assign(show("a", "partial"), {playable: true, durationSeconds: 11.25,
+            reason: "stopped by user", startedAt: "2090-03-07T10:00:02.125456789Z",
+            endedAt: "2090-03-07T10:00:13.375123456Z", captureEnd: stamp(15), plannedEnd: stamp(15)});
+        const entry = Reliability.history([first]).rows[0];
+        verify(view.timing(entry).includes("Capture ended 14:47 early"));
+        compare(entry.status, "stopped");
+        const retry = Object.assign(show("b", "partial"), {showId: "a", parentId: "a",
+            playable: true, startedAt: stamp(1), endedAt: stamp(58), durationSeconds: 3300});
+        // Only the last part matters, including any change to its deadline.
+        compare(Reliability.history([retry, first]).rows[0].early, 120);
+        retry.endedAt = "2090-03-07T10:59:58Z";
+        compare(Reliability.history([retry, first]).rows[0].early, 0);
+        for (const end of ["", "invalid", stamp(0)]) {
+            retry.endedAt = end;
+            compare(Reliability.history([retry, first]).rows[0].early, 0);
+        }
+        retry.status = "recording";
+        retry.endedAt = stamp(50);
+        compare(Reliability.history([retry, first]).rows[0].early, 0);
+    }
     function test_libraryHealth() {
         dvr.recordings = [];
         dvr.masked = true;
