@@ -51,6 +51,45 @@
     "category": "sports"
   },
   {
+    "id": "wgr-am",
+    "name": "WGR 550 SportsRadio",
+    "subtitle": "WGR-AM · Buffalo",
+    "city": "Buffalo",
+    "country": "US",
+    "streamUrl": "https://live.amperwave.net/manifest/audacy-wgramaac-imc",
+    "websiteUrl": "https://www.audacy.com/wgr550",
+    "icon": "󰐹",
+    "artwork": "assets/wgr-am.svg",
+    "artworkBackground": "#2c5183",
+    "category": "sports"
+  },
+  {
+    "id": "wrfx-fm",
+    "name": "99.7 The Fox",
+    "subtitle": "WRFX-FM · Charlotte",
+    "city": "Charlotte",
+    "country": "US",
+    "streamUrl": "https://stream.revma.ihrhls.com/zc1613",
+    "websiteUrl": "https://997thefox.iheart.com/",
+    "icon": "󰐹",
+    "artwork": "assets/wrfx-fm.svg",
+    "artworkBackground": "#18616c",
+    "category": "sports"
+  },
+  {
+    "id": "wfnz-fm",
+    "name": "Sports Radio 92.7 WFNZ",
+    "subtitle": "WFNZ-FM · Charlotte",
+    "city": "Charlotte",
+    "country": "US",
+    "streamUrl": "https://playerservices.streamtheworld.com/api/livestream-redirect/WFNZAMAAC.aac",
+    "websiteUrl": "https://wfnz.com/",
+    "icon": "󰐹",
+    "artwork": "assets/wfnz-fm.svg",
+    "artworkBackground": "#5e3463",
+    "category": "sports"
+  },
+  {
     "id": "wscr",
     "name": "104.3 The Score",
     "subtitle": "WSCR · Chicago",
@@ -231,6 +270,84 @@
     "category": "sports"
   },
   {
+    "id": "wibc-hd2",
+    "name": "93.5 & 107.5 The Fan",
+    "subtitle": "WIBC-HD2 · Indianapolis",
+    "city": "Indianapolis",
+    "country": "US",
+    "streamUrl": "https://playerservices.streamtheworld.com/api/livestream-redirect/WIBCHD2AAC.aac",
+    "websiteUrl": "https://1075thefan.com/",
+    "icon": "󰐹",
+    "artwork": "assets/wibc-hd2.svg",
+    "artworkBackground": "#224f71",
+    "category": "sports"
+  },
+  {
+    "id": "kfnz-fm",
+    "name": "96.5 The Fan",
+    "subtitle": "KFNZ-FM · Kansas City",
+    "city": "Kansas City",
+    "country": "US",
+    "streamUrl": "https://live.amperwave.net/manifest/audacy-kfnzfmaac-imc",
+    "websiteUrl": "https://www.audacy.com/965thefan",
+    "icon": "󰐹",
+    "artwork": "assets/kfnz-fm.svg",
+    "artworkBackground": "#82314e",
+    "category": "sports"
+  },
+  {
+    "id": "krlv-am",
+    "name": "Raider Nation Radio 920 AM",
+    "subtitle": "KRLV-AM · Las Vegas",
+    "city": "Las Vegas",
+    "country": "US",
+    "streamUrl": "https://playerservices.streamtheworld.com/api/livestream-redirect/KRLVAMAAC.aac",
+    "websiteUrl": "https://www.lvsportsnetwork.com/raider-nation-radio-920-am/",
+    "icon": "󰐹",
+    "artwork": "assets/krlv-am.svg",
+    "artworkBackground": "#356053",
+    "category": "sports"
+  },
+  {
+    "id": "komp-fm",
+    "name": "KOMP 92.3",
+    "subtitle": "KOMP-FM · Las Vegas",
+    "city": "Las Vegas",
+    "country": "US",
+    "streamUrl": "https://playerservices.streamtheworld.com/api/livestream-redirect/KOMPFMAAC.aac",
+    "websiteUrl": "https://www.komp.com/",
+    "icon": "󰐹",
+    "artwork": "assets/komp-fm.svg",
+    "artworkBackground": "#404968",
+    "category": "sports"
+  },
+  {
+    "id": "kvgs-fm",
+    "name": "X 107.9",
+    "subtitle": "KVGS-FM · Las Vegas",
+    "city": "Las Vegas",
+    "country": "US",
+    "streamUrl": "https://playerservices.streamtheworld.com/api/livestream-redirect/KVGSFMAAC.aac",
+    "websiteUrl": "https://x1079.com/",
+    "icon": "󰐹",
+    "artwork": "assets/kvgs-fm.svg",
+    "artworkBackground": "#77376a",
+    "category": "sports"
+  },
+  {
+    "id": "koas-fm",
+    "name": "105.7 Máxima",
+    "subtitle": "KOAS-FM · Las Vegas",
+    "city": "Las Vegas",
+    "country": "US",
+    "streamUrl": "https://playerservices.streamtheworld.com/api/livestream-redirect/KOASFMAAC.aac",
+    "websiteUrl": "https://1057maxima.com/",
+    "icon": "󰐹",
+    "artwork": "assets/koas-fm.svg",
+    "artworkBackground": "#8b4925",
+    "category": "sports"
+  },
+  {
     "id": "klac",
     "name": "AM 570 LA Sports",
     "city": "Los Angeles",
@@ -309,6 +426,32 @@
     "category": "sports"
   },
   {
+    "id": "wgfx-fm",
+    "name": "104.5 The Zone",
+    "subtitle": "WGFX-FM · Nashville",
+    "city": "Nashville",
+    "country": "US",
+    "streamUrl": "https://playerservices.streamtheworld.com/api/livestream-redirect/WGFXFMAAC.aac",
+    "websiteUrl": "https://www.1045thezone.com/",
+    "icon": "󰐹",
+    "artwork": "assets/wgfx-fm.svg",
+    "artworkBackground": "#28506b",
+    "category": "sports"
+  },
+  {
+    "id": "wprt-fm",
+    "name": "102.5 The Game",
+    "subtitle": "WPRT-FM · Nashville",
+    "city": "Nashville",
+    "country": "US",
+    "streamUrl": "https://cromwell-ice.streamguys1.com/WPRTFM",
+    "websiteUrl": "https://www.thegamenashville.com/",
+    "icon": "󰐹",
+    "artwork": "assets/wprt-fm.svg",
+    "artworkBackground": "#664173",
+    "category": "sports"
+  },
+  {
     "id": "espn-new-york",
     "name": "ESPN New York 880",
     "subtitle": "WHSQ · New York",
@@ -384,6 +527,19 @@
     "icon": "󰐹",
     "artwork": "assets/wpen-fm.jpg",
     "artworkBackground": "#ffffff",
+    "category": "sports"
+  },
+  {
+    "id": "kmvp-fm",
+    "name": "Arizona Sports 98.7",
+    "subtitle": "KMVP-FM · Phoenix",
+    "city": "Phoenix",
+    "country": "US",
+    "streamUrl": "https://bonneville.cdnstream1.com/2699_48.aac",
+    "websiteUrl": "https://arizonasports.com/",
+    "icon": "󰐹",
+    "artwork": "assets/kmvp-fm.svg",
+    "artworkBackground": "#883b28",
     "category": "sports"
   },
   {
@@ -526,6 +682,19 @@
     "icon": "󰐹",
     "artwork": "assets/kjr-am.svg",
     "artworkBackground": "#12645e",
+    "category": "sports"
+  },
+  {
+    "id": "wxos-fm",
+    "name": "101 ESPN",
+    "subtitle": "WXOS-FM · St. Louis",
+    "city": "St. Louis",
+    "country": "US",
+    "streamUrl": "https://playerservices.streamtheworld.com/api/livestream-redirect/WXOSFMAAC.aac",
+    "websiteUrl": "https://www.101espn.com/",
+    "icon": "󰐹",
+    "artwork": "assets/wxos-fm.svg",
+    "artworkBackground": "#773638",
     "category": "sports"
   },
   {
@@ -940,6 +1109,19 @@
     "artworkBackground": "#171b23"
   },
   {
+    "id": "ktlk-am",
+    "name": "NewsTalk 1130 / 103.5 KTLK",
+    "subtitle": "KTLK-AM · Minneapolis",
+    "city": "Minneapolis",
+    "country": "US",
+    "streamUrl": "https://stream.revma.ihrhls.com/zc1213",
+    "websiteUrl": "https://twincitiesnewstalk.iheart.com/",
+    "icon": "󰐹",
+    "artwork": "assets/ktlk-am.svg",
+    "artworkBackground": "#604a75",
+    "category": "news"
+  },
+  {
     "id": "kuow",
     "name": "KUOW 94.9",
     "subtitle": "KUOW · Seattle",
@@ -964,5 +1146,31 @@
     "icon": "󰐹",
     "artwork": "assets/kpbs.png",
     "artworkBackground": "#ffffff"
+  },
+  {
+    "id": "kmox-am",
+    "name": "KMOX 1120 AM / 104.1 FM",
+    "subtitle": "KMOX-AM · St. Louis",
+    "city": "St. Louis",
+    "country": "US",
+    "streamUrl": "https://live.amperwave.net/manifest/audacy-kmoxamaac-imc",
+    "websiteUrl": "https://www.audacy.com/kmox",
+    "icon": "󰐹",
+    "artwork": "assets/kmox-am.svg",
+    "artworkBackground": "#29456c",
+    "category": "news"
+  },
+  {
+    "id": "wdch-fm",
+    "name": "Bloomberg 99.1",
+    "subtitle": "WDCH-FM · Washington, DC",
+    "city": "Washington, DC",
+    "country": "US",
+    "streamUrl": "https://playerservices.streamtheworld.com/api/livestream-redirect/WBBRDCAAC.aac",
+    "websiteUrl": "https://www.bloombergradio.com/",
+    "icon": "󰐹",
+    "artwork": "assets/wdch-fm.svg",
+    "artworkBackground": "#255b61",
+    "category": "news"
   }
 ]
