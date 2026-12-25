@@ -1841,7 +1841,7 @@ class LiveAudioTests : public QObject {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
         Profile profile(tmp.path());
-        QVERIFY(profile.save({{"motion", false}}));
+        QVERIFY(profile.save({{"motion", false}, {"favoriteTeams", QStringList{"mlb:2"}}}));
         QTcpServer server;
         QVERIFY(server.listen(QHostAddress::LocalHost));
         const auto previous = qgetenv("A_SPORTS_APP_WEEI_URL");
@@ -2029,7 +2029,7 @@ class LiveAudioTests : public QObject {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
         Profile profile(tmp.path());
-        QVERIFY(profile.save({{"motion", false}}));
+        QVERIFY(profile.save({{"motion", false}, {"favoriteTeams", QStringList{"mlb:2"}}}));
         QTcpServer server;
         QVERIFY(server.listen(QHostAddress::LocalHost));
         const auto previous = qgetenv("A_SPORTS_APP_WEEI_URL");
@@ -2115,7 +2115,8 @@ class LiveAudioTests : public QObject {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
         Profile profile(tmp.path());
-        QVERIFY(profile.save({{"motion", false}, {"alerts", true}, {"desktopAlerts", false}}));
+        QVERIFY(profile.save({{"motion", false}, {"favoriteTeams", QStringList{"nhl:6"}},
+                              {"alerts", true}, {"desktopAlerts", false}}));
         TestDesktop desktop;
         QTcpServer server;
         QVERIFY(server.listen(QHostAddress::LocalHost));
@@ -2242,7 +2243,7 @@ class LiveAudioTests : public QObject {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
         Profile profile(tmp.path());
-        QVERIFY(profile.save({{"motion", false}}));
+        QVERIFY(profile.save({{"motion", false}, {"favoriteTeams", QStringList{"nhl:6"}}}));
         TestDesktop desktop;
         Audio audio(qEnvironmentVariable("SPORTS_TEST_HELPER"),
                     {"--live", "--null-output", "--library", tmp.filePath("DVR")});
