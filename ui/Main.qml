@@ -635,7 +635,9 @@ ApplicationWindow {
             return;
         view.forceLayout();
         view.contentY = view.originY + Math.max(0, Math.min(state.offset, view.contentHeight - view.height));
-        if (overlay || !view.enabled)
+        // A page may restore its scroll position after a tab shortcut. Do
+        // not let that deferred work pull focus back out of navigation.
+        if (overlay || !view.enabled || (activeFocusItem instanceof NavigationTab && activeFocusItem.visualFocus))
             return;
         if (state.focus === "search" && search?.visible)
             search.forceActiveFocus(Qt.TabFocusReason);
@@ -653,6 +655,21 @@ ApplicationWindow {
         else
             navigate(3);
         Qt.callLater(function() { app.focusStationSearch(); });
+    }
+    property Item navigationOrigin: null
+    function focusNavigation() {
+        if (activeFocusItem instanceof NavigationTab && navigationOrigin?.visible && navigationOrigin.enabled) {
+            navigationOrigin.forceActiveFocus(Qt.TabFocusReason);
+            navigationOrigin = null;
+            return;
+        }
+        navigationOrigin = pageLoader.activeFocus && !(activeFocusItem instanceof NavigationTab)
+            ? activeFocusItem : null;
+        pageLoader.item?.selectTab(pageLoader.item.currentTab);
+    }
+    function moveTab(index) {
+        navigationOrigin = null;
+        pageLoader.item?.selectTab(index);
     }
     function navigate(to) {
         finishWelcome();
@@ -702,7 +719,13 @@ ApplicationWindow {
             notify(qsTr("Could not save the window preferences."));
     }
     property int fullVisibility: Window.Windowed
+    function focusAfterResize() {
+        // A restored search or score row takes precedence over the tab.
+        if (!overlay && (compact || !pageLoader.activeFocus || activeFocusItem === pageLoader))
+            moveTab(pageLoader.item.currentTab);
+    }
     function switchSize(remember = true) {
+        navigationOrigin = null;
         // Hyprland may report a normal tile as maximized. Let the placement
         // controller restore the original tile or float in that case.
         if (!compact)
@@ -757,9 +780,29 @@ ApplicationWindow {
         onActivated: app.session.catalog.undoLast()
     }
     Shortcut {
+        sequence: "F6"
+        enabled: !app.overlay
+        autoRepeat: false
+        onActivated: app.focusNavigation()
+    }
+    Shortcut {
+        sequence: "Ctrl+Tab"
+        enabled: !app.overlay
+        onActivated: app.moveTab(pageLoader.item.currentTab + 1)
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+Tab"
+        enabled: !app.overlay
+        onActivated: app.moveTab(pageLoader.item.currentTab - 1)
+    }
+    Shortcut {
         sequence: "Ctrl+E"
         enabled: !app.overlay
-        onActivated: app.switchSize()
+        autoRepeat: false
+        onActivated: {
+            app.switchSize();
+            Qt.callLater(app.focusAfterResize);
+        }
     }
     Shortcut {
         sequence: "Ctrl+1"
@@ -810,8 +853,11 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Space"
-        enabled: !app.overlay && !app.activeFocusItem?.objectName.startsWith("search")
+        enabled: !app.overlay && !(app.activeFocusItem instanceof TextInput)
+            && !(app.activeFocusItem instanceof TextEdit)
+            && !(app.activeFocusItem instanceof AbstractButton && app.activeFocusItem.visualFocus)
             && app.activeFocusItem?.objectName !== "outputButton"
+        autoRepeat: false
         onActivated: app.session.player.togglePlayback()
     }
 

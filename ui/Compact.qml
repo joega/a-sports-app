@@ -3,6 +3,12 @@ import QtQuick
 Item {
     id: compact
     property string tab: "Listen"
+    readonly property int currentTab: tabKeys.model.indexOf(tab)
+    function selectTab(index) {
+        const next = (index + tabKeys.count) % tabKeys.count;
+        tab = tabKeys.model[next];
+        tabKeys.itemAt(next).forceActiveFocus(Qt.TabFocusReason);
+    }
     readonly property bool tall: app.tallRadio
     readonly property real reminderY: listening ? 52 + inset : 52
     readonly property bool listening: tab === "Listen"
@@ -44,30 +50,26 @@ Item {
             y: 10
             spacing: 3
             Repeater {
+                id: tabKeys
                 model: app.liveMode ? ["Listen", "Library", "Schedules"] : ["Listen"]
-                ActionKey {
+                NavigationTab {
+                    required property int index
+                    pageIndex: index
                     required property string modelData
                     objectName: "compact" + modelData
                     width: implicitWidth + (tabs.tight ? 5 : 12)
                     height: 32
                     dot: modelData === "Library" && app.dvr.activeCount > 0
                     highlighted: compact.tab === modelData
-                    fill: highlighted ? app.design.surface : "transparent"
                     text: modelData
-                    px: tabs.tight ? 14 : 15
-                    Accessible.role: Accessible.PageTab
-                    Accessible.selected: highlighted
-                    Behavior on fill {
-                        enabled: app.motion
-                        ColorAnimation { duration: app.design.hoverMs; easing.type: Easing.OutQuad }
-                    }
+                    px: tabs.tight ? app.design.micro : 15
                     onClicked: compact.tab = modelData
                 }
             }
             LabelText {
                 visible: !app.liveMode
                 height: 31
-                px: 14
+                px: app.design.micro
                 text: app.sampleMode ? qsTr("Local sample") : qsTr("Preview")
             }
         }
@@ -187,7 +189,7 @@ Item {
                         return app.sampleMode ? qsTr("Local audio")
                             : [compact.station?.call, compact.station?.city?.split(",")[0]].filter(Boolean).join("   ·   ");
                     }
-                    px: compact.tall ? app.design.caption : 14
+                    px: compact.tall ? app.design.caption : app.design.micro
                     color: app.design.muted
                     shadow: true
                 }
@@ -199,8 +201,8 @@ Item {
                         : app.sampleMode ? "Ballpark" : compact.station?.name ?? ""
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: 17
-                    bold: true
-                    px: identity.tight ? 22 : compact.tall ? 26 : 25
+                    prominent: true
+                    px: identity.tight ? app.design.lead : compact.tall ? 26 : 25
                     shadow: true
                 }
                 Row {
@@ -249,7 +251,7 @@ Item {
                 visible: app.liveMode && !compact.saved && app.session.presets.length > 0
                 height: identity.tight ? 26 : 30
                 text: qsTr("Presets")
-                px: 14
+                px: app.design.micro
                 ink: presets.visible ? app.mint : app.design.text
                 fill: app.design.surface
                 Accessible.checked: presets.visible

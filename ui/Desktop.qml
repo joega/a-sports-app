@@ -6,8 +6,16 @@ Item {
     readonly property bool condensed: stage.narrow || stage.shortWindow
     readonly property Item activeSubview: page.item?.hasSubview ? page.item : null
 
+    readonly property int currentTab: app.page
+    readonly property list<Item> pageTabs: [following, scores, standings, radio, library]
+    function selectTab(index) {
+        const next = (index + pageTabs.length) % pageTabs.length;
+        if (next !== currentTab)
+            app.navigate(next);
+        pageTabs[next].forceActiveFocus(Qt.TabFocusReason);
+    }
+
     component PageTab: NavigationTab {
-        required property int pageIndex
         objectName: "tab" + pageIndex
         readonly property bool current: app.page === pageIndex
         width: implicitWidth + navigation.tabPadding
@@ -64,8 +72,8 @@ Item {
             Row {
                 x: parent.width * 0.75 - width / 2
                 spacing: sports.spacing
-                PageTab { pageIndex: 3; text: "Radio" }
-                PageTab { pageIndex: 4; text: "Library"; dot: app.dvr.activeCount > 0 }
+                PageTab { id: radio; pageIndex: 3; text: "Radio" }
+                PageTab { id: library; pageIndex: 4; text: "Library"; dot: app.dvr.activeCount > 0 }
             }
         }
 

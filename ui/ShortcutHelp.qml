@@ -20,6 +20,9 @@ SportsDialog {
         ScrollBar.vertical: ScrollBar { policy: app.compact ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded }
         snapMode: app.compact ? ListView.SnapToItem : ListView.NoSnap
         model: app.compact ? [
+            ["F6", qsTr("Focus tabs / return to control")],
+            ["Ctrl+Tab", qsTr("Next tab · add Shift for previous")],
+            ["← / →", qsTr("Switch focused tab")],
             ["P / Space", "Play or pause"],
             ["M   ·   ← / →", "Mute   ·   Volume ±5%"],
             ["[ / ]", "Skip 30 seconds"],
@@ -42,6 +45,10 @@ SportsDialog {
             ["Esc", "Dismiss panel"]
         ] : [
             ["Navigation"],
+            ["F6", qsTr("Focus the current tab or return to the previous control")],
+            ["Ctrl+Tab / Ctrl+Shift+Tab", qsTr("Next / previous tab")],
+            ["← / →  ·  Home / End", qsTr("On a tab, move between tabs or jump to either end")],
+            ["Space", qsTr("Activate the focused button")],
             ["Ctrl+E", "Switch player size"],
             ["Ctrl+3 / Ctrl+4", "Radio / Library"],
             ["Ctrl+K", "Find a station"],

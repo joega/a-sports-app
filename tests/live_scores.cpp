@@ -818,6 +818,88 @@ class LiveScoreTests : public QObject {
         settingsTab(name);
     }
 
+    void keyboardNavigation() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        const auto focused = [&](const QString &name) { return item(name) && item(name)->hasActiveFocus(); };
+        const auto volume = [&] { return engine.evaluate("win.session.volume").toNumber(); };
+        const auto initialVolume = volume();
+        window->resize(760, 560);
+        QTest::keyClick(window, Qt::Key_F6);
+        QTRY_VERIFY(focused("tab0"));
+        const auto font = item("heroScore")->property("font").value<QFont>();
+        QCOMPARE(font.weight(), QFont::Bold);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+        QVERIFY(font.isFeatureSet(QFont::Tag("tnum")));
+#endif
+        QTest::keyClick(window, Qt::Key_Left);
+        QTRY_VERIFY(focused("tab4") && item("libraryPanel"));
+        QTest::keyClick(window, Qt::Key_Left);
+        QTRY_VERIFY(focused("tab3") && item("radioDirectory"));
+        QCOMPARE(volume(), initialVolume);
+        QTest::keyClick(window, Qt::Key_Home);
+        QTRY_VERIFY(focused("tab0"));
+        QTest::keyClick(window, Qt::Key_End);
+        QTRY_VERIFY(focused("tab4"));
+        QTest::keyClick(window, Qt::Key_Tab, Qt::ControlModifier);
+        QTRY_VERIFY(focused("tab0"));
+        QTest::keyClick(window, Qt::Key_Right);
+        QTRY_VERIFY(focused("tab1") && item("searchScores"));
+        capture("keyboard-scores");
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(focused("searchScores"));
+        for (auto key : {Qt::Key_B, Qt::Key_Space, Qt::Key_S})
+            QTest::keyClick(window, key);
+        QCOMPARE(label("searchScores").toLower(), "b s");
+        QTest::keyClick(window, Qt::Key_F6);
+        QTRY_VERIFY(focused("tab1"));
+        QTest::keyClick(window, Qt::Key_F6);
+        QTRY_VERIFY(focused("searchScores"));
+        QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
+        QTRY_VERIFY(focused("compactListen"));
+        QCOMPARE(item("compactTitle")->property("font").value<QFont>().weight(), QFont::Bold);
+        QTest::keyClick(window, Qt::Key_Right);
+        QTRY_VERIFY(focused("compactLibrary"));
+        QTest::keyClick(window, Qt::Key_End);
+        QTRY_VERIFY(focused("compactSchedules"));
+        QTest::keyClick(window, Qt::Key_Tab, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_VERIFY(focused("compactLibrary"));
+        QTest::keyClick(window, Qt::Key_Home);
+        QTRY_VERIFY(focused("compactListen"));
+        QCOMPARE(volume(), initialVolume);
+        capture("keyboard-compact");
+        QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
+        QTRY_VERIFY(focused("searchScores"));
+        QCOMPARE(label("searchScores").toLower(), "b s");
+        QCOMPARE(window->size(), QSize(760, 560));
+        item("settings")->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_COMPARE(window->property("overlay").toString(), "Settings");
+        QTest::keyClick(window, Qt::Key_F6);
+        QTest::keyClick(window, Qt::Key_Tab, Qt::ControlModifier);
+        QCOMPARE(window->property("page").toInt(), 1);
+        QVERIFY(!focused("tab1"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(focused("settings"));
+        // Returning with Ctrl+Tab must not be interrupted by a deferred
+        // restoration of the document's old text-field focus.
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(focused("searchScores"));
+        QTest::keyClick(window, Qt::Key_Tab, Qt::ControlModifier);
+        QTRY_VERIFY(focused("tab2"));
+        QTest::keyClick(window, Qt::Key_Tab, Qt::ControlModifier | Qt::ShiftModifier);
+        waitForDelegates(engine);
+        QTRY_VERIFY(focused("tab1"));
+        QCOMPARE(label("searchScores").toLower(), "b s");
+        QCOMPARE(volume(), initialVolume);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void desktopNavigation() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());
