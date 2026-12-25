@@ -492,7 +492,7 @@ class ProfileTests : public QObject {
     void customStations() {
         QTemporaryDir dir;
         Stations stations(dir.path());
-        QCOMPARE(stations.entries().size(), 93);
+        QCOMPARE(stations.entries().size(), 94);
         QSet<QString> ids;
         for (const auto &entry : stations.entries()) {
             const auto row = entry.toMap();
@@ -501,21 +501,21 @@ class ProfileTests : public QObject {
             QVERIFY(!row.value("website").toString().isEmpty());
             QVERIFY(QFile::exists(":/assets/stations/" + QFileInfo(row.value("artwork").toString()).fileName()));
         }
-        QCOMPARE(ids.size(), 93);
+        QCOMPARE(ids.size(), 94);
         const auto address = QStringLiteral("https://radio.example/live?channel=1");
         for (const auto &bad : {"file:///tmp/test", "ftp://example.org", "http://a:b@example.org/",
                                 "http://localhost/#foo", "https://", "not a URL"})
             QVERIFY(stations.store({}, "Name", {}, bad).isEmpty());
         const auto id = stations.store({}, "My station", "Home", address);
         QVERIFY(!id.isEmpty());
-        QCOMPARE(stations.entries().size(), 94);
+        QCOMPARE(stations.entries().size(), 95);
         QVERIFY(!stations.entries().last().toMap().contains("url"));
         Stations reopened(dir.path());
         QCOMPARE(reopened.url(id), address);
         QCOMPARE(reopened.store(id, "Edited", {}, address), id);
         QVERIFY(!reopened.remove("weei-fm"));
         QVERIFY(reopened.remove(id));
-        QCOMPARE(Stations(dir.path()).entries().size(), 93);
+        QCOMPARE(Stations(dir.path()).entries().size(), 94);
         QFile corrupt(dir.filePath("stations.json"));
         QVERIFY(corrupt.open(QIODevice::WriteOnly));
         corrupt.write("broken");

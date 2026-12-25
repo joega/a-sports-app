@@ -508,7 +508,7 @@ class LiveScoreTests : public QObject {
             << QString("mlb") << QString("Comerica Park") << 5 << 6 << QString("detroit");
         market("seattle", "seattle", {"kiro-am", "kuow", "kjr-fm", "kjr-am"})
             << QString("nfl") << QString("Lumen Field") << 25 << 26 << QString("seattle");
-        market("minneapolis", "minneapolis", {"kfan", "know", "wcco-am", "ktlk-am"})
+        market("minneapolis", "minneapolis", {"kfan", "know", "wcco-am", "ktlk-am", "kfan-plus"})
             << QString("nba") << QString("Target Center") << 7 << 16 << QString("minneapolis");
         market("san-diego", "san-diego", {"kwfn-fm", "kpbs", "kgb-am"})
             << QString("mlb") << QString("Petco Park") << 19 << 25 << QString("san-diego");

@@ -29,7 +29,7 @@ const seen = new Set();
 // Only reviewed alternates can be reported by name when the player lacks
 // a station. Unrecognized provider labels stay out of the exported inventory.
 const alternates = new Map([
-    ['nhl:30:KFAN PLUS FM 96.7', 'kfan-plus-967'],
+    ['nhl:30:KFAN PLUS FM 96.7', 'kfan-plus'],
     ['mens-college-basketball:135:KTLK (103.5FM & AM 1130)', 'ktlk-am'],
     ['mens-college-basketball:46:Bloomberg 99.1', 'wdch-fm']
 ]);

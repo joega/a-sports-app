@@ -198,7 +198,7 @@ Available views are `following`, `hockey`, `radio`, `compact`, `scores`,
 `standings` and `library`.
 Each scene uses a single still image with a horizon-aware crop, a softened
 copy sampled under each glass panel and a separate layer of native controls.
-Radio and Library have local skylines for all 93 bundled stations.
+Radio and Library have local skylines for all 94 bundled stations.
 The same artwork covers matching game venues and custom stations.
 For a custom station, include the region when a city name is ambiguous.
 Examples include `London, UK`, `Columbus, OH`, `Cleveland, OH` and `Dublin, Ireland`.

@@ -16,6 +16,11 @@ TestCase {
         const jets = game(2026020608, 52, 30, "2026-12-27T00:00Z");
         compare(report(jets).missing, [{side:"home", label:"KFAN PLUS FM 96.7"}]);
         compare(report(jets).feeds, []);
+        const full = stations.concat("kfan-plus");
+        compare(Radio.resolve(jets, [jets], [], full, [], {}, "").feeds,
+                [{side:"home", station:"kfan-plus", reason:"Team listing"}]);
+        compare(Radio.listedStations(["KFAN Plus 96.7 FM", "KFAN Plus"], full), ["kfan-plus"]);
+        compare(Radio.listedStations(["96.7 FM"], full), []);
         // A fresh game listing supersedes even the reviewed alternate.
         jets.radio = {home:["KFAN 100.3"]};
         compare(report(jets).feeds, [{side:"home", station:"kfan", reason:"Game listing"}]);

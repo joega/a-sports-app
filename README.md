@@ -1,6 +1,6 @@
 # A Sports App
 
-Follow games across eight leagues and listen to 93 radio stations in one
+Follow games across eight leagues and listen to 94 radio stations in one
 desktop app. Pair a broadcast with a game, rewind without seeing the score
 and record your team's next game. The compact player keeps the radio
 within reach while you work.

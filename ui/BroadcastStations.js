@@ -131,6 +131,7 @@ const aliases = {
     KRLDFM: "krld-fm", KRLD1053THEFAN: "krld-fm", "1053THEFAN": "krld-fm",
     KDKAFM: "kdka-fm", SPORTSRADIO937KDKATHEFAN: "kdka-fm",
     WBNSFM: "wbns-fm", WKRKFM: "wkrk-fm", KKFNFM: "kkfn-fm", KLAC: "klac", AM570LASPORTS: "klac",
+    KFANPLUSFM967: "kfan-plus", KFANPLUS967FM: "kfan-plus", KFANPLUS: "kfan-plus",
     KFAN: "kfan", KFAN1003: "kfan", "880ESPNNEWYORK": "espn-new-york", ESPNNEWYORK880: "espn-new-york",
     BBCRADIO5LIVE: "bbc-radio-5-live", BBC5LIVE: "bbc-radio-5-live",
     TALKSPORT: "talksport", TALKSPORT2: "talksport-2", OFFTHEBALL: "off-the-ball"

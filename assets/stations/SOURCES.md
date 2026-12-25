@@ -235,3 +235,9 @@ In Los Angeles, [USC](https://usctrojans.com/sports/2024/4/1/usc-trojans-athleti
 uses ESPN LA 710 for [football and men's basketball](https://usctrojans.com/news/2024/6/17/usc-trojans-athletics-espn-la-710-am-named-new-radio-home-multimedia-streaming-audio-football-basketball).
 [UCLA](https://uclabruins.com/news/2025/08/21/790-kabc-to-serve-as-flagship-station-of-ucla-bruins-audio-network)
 uses 790 KABC. These usual assignments yield to game listings and conflicts.
+
+[Washington’s practice bulletin](https://www.nhl.com/capitals/team/practice)
+and [Minnesota’s December 22 game notes, page 2](https://media.d3.nhle.com/image/private/t_document/prd/cgbdxpvobedsncyvd0rw.pdf#page=2)
+identify five late-December and January game assignments. Minnesota lists
+[KFAN Plus 96.7](https://www.iheart.com/live/sportsradio-967-6920/)
+for December 26. Its stream is separate from the usual 100.3 feed.
