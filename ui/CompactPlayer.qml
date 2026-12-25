@@ -8,8 +8,6 @@ GlassCard {
     readonly property bool editable: saved && !app.dvr.chasing && !!app.dvr.playingRow?.playable
     readonly property bool isClip: saved && app.dvr.service.savedType === "clip"
     readonly property bool failed: !!source.error
-    readonly property bool reconnect: app.liveMode && !saved && source.canRetryStream
-    readonly property string targetStation: app.dvr.returnStation?.shortName || app.dvr.returnStation?.name || app.session.station.name
     readonly property bool seekable: app.session.ready && (!app.liveMode || source.canSeek)
     readonly property bool alternatives: app.liveMode && !saved && (!!app.session.radio.reportedAlternative
         || ((failed || source.retryNeeded) && source.service.stationUnavailable
@@ -64,53 +62,13 @@ GlassCard {
                 app.session.radio.openAlternatives(app.session.stationId);
             }
         }
-        ActionKey {
+        PlaybackEdge {
             id: edge
-            readonly property bool outputError: app.liveMode && deck.source.state === "recovering" && !!app.audioService.outputError
+            mode: "mini"
             visible: needsAction || deck.seekable
-            objectName: deck.failed || deck.reconnect ? "retryAudio" : app.sampleMode ? "samplePosition" : "liveButton"
             anchors.right: parent.right
             height: parent.height
-            readonly property bool needsAction: deck.failed || deck.reconnect || outputError
-            width: Math.min(implicitWidth + 10, track.width * 0.67)
-            fill: needsAction ? app.mint : app.sampleMode ? "transparent" : app.design.selected
-            ink: needsAction ? app.design.ink : app.mint
-            emphatic: needsAction
-            px: 14
-            enabled: !app.sampleMode || deck.failed
-            opacity: 1
-            text: {
-                if (outputError)
-                    return qsTr("Output");
-                if (deck.failed)
-                    return qsTr("Retry");
-                if (deck.reconnect)
-                    return deck.seekable ? deck.source.retryStatus : qsTr("Retry now");
-                if (app.sampleMode)
-                    return app.clock(Math.floor(deck.source.positionMs / 1000));
-                if (deck.saved)
-                    return app.clock(Math.floor(deck.source.positionMs / 1000)) + " / " + app.clock(deck.source.buffered) + "  ·  " + qsTr("Go live");
-                if (app.liveMode && !app.session.playing && deck.source.state !== "paused")
-                    return deck.source.status;
-                if (!app.session.playing || app.session.delay)
-                    return (!app.session.playing ? qsTr("Paused") + "  " : "") + "−" + app.clock(app.session.delay) + "  ·  " + qsTr("Go live");
-                if (app.liveMode && app.outputs.delayMs)
-                    return "−" + (app.outputs.delayMs / 1000).toFixed(1) + " s";
-                return "●  LIVE";
-            }
-            hint: outputError ? qsTr("Choose audio output")
-                : deck.reconnect ? deck.source.retryHint
-                : deck.failed ? qsTr("Retry · %1").arg(status.text)
-                : deck.saved ? qsTr("Go live on %1").arg(deck.targetStation) : text
-            onClicked: {
-                if (outputError) {
-                    app.outputOrigin = this;
-                    app.overlay = "Outputs";
-                } else if (deck.failed || deck.reconnect)
-                    deck.source.retry();
-                else
-                    deck.source.goLive();
-            }
+            width: Math.min(implicitWidth + 8, track.width * 0.72)
         }
     }
     TransportRow {
@@ -119,15 +77,15 @@ GlassCard {
         stationSize: deck.tall ? 28 : 25
         playSize: deck.tall ? 74 : 58
         skipSize: deck.tall ? 33 : 28
-        skipWidth: playSize
-        spacing: stations ? 24 : deck.tall ? 30 : 25
+        skipWidth: deck.tall ? 60 : 50
+        spacing: stations ? (deck.tall ? 22 : 18) : deck.tall ? 30 : 25
         y: deck.tall ? 68 : 39
     }
     component Control: ActionKey {
         px: deck.tall ? app.design.caption : 14
         height: deck.tall ? 39 : 27
         iconSize: 17
-        opacity: enabled ? 1 : 0.5
+        fill: app.design.surface
     }
     Row {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -172,7 +130,7 @@ GlassCard {
             objectName: deck.recording ? "recordingStatus" : "recordRadio"
             enabled: deck.demo || (app.dvr.available && !app.dvr.busy)
             dot: true
-            fill: deck.recording ? "#38ff7477" : "transparent"
+            fill: deck.recording ? "#38ff7477" : app.design.surface
             emphatic: deck.recording
             text: deck.recording ? qsTr("Recording") : qsTr("Record")
             hint: deck.recording ? qsTr("Review active recording") : qsTr("Record %1").arg(app.session.station.name)
@@ -228,13 +186,13 @@ GlassCard {
         }
         VolumeSlider {
             objectName: "volume"
-            width: deck.width - 128
+            width: deck.width - 116
             height: deck.tall ? 36 : 29
             small: !deck.tall
         }
         LabelText {
             objectName: "compactVolume"
-            text: Math.round(app.session.volume * 100) + "%"
+            text: app.session.volume ? Math.round(app.session.volume * 100) + "%" : qsTr("Muted")
             px: 14
             width: 44
             horizontalAlignment: Text.AlignRight

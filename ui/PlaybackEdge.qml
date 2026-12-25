@@ -1,0 +1,75 @@
+import QtQuick
+
+// The same action sits beside the timeline in all three players. Only the
+// full player has room to put the listening state on its own line.
+ActionKey {
+    id: edge
+    required property string mode
+    readonly property bool mini: mode === "mini"
+    readonly property bool dock: mode === "strip"
+    readonly property var source: app.session.player
+    readonly property bool saved: app.dvr.saved
+    readonly property bool failed: !!source.error
+    readonly property bool reconnect: app.liveMode && !saved && source.canRetryStream
+    readonly property bool outputError: app.liveMode && source.state === "recovering" && !!app.audioService.outputError
+    readonly property bool needsAction: failed || reconnect || outputError
+    readonly property bool paused: app.liveMode ? source.state === "paused" : !app.session.playing
+    readonly property bool delayed: !saved && !app.sampleMode && app.session.delay > 0
+    readonly property string offset: delayed ? "−" + app.clock(app.session.delay) : ""
+    readonly property string targetStation: app.dvr.returnStation?.shortName || app.dvr.returnStation?.name
+        || app.session.station?.shortName || app.session.station?.name || ""
+    readonly property string elapsed: saved || app.sampleMode ? app.clock(Math.floor(source.positionMs / 1000)) : ""
+    readonly property string savedTime: saved ? elapsed + " / " + app.clock(source.buffered) : ""
+    readonly property string status: paused ? qsTr("Paused") : app.liveMode && (!source.playing || source.silent)
+        ? source.status : delayed ? qsTr("Delayed") : qsTr("Playing")
+
+    objectName: failed || reconnect ? "retryAudio" : app.sampleMode ? (dock ? "stop" : "samplePosition") : "liveButton"
+    fill: needsAction ? app.mint : app.sampleMode ? "transparent" : app.design.selected
+    ink: needsAction ? app.design.ink : app.mint
+    emphatic: !saved && !app.sampleMode
+    px: mini ? 14 : dock ? app.design.caption : app.design.body
+    enabled: !app.sampleMode || dock || needsAction
+    opacity: 1
+    text: {
+        if (outputError)
+            return qsTr("Output");
+        if (failed)
+            return qsTr("Retry");
+        if (reconnect)
+            return source.canSeek ? source.retryStatus : qsTr("Retry now");
+        if (app.sampleMode)
+            return dock ? qsTr("Stop") : elapsed;
+        if (saved) {
+            if (mini)
+                return (paused ? qsTr("Paused") + " · " : "") + savedTime + "  ·  " + qsTr("Go live");
+            return dock ? qsTr("Go live") : qsTr("Go live on %1").arg(targetStation);
+        }
+        if (app.liveMode && !app.session.playing && !paused)
+            return source.status;
+        if (paused || delayed) {
+            if (!dock && !mini)
+                return qsTr("Go live");
+            return [mini && paused ? qsTr("Paused") : "", offset, qsTr("Go live")].filter(Boolean).join(" · ");
+        }
+        if (app.liveMode && app.outputs.delayMs)
+            return qsTr("Output −%1 s").arg((app.outputs.delayMs / 1000).toFixed(1));
+        return "●  LIVE";
+    }
+    hint: outputError ? qsTr("Choose audio output")
+        : reconnect ? source.retryHint
+        : failed ? qsTr("Retry · %1").arg(source.error)
+        : app.sampleMode ? text
+        : saved ? qsTr("Go live on %1").arg(targetStation)
+        : paused || delayed ? qsTr("Return to live") : text
+    onClicked: {
+        if (outputError) {
+            app.outputOrigin = this;
+            app.overlay = "Outputs";
+        } else if (failed || reconnect)
+            source.retry();
+        else if (app.sampleMode)
+            source.stop();
+        else
+            source.goLive();
+    }
+}

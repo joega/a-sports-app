@@ -31,7 +31,7 @@ Row {
         iconSize: controls.skipSize
         width: controls.skipWidth
         height: width
-        hint: "Back 30 seconds"
+        hint: qsTr("Back 30 seconds")
         onClicked: app.session.player.skip(-30)
     }
     ActionKey {
@@ -39,13 +39,23 @@ Row {
         height: width
         fill: app.mint
         round: true
-        ink: "#0c2433"
+        ink: app.design.ink
         iconSize: controls.playSize * 0.5
         glyph: app.session.playing ? "pause" : "play"
         objectName: "play"
         enabled: !app.liveMode || app.session.player.canToggle
         opacity: !enabled ? 0.5 : 1
-        hint: app.session.playing ? "Pause" : "Play"
+        hint: app.session.playing ? qsTr("Pause") : app.session.player.hasSession ? qsTr("Resume") : qsTr("Play")
+        Accessible.description: {
+            if (!enabled)
+                return "";
+            if (!app.session.player.hasSession)
+                return qsTr("Start playback");
+            if (!app.session.playing)
+                return qsTr("Resume from the paused position");
+            return app.liveMode && !app.dvr.saved ? qsTr("Pause while the station continues buffering")
+                : qsTr("Pause and keep your position");
+        }
         onClicked: app.session.player.togglePlayback()
     }
     ActionKey {
@@ -57,7 +67,7 @@ Row {
         iconSize: controls.skipSize
         width: controls.skipWidth
         height: width
-        hint: "Forward 30 seconds"
+        hint: qsTr("Forward 30 seconds")
         onClicked: app.session.player.skip(30)
     }
     StationKey {

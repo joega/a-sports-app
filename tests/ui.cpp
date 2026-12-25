@@ -257,6 +257,46 @@ class DemoWindowTests : public QObject {
         QCOMPARE(state("scene").toString(), QString("arena"));
         QCOMPARE(state("page").toInt(), 0);
     }
+    void playbackCues() {
+        const auto label = [&](const QString &name) {
+            auto *target = find(name);
+            return target ? target->property("text").toString() : QString();
+        };
+        const auto fullSize = window->size();
+        click("tab3");
+        click("liveButton");
+        QCOMPARE(label("liveButton"), "●  LIVE");
+        click("rewind");
+        QVERIFY(label("playbackStatus").contains("0:30 behind live"));
+        QCOMPARE(label("liveButton"), "Go live");
+        QVERIFY(bounds("playbackStatus").bottom() < bounds("waveform").top());
+        QVERIFY(bounds("waveform").bottom() < bounds("play").top());
+        click("play");
+        QVERIFY(label("playbackStatus").startsWith("Paused"));
+        QVERIFY(find("play"));
+        QCOMPARE(find("play")->property("hint").toString(), "Resume");
+        click("tab0");
+        QVERIFY(label("playerContext").startsWith("Paused"));
+        QVERIFY(label("liveButton").contains("Go live"));
+        click("compactButton");
+        for (const auto size : {QSize(360, 240), QSize(480, 480)}) {
+            window->resize(size);
+            QTRY_COMPARE(window->size(), size);
+            QTRY_VERIFY(bounds("compactPlayer").bottom() <= size.height()
+                        && bounds("compactPlayer").bottom() > size.height() - 20);
+            QVERIFY(QQuickTest::qWaitForPolish(window));
+            QVERIFY(label("liveButton").contains("Paused"));
+            QVERIFY(bounds("waveform").right() < bounds("liveButton").left());
+            QVERIFY(bounds("waveform").bottom() < bounds("play").top());
+        }
+        click("play");
+        QVERIFY(!label("liveButton").contains("Paused"));
+        QVERIFY(label("liveButton").contains("Go live"));
+        click("liveButton");
+        QCOMPARE(label("liveButton"), "●  LIVE");
+        click("restore");
+        QTRY_COMPARE(window->size(), fullSize);
+    }
     void sizesAndTabs() {
         for (auto size : {QSize(760, 560), QSize(1400, 1120), QSize(1280, 720), QSize(800, 960)}) {
             window->resize(size);
