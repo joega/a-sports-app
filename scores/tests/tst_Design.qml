@@ -116,10 +116,43 @@ TestCase {
         verify(Math.abs(row.x + row.width / 2 - key.contentItem.width / 2) <= 0.5);
         verify(Math.abs(row.y + row.height / 2 - key.contentItem.height / 2) <= 0.5);
         verify(row.x >= design.inset);
+        verify(row.x + row.width <= key.contentItem.width - design.inset);
+        verify(row.y >= design.gap && row.y + row.height <= key.contentItem.height - design.gap);
+        const icon = row.children[0];
+        const caption = row.children[2];
+        verify(!caption.truncated && caption.paintedWidth <= caption.width + 1);
+        verify(icon.x + icon.width + design.gap <= caption.x);
         const bounds = Qt.rect(row.x, row.y, row.width, row.height);
         key.forceActiveFocus(Qt.TabFocusReason);
         tryVerify(() => key.background.border.width > stroke);
         compare(Qt.rect(row.x, row.y, row.width, row.height), bounds);
+    }
+    // Relative luminance in linear sRGB. Measure the enabled foreground
+    // against the control composited over the dialog, including translucent fills.
+    function luminance(color) {
+        function linear(c) {
+            return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b);
+    }
+    function test_contrast() {
+        const key = createTemporaryObject(primary, app);
+        verify(key);
+        for (const high of [false, true]) {
+            app.highContrast = high;
+            for (const highlighted of [false, true]) {
+                action.highlighted = highlighted;
+                for (const control of [key, action]) {
+                    const surface = Qt.tint(design.dialog, control.background.color);
+                    const caption = control.contentItem.children[0].children[2];
+                    const foreground = Qt.tint(surface, caption.color);
+                    const a = luminance(surface) + 0.05;
+                    const b = luminance(foreground) + 0.05;
+                    const ratio = Math.max(a, b) / Math.min(a, b);
+                    verify(ratio >= 4.5, control.text + " contrast " + ratio);
+                }
+            }
+        }
     }
     function test_palette() {
         const normalStroke = design.stroke.a;
@@ -174,6 +207,12 @@ TestCase {
     function test_transport() {
         const row = createTemporaryObject(transport, app);
         verify(row);
+        row.stations = true;
+        const keys = ["previousStation", "rewind", "play", "forward", "nextStation"]
+            .map(name => findChild(row, name));
+        tryVerify(() => keys.every((key, i) => key && key.visible
+            && key.x >= (i ? keys[i - 1].x + keys[i - 1].width : 0)
+            && key.x + key.width <= row.width && key.y >= 0 && key.y + key.height <= row.height));
         const play = findChild(row, "play");
         verify(play);
         compare(play.hint, "Play");
