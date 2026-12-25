@@ -2,6 +2,11 @@
 
 ## 0.2.0 — in development
 
+- Keep your place across tabs and compact mode. Escape returns from the daily agenda and recording reliability to their parent screens.
+- Find live games at a glance, reset empty score or station searches and open Radio from the dock with the keyboard.
+- Reach unfinished, active and upcoming recordings from the top of Library. Expand recording details to inspect timing and files.
+- Refined the shared controls, focus rings, artwork transitions and both compact player sizes. Reduced background playback updates and reused rewind buffers.
+
 - Find a station by team name or code. Open station details for current games, usual teams, regional limits and a silent stream check.
 - Choose from 121 stations with local artwork across 50 skyline scenes. The directory includes usual stations for all NFL and MLB teams, 29 NHL teams and 28 NBA teams. Online game availability varies.
 - See why a game has no matching station and browse other stations without starting playback.

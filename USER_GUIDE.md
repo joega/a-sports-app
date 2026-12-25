@@ -34,6 +34,14 @@ Following. A filled star means you’re already watching it.
 Click a matchup or press **Enter** or **Space** on its row to feature it.
 Press **D** for details or **W** to toggle Watch.
 Choose **Auto-select** to let the app pick the featured game again.
+On the featured matchup, **Game day** opens plays, stats and radio controls.
+**Details** opens the matchup information, broadcasts and reminders.
+The eye button hides or reveals the score. The star adds or removes a watch.
+
+During a session, switching tabs keeps your searches, filters and scroll
+positions where possible. Press **Esc** to leave the daily agenda or
+recording reliability view before leaving its tab. Closing a dialog returns
+keyboard focus to the control that opened it when it is still available.
 
 Find favorite stations in **Radio**. The player docks below the other tabs when you start listening
 or recording. It stays visible during pauses and reconnection. When only a
@@ -196,6 +204,9 @@ the last layout. In Grid, select a card for **Game day**. When the provider
 includes live details, you can see runners and outs, possession and down,
 power plays, or the basketball period and clock. Stale games lose their live
 situation. Protected cards hide scores and game progress.
+A mint marker identifies a live game in the list. When a search or filter
+leaves the scoreboard empty, **Reset filters** brings back all games for
+that date without removing pins or favorites.
 
 Pin games from different leagues with the pin icon, then choose **Pinned**.
 The filter respects the current date, league and search. Pins are shared by
@@ -504,6 +515,10 @@ Click the station name in compact mode
 or press **Ctrl+K** to find stations. Combine words in any order, such as
 `Hub Boston`. Press **Down** to focus results, **F** to toggle a favorite and
 **Enter** to choose. **Escape** closes the compact picker without expanding.
+If no station matches your search, **Show all stations** clears the query
+and filters without changing playback. Select the station name or artwork
+in the bottom player to return to Radio.
+
 Favorites appear first. Select **Favorites** to see only those stations, then
 narrow the list with **Sports**, **News** or **Custom**. **Add** saves
 a direct MP3, AAC or HLS address and favorites the new station. City,
@@ -863,7 +878,10 @@ listings arrive. Use the refresh button after reconnecting the recorder.
   Press Enter in the list to use the show action. **Previous** and **Next**
   let you inspect each file without interrupting playback. Search for
   “missing” to find a file to reconnect.
-  Compare **Planned show**, **With padding** and **Actual capture** to check
+  The top row offers **Continue listening** for an unfinished recording,
+  **Recording now** for an active one and a shortcut to the next schedule.
+  Choose a recording and expand **Recording details** for timing and file
+  information. Compare **Planned show**, **With padding** and **Actual capture** to check
   what ran. An unknown end means the recorder didn't observe the stop.
   Bookmarks, clips, renames and deletion apply to the selected part.
   Choose 0.75× through 2× in 0.25× steps. Leave the bookmark name blank
