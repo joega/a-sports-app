@@ -26,6 +26,32 @@ GlassCard {
             return allGames ? 96 : Math.max(88, Math.min(96, available));
         return allGames ? 82 : Math.max(52, Math.min(88, available));
     }
+    readonly property string stateKey: allGames ? "scores" : "following"
+    Connections {
+        target: panel.board ? null : app
+        function onLeavingPage() {
+            app.pageState[panel.stateKey] = app.saveView(games, search, {
+                league: panel.league, pinned: panel.pinnedOnly, listen: panel.listenOnly,
+                live: panel.liveOnly, id: panel.gameIds[games.currentIndex]});
+        }
+    }
+    Component.onCompleted: {
+        const state = board ? null : app.pageState[stateKey];
+        if (state) {
+            selectedLeague = state.league;
+            pinnedOnly = state.pinned;
+            listenOnly = state.listen;
+            liveOnly = state.live && !masked;
+            search.text = state.query;
+            const index = gameIds.indexOf(state.id);
+            if (index >= 0)
+                games.currentIndex = index;
+            Qt.callLater(restoreScores);
+        }
+    }
+    function restoreScores() {
+        app.restoreView(games, search, app.pageState[stateKey]);
+    }
     property string selectedLeague: ""
     readonly property bool boardFollowing: !!board?.following
     readonly property string followingFilter: board ? board.followingFilter : dataSource.followingFilter

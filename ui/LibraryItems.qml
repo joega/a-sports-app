@@ -171,6 +171,38 @@ Item {
             search.selectAll();
         }
     }
+    function saveLibrary() {
+        if (!schedules)
+            app.pageState[dvr.tab] = app.saveView(list, search, {id: selectedId,
+                filter: filters.filter, league: games.league, team: games.team, game: games.game});
+    }
+    Connections {
+        target: app
+        function onLeavingPage() { page.saveLibrary(); }
+    }
+    Component.onCompleted: restoreLibrary()
+    function restoreLibrary() {
+        const state = app.pageState[dvr.tab];
+        if (!state)
+            return;
+        if (shows) {
+            filters.filter = state.filter;
+            if (games.choices.leagues.some(entry => entry[0] === state.league))
+                games.league = state.league;
+            if (games.choices.teams.some(entry => entry[0] === state.team))
+                games.team = state.team;
+            if (games.choices.games.some(entry => entry[0] === state.game))
+                games.game = state.game;
+        }
+        search.text = state.query;
+        selectPart(state.id);
+        Qt.callLater(restoreLibraryView);
+    }
+    function restoreLibraryView() {
+        const state = app.pageState[dvr.tab];
+        if (state && state.id === selectedId && state.query === search.text)
+            app.restoreView(list, search, state);
+    }
     function resetFilters() {
         filters.filter = "all";
         games.reset();
@@ -226,7 +258,13 @@ Item {
                 px: page.width < 810 ? 16 : page.width < 1050 ? 19 : 23
                 ink: framed ? app.mint : "white"
                 fill: framed ? app.accentFill(0x30, "#303fcfbd") : "transparent"
-                onClicked: page.dvr.tab = text
+                onClicked: {
+                    if (page.dvr.tab !== text) {
+                        page.saveLibrary();
+                        page.dvr.tab = text;
+                        page.restoreLibrary();
+                    }
+                }
             }
         }
     }

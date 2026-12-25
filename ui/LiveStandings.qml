@@ -31,7 +31,26 @@ GlassCard {
         }));
     }
     onGroupsChanged: populate()
-    Component.onCompleted: { populate(); Qt.callLater(load); }
+    Connections {
+        target: app
+        function onLeavingPage() {
+            app.pageState.standings = app.saveView(list, null, {league: page.league, favorites: page.favoritesOnly});
+        }
+    }
+    Component.onCompleted: {
+        const state = app.pageState.standings;
+        if (state) {
+            selection = state.league;
+            favoritesOnly = state.favorites;
+        }
+        populate();
+        Qt.callLater(load);
+        if (state && state.league === league)
+            Qt.callLater(restoreStandings);
+    }
+    function restoreStandings() {
+        app.restoreView(list, null, app.pageState.standings);
+    }
     function load() {
         service.release(page);
         if (league && !hidden)

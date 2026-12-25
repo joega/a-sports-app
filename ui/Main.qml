@@ -284,15 +284,16 @@ ApplicationWindow {
     readonly property string typeface: Qt.platform.os === "windows" ? "Segoe UI" : Qt.platform.os === "osx" ? Qt.application.font.family : "Adwaita Sans"
     property var desktopAccent: null
     readonly property color mint: desktopAccent?.color ?? "#7df4d2"
+    readonly property Design design: Design {}
     // Keep the original glass tints unless the user follows a desktop theme.
     function accentFill(alpha, original = "") {
         if (original && !desktopAccent?.available)
             return original;
         return Qt.rgba(mint.r, mint.g, mint.b, alpha / 255);
     }
-    readonly property color dialogShade: "#ad061020"
-    readonly property color dialogSurface: "#fc10263c"
-    readonly property color divider: "#39ffffff"
+    readonly property color dialogShade: design.shade
+    readonly property color dialogSurface: design.dialog
+    readonly property color divider: design.divider
     readonly property bool highContrast: session.highContrast
     readonly property bool motion: session.motion
     property string notice: ""
@@ -383,6 +384,15 @@ ApplicationWindow {
     }
     property bool clipOpen: false
     property Item outputOrigin: null
+    property Item pageFocus: null
+    onActiveFocusItemChanged: {
+        if (!overlay && pageLoader?.activeFocus && activeFocusItem)
+            pageFocus = activeFocusItem;
+    }
+    function returnFocus() {
+        if (!overlay && !pageLoader.activeFocus && pageFocus?.visible && pageFocus.enabled)
+            pageFocus.forceActiveFocus(Qt.TabFocusReason);
+    }
     onOverlayChanged: {
         if (gameBack && gameBack.destination !== overlay)
             gameTrail = [];
@@ -399,6 +409,8 @@ ApplicationWindow {
         }
         if (!overlay || overlay === "Settings" || overlay === "Quit")
             fromSettings = false;
+        if (!overlay && !outputOrigin)
+            Qt.callLater(returnFocus);
         if (outputOrigin && overlay !== "Outputs") {
             if (pairingId)
                 audioService.pairAirplay(pairingId, "");
@@ -605,6 +617,30 @@ ApplicationWindow {
             app.notify(text, id, day, type);
         });
     }
+    // Snapshot only navigation choices before the desktop loaders unload.
+    // Rebuild rows from the current catalog, including any spoiler changes.
+    readonly property var pageState: ({})
+    signal leavingPage()
+    function saveView(view, search, choices) {
+        return Object.assign(choices, {offset: view.contentY - view.originY, query: search?.text ?? "",
+            focus: search?.activeFocus ? "search" : view.activeFocus ? "list" : ""});
+    }
+    function restoreView(view, search, state) {
+        if (!view.visible || compact)
+            return;
+        view.forceLayout();
+        view.contentY = view.originY + Math.max(0, Math.min(state.offset, view.contentHeight - view.height));
+        if (overlay || !view.enabled)
+            return;
+        if (state.focus === "search" && search?.visible)
+            search.forceActiveFocus(Qt.TabFocusReason);
+        else if (state.focus === "list" && view.count) {
+            if (view.focusRow)
+                view.focusRow(view.currentIndex);
+            else
+                view.forceActiveFocus(Qt.TabFocusReason);
+        }
+    }
     signal focusStationSearch()
     function openStationSearch() {
         if (compact)
@@ -617,9 +653,12 @@ ApplicationWindow {
         finishWelcome();
         agendaOrigin = null;
         pendingMatch = null;
+        if (!compact && page !== to)
+            leavingPage();
         page = to;
         overlay = "";
-        stage.forceActiveFocus();
+        if (!pageLoader.activeFocus)
+            stage.forceActiveFocus();
     }
     function leagueShortcut(league) {
         if (compact && liveMode)
@@ -671,6 +710,8 @@ ApplicationWindow {
         if (visibility === Window.Maximized || visibility === Window.FullScreen)
             showNormal();
         overlay = "";
+        if (!compact)
+            leavingPage();
         compact = !compact;
         const s = compact ? fitCompact(smallSize) : fullSize;
         width = s.width;
@@ -746,7 +787,7 @@ ApplicationWindow {
         onActivated: app.quitApp()
     }
     Shortcut {
-        sequence: "Escape"
+        sequences: ["Escape", "Alt+Left", "Back"]
         onActivated: {
             if (app.overlay === "Settings" && app.settingsQuery)
                 app.settingsQuery = "";
@@ -754,6 +795,8 @@ ApplicationWindow {
                 app.backFromPanel();
             else if (app.compact)
                 app.switchSize();
+            else if (app.agendaOrigin)
+                app.backToAgenda();
             else
                 app.navigate(0);
         }

@@ -57,9 +57,30 @@ Item {
     Connections {
         target: directory.pairing ? null : app
         function onFocusStationSearch() { directory.focusSearch(); }
+        function onLeavingPage() {
+            if (!directory.compact)
+                app.pageState.radio = app.saveView(list, search, {filter: directory.filter,
+                    favorites: directory.favoritesOnly, id: directory.matches[list.currentIndex]});
+        }
     }
     onMatchesChanged: if (list) list.currentIndex = matches.length ? 0 : -1
-    Component.onCompleted: if (compact) focusSearch()
+    Component.onCompleted: {
+        if (compact) {
+            focusSearch();
+        } else if (!pairing && app.pageState.radio) {
+            const state = app.pageState.radio;
+            filter = state.filter;
+            favoritesOnly = state.favorites;
+            search.text = state.query;
+            const index = matches.indexOf(state.id);
+            if (index >= 0)
+                list.currentIndex = index;
+            Qt.callLater(restoreDirectory);
+        }
+    }
+    function restoreDirectory() {
+        app.restoreView(list, search, app.pageState.radio);
+    }
     Row {
         x: 4
         y: directory.compact ? 47 : 4
