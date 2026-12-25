@@ -2,6 +2,7 @@
 #include "backend.h"
 #include <QFile>
 #include <QPointer>
+#include <QQmlExpression>
 #include <QQuickStyle>
 #include <QScreen>
 #include <algorithm>
@@ -29,8 +30,32 @@ static void memory(const char *phase) {
     }
 }
 
+// QTest::mouseClick also pumps events. Time the actual release handler so
+// frames delivered by that event pump aren't charged to QML construction.
+class DemoApplication : public QGuiApplication {
+  public:
+    using QGuiApplication::QGuiApplication;
+    QElapsedTimer clock;
+    QQuickWindow *tracked = nullptr;
+    QSize requested;
+    qint64 releaseStart = 0, released = 0, resized = 0;
+
+    bool notify(QObject *receiver, QEvent *event) override {
+        if (event->type() == QEvent::Resize && receiver == tracked && !resized
+            && static_cast<QResizeEvent *>(event)->size() == requested)
+            resized = clock.nsecsElapsed();
+        if (event->type() == QEvent::MouseButtonRelease && receiver == tracked) {
+            releaseStart = clock.nsecsElapsed();
+            const bool handled = QGuiApplication::notify(receiver, event);
+            released = clock.nsecsElapsed();
+            return handled;
+        }
+        return QGuiApplication::notify(receiver, event);
+    }
+};
+
 int main(int argc, char **argv) {
-    QGuiApplication app(argc, argv);
+    DemoApplication app(argc, argv);
     QQuickStyle::setStyle("Basic");
     QQmlApplicationEngine engine;
     loadSportsWindow(engine, "following");
@@ -48,7 +73,7 @@ int main(int argc, char **argv) {
            qPrintable(app.platformName()), full.width(), full.height(), hz, window->devicePixelRatio());
     auto visible = [&](const QString &name) { return QuickItems::visible(window->contentItem(), name); };
 
-    QElapsedTimer clock;
+    auto &clock = app.clock;
     clock.start();
     QEventLoop loop;
     QTimer timeout;
@@ -57,24 +82,64 @@ int main(int argc, char **argv) {
     qint64 swap = 0;
     QSize targetSize;
     bool targetCompact = false;
+    const bool profile = app.arguments().contains("--profile");
+    qint64 sync = 0, firstSizeSwap = 0, loaded = 0;
+    if (profile) {
+        // Observe the selected loader in either the retained or recreated UI.
+        // Its item can be published before the final layout and image reads.
+        auto *surface = new QQmlExpression(qmlContext(window), window, "pageLoader.item", &loop);
+        surface->setNotifyOnValueChanged(true);
+        surface->evaluate();
+        if (surface->hasError())
+            qFatal("%s", qPrintable(surface->error().toString()));
+        QObject::connect(surface, &QQmlExpression::valueChanged, &loop, [&, surface] {
+            if (surface->evaluate().value<QObject *>() && app.tracked)
+                loaded = clock.nsecsElapsed();
+        });
+    }
+    int stale = 0;
+    bool ready = false;
+    // A resize can synchronously paint the background while the outgoing
+    // loader is hidden and its replacement hasn't been constructed yet.
+    QObject::connect(window, &QQuickWindow::beforeSynchronizing, &loop, [&] {
+        if (!swap && targetSize.isValid()) {
+            sync = clock.nsecsElapsed();
+            ready = window->size() == targetSize && visible(targetCompact ? "compactPlayer" : "radioPlayer");
+        }
+    });
     // The basic render loop emits on the GUI thread, sometimes inside mouseClick.
     QObject::connect(window, &QQuickWindow::frameSwapped, &loop, [&] {
         // Wayland can present the old surface once more before acknowledging
         // the resize. Only count a frame at the requested geometry.
-        if (!swap && (!targetSize.isValid() || (window->size() == targetSize
-            && window->property("compact").toBool() == targetCompact))) {
-            swap = clock.nsecsElapsed();
-            loop.quit();
+        if (swap)
+            return;
+        const auto now = clock.nsecsElapsed();
+        if (targetSize.isValid()) {
+            const bool matches = window->size() == targetSize
+                && window->property("compact").toBool() == targetCompact;
+            if (matches && !firstSizeSwap)
+                firstSizeSwap = now;
+            if (!matches || !ready) {
+                ++stale;
+                return;
+            }
         }
+        swap = now;
+        loop.quit();
     });
-    auto click = [&](const QString &name, QSize size = {}) {
+    auto click = [&](const QString &name, QSize size = {}, int iteration = 0) {
         targetSize = size;
         targetCompact = name == "compactButton";
         auto *key = visible(name);
         if (!key || !key->isEnabled())
             qFatal("Missing control %s", qPrintable(name));
         const QPoint center = key->mapToScene(key->boundingRect().center()).toPoint();
-        swap = 0;
+        swap = firstSizeSwap = sync = loaded = 0;
+        ready = false;
+        app.tracked = profile && size.isValid() ? window : nullptr;
+        app.requested = size;
+        app.releaseStart = app.released = app.resized = 0;
+        stale = 0;
         const auto start = clock.nsecsElapsed();
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center);
         if (!swap) {
@@ -85,19 +150,31 @@ int main(int argc, char **argv) {
         if (!swap)
             qFatal("No matching frame after %s, expected %dx%d but got %dx%d",
                    qPrintable(name), size.width(), size.height(), window->width(), window->height());
+        app.tracked = nullptr;
+        if (profile && size.isValid()) {
+            // Geometry and rendering can happen inside mouseClick. Report those
+            // milestones relative to the click, without adding overlapping spans.
+            auto elapsed = [&](qint64 time) { return time ? (time - start) / 1e6 : -1.; };
+            printf("player_trace action=%s target=%dx%d iteration=%d input_ms=%.2f item_at_ms=%.2f "
+                   "release_at_ms=%.2f resize_at_ms=%.2f "
+                   "size_swap_at_ms=%.2f sync_at_ms=%.2f swap_at_ms=%.2f skipped_swaps=%d\n",
+                   targetCompact ? "compact" : "restore", size.width(), size.height(), iteration,
+                   elapsed(app.releaseStart), elapsed(loaded), elapsed(app.released), elapsed(app.resized),
+                   elapsed(firstSizeSwap), elapsed(sync), elapsed(swap), stale);
+        }
         return (swap - start) / 1e6;
     };
 
     memory("initial");
     auto *session = window->findChild<QObject *>("session");
     auto settledRestore = [&] {
-        // Rapid toggles reuse the previous surface. Exercise the more typical
-        // case of listening for a while before returning to the full player.
+        // Outlast the previous 30-second retention window so both lifecycle
+        // strategies must restore the full player after a long visit.
         QPointer<QQuickItem> previous = visible("radioPlayer");
         if (!session || !previous)
             qFatal("Missing full player before the settled check");
         const QSize mini(480, 320);
-        click("compactButton", mini);
+        click("compactButton", mini, -2);
         if (!visible("compactPlayer"))
             qFatal("Missing compact player before the settled check");
         memory("compact_before_expiry");
@@ -105,7 +182,7 @@ int main(int argc, char **argv) {
         if (previous || !visible("compactPlayer") || window->size() != mini)
             qFatal("The hidden player was retained or the compact player changed");
         memory("compact_after_expiry");
-        const double ms = click("restore", full);
+        const double ms = click("restore", full, -2);
         if (!visible("radioPlayer") || window->findChild<QObject *>("session") != session)
             qFatal("Failed to restore Radio with the original session after expiry");
         printf("restore_after_expiry single_ms=%.2f\n", ms);
@@ -149,7 +226,7 @@ int main(int argc, char **argv) {
         const QSize expected(480, small ? 320 : 480);
         window->setProperty("smallSize", expected);
         for (int i = -2; i < 24; ++i) {
-            const double enter = click("compactButton", expected);
+            const double enter = click("compactButton", expected, i + 1);
             // Reverse immediately after the first matching swap during
             // warmup, while the previous Wayland configure can still arrive.
             const bool reverseImmediately = i < 0 && app.platformName() == "wayland";
@@ -158,7 +235,7 @@ int main(int argc, char **argv) {
             if (!visible("compactPlayer") || window->size() != expected
                 || window->property("tallRadio").toBool() == small)
                 qFatal("Compact failed. Use a floating window for this benchmark.");
-            const double leave = click("restore", full);
+            const double leave = click("restore", full, i + 1);
             if (app.platformName() == "wayland")
                 QTest::qWait(100);
             if (window->size() != full || window->property("smallSize").toSize() != expected || !visible("radioPlayer")

@@ -83,7 +83,23 @@ The benchmark reuses that build’s embedded QML. It reports median, 95th
 percentile and maximum milliseconds from a click to the first offscreen
 software frame for tab changes, replay steps and switching player size.
 The frame interval during rapid seeks includes input dispatch. These demo
-measurements exclude display latency, decoding and station startup.
+measurements include artwork reads and exclude display latency, audio
+decoding and station startup. For player switches the incoming player must
+be visible at scene graph synchronization and the window must have the
+requested size at both synchronization and swap.
+
+Add `--profile` to trace each switch in milliseconds from click start.
+`input_ms` marks the start of mouse release handling and `release_at_ms`
+marks its return. Their difference includes synchronous QML work.
+`item_at_ms` marks when the selected loader publishes its item, including
+reuse. It does not isolate construction cost. `sync_at_ms` and `swap_at_ms`
+bound the final synchronization and rendering interval. `size_swap_at_ms`
+records the first swap at the target size and mode even if the player
+was not ready. `resize_at_ms` is the first matching Qt resize event and
+can follow the swap. It is only a proxy for compositor timing. A missing
+event is recorded as -1. Iterations -1 and 0 are warmups, 1–24 are
+measured and -2 marks the separate 32-second visit.
+
 The Linux driver samples process RSS before navigation, after four warmups,
 after 40 switches and after 52 player round trips. Compare runs on the same
 host, since RSS includes shared pages and memory the allocator can reuse.

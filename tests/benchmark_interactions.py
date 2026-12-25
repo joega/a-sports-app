@@ -23,6 +23,8 @@ import tempfile
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("build", type=Path)
+    parser.add_argument("--profile", action="store_true",
+                        help="trace each player click, resize and render stage through the matching swap")
     expiry = parser.add_mutually_exclusive_group()
     expiry.add_argument("--first-restore", action="store_true",
                         help="measure only the first 32-second compact visit without prior toggles or seeks")
@@ -72,6 +74,8 @@ def main():
             env.pop("QT_QUICK_BACKEND")
         env["QSG_RENDER_LOOP"] = "basic"
         command = [driver]
+        if args.profile:
+            command.append("--profile")
         if args.first_restore:
             command.append("--first-restore")
         elif args.settled:
