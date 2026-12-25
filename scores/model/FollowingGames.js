@@ -1,5 +1,11 @@
 .pragma library
 
+// A date can be missing from the cache until its first response. Only
+// block empty-result feedback for leagues included in this particular view.
+function checking(ids, statuses) {
+    return ids.some(id => !statuses[id] || statuses[id].state === "loading")
+}
+
 function select(games, favorites, watches, followed) {
     // Rank each game once, even when both opponents are favorites.
     const ranks = new Map(favorites.map((id, index) => [id, index]))

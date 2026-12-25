@@ -36,8 +36,10 @@ Item {
         visible: page.empty
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(page.width - 32, 590)
-        height: recovery.visible ? 210 : 158
-        y: sheet.height + Math.max(10, (page.height - sheet.height - height) * 0.4)
+        // Reserve the retry row during the request so a failure keeps its
+        // heading, message and retry target in the same place.
+        height: page.hidden ? 158 : 210
+        y: 120 + Math.max(10, (page.height - 120 - height) * 0.4)
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             y: 24
@@ -147,7 +149,7 @@ Item {
     ActionKey {
         id: providers
         objectName: "openProviders"
-        visible: !recovery.visible || !recovery.opensProviders
+        visible: !page.empty || (!page.table?.loading && (!recovery.visible || !recovery.opensProviders))
         x: 24
         y: 62
         text: "Providers"

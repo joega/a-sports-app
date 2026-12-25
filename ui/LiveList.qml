@@ -469,9 +469,13 @@ GlassCard {
     LabelText {
         id: emptyStatus
         objectName: "scoreEmptyStatus"
+        readonly property var relevantLeagues: !visible ? [] : panel.board ? panel.board.selected
+            : panel.league ? [panel.league] : panel.dataSource.enabledLeagues
+        readonly property var statuses: !visible ? ({})
+            : panel.board ? panel.board.statuses : panel.dataSource.source.statusByLeague
         readonly property string issue: !visible || !panel.allGames || !panel.problems ? ""
-            : panel.dataSource.recovery(panel.board ? panel.board.selected : panel.league ? [panel.league] : panel.dataSource.enabledLeagues,
-                                        panel.board ? panel.board.statuses : panel.dataSource.source.statusByLeague)
+            : panel.dataSource.recovery(relevantLeagues, statuses)
+        readonly property bool checking: visible && !issue && FollowingGames.checking(relevantLeagues, statuses)
         visible: !panel.headerOnly && !games.count
         y: panel.topInset
         width: parent.width
@@ -481,7 +485,7 @@ GlassCard {
         leftPadding: 24
         rightPadding: 24
         wrapMode: Text.Wrap
-        text: issue ? issue : panel.pinnedOnly && !panel.dataSource.scorePins.length
+        text: issue ? issue : checking ? qsTr("Checking scores…") : panel.pinnedOnly && !panel.dataSource.scorePins.length
             ? qsTr("No pinned games. Turn off Pinned to see all games.")
             : panel.listenOnly ? qsTr("No matching broadcasts. Turn off Has radio to see more games.")
             : panel.pinnedOnly ? qsTr("No pinned games match this date and filters.")
@@ -495,7 +499,7 @@ GlassCard {
         id: resetFilters
         objectName: "resetScoreFilters"
         z: 1
-        visible: emptyStatus.visible && panel.allGames && !panel.boardFollowing && !emptyStatus.issue
+        visible: emptyStatus.visible && panel.allGames && !panel.boardFollowing && !emptyStatus.issue && !emptyStatus.checking
             && !!(panel.query || panel.liveOnly || panel.listenOnly || panel.pinnedOnly || panel.league)
             && panel.height - panel.topInset >= 144
         anchors.horizontalCenter: parent.horizontalCenter

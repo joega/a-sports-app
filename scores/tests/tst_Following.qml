@@ -5,6 +5,13 @@ import "qrc:/scores/model/WatchPolicy.js" as Policy
 
 TestCase {
     name: "Following"
+    function test_checkingOnlyVisibleLeagues() {
+        const statuses = {mlb: {state: "loading"}, nhl: {state: "fresh"}, nba: {state: "paused"}}
+        verify(Following.checking(["mlb", "nhl"], statuses))
+        verify(Following.checking(["nfl"], statuses))
+        verify(!Following.checking(["nhl", "nba"], statuses))
+        verify(!Following.checking([], statuses))
+    }
     function test_selection() {
         const nhl = {id: "nhl:1", league: "nhl", awayTeam:{id:"nhl:6"}, homeTeam:{id:"nhl:10"}}
         const watched = {id:"nhl:2", league:"nhl",awayTeam:{id:"nhl:1"},homeTeam:{id:"nhl:2"}}
