@@ -1593,6 +1593,14 @@ class LiveScoreTests : public QObject {
         QTRY_COMPARE(label("searchScores").toLower(), "bruins");
         QVERIFY(item("filter-nhl")->property("selected").toBool());
         QCOMPARE(item("scoreRows")->property("count").toInt(), 1);
+        QVERIFY(item("searchScores")->setProperty("text", "nomatch"));
+        QTRY_VERIFY(item("resetScoreFilters"));
+        capture("scores-no-match");
+        click("resetScoreFilters");
+        QTRY_VERIFY(!item("resetScoreFilters"));
+        QVERIFY(label("searchScores").isEmpty());
+        QVERIFY(item("filter-")->property("selected").toBool());
+        QVERIFY(item("scoreRows")->property("count").toInt() > 1);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_COMPARE(window->property("page").toInt(), 0);
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));

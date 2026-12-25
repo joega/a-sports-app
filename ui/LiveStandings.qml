@@ -71,11 +71,11 @@ GlassCard {
                 readonly property bool selected: modelData === page.league
                 px: page.narrow ? 19 : 22
                 width: implicitWidth + (page.narrow ? 8 : 22)
-                fill: selected ? app.accentFill(0x34, "#343ab49e") : "transparent"
+                highlighted: selected
                 Accessible.role: Accessible.RadioButton
                 Accessible.checked: selected
                 text: page.catalog.leagueName(modelData)
-                ink: selected ? app.mint : "#ebf3ff"
+                emphatic: selected
                 onClicked: page.selection = modelData
             }
         }
@@ -114,12 +114,16 @@ GlassCard {
         onClicked: page.favoritesOnly = checked
     }
     LabelText {
+        id: status
         objectName: "standingsStatus"
-        x: filter.x + (filter.visible ? filter.width + 16 : 0)
-        y: 62
-        width: updated.x - x - 16
-        height: 48
-        px: 19
+        readonly property bool empty: !standings.count && !page.hidden && !!text
+        x: empty ? 32 : filter.x + (filter.visible ? filter.width + 16 : 0)
+        y: empty ? Math.max(120, (page.height - height) / 2) : 62
+        width: empty ? page.width - 64 : Math.max(0, updated.x - x - 16)
+        height: empty ? 76 : 48
+        wrapMode: empty ? Text.Wrap : Text.NoWrap
+        horizontalAlignment: empty ? Text.AlignHCenter : Text.AlignLeft
+        px: empty ? app.design.section : 19
         color: page.table?.stale ? "#ffcf9a" : "#e4efff"
         text: !page.league ? "Enable NHL, MLB, NBA, NFL, Premier League or MLS to see standings."
             : page.hidden ? "Standings hidden to protect scores in this league."
@@ -150,8 +154,29 @@ GlassCard {
         opacity: enabled ? 1 : 0.5
         onClicked: page.service.load(page.league, true, page)
     }
+    ActionKey {
+        objectName: "standingsRecovery"
+        visible: status.empty && y + height < page.height && !page.hidden
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: status.y + status.height + 4
+        framed: true
+        px: app.design.body
+        text: !page.league ? qsTr("Choose leagues") : page.favoritesOnly && page.table?.hasData
+            ? qsTr("Show all teams") : page.table?.canRefresh ? qsTr("Try again") : qsTr("Check providers")
+        onClicked: {
+            if (!page.league)
+                app.overlay = "Following";
+            else if (page.favoritesOnly && page.table?.hasData)
+                page.favoritesOnly = false;
+            else if (page.table?.canRefresh)
+                page.service.load(page.league, true, page);
+            else
+                app.overlay = "Providers";
+        }
+    }
     ListView {
         id: list
+        visible: count > 0
         x: 24
         y: 118
         width: parent.width - 48
@@ -167,7 +192,7 @@ GlassCard {
             width: list.width - 14
             height: 48
             radius: 8
-            color: "#102c43"
+            color: app.design.dialog
             LabelText {
                 x: 20
                 width: headings.x - x - 8
@@ -206,7 +231,7 @@ GlassCard {
             width: list.width - 14
             height: page.narrow ? 58 : 66
             radius: 10
-            color: favorite ? app.accentFill(0x24) : rowIndex % 2 ? "#12ffffff" : "transparent"
+            color: favorite ? app.design.selected : rowIndex % 2 ? "#0dffffff" : "transparent"
             ActionKey {
                 height: parent.height
                 width: metrics.x

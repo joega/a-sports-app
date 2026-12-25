@@ -347,13 +347,13 @@ GlassCard {
                 required property string modelData
                 objectName: "filter-" + modelData
                 readonly property bool selected: modelData === panel.league
-                fill: selected ? app.accentFill(0x34, "#343ab49e") : "transparent"
+                highlighted: selected
                 Accessible.role: Accessible.RadioButton
                 Accessible.checked: selected
                 text: modelData ? panel.dataSource.leagueName(modelData) : "All leagues"
                 px: panel.dataSource.enabledLeagues.length > 6 ? 18 : 19
                 width: Math.max(56, implicitWidth + (panel.narrow ? 4 : 12))
-                ink: selected ? app.mint : "#ebf3ff"
+                emphatic: selected
                 onClicked: panel.selectedLeague = modelData
             }
         }
@@ -485,6 +485,7 @@ GlassCard {
         color: "#4affffff"
     }
     LabelText {
+        id: emptyStatus
         objectName: "scoreEmptyStatus"
         readonly property string issue: !visible || !panel.allGames || !panel.problems ? ""
             : panel.dataSource.recovery(panel.board ? panel.board.selected : panel.league ? [panel.league] : panel.dataSource.enabledLeagues,
@@ -492,8 +493,11 @@ GlassCard {
         visible: !panel.headerOnly && !games.count
         y: panel.topInset
         width: parent.width
-        height: Math.max(0, parent.height - y - 12)
+        height: Math.max(0, parent.height - y - (resetFilters.visible ? 76 : 12))
         horizontalAlignment: Text.AlignHCenter
+        px: panel.narrow ? app.design.action : app.design.section
+        leftPadding: 24
+        rightPadding: 24
         wrapMode: Text.Wrap
         text: issue ? issue : panel.pinnedOnly && !panel.dataSource.scorePins.length
             ? qsTr("No pinned games. Turn off Pinned to see all games.")
@@ -504,6 +508,29 @@ GlassCard {
             : panel.league ? (panel.dataSource.health(panel.league).state === "fresh"
             ? "No games scheduled" : panel.dataSource.status(panel.league)) : panel.allGames || !panel.dataSource.allGames.length ? panel.dataSource.emptyTitle : "Follow teams, a league or a game to see it here."
         color: "#e2ebf5"
+    }
+    ScoreAction {
+        id: resetFilters
+        objectName: "resetScoreFilters"
+        z: 1
+        visible: emptyStatus.visible && panel.allGames && !panel.boardFollowing && !emptyStatus.issue
+            && !!(panel.query || panel.liveOnly || panel.listenOnly || panel.pinnedOnly || panel.league)
+            && panel.height - panel.topInset >= 144
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: emptyStatus.y + emptyStatus.height / 2 + 38
+        px: app.design.body
+        framed: true
+        text: qsTr("Reset filters")
+        hint: qsTr("Show all games for this date. Keep pinned games and favorites.")
+        onClicked: {
+            panel.selectedLeague = "";
+            panel.liveOnly = panel.listenOnly = panel.pinnedOnly = false;
+            search.clear();
+            if (games.count)
+                games.focusRow(0);
+            else
+                search.forceActiveFocus(Qt.TabFocusReason);
+        }
     }
     ScoreView {
         id: games
@@ -567,6 +594,15 @@ GlassCard {
                 border.color: pin.pinned ? app.mint : "#55ffffff"
             }
             Rectangle {
+                // Only use the public row. Protected games have no live marker.
+                visible: !panel.gridMode && !row.game.masked && !row.game.stale && !!row.game.live
+                width: 4
+                height: Math.min(36, row.height * 0.56)
+                anchors.verticalCenter: parent.verticalCenter
+                radius: 2
+                color: app.mint
+            }
+            Rectangle {
                 objectName: "changed-" + row.modelData
                 visible: pulse.running && row.inView && !row.game.masked && !row.game.stale && app.motion
                 anchors.fill: parent
@@ -619,10 +655,10 @@ GlassCard {
                     width: select.leagueWidth - x - 6
                     height: select.card ? 36 : parent.height
                     text: panel.dataSource.leagueName(row.game.league)
-                    px: 21
+                    px: app.design.body
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: 16
-                    color: "#d2ddea"
+                    color: app.design.muted
                 }
                 Repeater {
                     model: [row.game.a, row.game.b]
@@ -678,7 +714,8 @@ GlassCard {
                     y: select.card ? 36 : 0
                     height: select.card ? parent.height - y - (panel.situationLine ? 58 : 36) : parent.height
                     bold: !!row.game.score
-                    px: select.card && row.game.score ? 34 : 25
+                    px: !row.game.score ? app.design.body : select.card ? 34 : 25
+                    color: row.game.score ? app.design.text : app.design.subtle
                     text: row.game.score || "vs"
                 }
                 LabelText {
@@ -709,7 +746,8 @@ GlassCard {
                     minimumPixelSize: 18
                     height: select.card ? 36 : liveDetail.visible ? parent.height / 2 : parent.height
                     px: 21
-                    color: row.game.stale ? "#ffcf9a" : row.game.live ? app.mint : "white"
+                    bold: !!row.game.live && !row.game.stale && !row.game.masked
+                    color: row.game.stale ? "#ffcf9a" : bold ? app.mint : app.design.muted
                     objectName: "status-" + row.modelData
                     text: row.statusText
                 }

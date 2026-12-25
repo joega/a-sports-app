@@ -35,8 +35,8 @@ Item {
     }
     component GameAction: ActionKey {
         framed: true
-        fill: "#a0102134"
-        px: following.width < 1100 ? 18 : 21
+        fill: app.design.surface
+        px: following.width < 1100 ? app.design.body : app.design.action
     }
     Loader {
         active: app.welcome && !following.agenda
@@ -254,7 +254,7 @@ Item {
             text: venueRow.text
         }
         readonly property real markSize: Math.min(width < 1000 ? 128 : 178, height * 0.405)
-        readonly property real markBottom: height * 0.575
+        readonly property real markBottom: Math.min(height * 0.575, height - 114)
         // Shade the busy skyline behind the small type without dimming the sky.
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -344,7 +344,7 @@ Item {
                     y: matchup.markBottom + 6
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
-                    px: 31
+                    px: app.design.title
                     bold: true
                     shadow: true
                     text: app.session.catalog.teams[modelData]?.name || ""
@@ -384,7 +384,7 @@ Item {
             objectName: "matchupActions"
             scale: Math.min(1, (parent.width - 8) / Math.max(1, implicitWidth))
             anchors.horizontalCenter: parent.horizontalCenter
-            spacing: following.width < 1100 ? 8 : 18
+            spacing: following.width < 1100 ? app.design.gap : app.design.inset
             y: parent.height - height - (parent.height < 310 ? 10 : 26)
             ActionKey {
                 id: listen
@@ -398,7 +398,7 @@ Item {
                 px: following.width < 1100 ? 18 : 23
                 glyph: paired ? "bars" : "play"
                 fill: app.mint
-                ink: "#10263c"
+                ink: app.design.ink
                 framed: true
                 text: paired ? "Listening on " + (app.session.station.shortName || "").slice(0, following.width < 1100 ? 9 : 17) : "Listen"
                 hint: paired ? "Change station preferences for this game"
@@ -406,33 +406,67 @@ Item {
                 onClicked: paired ? radio.preferences(gameId) : radio.openBroadcasts(gameId)
             }
             GameAction {
-                visible: app.liveMode || !!app.session.game.score
-                glyph: app.session.hiddenScore ? "eye" : "hide"
-                objectName: "hideScore"
-                text: app.session.hiddenScore ? (app.liveMode ? "Reveal score" : "Show score") : "Hide score"
-                onClicked: app.session.toggleScore()
-            }
-            GameAction {
                 visible: app.liveMode
-                text: qsTr("Game day")
                 objectName: "heroGameDay"
+                glyph: "pulse"
+                text: qsTr("Game day")
+                hint: qsTr("Game day · Plays, stats and game radio")
+                fill: listen.visible ? app.design.surface : app.mint
+                ink: listen.visible ? app.design.text : app.design.ink
                 onClicked: app.openGameDay(app.session.gameId)
             }
             GameAction {
                 visible: app.liveMode
-                text: "Details"
+                text: qsTr("Details")
+                hint: qsTr("Game details · Broadcasts, reminders and recording")
                 objectName: "heroDetails"
                 onClicked: {
                     app.previewId = app.session.gameId;
                     app.overlay = "Details";
                 }
             }
-            GameAction {
-                visible: app.liveMode && !app.session.hiddenScore && app.session.catalog.canWatch(app.session.gameId)
-                text: app.liveMode && app.session.catalog.watches[app.session.gameId] ? "Watching" : "Watch game"
-                glyph: app.liveMode && app.session.catalog.watches[app.session.gameId] ? "watched" : "watch"
-                objectName: "watchGame"
-                onClicked: app.session.catalog.watch(app.session.gameId)
+            // Keep the two toggles together, with one focus target per action.
+            Rectangle {
+                visible: app.liveMode || !!app.session.game.score
+                width: toggles.implicitWidth
+                height: toggles.implicitHeight
+                color: app.design.surface
+                radius: app.design.controlRadius
+                Row {
+                    id: toggles
+                    ActionKey {
+                        id: privacy
+                        visible: app.liveMode || !!app.session.game.score
+                        objectName: "hideScore"
+                        glyph: app.session.hiddenScore ? "eye" : "hide"
+                        ink: app.session.hiddenScore ? app.mint : app.design.text
+                        hint: app.session.hiddenScore ? (app.liveMode ? qsTr("Reveal score") : qsTr("Show score")) : qsTr("Hide score")
+                        text: !app.liveMode || app.session.hiddenScore || following.width >= 1150 ? hint : ""
+                        px: app.design.body
+                        width: implicitWidth + 16
+                        onClicked: app.session.toggleScore()
+                    }
+                    Rectangle {
+                        visible: privacy.visible && star.visible
+                        width: 1
+                        height: 24
+                        y: 12
+                        color: app.design.divider
+                    }
+                    ActionKey {
+                        id: star
+                        visible: app.liveMode && !app.session.hiddenScore && app.session.catalog.canWatch(app.session.gameId)
+                        readonly property bool watching: app.liveMode && !!app.session.catalog.watches[app.session.gameId]
+                        objectName: "watchGame"
+                        glyph: watching ? "watched" : "watch"
+                        ink: watching ? app.mint : app.design.text
+                        width: 58
+                        hint: watching ? qsTr("Remove from Following") : qsTr("Watch game · Add to Following")
+                        Accessible.role: Accessible.CheckBox
+                        Accessible.checked: watching
+                        onClicked: app.session.catalog.watch(app.session.gameId)
+                    }
+                }
             }
             GameAction {
                 visible: app.liveMode && app.session.catalog.pinned === app.session.gameId
