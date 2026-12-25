@@ -480,11 +480,11 @@ class LiveScoreTests : public QObject {
             << QString("mlb") << QString("Fenway Park") << 10 << 2 << QString("fenway");
         market("new-york", "manhattan", {"wfan", "espn-new-york", "wepn-am", "wins", "wnyc-fm", "waxq-fm"})
             << QString("mlb") << QString("Yankee Stadium") << 2 << 10 << QString("yankee");
-        market("chicago-hockey", "chicago", {"wscr", "wbbm-am", "wmvp-am"})
+        market("chicago-hockey", "chicago", {"wscr", "wbbm-am", "wmvp-am", "wgn-am"})
             << QString("nhl") << QString("United Center") << 6 << 16 << QString("united-ice");
         market("chicago-basketball", "chicago", {"wscr"})
             << QString("nba") << QString("United Center") << 2 << 4 << QString("united-court");
-        market("los-angeles", "los-angeles", {"klac", "knx-am", "kpcc", "kabc-am"})
+        market("los-angeles", "los-angeles", {"klac", "knx-am", "kpcc", "kabc-am", "kspn-am"})
             << QString("nfl") << QString("SoFi Stadium") << 25 << 14 << QString("los-angeles");
         market("london", "london", {"bbc-radio-5-live", "talksport", "talksport-2"})
             << QString("eng.1") << QString("Emirates Stadium") << 367 << 359 << QString("london");
@@ -528,8 +528,10 @@ class LiveScoreTests : public QObject {
             << QString("nfl") << QString("Hard Rock Stadium") << 17 << 15 << QString("miami");
         market("houston", "houston", {"kbme-am", "ktrh-am", "kprc-am", "kilt-am"})
             << QString("mlb") << QString("Daikin Park") << 2 << 18 << QString("houston");
-        market("baltimore", "baltimore", {})
+        market("baltimore", "baltimore", {"wbal-am", "wiyy-fm"})
             << QString("mlb") << QString("Oriole Park at Camden Yards") << 2 << 1 << QString("baltimore");
+        market("milwaukee", "neutral", {"wtmj-am"})
+            << QString("mlb") << QString("American Family Field") << 2 << 8 << QString("baseball");
         market("charlotte", "charlotte", {})
             << QString("nba") << QString("Spectrum Center") << 2 << 30 << QString("charlotte");
         market("kansas-city", "kansas-city", {})
