@@ -510,6 +510,8 @@ TestCase {
         dvr.tab = "Recordings";
         tryCompare(list, "count", 4);
         compare(page.selectedId, "a");
+        verify(!findChild(page, "removeSaved").visible);
+        findChild(page, "fileActions").clicked();
         verify(findChild(page, "removeSaved").visible);
     }
     function test_stopTarget() {
@@ -599,6 +601,8 @@ TestCase {
         compare(findChild(page, "playSaved").text, "Resume part");
         findChild(page, "playSaved").clicked();
         compare(dvr.fields, {kind: "recording", id: "b"});
+        findChild(page, "fileActions").clicked();
+        verify(findChild(page, "deleteSaved").visible);
         dvr.savedId = "b";
         verify(!findChild(page, "playSaved").visible);
         verify(!findChild(page, "removeSaved").visible);
@@ -629,6 +633,9 @@ TestCase {
         findChild(page, "locateSaved").clicked();
         compare(dvr.editState.kind, "clip");
         compare(dvr.editState.row.id, "c");
+        verify(!findChild(page, "renameSaved").visible);
+        findChild(page, "fileActions").clicked();
+        verify(findChild(page, "renameSaved").visible);
         verify(!findChild(page, "deleteSaved").visible);
         findChild(page, "searchLibrary").text = "unknown";
         compare(page.selectedId, "");

@@ -45,33 +45,42 @@ Item {
         anchors.right: parent.right
         y: (library.header - height) / 2
         spacing: actions.condensed ? app.design.gap : app.design.inset
-        ActionKey {
-            objectName: "libraryWeek"
-            text: actions.iconsOnly ? qsTr("Week") : qsTr("Week ahead")
-            hint: qsTr("Week ahead")
-            px: actions.condensed ? app.design.body : app.design.lead
-            framed: true
-            ink: library.dvr.week.conflicts.length ? "#ffccaa" : "white"
-            onClicked: app.overlay = "RecordingWeek"
-        }
-        ActionKey {
-            id: health
-            objectName: "libraryReliability"
-            px: actions.condensed ? app.design.body : app.design.lead
-            framed: true
-            text: library.reliability ? qsTr("Back to library") : qsTr("Reliability")
-            hint: library.reliability ? text : qsTr("Recording reliability")
-            ink: library.reliability ? app.mint : "white"
-            onClicked: library.reliability = !library.reliability
+        ControlSurface {
+            height: app.design.controlHeight
+            width: reports.implicitWidth + 12
+            outlined: false
+            color: app.design.surface
+            Row {
+                id: reports
+                anchors.centerIn: parent
+                spacing: app.design.gap
+                ActionKey {
+                    objectName: "libraryWeek"
+                    text: actions.iconsOnly ? qsTr("Week") : qsTr("Week ahead")
+                    hint: qsTr("Week ahead")
+                    px: actions.condensed ? app.design.body : app.design.lead
+                    ink: library.dvr.week.conflicts.length ? "#ffccaa" : "white"
+                    onClicked: app.overlay = "RecordingWeek"
+                }
+                ActionKey {
+                    id: health
+                    objectName: "libraryReliability"
+                    px: actions.condensed ? app.design.body : app.design.lead
+                    text: library.reliability ? qsTr("Back to library") : qsTr("Reliability")
+                    hint: library.reliability ? text : qsTr("Recording reliability")
+                    ink: library.reliability ? app.mint : "white"
+                    onClicked: library.reliability = !library.reliability
+                }
+            }
         }
         ActionKey {
             px: actions.condensed ? app.design.body : app.design.lead
             objectName: "recordNow"
-            text: actions.iconsOnly ? "" : "Record now"
+            text: actions.iconsOnly ? qsTr("Record") : qsTr("Record now")
             hint: "Record now"
             emphatic: true
-            fill: actions.iconsOnly ? app.design.surface : app.mint
-            ink: actions.iconsOnly ? app.design.text : app.design.ink
+            fill: app.mint
+            ink: app.design.ink
             dot: true
             framed: true
             enabled: library.dvr.available && !library.dvr.busy
@@ -89,27 +98,34 @@ Item {
             opacity: enabled ? 1 : 0.5
             onClicked: library.dvr.openRecord("once", app.session.stationId, "")
         }
-        ActionKey {
-            px: actions.condensed ? app.design.body : app.design.lead
-            objectName: "openRecorder"
-            text: actions.condensed ? "" : "Recording settings"
-            hint: "Recording settings"
-            glyph: "settings"
-            framed: true
-            ink: library.dvr.managed ? app.mint : "white"
-            onClicked: {
-                library.dvr.problem = "";
-                app.overlay = "Recorder";
+        ControlSurface {
+            height: app.design.controlHeight
+            width: tools.implicitWidth + 8
+            Row {
+                id: tools
+                anchors.centerIn: parent
+                spacing: 2
+                ActionKey {
+                    px: actions.condensed ? app.design.body : app.design.lead
+                    objectName: "openRecorder"
+                    hint: "Recording settings"
+                    glyph: "settings"
+                    ink: library.dvr.managed ? app.mint : "white"
+                    onClicked: {
+                        library.dvr.problem = "";
+                        app.overlay = "Recorder";
+                    }
+                }
+                ActionKey {
+                    px: actions.condensed ? app.design.body : app.design.lead
+                    objectName: "libraryRefresh"
+                    hint: "Refresh library"
+                    glyph: "refresh"
+                    enabled: library.dvr.canRefresh
+                    opacity: enabled ? 1 : 0.5
+                    onClicked: library.dvr.refreshLibrary()
+                }
             }
-        }
-        ActionKey {
-            px: actions.condensed ? app.design.body : app.design.lead
-            objectName: "libraryRefresh"
-            hint: "Refresh library"
-            glyph: "refresh"
-            enabled: library.dvr.canRefresh
-            opacity: enabled ? 1 : 0.5
-            onClicked: library.dvr.refreshLibrary()
         }
     }
     GlassCard {

@@ -152,5 +152,22 @@ Row {
             .arg(Math.ceil(summary.dvr.settings.storageCapBytes / Forms.MiB)) : qsTr("Unavailable")
         enabled: summary.dvr.available && !summary.dvr.busy
         onClicked: app.overlay = "Storage"
+        Rectangle {
+            objectName: "storageGauge"
+            visible: summary.dvr.available && summary.dvr.settings.storageCapBytes > 0
+            x: summary.narrow ? app.design.gap : app.design.inset
+            width: parent.width - 2 * x
+            y: parent.height - 6
+            height: 3
+            radius: 1.5
+            color: app.design.divider
+            Rectangle {
+                height: parent.height
+                radius: parent.radius
+                width: parent.width * Math.min(1, Math.max(0, summary.dvr.state.usedBytes || 0)
+                    / Math.max(1, summary.dvr.settings.storageCapBytes || 0))
+                color: summary.full ? "#ffccaa" : app.mint
+            }
+        }
     }
 }

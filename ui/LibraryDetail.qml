@@ -10,7 +10,12 @@ Flickable {
     contentHeight: content.height
     ScrollBar.vertical: ScrollBar {}
     readonly property string displayedId: row.id || ""
-    onDisplayedIdChanged: contentY = 0
+    property bool filesExpanded: false
+    onDisplayedIdChanged: {
+        contentY = 0;
+        filesExpanded = false;
+        detailsToggle.expanded = Qt.binding(() => !!detail.part);
+    }
     required property var library
     readonly property var dvr: library.dvr
     readonly property var row: library.selected || ({})
@@ -480,9 +485,32 @@ Flickable {
             }
         }
         Rectangle { visible: !detail.active; width: parent.width; height: 1; color: app.design.divider }
+        Button {
+            id: fileActions
+            objectName: "fileActions"
+            visible: !detail.active && !!detail.row.id
+            glyph: detail.filesExpanded ? "down" : "right"
+            text: qsTr("File actions")
+            hint: detail.filesExpanded ? qsTr("Hide file actions") : qsTr("Show file actions")
+            iconSize: 16
+            px: app.design.body
+            ink: app.design.muted
+            onClicked: {
+                detail.filesExpanded = !detail.filesExpanded;
+                if (detail.filesExpanded)
+                    Qt.callLater(() => { if (fileTools.visible) detail.revealControl(fileTools); });
+            }
+            Keys.onReturnPressed: clicked()
+            Keys.onEnterPressed: clicked()
+            Keys.onShortcutOverride: event => {
+                if (event.key === Qt.Key_Space)
+                    event.accepted = true;
+            }
+        }
         Flow {
+            id: fileTools
             width: parent.width
-            visible: !detail.active
+            visible: fileActions.visible && detail.filesExpanded
             spacing: 8
             Button {
                 objectName: "keepSaved"

@@ -86,6 +86,16 @@ class LiveAudioTests : public QObject {
     void click(const QString &name) {
         QuickItems::clickCenter(window, name);
     }
+    void fileAction(const QString &name) {
+        if (!item(name)) {
+            QTRY_VERIFY(item("fileActions") && item("fileActions")->isEnabled());
+            item("fileActions")->forceActiveFocus(Qt::TabFocusReason);
+            QTest::keyClick(window, Qt::Key_Return);
+        }
+        QTRY_VERIFY(item(name) && item(name)->isEnabled());
+        item(name)->forceActiveFocus(Qt::TabFocusReason);
+        click(name);
+    }
     QString label(const QString &name) {
         auto *target = item(name);
         return target ? target->property("text").toString() : QString();
@@ -411,9 +421,7 @@ class LiveAudioTests : public QObject {
         QCOMPARE(desktop.station, "Saved audio");
         // The protected fields can reflow onto extra lines with native fonts.
         // Reveal the action in its scroll area before clicking its center.
-        QTRY_VERIFY(item("renameSaved") && item("renameSaved")->isEnabled());
-        item("renameSaved")->forceActiveFocus(Qt::TabFocusReason);
-        click("renameSaved");
+        fileAction("renameSaved");
         QTRY_VERIFY(item("libraryEditTitle"));
         QCOMPARE(label("libraryEditTitle"), QString());
         click("closeSports");
@@ -500,15 +508,15 @@ class LiveAudioTests : public QObject {
         click("stop");
         QTRY_VERIFY(audio.savedId().isEmpty());
         click("libraryClips");
-        click("deleteSaved");
+        fileAction("deleteSaved");
         click("confirmLibraryEdit");
         QTRY_COMPARE(rows("clips").size(), 1);
         QVERIFY(!QFile::exists(copy) && QFile::exists(path));
-        click("renameSaved");
+        fileAction("renameSaved");
         enter("libraryEditTitle", "Game recap");
         click("confirmLibraryEdit");
         QTRY_COMPARE(first("clips")["title"].toString(), "Game recap");
-        click("deleteSaved");
+        fileAction("deleteSaved");
         QVERIFY(QFile::exists(path));
         click("confirmLibraryEdit");
         QTRY_VERIFY(rows("clips").isEmpty());
@@ -517,7 +525,7 @@ class LiveAudioTests : public QObject {
         const auto recording = first("recordings");
         const auto file = QDir(recording["folder"].toString()).filePath(recording["filename"].toString());
         QVERIFY(QFile::exists(file));
-        click("removeSaved");
+        fileAction("removeSaved");
         click("confirmLibraryEdit");
         QTRY_VERIFY(rows("recordings").isEmpty());
         QVERIFY(QFile::exists(file));
