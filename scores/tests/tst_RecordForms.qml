@@ -7,6 +7,10 @@ TestCase {
     id: app
     name: "RecordForms"
     when: windowShown
+    signal leavingPage()
+    property var pageState: ({})
+    function saveView(view, search, choices) { return Object.assign(choices, {query: search.text}); }
+    function restoreView(view, search, state) {}
     width: 1310
     height: 990
     visible: true
@@ -72,6 +76,7 @@ TestCase {
     Component { id: schedules; Ui.Schedules { width: 1200; height: 560 } }
 
     function init() {
+        pageState = {};
         dvr.action = "";
         dvr.tab = "Recordings";
         dvr.savedId = "";

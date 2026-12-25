@@ -7,6 +7,10 @@ TestCase {
     id: app
     name: "StationSearch"
     when: windowShown
+    signal leavingPage()
+    property var pageState: ({})
+    function saveView(view, search, choices) { return Object.assign(choices, {query: search.text}); }
+    function restoreView(view, search, state) {}
     width: 930
     height: 430
     visible: true
@@ -53,6 +57,7 @@ TestCase {
         Ui.StationList { anchors.fill: parent; selected: ""; onChosen: id => app.chosenId = id }
     }
     function init() {
+        pageState = {};
         failOnWarning(/.*/);
         opened = chosenId = "";
         session.radio.onAir = [];
