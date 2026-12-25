@@ -41,7 +41,7 @@ SportsDialog {
         Row {
             width: parent.width
             spacing: 14
-            Artwork { stationId: dialog.key; width: 90; height: width }
+            Artwork { stationId: dialog.key; width: 90; height: width; anchors.verticalCenter: parent.verticalCenter }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - 316
@@ -50,9 +50,11 @@ SportsDialog {
                     objectName: "infoStationName"
                     text: dialog.station?.name ?? qsTr("Station unavailable")
                     bold: true; px: 26; width: parent.width
+                    wrapMode: Text.Wrap
                 }
                 LabelText {
-                    width: parent.width; px: 19; color: "#c4d5e2"
+                    width: parent.width; px: 19; color: app.design.muted
+                    wrapMode: Text.Wrap
                     text: [dialog.station?.call, dialog.station?.location || dialog.station?.city].filter(Boolean).join("  ·  ")
                 }
             }

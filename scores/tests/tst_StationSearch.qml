@@ -17,7 +17,7 @@ TestCase {
     property font defaultFont
     readonly property string typeface: defaultFont.family
     property color mint: "aquamarine"
-    readonly property bool highContrast: false
+    property bool highContrast: false
     readonly property bool motion: false
     readonly property Ui.Design design: Ui.Design {}
     property string opened: ""
@@ -60,11 +60,33 @@ TestCase {
         Ui.StationList { anchors.fill: parent; selected: ""; onChosen: id => app.chosenId = id }
     }
     function init() {
+        highContrast = false;
         pageState = {};
         failOnWarning(/.*/);
         opened = chosenId = "";
         session.radio.onAir = [];
         session.radio.showContext = true;
+    }
+    function test_clearAndRefocus() {
+        const directoryView = createTemporaryObject(directory, app);
+        const field = findChild(directoryView, "searchStations");
+        const list = findChild(directoryView, "stationsList");
+        const clear = findChild(directoryView, "clearStationSearch");
+        field.text = "no such station";
+        tryCompare(list, "count", 0);
+        verify(!list.activeFocusOnTab);
+        clear.forceActiveFocus(Qt.TabFocusReason);
+        app.highContrast = true;
+        compare(field.parent.border.color, design.stroke);
+        keyClick(Qt.Key_Space);
+        tryCompare(field, "activeFocus", true);
+        compare(field.text, "");
+        compare(field.parent.border.color, design.focus);
+        compare(field.parent.border.width, 2);
+        tryVerify(() => list.activeFocusOnTab);
+        keyClick(Qt.Key_B);
+        compare(field.text.toLowerCase(), "b");
+        compare(chosenId, "");
     }
     function test_search() {
         const list = createTemporaryObject(directory, app);

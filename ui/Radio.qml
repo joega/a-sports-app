@@ -254,8 +254,8 @@ Item {
             height: 46
             color: "#24122131"
             radius: 12
-            border.width: 1.4
-            border.color: search.activeFocus ? app.mint : "#70ffffff"
+            border.width: search.activeFocus ? 2 : 1
+            border.color: search.activeFocus ? app.design.focus : app.design.stroke
             Glyph {
                 x: 15
                 width: 24
@@ -288,8 +288,12 @@ Item {
                 anchors.right: parent.right
                 glyph: "close"
                 iconSize: 20
-                hint: "Clear search"
-                onClicked: search.clear()
+                objectName: "clearStationSearch"
+                hint: qsTr("Clear search")
+                onClicked: {
+                    search.clear();
+                    search.forceActiveFocus();
+                }
             }
         }
         Column {

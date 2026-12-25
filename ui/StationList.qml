@@ -142,7 +142,8 @@ Item {
         height: directory.compact ? 40 : 46
         color: "#42122131"
         radius: 12
-        border.color: search.activeFocus ? app.mint : "#70ffffff"
+        border.width: search.activeFocus ? 2 : 1
+        border.color: search.activeFocus ? app.design.focus : app.design.stroke
         Glyph {
             x: 14
             width: 23
@@ -178,8 +179,12 @@ Item {
             glyph: "close"
             iconSize: 18
             height: parent.height
-            hint: "Clear search"
-            onClicked: search.clear()
+            objectName: "clearStationSearch"
+            hint: qsTr("Clear search")
+            onClicked: {
+                search.clear();
+                search.forceActiveFocus();
+            }
         }
     }
     ActionKey {
@@ -222,7 +227,7 @@ Item {
         cacheBuffer: 0
         reuseItems: true
         model: directory.matches
-        activeFocusOnTab: true
+        activeFocusOnTab: count > 0
         Keys.onDownPressed: event => {
             if (directory.ordering && event.modifiers === Qt.AltModifier)
                 directory.move(directory.matches[currentIndex], 1);
@@ -245,7 +250,7 @@ Item {
         }
         Keys.onReturnPressed: directory.choose(directory.matches[currentIndex])
         Keys.onEnterPressed: directory.choose(directory.matches[currentIndex])
-        ScrollBar.vertical: ScrollBar { policy: list.contentHeight > list.height ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded }
+        ScrollBar.vertical: ScrollBar { policy: list.contentHeight > list.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
         delegate: Item {
             id: row
             required property int index
