@@ -73,6 +73,39 @@ TestCase {
         compare(fixture.card.incomingRegion.width, 0)
     }
 
+    function test_thirdSceneKeepsCurrentBlend() {
+        const deck = createTemporaryObject(sceneFixture, this).backdrop
+        deck.synchronous = false
+        deck.requested = "boston"
+        tryVerify(() => deck.blend > 0.05)
+        const before = deck.blend
+        verify(before < 1)
+        deck.requested = "chicago"
+        compare(deck.blend, before)
+        compare(deck.current.key, "arena")
+        compare(deck.incoming.key, "boston")
+        deck.requested = "seattle"
+        compare(deck.blend, before)
+        compare(deck.queuedScene, "seattle")
+        tryCompare(deck, "displayed", "seattle")
+        tryCompare(deck, "blend", 0)
+        compare(deck.queuedScene, "")
+        compare(deck.incoming.photo.status, Image.Null)
+    }
+
+    function test_cancelQueuedScene() {
+        const deck = createTemporaryObject(sceneFixture, this).backdrop
+        deck.synchronous = false
+        deck.requested = "boston"
+        tryVerify(() => deck.blend > 0)
+        deck.requested = "chicago"
+        deck.requested = "arena"
+        compare(deck.queuedScene, "")
+        deck.motion = false
+        compare(deck.current.key, "arena")
+        compare(deck.incoming.photo.status, Image.Null)
+    }
+
     function test_highContrastAndReducedMotion() {
         const fixture = createTemporaryObject(sceneFixture, this)
         const deck = fixture.backdrop

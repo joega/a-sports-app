@@ -14,6 +14,8 @@ Item {
     property Layer current: first
     readonly property Layer incoming: current === first ? second : first
     readonly property var emptySample: scenePhotos.sample("")
+    // Keep exactly two photographs resident, even while browsing quickly.
+    property string queuedScene: ""
     property real progress: 0
     readonly property real blend: (1 - Math.cos(progress * Math.PI)) / 2
     readonly property Layer displayedLayer: blend > 0 ? incoming : current
@@ -44,16 +46,25 @@ Item {
         // dropping the less visible photo or requesting another decode.
         if (fade.running && !synchronous) {
             if (key === current.key && treatment === current.treatment) {
+                queuedScene = "";
                 animateTo(0);
                 return;
             }
             if (key === incoming.key && treatment === incoming.treatment) {
+                queuedScene = "";
                 animateTo(1);
                 return;
             }
+            // Dropping either photo in the middle of a fade produces a flash.
+            // Ease to the nearer endpoint, then load only the latest request.
+            const draining = !!queuedScene;
+            queuedScene = key;
+            if (!draining)
+                animateTo(progress < 0.5 ? 0 : 1, 160);
+            return;
         }
-        // Reuse the less visible slot on interruption. Clearing its source
-        // cancels any pending Qt image request before the slot is reused.
+        queuedScene = "";
+        // Cancels any pending Qt image request before the slot is reused.
         fade.stop();
         if (blend >= 0.5)
             current = incoming;
@@ -76,11 +87,11 @@ Item {
             finish();
     }
 
-    function animateTo(end) {
+    function animateTo(end, duration = 280) {
         fade.stop();
         fade.from = progress;
         fade.to = end;
-        fade.duration = Math.round(280 * Math.abs(end - progress));
+        fade.duration = Math.max(1, Math.round(duration * Math.abs(end - progress)));
         fade.start();
     }
 
@@ -89,6 +100,8 @@ Item {
             current = incoming;
         progress = 0;
         incoming.clear();
+        if (queuedScene)
+            select(queuedScene);
     }
 
     Component.onCompleted: {
