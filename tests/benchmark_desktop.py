@@ -1,5 +1,6 @@
 """Exercise the desktop soak checks without Sway, D-Bus or real-time waits."""
 import datetime as dt
+from io import StringIO
 from pathlib import Path
 import sys
 import tempfile
@@ -22,6 +23,18 @@ class EnduranceTests(unittest.TestCase):
             for pair in [(1, 1), (2, 3), (1, 2)]:
                 with self.subTest(pair=pair), self.assertRaises(ValueError):
                     interactions.check_cpu_pair(*pair)
+
+    def test_extra_cpu_contention_requires_a_bounded_playback_run(self):
+        for options, expected in [
+                ([], "requires --cpu-pair"),
+                (["--cpu-pair", "0", "1"], "requires --playback"),
+                (["--cpu-pair", "0", "1", "--playback", "rewind", "--score-seconds", "61"], "at most 60")]:
+            with self.subTest(options=options), patch.object(sys, "stderr", new_callable=StringIO) as err, \
+                    patch.object(sys, "argv", ["benchmark", "build", "--share-gui-cpu", *options]):
+                with self.assertRaises(SystemExit) as exc:
+                    interactions.main()
+                self.assertEqual(exc.exception.code, 2)
+                self.assertIn(expected, err.getvalue())
 
     def test_station_loop_matches_decoded_duration(self):
         # Exercise the sender's deadlines at two tagged joins without waiting

@@ -160,6 +160,12 @@ worker on the second. The loopback server and compositor remain unpinned.
 Use short playback runs with at most 60 seconds of score replay. The
 worker stops when the test exits and has an independent timeout.
 
+Add `--share-gui-cpu` to put a second bounded worker on the GUI's
+logical CPU as well. This introduces scheduling contention in addition
+to the load on its sibling. Compare both builds under the same worker
+configuration. Check `involuntary` and the gap between `thread_ms` and
+`swap_at_ms` before attributing a slower swap to the UI.
+
 ```sh
 python3 -B tests/benchmark_interactions.py build --headless-wayland --profile --playback rewind --score-seconds 20 --multi-league --cpu-pair 2 3
 ```

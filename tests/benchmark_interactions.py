@@ -73,6 +73,8 @@ def main():
                         help="trace each player click, resize and render stage through the matching swap")
     parser.add_argument("--cpu-pair", nargs=2, type=int, metavar=("GUI", "WORKER"),
                         help="pin the driver and one busy worker to sibling CPUs for a short playback comparison")
+    parser.add_argument("--share-gui-cpu", action="store_true",
+                        help="with --cpu-pair, also compete for time on the GUI's own logical CPU")
     parser.add_argument("--memory-stress", action="store_true",
                         help="check page release and sample RSS and objects over 250 short round trips "
                              "(demo by default, add --live-switches for live UI)")
@@ -107,6 +109,8 @@ def main():
         parser.error("--score-seconds requires --playback and a duration from 20 to 43200 seconds")
     if args.memory_stress and (args.playback or args.live_restore or args.first_restore or args.settled):
         parser.error("--memory-stress cannot be combined with playback or expiry checks")
+    if args.share_gui_cpu and not args.cpu_pair:
+        parser.error("--share-gui-cpu requires --cpu-pair")
     if args.cpu_pair:
         if not args.playback or args.score_seconds > 60:
             parser.error("--cpu-pair requires --playback with at most 60 seconds of score replay")
@@ -179,14 +183,17 @@ def main():
             command.append("--settled")
         timeout = 150 if args.memory_stress else (100 if args.settled else 60)
         timeout += args.score_seconds
-        worker = None
+        workers = []
         if args.cpu_pair:
             gui, sibling = args.cpu_pair
             print(f"cpu_pair gui={gui} worker={sibling}", flush=True)
-            worker = start_worker(stack, sibling, timeout)
+            workers.append(start_worker(stack, sibling, timeout))
+            if args.share_gui_cpu:
+                print(f"extra_worker cpu={gui}", flush=True)
+                workers.append(start_worker(stack, gui, timeout))
             command = ["taskset", "-c", str(gui), *command]
         subprocess.run(command, cwd=temp, env=env, check=True, timeout=timeout)
-        if worker and worker.poll() is not None:
+        if any(worker.poll() is not None for worker in workers):
             raise RuntimeError("Contention worker exited before the benchmark finished")
         if server and server.requests != 1:
             raise RuntimeError(f"Expected one stream request, got {server.requests}")
