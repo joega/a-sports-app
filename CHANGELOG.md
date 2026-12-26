@@ -2,6 +2,9 @@
 
 ## 0.2.0 — in development
 
+- The compact player opens with fewer controls to build and returns unused memory after settling on Linux with glibc. Hidden playback skips waveform scans while keeping the playback clock and recorder up to date.
+- Small Radio windows fit two stations beneath On air now. Compact Library and Schedules keep the playback bar separate at minimum size and give the program time more emphasis than recording padding.
+
 - Returning from compact mode opens Radio faster and keeps your place in the station list, even after resizing. When you switch stations quickly, the scenery fades smoothly to the last city you picked.
 - Play, pause and keyboard focus look consistent across player sizes. The compact player shows when a paused station is reconnecting. Clicking the buffering message leaves your playback position alone.
 

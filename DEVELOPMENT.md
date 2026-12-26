@@ -171,7 +171,10 @@ The loopback stream stays connected across hiding, eight player round trips,
 a resize, pause and stop. Compare Qt process CPU, resident memory, file
 descriptors, frame swaps and timeline notifications by phase. `lateFrames`
 counts swaps in the second half of each interval to separate sustained
-activity from startup effects. Use the desktop probe to include helper costs.
+activity from startup effects. The probe watches window exposure like the
+desktop app. While hidden, the helper still advances the timeline but defers
+waveform scans until the next command. The probe checks for zero hidden
+swaps and peak notifications. Use the desktop probe to include helper costs.
 
 For desktop measurements, run
 `python3 tools/benchmark_desktop.py --sports /path/to/a-sports-app` with

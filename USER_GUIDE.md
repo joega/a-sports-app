@@ -492,6 +492,8 @@ The buffering message leaves your playback position alone if you click it.
 
 On **Library** and **Schedules**, the bottom bar shows the current station
 or saved audio. Use its play or pause button without leaving the list.
+Select the title to return to **Listen**. **Ctrl+4** focuses the compact
+**Library** tab, where the arrow keys move between tabs.
 
 When a game reminder appears on **Listen**, the banner identifies the
 current station or saved show. Playback controls stay available underneath.
