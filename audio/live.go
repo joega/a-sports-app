@@ -340,7 +340,7 @@ func (r *radio) finishSnapshot(s reply, gate *progressGate) (reply, bool) {
 		h.mu.Lock()
 		r.liveState(&s, h)
 		send := gate.send(s)
-		if send && !s.PeaksDeferred {
+		if send && !s.PeaksDeferred && !h.liveOnly {
 			h.waveform(bins[:])
 		}
 		h.mu.Unlock()

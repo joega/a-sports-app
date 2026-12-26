@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // Rendering needs the same lock as waveform aggregation.
 func BenchmarkFullWaveform(b *testing.B) {
@@ -189,4 +192,63 @@ func TestHiddenWaveformResumesOnCommand(t *testing.T) {
 	if !send || frame.PeaksDeferred || len(frame.Peaks) != peakCount || frame.Peaks[0] != .25 {
 		t.Fatal("command did not refresh the visible waveform")
 	}
+}
+
+func BenchmarkVisibleLiveOnly(b *testing.B) {
+	h := &Player{capacity: Seconds * Rate, end: Rate, liveOnly: true, packets: newHistory(Seconds * 50), peaks: make([]uint16, Seconds*50)}
+	r := &radio{history: h, output: &player{}, manager: &outputManager{}}
+	r.manager.ready.Store(true)
+	d := &dvrSession{radio: r}
+	g := progressGate{interval: 2}
+	d.nextReply(1, nil, nil, &g)
+	b.ReportAllocs()
+	for b.Loop() {
+		for range 10 {
+			d.nextReply(0, nil, nil, &g)
+		}
+	}
+}
+
+func TestLiveOnlyHeartbeat(t *testing.T) {
+	h := newTestPlayer(t, Seconds)
+	h.configureRewind(0)
+	h.EnableWaveform()
+	feed(t, h, 1)
+	r := &radio{history: h, output: &player{}, manager: &outputManager{}}
+	r.manager.ready.Store(true)
+	d := &dvrSession{radio: r}
+	g := progressGate{interval: 2}
+	check := func(id uint64, want bool) reply {
+		t.Helper()
+		s, send := d.nextReply(id, nil, nil, &g)
+		if send != want {
+			t.Fatalf("sent=%t expected=%t", send, want)
+		}
+		return s
+	}
+	check(1, true)
+	for range 9 {
+		check(0, false)
+	}
+	s := check(0, true)
+	if len(s.Peaks) != peakCount || slices.Max(s.Peaks) != 0 || !s.Playing {
+		t.Fatal("unexpected Live only heartbeat")
+	}
+	h.title = "Next show"
+	check(0, true)
+	check(2, true)
+	h.interrupted = true
+	check(0, true)
+	h.interrupted = false
+	check(0, true)
+	d.result = &libraryResult{Action: "export"}
+	check(0, true)
+	if err := r.apply(request{Op: "pause"}); err != nil {
+		t.Fatal(err)
+	}
+	if s := check(0, true); s.Duration == 0 || slices.Max(s.Peaks) == 0 {
+		t.Fatal("temporary history was not immediately visible")
+	}
+	check(0, false)
+	check(0, true)
 }

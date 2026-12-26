@@ -145,8 +145,14 @@ func (g *progressGate) send(frame reply) bool {
 			urgent = true
 		}
 	}
+	interval := g.interval
+	// Steady Live only has no moving playhead. Keep the desktop heartbeat
+	// but wake Qt immediately for metadata, pause, recovery or DVR events.
+	if interval == 2 && frame.Rewind == 0 && frame.Duration == 0 && frame.State == "playing" {
+		interval = 10
+	}
 	g.ticks++
-	if !urgent && g.ticks < g.interval {
+	if !urgent && g.ticks < interval {
 		return false
 	}
 	g.previous, g.ticks = *frame.LiveFields, 0
