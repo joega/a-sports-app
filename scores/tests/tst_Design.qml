@@ -12,7 +12,7 @@ TestCase {
     property color mint: "#7df4d2"
     property bool motion: false
     property bool highContrast: false
-    readonly property string typeface: Qt.application.font.family
+    property string typeface: Qt.application.font.family
     readonly property Ui.Design design: Ui.Design {}
     readonly property bool liveMode: false
     readonly property var session: QtObject {
@@ -87,6 +87,22 @@ TestCase {
     Component {
         id: label
         Ui.LabelText { text: "11:11" }
+    }
+    function test_typefaceChange() {
+        const first = createTemporaryObject(label, app);
+        const second = createTemporaryObject(label, app);
+        const original = app.typeface;
+        try {
+            first.bold = true;
+            compare(second.font.weight, Font.Normal);
+            app.typeface = original === "Serif" ? "Sans Serif" : "Serif";
+            compare(first.font.family, app.typeface);
+            compare(second.font.family, app.typeface);
+            compare(first.font.weight, Font.DemiBold);
+            compare(second.font.weight, Font.Normal);
+        } finally {
+            app.typeface = original;
+        }
     }
     function test_typography() {
         const clock = createTemporaryObject(label, app);

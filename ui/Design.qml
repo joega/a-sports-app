@@ -25,6 +25,10 @@ QtObject {
     // steady with tabular digits, including times embedded in action captions.
     readonly property var numberFeatures: Qt.font({ pixelSize: body }).features === undefined ? null : ({ tnum: 1 })
 
+    // One set of QFonts per window. Replacing the family invalidates all
+    // cached weights, including those already used by visible delegates.
+    readonly property var labelFonts: ({family: app.typeface, styles: {}})
+
     // These are logical pixels. The stage applies the desktop scale once.
     readonly property int micro: 14
     readonly property int caption: 16
