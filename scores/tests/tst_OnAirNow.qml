@@ -58,7 +58,7 @@ TestCase {
         verify(host)
         const radio = host.session.radio
         const strip = findChild(host, "onAirNow")
-        const next = findChild(host, "onAirNext")
+        verify(!findChild(host, "onAirNext"))
         const listen = findChild(host, "onAirListen")
         const day = findChild(host, "onAirGameDay")
         const game = {a: "a", b: "b", league: "MLB"}
@@ -78,6 +78,8 @@ TestCase {
         compare(findChild(host, "onAirMatchup").text, "BOS vs NYY")
         compare(findChild(host, "onAirStation").text, "Boston")
         verify(waitForRendering(strip))
+        const next = findChild(host, "onAirNext")
+        verify(next && next.visible)
         mouseClick(next)
         compare(findChild(host, "onAirConfidence").text, "Usual station")
         verify(listen.hint.includes("New York, Boston"))
@@ -98,7 +100,7 @@ TestCase {
         keyClick(Qt.Key_Space)
         compare(host.played, "one")
         radio.onAir = [second]
-        verify(!next.visible)
+        tryVerify(() => !Qt.isQtObject(next) && !findChild(host, "onAirPrevious"))
         compare(strip.entry.id, "two")
         radio.onAir = []
         verify(!strip.visible)

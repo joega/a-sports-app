@@ -151,19 +151,24 @@ ControlSurface {
             width: implicitWidth + (framed ? 0 : 12)
             onClicked: if (strip.entry) app.openOnAirGame(strip.entry.id)
         }
-        AirAction {
-            objectName: "onAirPrevious"
-            visible: strip.paging
-            glyph: "left"
-            hint: qsTr("Previous game on air")
-            onClicked: strip.move(-1)
-        }
-        AirAction {
-            objectName: "onAirNext"
-            visible: strip.paging
-            glyph: "right"
-            hint: qsTr("Next game on air")
-            onClicked: strip.move(1)
+        Loader {
+            active: strip.paging
+            visible: active
+            sourceComponent: Row {
+                spacing: actions.spacing
+                AirAction {
+                    objectName: "onAirPrevious"
+                    glyph: "left"
+                    hint: qsTr("Previous game on air")
+                    onClicked: strip.move(-1)
+                }
+                AirAction {
+                    objectName: "onAirNext"
+                    glyph: "right"
+                    hint: qsTr("Next game on air")
+                    onClicked: strip.move(1)
+                }
+            }
         }
     }
 }

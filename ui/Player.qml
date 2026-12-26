@@ -328,14 +328,19 @@ GlassCard {
             id: captureActions
             Row {
                 spacing: player.narrow ? 6 : 14
-                ActionKey {
-                    visible: player.showWave
-                    enabled: !app.dvr.busy && player.source.positionMs >= 250
-                    framed: true
-                    objectName: "clipRadio"
-                    glyph: "clip"
-                    hint: "Clip the last two minutes at the playhead"
-                    onClicked: app.dvr.openClip("live", "")
+                Loader {
+                    active: player.showWave
+                    visible: active
+                    sourceComponent: IconKey {
+                        enabled: !app.dvr.busy && player.source.positionMs >= 250
+                        framed: true
+                        objectName: "clipRadio"
+                        glyph: "clip"
+                        iconSize: 24
+                        width: 60
+                        hint: "Clip the last two minutes at the playhead"
+                        onClicked: app.dvr.openClip("live", "")
+                    }
                 }
                 ActionKey {
                     visible: !app.dvr.recordings.some(row => row.status === "recording" && row.stationId === app.session.stationId)
