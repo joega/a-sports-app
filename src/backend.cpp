@@ -17,6 +17,7 @@
 #include <cmath>
 #include <numbers>
 #if defined(Q_OS_LINUX) && defined(__GLIBC__)
+#include <QGuiApplication>
 #include <QTimer>
 #include <malloc.h>
 #endif
@@ -273,17 +274,27 @@ void loadSportsWindow(QQmlApplicationEngine &engine, QString view, QVariantMap p
     // its arenas. Debounce the two transitions separately so restoring the
     // full window never schedules a trim just because playback is idle.
     if (auto *window = engine.rootObjects().value(0)) {
-        auto reclaimAfter = [window](const char *signal, const char *condition, int delay) {
+        auto reclaimAfter = [window](const char *signal, const char *condition, int delay,
+                                     QQmlEngine *pageEngine = nullptr) {
             auto *timer = new QTimer(window);
             timer->setSingleShot(true);
             timer->setInterval(delay);
             QObject::connect(window, signal, timer, SLOT(start()));
-            QObject::connect(timer, &QTimer::timeout, window, [window, condition] {
-                if (window->property(condition).toBool())
-                    malloc_trim(512 * 1024);
+            QObject::connect(timer, &QTimer::timeout, window, [window, condition, pageEngine] {
+                if (!window->property(condition).toBool())
+                    return;
+                // Collect the retired pages' script objects before trimming
+                // their arenas, off the switch path. Skip during a drag or
+                // while the user is working in an overlay.
+                if (pageEngine) {
+                    if (QGuiApplication::mouseButtons() || !window->property("overlay").toString().isEmpty())
+                        return;
+                    pageEngine->collectGarbage();
+                }
+                malloc_trim(pageEngine ? 0 : 512 * 1024);
             });
         };
-        reclaimAfter(SIGNAL(compactChanged()), "compact", 2000);
+        reclaimAfter(SIGNAL(compactChanged()), "compact", 2000, &engine);
         // Do not reclaim between quick retunes or while recording.
         if (window->property("liveMode").toBool())
             reclaimAfter(SIGNAL(playbackIdleChanged()), "playbackIdle", 5000);
