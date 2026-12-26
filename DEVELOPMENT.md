@@ -196,7 +196,9 @@ array for the app and audio helper separately. Compare the last `stopped`
 and `settled` samples with the initial `idle` measurement. Linux builds
 with glibc ask the allocator to return unused desktop pages after five
 seconds without a playback session or active recording. Retuning restarts
-the wait. The audio helper has its own allocator. Retained resident memory
+the wait. The Go audio helper makes its own one-shot request after a
+live Stop. For paired runs, use a cooldown longer than five seconds and
+check that the same number of stream requests occurred. Retained resident memory
 alone does not establish whether a resource leaked.
 
 To measure startup separately, add `--startup-only --runs 10` to the

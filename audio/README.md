@@ -372,6 +372,14 @@ all unheard audio. Pause opens temporary history from the cursor for up
 to 15 minutes. Go Live discards this temporary timeline. Sessions started
 in live-only mode keep any temporary history in bounded memory.
 
+Stopping a live stream closes the receiver and its history immediately.
+After five quiet seconds the command loop asks Go to return unused pages
+to the OS once. The next tune cancels the pending request. No collection
+is scheduled by Pause, Go live, a repeated idle Stop or an ordinary
+station change. The helper skips the request during recording, export,
+preview, frozen edits and saved playback. This does not trim the separate
+login recorder or change the size of the rewind window.
+
 `TestLiveOnlyAACContinuity` checks 12 seconds of continuous AAC by default.
 Use `A_SPORTS_APP_LIVE_SOAK=1 go test -count=1 -v -run '^TestLiveOnlyAACContinuity$' .`
 to check six hours on an accelerated sample clock. It compares both stereo

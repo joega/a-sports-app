@@ -2,6 +2,8 @@
 
 ## 0.2.0 — in development
 
+- Live only builds the rewind track when you pause and releases it when you return to live. Radio skips unused station controls when switching layouts. After Stop, the audio helper gives unused memory back during idle time.
+
 - Radio leaves more room for stations when the rewind timeline is hidden. The compact player groups Favorite and Presets and gives Play more prominence.
 - Following and Scores give longer team names more room. Standings highlights followed teams and lines up the links to team pages.
 - The main tabs share the compact player's selection tint. Background transitions finish when you minimize the window. Linux builds with glibc can return unused memory after playback and recording stop.
