@@ -34,10 +34,14 @@ class LiveAudioTests : public QObject {
         auto measure = [&](const char *phase) {
             QTest::qWait(400); // let the page transition settle
             std::atomic_int frames = 0;
-            int updates = 0;
+            int updates = 0, ticks = 0, peaks = 0, firstHalf = 0;
             QEventLoop loop;
             connect(window, &QQuickWindow::frameSwapped, &loop, [&] { ++frames; }, Qt::DirectConnection);
             connect(&audio, &Audio::stateChanged, &loop, [&] { ++updates; });
+            connect(&audio, &Audio::timelineChanged, &loop, [&] { ++ticks; });
+            connect(&audio, &Audio::peaksChanged, &loop, [&] { ++peaks; });
+            // Distinguish transition frames from sustained idle redraws.
+            QTimer::singleShot(interval / 2, Qt::PreciseTimer, &loop, [&] { firstHalf = frames.load(); });
             QElapsedTimer wall;
             wall.start();
             const auto start = std::clock();
@@ -53,9 +57,10 @@ class LiveAudioTests : public QObject {
                 if (line.startsWith("VmRSS:"))
                     rss = line.simplified().split(' ').value(1).toInt();
             QVERIFY(rss > 0);
-            qInfo("runtime %s seconds=%.2f cpu=%.2f%% rss=%.1fMiB fds=%d frames=%d stateSignals=%d",
+            qInfo("runtime %s seconds=%.2f cpu=%.2f%% rss=%.1fMiB fds=%d frames=%d lateFrames=%d stateSignals=%d ticks=%d peaks=%d",
                   phase, seconds, cpu * 100 / seconds, rss / 1024.,
-                  int(QDir("/proc/self/fd").entryList(QDir::AllEntries | QDir::NoDotAndDotDot).size()), frames.load(), updates);
+                  int(QDir("/proc/self/fd").entryList(QDir::AllEntries | QDir::NoDotAndDotDot).size()),
+                  frames.load(), frames.load() - firstHalf, updates, ticks, peaks);
         };
         measure("idle");
         QTest::keyClick(window, Qt::Key_R);
@@ -73,6 +78,25 @@ class LiveAudioTests : public QObject {
         click("compactButton");
         QTRY_COMPARE(window->size(), QSize(480, 480));
         measure("compact");
+        // A fresh layout must not restart a playing station. The caller
+        // also checks that the fixture received exactly one tune request.
+        const auto *session = window->findChild<QObject *>("session");
+        QVERIFY(session);
+        const auto before = audio.positionMs();
+        for (int cycle = 0; cycle < 8; ++cycle) {
+            click("restore");
+            QTRY_VERIFY(item("radioPlayer") && item("stationsList"));
+            QVERIFY(audio.playing());
+            click("compactButton");
+            QTRY_VERIFY(item("compactPlayer"));
+            QTRY_COMPARE(window->size(), QSize(480, 480));
+            QCOMPARE(window->findChild<QObject *>("session"), session);
+            QVERIFY(audio.playing());
+        }
+        QTRY_VERIFY(audio.positionMs() > before);
+        window->resize(480, 320);
+        QTRY_COMPARE(window->size(), QSize(480, 320));
+        measure("mini");
         click("play");
         QTRY_COMPARE(audio.state(), "paused");
         const auto paused = audio.positionMs();

@@ -154,6 +154,15 @@ The Wayland runs report seek intervals longer than 1.5 refresh periods.
 This measures Qt frame swaps under sustained input. It cannot determine when
 pixels reached the monitor or how many frames the display dropped.
 
+For a silent Linux run with actual decoding, set `SPORTS_TEST_HELPER` to
+the absolute path of the matching audio helper. Run
+`SPORTS_BENCHMARK_MS=12000 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software build/live_audio_tests liveSession:runtime`.
+The loopback stream stays connected across hiding, eight player round trips,
+a resize, pause and stop. Compare Qt process CPU, resident memory, file
+descriptors, frame swaps and timeline notifications by phase. `lateFrames`
+counts swaps in the second half of each interval to separate sustained
+activity from startup effects. Use the desktop probe to include helper costs.
+
 For desktop measurements, run
 `python3 tools/benchmark_desktop.py --sports /path/to/a-sports-app` with
 the extracted Wayland executable. The script uses Sway, `dbus-python` and
