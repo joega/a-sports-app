@@ -75,6 +75,22 @@ TestCase {
         compare(Qt.size(action.width, action.height), size);
     }
 
+    function test_feedbackLifetime() {
+        action.hint = "Listen to the broadcast";
+        const loader = action.background.children[0];
+        tryVerify(() => !loader.item);
+        mouseMove(action, 12, 16);
+        tryVerify(() => !!loader.item);
+        const first = loader.item;
+        const tip = findChild(first, "controlTip");
+        verify(tip && tip.active);
+        tryVerify(() => tip.elapsed && tip.item && tip.item.visible);
+        compare(tip.item.text, action.hint);
+        mouseMove(app, 290, 140);
+        tryVerify(() => !loader.item && !Qt.isQtObject(first));
+        action.hint = Qt.binding(() => action.text);
+    }
+
     function test_tabSelection() {
         const size = Qt.size(tab.width, tab.height);
         tab.highlighted = true;

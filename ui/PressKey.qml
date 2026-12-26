@@ -25,10 +25,6 @@ AbstractButton {
     opacity: enabled || !parent?.enabled ? 1 : 0.52
     hoverEnabled: true
     Accessible.name: hint
-    HoverTip {
-        active: key.hovered && key.visible && key.enabled && !key.down && !!key.hint && (key.hint !== key.text || key.truncated)
-        label: key.hint
-    }
     background: ControlSurface {
         focused: key.visualFocus
         outlined: key.outlined
@@ -36,29 +32,41 @@ AbstractButton {
         color: key.fill.a ? key.fill : key.framed ? app.design?.surface ?? "#9213263d" : "transparent"
         border.color: key.visualFocus ? (key.lightFill ? "#091d30" : app.mint)
             : key.highlighted ? app.design?.selectedStroke ?? app.mint : app.design?.stroke ?? "#63d9eaff"
-        Rectangle {
+        // Keep the focus rim ready for the first frame. Only an interacting
+        // control needs a wash, animation and delayed tooltip. Retain these
+        // through the fade-out, including when the pointer has already left.
+        Loader {
             id: wash
             anchors.fill: parent
-            radius: parent.radius
-            color: key.lightFill ? "#092134" : "white"
             opacity: 0
-            readonly property real strength: !key.enabled ? 0 : key.down ? 0.22 : key.hovered ? 0.10 : 0
-            readonly property bool canFade: key.animateFeedback && !key.down
-            onCanFadeChanged: if (!canFade) washFade.complete()
-            onStrengthChanged: {
-                washFade.stop();
-                washFade.to = strength;
-                if (canFade)
-                    washFade.start();
-                else
-                    opacity = strength;
-            }
-            NumberAnimation {
-                id: washFade
-                target: wash
-                property: "opacity"
-                duration: app.design?.hoverMs ?? 0
-                easing.type: Easing.OutQuad
+            active: key.hovered || key.down || opacity > 0
+            sourceComponent: Rectangle {
+                radius: wash.parent.radius
+                color: key.lightFill ? "#092134" : "white"
+                readonly property real strength: !key.enabled ? 0 : key.down ? 0.22 : key.hovered ? 0.10 : 0
+                readonly property bool canFade: key.animateFeedback && !key.down
+                onCanFadeChanged: if (!canFade) washFade.complete()
+                onStrengthChanged: {
+                    washFade.stop();
+                    washFade.to = strength;
+                    if (canFade)
+                        washFade.start();
+                    else
+                        wash.opacity = strength;
+                }
+                NumberAnimation {
+                    id: washFade
+                    target: wash
+                    property: "opacity"
+                    duration: app.design?.hoverMs ?? 0
+                    easing.type: Easing.OutQuad
+                }
+                HoverTip {
+                    objectName: "controlTip"
+                    active: key.hovered && key.visible && key.enabled && !key.down && !!key.hint
+                        && (key.hint !== key.text || key.truncated)
+                    label: key.hint
+                }
             }
         }
     }
