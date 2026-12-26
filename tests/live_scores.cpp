@@ -5,6 +5,7 @@
 #include "profile.h"
 #include "stations.h"
 #include <QAccessible>
+#include <QScreen>
 #include <QSet>
 #include <QQmlIncubationController>
 #include <QQuickImageProvider>
@@ -12,6 +13,7 @@
 #include <QQuickWindow>
 #include <QtTest>
 #include <algorithm>
+#include <utility>
 
 // Feed normalized provider snapshots to the real session. The separate score
 // suite tests the HTTP boundary, raw provider fixtures and backoff clocks.
@@ -3075,6 +3077,81 @@ class LiveScoreTests : public QObject {
         click("standingFavorites");
         QTRY_VERIFY(item("standing-nhl:6") && !item("standing-nhl:10"));
         capture("standings-favorites");
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+    void compactRadioTransitionFrames() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        QVERIFY(!QTest::currentTestFailed());
+        click("tab3");
+        waitForDelegates(engine);
+        QTRY_COMPARE(window->property("displayedScene").toString(), "boston");
+        const auto title = label("radioStationName");
+        QVERIFY(!title.isEmpty());
+        const auto full = window->size();
+        struct Frame {
+            QSize size;
+            bool compact;
+            QString scene, title;
+            QList<QRectF> boxes;
+        };
+        QList<Frame> frames;
+        // Inspect the tree being handed to the renderer. Waiting for a
+        // screenshot alone can conceal a frame with no incoming player.
+        // Qt blocks the GUI thread during synchronization, so collect only
+        // geometry here and perform the assertions back on the GUI thread.
+        QObject observer;
+        connect(window, &QQuickWindow::beforeSynchronizing, &observer, [&] {
+            const bool small = window->property("compact").toBool();
+            Frame frame{window->size(), small, window->property("displayedScene").toString(),
+                        label(small ? "compactTitle" : "radioStationName"), {}};
+            for (const auto *name : {"sceneBackdrop", small ? "compactPlayer" : "radioPlayer",
+                                    small ? "compactStationLogo" : "radioStationArtwork",
+                                    "play", "rewind", "forward", "volume"}) {
+                auto *control = item(name);
+                frame.boxes << (control && control->opacity() > 0
+                    ? control->mapRectToScene(control->boundingRect()) : QRectF());
+            }
+            frames << frame;
+        }, Qt::DirectConnection);
+        QSignalSpy swapped(window, &QQuickWindow::frameSwapped);
+        for (const auto &mini : {QSize(480, 480), QSize(480, 320), QSize(360, 240)}) {
+            window->setProperty("smallSize", mini);
+            for (bool entering : {true, false}) {
+                frames.clear();
+                click(entering ? "compactButton" : "restore");
+                // A small or scaled display can constrain the floating window.
+                const auto available = window->screen()->availableSize();
+                const auto expected = entering ? mini.boundedTo(available).expandedTo(QSize(360, 240)) : full;
+                QTRY_COMPARE(window->size(), expected);
+                waitForDelegates(engine);
+                window->update();
+                QVERIFY(swapped.wait());
+                QVERIFY(!frames.isEmpty());
+                QCOMPARE(frames.last().size, expected);
+                QCOMPARE(frames.last().compact, entering);
+                for (const auto &frame : std::as_const(frames)) {
+                    QCOMPARE(frame.scene, "boston");
+                    QCOMPARE(frame.title, title);
+                    const QRectF viewport(QPointF(), frame.size);
+                    QCOMPARE(frame.boxes.first().size().toSize(), frame.size);
+                    for (const auto &box : frame.boxes) {
+                        QVERIFY(!box.isEmpty());
+                        QVERIFY(viewport.adjusted(-1, -1, 1, 1).contains(box));
+                    }
+                    if (frame.size == expected) {
+                        QCOMPARE(frame.compact, entering);
+                        QCOMPARE(frame.boxes, frames.last().boxes);
+                    }
+                }
+                capture(QString("transition-%1-%2").arg(mini.height()).arg(entering ? "entry" : "restore"));
+            }
+        }
+        window->close();
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
