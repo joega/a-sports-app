@@ -306,8 +306,7 @@ int main(int argc, char **argv) {
         }
     }
     if (app.arguments().contains("--memory-stress")) {
-        // Keep the same geometry for every sample. Let Qt retire the outgoing
-        // page normally, without forcing a QML GC or trimming allocator caches.
+        // Keep geometry fixed and let the application retire each page normally.
         const QSize mini(480, 320);
         window->setProperty("smallSize", mini);
         auto *loader = visible("pageLoader");
@@ -354,6 +353,12 @@ int main(int argc, char **argv) {
             // Broad runaway limits, not a leak detector. Compare like layouts.
             if (rss - base.rss > 128 * 1024 || objects - base.objects > 256)
                 qFatal("Stress growth exceeded 128 MiB or 256 window descendants at trip %d", trip);
+            if (compact && trip == 250) {
+                // The earlier samples deliberately precede any idle reclamation.
+                // Keep those comparable and record one separate settled value.
+                QTest::qWait(2500);
+                memory("compact_settled_250");
+            }
         };
         int trip = 0;
         for (int checkpoint : {1, 10, 52, 100, 250}) {

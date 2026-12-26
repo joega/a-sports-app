@@ -122,6 +122,16 @@ The Linux driver samples process RSS at startup and after 52 player
 round trips. The demo also samples after four tab warmups and 40 switches.
 Compare runs on the same host, since RSS includes shared pages and memory
 the allocator can reuse.
+
+Use `--memory-stress` for 250 round trips at 480 × 320. Add
+`--live-switches` to exercise the isolated live station directory. At trips
+1, 10, 52, 100 and 250 compare window object counts and resident memory
+after 500 ms in each layout. The probe checks that every outgoing page and
+player dies and that the session survives. A final compact sample at three
+seconds includes idle reclamation. On Linux with glibc, staying compact
+for two seconds allows the allocator to return unused pages to the OS.
+Use the same allocator and renderer when comparing measurements.
+
 The player builds one layout at a time. Three separate probes enter the
 480 × 320 window, sample RSS and the former player's lifetime at one second,
 then check the same session on return after 32 seconds.

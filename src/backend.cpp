@@ -16,6 +16,10 @@
 #include <QSvgRenderer>
 #include <cmath>
 #include <numbers>
+#if defined(Q_OS_LINUX) && defined(__GLIBC__)
+#include <QTimer>
+#include <malloc.h>
+#endif
 
 ScenePhotos::ScenePhotos() : QQuickImageProvider(QQuickImageProvider::Image) {}
 
@@ -228,4 +232,19 @@ void loadSportsWindow(QQmlApplicationEngine &engine, QString view, QVariantMap p
     properties.insert("initialView", view);
     engine.setInitialProperties(properties);
     engine.load(QUrl("qrc:/ui/Main.qml"));
+#if defined(Q_OS_LINUX) && defined(__GLIBC__)
+    // After repeated resizes glibc can keep the released full-size surfaces
+    // resident in its arenas. Keep them hot during rapid switches and give
+    // unused pages back only after the player has settled in compact mode.
+    if (auto *window = engine.rootObjects().value(0)) {
+        auto *settled = new QTimer(window);
+        settled->setSingleShot(true);
+        settled->setInterval(2000);
+        QObject::connect(window, SIGNAL(compactChanged()), settled, SLOT(start()));
+        QObject::connect(settled, &QTimer::timeout, window, [window] {
+            if (window->property("compact").toBool())
+                malloc_trim(512 * 1024);
+        });
+    }
+#endif
 }
