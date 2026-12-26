@@ -391,11 +391,11 @@ ApplicationWindow {
     property Item outputOrigin: null
     property Item pageFocus: null
     onActiveFocusItemChanged: {
-        if (!overlay && pageLoader?.activeFocus && activeFocusItem)
+        if (!overlay && (pageLoader?.activeFocus || desktopHeader?.activeFocus) && activeFocusItem)
             pageFocus = activeFocusItem;
     }
     function returnFocus() {
-        if (!overlay && !pageLoader.activeFocus && pageFocus?.visible && pageFocus.enabled)
+        if (!overlay && !pageLoader.activeFocus && !desktopHeader.activeFocus && pageFocus?.visible && pageFocus.enabled)
             pageFocus.forceActiveFocus(Qt.TabFocusReason);
     }
     onOverlayChanged: {
@@ -784,6 +784,8 @@ ApplicationWindow {
         compact = !compact;
         width = s.width;
         height = s.height;
+        if (!compact)
+            desktopHeader.active = true;
         pageLoader.active = true;
         // A tiling compositor may choose different bounds or refuse the
         // request. Always resume tracking the actual window next turn.
@@ -972,9 +974,7 @@ ApplicationWindow {
             id: desktopHeader
             objectName: "desktopHeader"
             anchors.fill: parent
-            property bool visited: false
-            active: visited || !app.compact
-            onLoaded: visited = true
+            active: !app.initialCompact
             visible: !app.compact
             enabled: visible && !app.overlay
             source: "DesktopHeader.qml"

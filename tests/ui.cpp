@@ -255,6 +255,8 @@ class DemoWindowTests : public QObject {
         const auto full = window->size();
         const auto volume = session->property("volume");
         const auto playing = session->property("playing");
+        QPointer<QQuickItem> navigation = find("tab3");
+        QVERIFY(navigation);
         auto *loader = find("pageLoader");
         QVERIFY(loader);
         for (const auto &name : {"play", "rewind", "waveform", "mute", "volume"}) {
@@ -262,7 +264,7 @@ class DemoWindowTests : public QObject {
             QVERIFY2(control && control->isEnabled(), name);
             control->forceActiveFocus(Qt::TabFocusReason);
             for (bool small : {true, false}) {
-                // Check the whole page, including the station directory and navigation.
+                // Discard the entire player and directory, retaining only the navigation.
                 QPointer<QObject> outgoing = loader->property("item").value<QObject *>();
                 QVERIFY(outgoing);
                 QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
@@ -272,6 +274,9 @@ class DemoWindowTests : public QObject {
                 auto *surface = find(small ? "compactPlayer" : "radioPlayer");
                 QVERIFY(surface);
                 QTRY_VERIFY(!outgoing);
+                QVERIFY(navigation);
+                QCOMPARE(navigation->isVisible(), !small);
+                QCOMPARE(navigation->isEnabled(), !small);
                 QVERIFY(find("waveform"));
                 // Controls for other playback modes should not be built and hidden.
                 if (small) {
@@ -434,6 +439,24 @@ class DemoWindowTests : public QObject {
                 QVERIFY(bounds("liveButton").right() < bounds("mute").left());
             }
         }
+    }
+    void compactLaunchDefersNavigation() {
+        QQmlApplicationEngine local;
+        connect(&local, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
+            for (const auto &e : errors)
+                warnings << e.toString();
+        });
+        loadSportsWindow(local, "compact");
+        auto *mini = qobject_cast<QQuickWindow *>(local.rootObjects().value(0));
+        QVERIFY(mini);
+        QVERIFY(QTest::qWaitForWindowExposed(mini));
+        auto *header = mini->findChild<QObject *>("desktopHeader");
+        QVERIFY(header);
+        QVERIFY(!header->property("item").value<QObject *>());
+        QuickItems::clickCenter(mini, "restore");
+        QTRY_VERIFY(QuickItems::visible(mini->contentItem(), "tab0"));
+        QVERIFY(header->property("item").value<QObject *>());
+        mini->close();
     }
 };
 

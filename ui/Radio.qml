@@ -29,58 +29,64 @@ Item {
             GradientStop { position: 1; color: "#00081324" }
         }
     }
-    LastStation {
-        y: health.y
-        x: health.visible ? health.width + app.design.inset : app.dvr.activeCount ? radio.width * 0.32 + 8 : 0
-        height: health.height
-        text: radio.smallTools || app.dvr.activeCount ? qsTr("Last") : qsTr("Last station")
-    }
-    ActionKey {
-        id: health
-        visible: app.liveMode && !app.dvr.activeCount
-        y: 16
-        objectName: "stationHealth"
-        framed: true
-        readonly property int count: app.stationHealth.issues.length
-        text: radio.smallTools ? (count ? String(count) : "") : hint
-        hint: count ? qsTr("Station health · %1").arg(count) : qsTr("Station health")
-        height: 42
-        iconSize: 22
-        ink: count ? "#ffccaa" : "white"
-        glyph: "pulse"
-        px: 20
-        onClicked: app.overlay = "Health"
-    }
-    ActionKey {
-        objectName: "pinnedRadio"
-        visible: app.liveMode && app.session.catalog.scorePins.length > 0
-        anchors.right: options.left
-        anchors.rightMargin: app.design.inset
-        y: options.y
-        height: options.height
-        iconSize: 21
-        framed: true
-        glyph: "pinned"
-        text: radio.width >= 1160 ? qsTr("Pinned games") : ""
-        hint: qsTr("Pinned games  ·  Ctrl+Shift+P")
-        px: 20
-        onClicked: app.openPinnedRadio()
-    }
-    ActionKey {
-        id: options
-        visible: app.liveMode
-        anchors.right: parent.right
-        y: 16
-        objectName: "playbackOptions"
-        framed: true
-        text: app.session.sleepUntil ? "Sleep at " + Qt.formatTime(new Date(app.session.sleepUntil), "h:mm AP")
-            : radio.smallTools ? qsTr("Options") : qsTr("Listening options")
-        height: 42
-        hint: app.session.sleepUntil ? text + " · " + qsTr("Listening options") : qsTr("Listening options")
-        glyph: app.session.sleepUntil ? "moon" : "settings"
-        iconSize: 22
-        px: 20
-        onClicked: app.overlay = "Playback"
+    Loader {
+        active: app.liveMode
+        width: parent.width
+        height: 58
+        sourceComponent: Item {
+            LastStation {
+                y: health.y
+                x: health.visible ? health.width + app.design.inset : app.dvr.activeCount ? radio.width * 0.32 + 8 : 0
+                height: health.height
+                text: radio.smallTools || app.dvr.activeCount ? qsTr("Last") : qsTr("Last station")
+            }
+            ActionKey {
+                id: health
+                visible: !app.dvr.activeCount
+                y: 16
+                objectName: "stationHealth"
+                framed: true
+                readonly property int count: app.stationHealth.issues.length
+                text: radio.smallTools ? (count ? String(count) : "") : hint
+                hint: count ? qsTr("Station health · %1").arg(count) : qsTr("Station health")
+                height: 42
+                iconSize: 22
+                ink: count ? "#ffccaa" : "white"
+                glyph: "pulse"
+                px: 20
+                onClicked: app.overlay = "Health"
+            }
+            ActionKey {
+                objectName: "pinnedRadio"
+                visible: app.session.catalog.scorePins.length > 0
+                anchors.right: options.left
+                anchors.rightMargin: app.design.inset
+                y: options.y
+                height: options.height
+                iconSize: 21
+                framed: true
+                glyph: "pinned"
+                text: radio.width >= 1160 ? qsTr("Pinned games") : ""
+                hint: qsTr("Pinned games  ·  Ctrl+Shift+P")
+                px: 20
+                onClicked: app.openPinnedRadio()
+            }
+            ActionKey {
+                id: options
+                anchors.right: parent.right
+                y: 16
+                objectName: "playbackOptions"
+                framed: true
+                text: app.session.sleepUntil ? "Sleep at " + Qt.formatTime(new Date(app.session.sleepUntil), "h:mm AP")
+                    : radio.smallTools ? qsTr("Options") : qsTr("Listening options")
+                height: 42
+                hint: app.session.sleepUntil ? text + " · " + qsTr("Listening options") : qsTr("Listening options")
+                glyph: app.session.sleepUntil ? "moon" : "settings"
+                iconSize: 22
+                px: 20
+                onClicked: app.overlay = "Playback"
+            }
+        }
     }
     Column {
         id: identity
@@ -192,35 +198,33 @@ Item {
         width: parent.width
         height: radio.playerHeight
     }
-    GlassCard {
-        visible: app.liveMode
-        objectName: "radioDirectory"
+    Loader {
         anchors.bottom: parent.bottom
         width: parent.width
         height: radio.stationsHeight
-        OnAirNow {
-            id: onAir
-            x: 14
-            y: 14
-            width: parent.width - 28
-        }
-        Loader {
-            anchors.fill: parent
-            anchors.margins: 14
-            anchors.topMargin: 14 + (onAir.height ? onAir.height + 6 : 0)
-            active: app.liveMode && radio.visible
-            sourceComponent: StationList {
+        sourceComponent: app.liveMode ? liveDirectory : previewDirectory
+    }
+    Component { id: previewDirectory; PreviewDirectory {} }
+    Component {
+        id: liveDirectory
+        GlassCard {
+            objectName: "radioDirectory"
+            Loader {
+                id: onAir
+                active: app.session.radio.onAir.length > 0
+                sourceComponent: OnAirNow {}
+                x: 14
+                y: 14
+                width: parent.width - 28
+            }
+            StationList {
+                anchors.fill: parent
+                anchors.margins: 14
+                anchors.topMargin: 14 + (onAir.height ? onAir.height + 6 : 0)
                 selected: app.session.stationId
                 onChosen: id => app.session.tune(id)
             }
         }
-    }
-    Loader {
-        active: !app.liveMode
-        anchors.bottom: parent.bottom
-        width: parent.width
-        height: radio.stationsHeight
-        sourceComponent: PreviewDirectory {}
     }
 
     component PreviewDirectory: GlassCard {
