@@ -1042,7 +1042,7 @@ ApplicationWindow {
             }
         }
         // Keep compact navigation after first use, but let the page,
-        // library and transport unload. The slot preserves tab order.
+        // library and player surfaces unload. The slot preserves tab order.
         Loader {
             id: compactHeader
             property Item slot: null
@@ -1073,6 +1073,24 @@ ApplicationWindow {
             anchors.fill: parent
             enabled: !app.overlay
             source: app.compact ? "Compact.qml" : "Desktop.qml"
+        }
+        // Keep only the five transport keys through a player resize. The
+        // session owns playback. The outgoing page and player still unload.
+        Loader {
+            id: sharedTransport
+            readonly property Item slot: pageLoader.item?.activePlayer?.transportSlot ?? null
+            parent: slot
+            visible: !!slot
+            enabled: visible
+            active: !!slot || (!pageLoader.active && app.page === 3)
+            sourceComponent: TransportRow {
+                playSize: sharedTransport.slot?.playSize ?? 62
+                skipSize: sharedTransport.slot?.skipSize ?? 32
+                skipWidth: sharedTransport.slot?.skipWidth ?? 40
+                stationSize: sharedTransport.slot?.stationSize ?? 36
+                stations: sharedTransport.slot?.stations ?? false
+                spacing: sharedTransport.slot?.spacing ?? 0
+            }
         }
         Loader {
             id: panelLoader

@@ -3,8 +3,9 @@ import QtQuick
 GlassCard {
     id: player
     required property string mode
+    readonly property alias transportSlot: transport
     function playerControl(name) {
-        return [wave.item, mute, volume, ...transport.children].find(key => key?.objectName === name);
+        return [wave.item, mute, volume, ...(sharedTransport.item?.children ?? [])].find(key => key?.objectName === name);
     }
     readonly property var source: app.session.player
     readonly property bool sample: app.sampleMode
@@ -265,7 +266,7 @@ GlassCard {
         px: app.design.body
         bold: true
     }
-    TransportRow {
+    TransportSlot {
         id: transport
         stations: player.full && !player.sample && !player.saved
         playSize: player.tight ? 62 : player.full ? 80 : player.narrow ? 56 : 68

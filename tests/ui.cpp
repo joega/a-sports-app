@@ -279,6 +279,8 @@ class DemoWindowTests : public QObject {
         const auto full = window->size();
         const auto volume = session->property("volume");
         const auto playing = session->property("playing");
+        QPointer<QQuickItem> play = find("play");
+        QVERIFY(play);
         QPointer<QQuickItem> navigation = find("tab3");
         QVERIFY(navigation);
         auto *loader = find("pageLoader");
@@ -288,7 +290,7 @@ class DemoWindowTests : public QObject {
             QVERIFY2(control && control->isEnabled(), name);
             control->forceActiveFocus(Qt::TabFocusReason);
             for (bool small : {true, false}) {
-                // Discard the entire player and directory, retaining only the navigation.
+                // Only the transport keys and navigation outlive the outgoing page.
                 QPointer<QObject> outgoing = loader->property("item").value<QObject *>();
                 QVERIFY(outgoing);
                 QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
@@ -298,6 +300,8 @@ class DemoWindowTests : public QObject {
                 auto *surface = find(small ? "compactPlayer" : "radioPlayer");
                 QVERIFY(surface);
                 QTRY_VERIFY(!outgoing);
+                QVERIFY(play);
+                QCOMPARE(find("play"), play.data());
                 QVERIFY(navigation);
                 QCOMPARE(navigation->isVisible(), !small);
                 QCOMPARE(navigation->isEnabled(), !small);

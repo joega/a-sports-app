@@ -7,8 +7,9 @@ GlassCard {
         return Math.round(minimum + (maximum - minimum) * expansion);
     }
     implicitHeight: scaled(162, 247)
+    readonly property alias transportSlot: transport
     function playerControl(name) {
-        return [wave.item, mute, volume, ...transport.children].find(key => key?.objectName === name);
+        return [wave.item, mute, volume, ...(sharedTransport.item?.children ?? [])].find(key => key?.objectName === name);
     }
     readonly property var source: app.session.player
     readonly property bool saved: app.dvr.saved
@@ -82,7 +83,7 @@ GlassCard {
             width: Math.min(implicitWidth + 8, track.width * 0.72)
         }
     }
-    TransportRow {
+    TransportSlot {
         id: transport
         anchors.horizontalCenter: parent.horizontalCenter
         stations: !deck.saved && !app.sampleMode
