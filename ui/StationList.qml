@@ -327,7 +327,7 @@ Item {
                     x: directory.compact ? 7 : 14
                     anchors.verticalCenter: parent.verticalCenter
                     stationId: row.modelData
-                    decodeWidth: Math.max(1, Math.ceil(width * directory.artworkScale))
+                    decodeScale: directory.artworkScale
                     height: Math.min(52, parent.height - 10)
                     width: height
                 }

@@ -6,6 +6,7 @@ Rectangle {
     // A continuously resizable badge can request one image at its largest
     // logical size rather than decoding again for every pixel of a drag.
     property int decodeWidth: 0
+    property real decodeScale: 0
     readonly property var info: app.session.catalog.stations[stationId] || ({})
     property string stationId: app.dvr.saved ? app.dvr.playingRow?.stationId ?? "" : app.session.stationId
     radius: width * 0.19
@@ -28,6 +29,6 @@ Rectangle {
             return "../assets/stations/" + art;
         }
         mipmap: true
-        sourceSize.width: artwork.decodeWidth || Math.max(1, Math.ceil(width * stage.unit))
+        sourceSize.width: artwork.decodeWidth || Math.max(1, Math.ceil(width * (artwork.decodeScale || stage.unit)))
     }
 }
