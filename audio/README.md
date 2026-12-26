@@ -369,6 +369,12 @@ all unheard audio. Pause opens temporary history from the cursor for up
 to 15 minutes. Go Live discards this temporary timeline. Sessions started
 in live-only mode keep any temporary history in bounded memory.
 
+`TestLiveOnlyAACContinuity` checks 12 seconds of continuous AAC by default.
+Use `A_SPORTS_APP_LIVE_SOAK=1 go test -count=1 -v -run '^TestLiveOnlyAACContinuity$' .`
+to check six hours on an accelerated sample clock. It compares both stereo
+channels from the converter with the rendered samples, including PCM ring
+wraps. It uses a local tone and does not measure network or speaker dropouts.
+
 Duration covers at most 30 minutes of stereo 48 kHz audio. Position and
 seek targets are relative to the oldest retained frame. Pause can only
 hold audio until it ages out. Delay equals duration minus position.
