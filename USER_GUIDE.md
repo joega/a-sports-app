@@ -471,6 +471,8 @@ with the station’s scenery. Resizing or switching views keeps your place
 in the stream. The featured game and its score stay in the full window.
 When you switch with **Ctrl+E**, keyboard focus follows the playback
 control you were using if it’s available in the new layout.
+If a station reconnects while you’re paused, the player shows both states.
+The buffering message leaves your playback position alone if you click it.
 
 - **Listen** has station selection, a favorite heart, replay controls and
   volume. **Record** offers preset durations. Click **Recording** to
@@ -549,6 +551,10 @@ or press **Ctrl+K** to find stations. Combine words in any order, such as
 If no station matches your search, **Show all stations** clears the query
 and filters without changing playback. Select the station name or artwork
 in the bottom player to return to Radio.
+
+When you return to the full Radio window, the directory keeps your search
+and filters. If you resize the window, it uses the station at the top of
+the list to find your place again.
 
 Favorites appear first. Select **Favorites** to see only those stations, then
 narrow the list with **Sports**, **News** or **Custom**. **Add** saves

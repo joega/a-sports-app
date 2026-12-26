@@ -2,6 +2,9 @@
 
 ## 0.2.0 — in development
 
+- Returning from compact mode opens Radio faster and keeps your place in the station list, even after resizing. When you switch stations quickly, the scenery fades smoothly to the last city you picked.
+- Play, pause and keyboard focus look consistent across player sizes. The compact player shows when a paused station is reconnecting. Clicking the buffering message leaves your playback position alone.
+
 - Scores fits more games in narrow windows and waits for the selected leagues before offering to reset filters. Live game cards show the clock beside the live indicator.
 - The compact player resizes smoothly between short and tall layouts. Library and Schedules show station artwork and keep playback controls in the same place. On Hyprland, retiling and closing preserves the last floating size.
 - Radio releases the previous layout when you switch sizes. The compact waveform keeps short peaks visible and shows seek previews beside the pointer. High contrast adds shade beneath labels over bright skylines.
