@@ -1043,6 +1043,14 @@ class LiveScoreTests : public QObject {
                     auto *player = item("radioPlayer");
                     QVERIFY(player);
                     QVERIFY(player->mapRectToScene(player->boundingRect()).bottom() < box.top());
+                    auto *list = item("stationsList");
+                    QVERIFY(list);
+                    const auto step = list->property("rowHeight").toReal();
+                    QVERIFY(step >= 52);
+                    if (list->height() >= 156)
+                        QVERIFY(list->height() + 0.01 >= 3 * step);
+                    if (player->property("statusOnly").toBool())
+                        QVERIFY(player->height() <= 156);
                 }
                 const QStringList pages{"following", "scores", "standings", "radio", "library"};
                 // Selection is immediate. When motion is enabled the old

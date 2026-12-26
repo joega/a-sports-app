@@ -236,7 +236,10 @@ Item {
         // Selecting a game can unload the entire Radio page this frame.
         // Keep offscreen delegates from outliving the page or picker.
         readonly property real rowHeight: directory.compact ? 53 : directory.pairing ? 62
-            : Math.max(52, height / Math.max(2, Math.round(height / (directory.narrow ? 60 : 72))))
+            // Use a third full target as soon as it fits. Keep each
+            // row at least 52 units high, including at fractional scales.
+            : Math.max(52, height / Math.max(height >= 156 ? 3 : 2,
+                Math.round(height / (directory.narrow ? 60 : 72))))
         cacheBuffer: 0
         reuseItems: true
         model: directory.matches

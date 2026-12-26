@@ -15,6 +15,8 @@ GlassCard {
     readonly property bool strip: mode === "strip"
     readonly property bool full: mode === "full"
     readonly property bool idle: full && radio && !source.hasSession && !failed && source.ready
+    readonly property bool statusOnly: full && radio && !idle && !failed && !showWave
+        && !alternatives.visible && !live.needsAction
     readonly property bool narrow: width < 1170
     readonly property bool tight: full && (narrow || height < 205)
     // Recording jobs run independently of the station queued for Play.
@@ -27,10 +29,12 @@ GlassCard {
     function abbreviated(name, limit) {
         return name.length > limit ? name.slice(0, limit - 1) + "…" : name;
     }
-    readonly property int center: idle ? height / 2 : full ? height * 0.74 : height / 2
+    readonly property int center: !full || idle ? height / 2 : statusOnly ? height / 2 + 21 : height * 0.74
     // Reserve space for both ends of the dock. Only the waveform stretches
     // between the transport and the live/volume controls.
     readonly property int gutter: narrow ? 16 : 26
+    // Keep volume and recording close to Play even on an ultrawide display.
+    readonly property real controlInset: Math.max(gutter, (width - 1240) / 2)
     readonly property int statusTop: tight ? 8 : 14
     tint: app.highContrast ? "#f5102030" : backdrop.playerTint
     Loader {
@@ -210,7 +214,7 @@ GlassCard {
         maximumLineCount: 2
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter
-        color: player.failed ? "#ffd0c9" : player.radio && player.source.waiting ? app.mint : app.design.text
+        color: player.failed ? "#ffd0c9" : player.radio && (player.source.waiting || player.source.liveOnly) ? app.mint : app.design.text
     }
     LabelText {
         objectName: player.sample && player.full ? "samplePosition" : "playbackStatus"
@@ -267,7 +271,7 @@ GlassCard {
         id: volumeRow
         enabled: app.session.ready
         opacity: enabled ? 1 : 0.50
-        x: player.strip ? parent.width - width - (player.radio && player.source.canStop ? 70 : 86) : player.narrow ? 14 : 28
+        x: player.strip ? parent.width - width - (player.radio && player.source.canStop ? 70 : 86) : player.controlInset
         y: player.center - height / 2
         spacing: player.narrow ? 4 : 12
         IconKey {
@@ -303,7 +307,7 @@ GlassCard {
     Row {
         visible: !player.strip || (player.radio && player.source.canStop)
         anchors.right: parent.right
-        anchors.rightMargin: player.strip || player.narrow ? 10 : 31
+        anchors.rightMargin: player.strip ? 10 : player.controlInset
         y: player.center - height / 2
         spacing: player.narrow ? 6 : 14
         Loader {

@@ -9,7 +9,10 @@ Item {
     // Leave two full station targets below the on-air listing at 760 × 560.
     readonly property bool tightListings: app.liveMode && height < 680 && app.session.radio.onAir.length > 0
     readonly property real playerHeight: fullPlayer.idle ? (shortPage ? 112 : 134)
-        : Math.min(268, Math.max(tightListings ? 158 : 166, stage.height * 0.216))
+        // Startup and Live only have a status line but no seek track.
+        // Preserve the larger area for errors, recovery and the waveform.
+        : fullPlayer.statusOnly ? (shortPage ? 136 : 156)
+        : Math.min(226, Math.max(tightListings ? 158 : 166, stage.height * 0.196))
     readonly property real stationsHeight: height - heroHeight - playerHeight - stage.panelGap
     readonly property real heroHeight: Math.min(510, Math.max(192, Math.min(stage.height * 0.416 - 82, height - stage.panelGap - 404)))
     readonly property real noticeY: fullPlayer.y
@@ -111,7 +114,7 @@ Item {
             // trailing tools need when a station has a long name.
             anchors.horizontalCenterOffset: Math.min((width - stationName.width) / 2,
                 Math.max(0, (radio.width - width) / 2))
-            spacing: app.design.inset
+            spacing: app.design.gap
             LabelText {
                 id: stationName
                 objectName: "radioStationName"
@@ -123,7 +126,7 @@ Item {
                 prominent: true
                 shadow: true
             }
-            ActionKey {
+            IconKey {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !app.sampleMode && !app.dvr.saved
                 readonly property bool favorite: app.session.favorites.includes(app.session.stationId)
@@ -135,7 +138,7 @@ Item {
                 hint: favorite ? qsTr("Remove from favorites") : qsTr("Add to favorites")
                 onClicked: app.session.toggleFavorite(app.session.stationId)
             }
-            ActionKey {
+            IconKey {
                 id: site
                 objectName: "stationWebsite"
                 readonly property string address: app.liveMode && !app.dvr.saved ? app.session.station?.website || "" : ""
