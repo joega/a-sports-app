@@ -777,11 +777,17 @@ ApplicationWindow {
         // at the new size. Playback and recording live in the session.
         stage.forceActiveFocus();
         pageLoader.active = false;
+        // Qt can render after the native resize but before both dimension
+        // bindings update. Lay out the first frame at the requested size.
+        const s = compact ? fullSize : fitCompact(smallSize);
+        stage.switchingSize = s;
         compact = !compact;
-        const s = compact ? fitCompact(smallSize) : fullSize;
         width = s.width;
         height = s.height;
         pageLoader.active = true;
+        // A tiling compositor may choose different bounds or refuse the
+        // request. Always resume tracking the actual window next turn.
+        Qt.callLater(stage.followWindow);
         if (!compact && fullVisibility === Window.Maximized)
             showMaximized();
         else if (!compact && fullVisibility === Window.FullScreen)
@@ -906,18 +912,22 @@ ApplicationWindow {
         readonly property int gutter: narrow || shortWindow ? 20 : 36
         readonly property int panelGap: narrow || shortWindow ? 14 : 24
         readonly property int pageHeader: shortWindow ? 84 : Math.min(160, Math.round(height * 0.13))
+        property size switchingSize: Qt.size(0, 0)
+        function followWindow() { switchingSize = Qt.size(0, 0); }
+        readonly property real viewWidth: switchingSize.width || app.width
+        readonly property real viewHeight: switchingSize.height || app.height
         // Keep the live desktop readable at the 760 × 560 minimum.
         // Pages reflow down to 950 × 700 logical units. The offline study
         // retains its original fixed grid.
-        readonly property real desktopScale: Math.min(app.width / 1310, app.height / 990,
-            Math.sqrt(app.width * app.height / 1568000))
+        readonly property real desktopScale: Math.min(viewWidth / 1310, viewHeight / 990,
+            Math.sqrt(viewWidth * viewHeight / 1568000))
         // Small windows can shrink the controls. Extra room belongs to the skyline.
-        readonly property real unit: app.compact ? Math.min(1, app.width / 480, app.height / (app.tallRadio ? 414 : 320))
+        readonly property real unit: app.compact ? Math.min(1, viewWidth / 480, viewHeight / 320)
             : app.liveMode ? Math.max(0.8, desktopScale) : desktopScale
         transformOrigin: Item.TopLeft
         scale: unit
-        width: app.width / unit
-        height: app.height / unit
+        width: viewWidth / unit
+        height: viewHeight / unit
         focus: true
         SceneBackdrop {
             id: backgroundPhotos
