@@ -27,6 +27,8 @@ def main():
     parser.add_argument("--profile", action="store_true",
                         help="trace each player click, resize and render stage through the matching swap")
     expiry = parser.add_mutually_exclusive_group()
+    expiry.add_argument("--live-switches", action="store_true",
+                        help="repeat tall and short switches using isolated live Radio without polling or audio")
     expiry.add_argument("--live-restore", action="store_true",
                         help="time a 32-second live Radio visit without score polling or an audio helper")
     expiry.add_argument("--first-restore", action="store_true",
@@ -79,7 +81,9 @@ def main():
         command = [driver]
         if args.profile:
             command.append("--profile")
-        if args.live_restore:
+        if args.live_switches:
+            command.append("--live-switches")
+        elif args.live_restore:
             command.append("--live-restore")
         elif args.first_restore:
             command.append("--first-restore")

@@ -7,11 +7,33 @@
 #include <QQmlExpression>
 #include <QQuickStyle>
 #include <QScreen>
+#include <QSet>
 #include <QTemporaryDir>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <optional>
+
+// Capture the visible fixture rows before leaving Radio. A list shell,
+// search box or an offscreen delegate alone cannot satisfy the restore.
+static QSet<QString> stationRows(QQuickItem *directory) {
+    QSet<QString> rows;
+    if (!directory || !QuickItems::visible(directory, "searchStations"))
+        return rows;
+    auto visit = [&](auto &self, QQuickItem *item) -> void {
+        if (!item->isVisible() || item->opacity() == 0)
+            return;
+        if (item->objectName().startsWith("station-")) {
+            if (directory->boundingRect().intersects(item->mapRectToItem(directory, item->boundingRect())))
+                rows.insert(item->objectName());
+            return;
+        }
+        for (auto *child : item->childItems())
+            self(self, child);
+    };
+    visit(visit, directory);
+    return rows;
+}
 
 static void report(const char *name, QList<double> samples) {
     std::sort(samples.begin(), samples.end());
@@ -61,7 +83,7 @@ class DemoApplication : public QGuiApplication {
 int main(int argc, char **argv) {
     DemoApplication app(argc, argv);
     QQuickStyle::setStyle("Basic");
-    const bool live = app.arguments().contains("--live-restore");
+    const bool live = app.arguments().contains("--live-restore") || app.arguments().contains("--live-switches");
     std::optional<QTemporaryDir> root;
     std::optional<Profile> settings;
     std::optional<Audio> audio;
@@ -100,7 +122,9 @@ int main(int argc, char **argv) {
     QTimer timeout;
     timeout.setSingleShot(true);
     QObject::connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
-    qint64 swap = 0;
+    qint64 swap = 0, complete = 0;
+    double lastComplete = 0;
+    QSet<QString> expectedRows;
     QSize targetSize;
     bool targetCompact = false;
     const bool profile = app.arguments().contains("--profile");
@@ -119,20 +143,28 @@ int main(int argc, char **argv) {
         });
     }
     int stale = 0;
-    bool ready = false;
+    bool ready = false, populated = false;
     // A resize can synchronously paint the background while the outgoing
     // loader is hidden and its replacement hasn't been constructed yet.
     QObject::connect(window, &QQuickWindow::beforeSynchronizing, &loop, [&] {
-        if (!swap && targetSize.isValid()) {
+        if (complete || !targetSize.isValid())
+            return;
+        if (!swap)
             sync = clock.nsecsElapsed();
-            ready = window->size() == targetSize && visible(targetCompact ? "compactPlayer" : "radioPlayer");
-        }
+        auto *scene = visible("sceneBackdrop");
+        auto *player = visible(targetCompact ? "compactPlayer" : "radioPlayer");
+        auto *play = player ? QuickItems::visible(player, "play") : nullptr;
+        const auto bounds = play ? play->mapRectToScene(play->boundingRect()) : QRectF();
+        ready = window->size() == targetSize && scene && !bounds.isEmpty()
+            && scene->mapRectToScene(scene->boundingRect()).size().toSize() == targetSize
+            && QRectF(QPointF(), targetSize).contains(bounds);
+        populated = ready && (targetCompact || stationRows(visible("radioDirectory")) == expectedRows);
     });
     // The basic render loop emits on the GUI thread, sometimes inside mouseClick.
     QObject::connect(window, &QQuickWindow::frameSwapped, &loop, [&] {
         // Wayland can present the old surface once more before acknowledging
         // the resize. Only count a frame at the requested geometry.
-        if (swap)
+        if (complete)
             return;
         const auto now = clock.nsecsElapsed();
         if (targetSize.isValid()) {
@@ -145,7 +177,11 @@ int main(int argc, char **argv) {
                 return;
             }
         }
-        swap = now;
+        if (!swap)
+            swap = now;
+        if (targetSize.isValid() && !populated)
+            return;
+        complete = now;
         loop.quit();
     });
     auto click = [&](const QString &name, QSize size = {}, int iteration = 0) {
@@ -155,15 +191,20 @@ int main(int argc, char **argv) {
         if (!key || !key->isEnabled())
             qFatal("Missing control %s", qPrintable(name));
         const QPoint center = key->mapToScene(key->boundingRect().center()).toPoint();
-        swap = firstSizeSwap = sync = loaded = 0;
-        ready = false;
+        if (targetCompact && expectedRows.isEmpty()) {
+            expectedRows = stationRows(visible("radioDirectory"));
+            if (expectedRows.isEmpty())
+                qFatal("Missing station rows in the initial Radio fixture");
+        }
+        swap = complete = firstSizeSwap = sync = loaded = 0;
+        ready = populated = false;
         app.tracked = profile && size.isValid() ? window : nullptr;
         app.requested = size;
         app.releaseStart = app.released = app.resized = 0;
         stale = 0;
         const auto start = clock.nsecsElapsed();
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center);
-        if (!swap) {
+        if (!complete) {
             timeout.start(3000);
             loop.exec();
             timeout.stop();
@@ -171,6 +212,9 @@ int main(int argc, char **argv) {
         if (!swap)
             qFatal("No matching frame after %s, expected %dx%d but got %dx%d",
                    qPrintable(name), size.width(), size.height(), window->width(), window->height());
+        if (!complete)
+            qFatal("Player appeared but Radio did not restore its station directory");
+        lastComplete = (complete - start) / 1e6;
         app.tracked = nullptr;
         if (profile && size.isValid()) {
             // Geometry and rendering can happen inside mouseClick. Report those
@@ -178,10 +222,10 @@ int main(int argc, char **argv) {
             auto elapsed = [&](qint64 time) { return time ? (time - start) / 1e6 : -1.; };
             printf("player_trace action=%s target=%dx%d iteration=%d input_ms=%.2f item_at_ms=%.2f "
                    "release_at_ms=%.2f resize_at_ms=%.2f "
-                   "size_swap_at_ms=%.2f sync_at_ms=%.2f swap_at_ms=%.2f skipped_swaps=%d\n",
+                   "size_swap_at_ms=%.2f sync_at_ms=%.2f swap_at_ms=%.2f complete_at_ms=%.2f skipped_swaps=%d\n",
                    targetCompact ? "compact" : "restore", size.width(), size.height(), iteration,
                    elapsed(app.releaseStart), elapsed(loaded), elapsed(app.released), elapsed(app.resized),
-                   elapsed(firstSizeSwap), elapsed(sync), elapsed(swap), stale);
+                   elapsed(firstSizeSwap), elapsed(sync), elapsed(swap), lastComplete, stale);
         }
         return (swap - start) / 1e6;
     };
@@ -209,9 +253,9 @@ int main(int argc, char **argv) {
         const double ms = click("restore", full, -2);
         if (!visible("radioPlayer") || window->findChild<QObject *>("session") != session)
             qFatal("Failed to restore Radio with the original session after expiry");
-        printf("restore_after_expiry single_ms=%.2f\n", ms);
+        printf("restore_after_expiry single_ms=%.2f complete_ms=%.2f\n", ms, lastComplete);
     };
-    if (live || app.arguments().contains("--first-restore")) {
+    if (app.arguments().contains("--live-restore") || app.arguments().contains("--first-restore")) {
         if (!live)
             click("tab3");
         QTest::qWait(500);
@@ -219,35 +263,47 @@ int main(int argc, char **argv) {
         settledRestore();
         return 0;
     }
-    QList<double> tabs, seeks, intervals;
-    for (int i = -4; i < 40; ++i) {
-        if (i == 0)
-            memory("warm_tabs");
-        const bool scores = i % 2 == 0;
-        const double ms = click(scores ? "tab1" : "tab0");
-        if (window->property("page").toInt() != int(scores) || !visible(scores ? "browsePanel" : "heroScore"))
-            qFatal("Tab failed to change");
-        if (i >= 0)
-            tabs << ms;
-    }
-    memory("after_40_tabs");
-    click("tab3");
-    QTest::qWait(500);
-    for (int i = -6; i < 100; ++i) {
-        const auto previous = swap;
-        const bool rewind = i % 2 == 0;
-        const double ms = click(rewind ? "rewind" : "forward");
-        auto *wave = visible("waveform");
-        if (!session || session->property("delay").toInt() != (rewind ? 30 : 0) || !wave ||
-            (wave->property("head").toDouble() < 1) != rewind)
-            qFatal("Seek failed to move the playhead");
-        if (i >= 0)
-            seeks << ms;
-        if (i > 0)
-            intervals << (swap - previous) / 1e6;
+    if (!live) {
+        QList<double> tabs, seeks, intervals;
+        for (int i = -4; i < 40; ++i) {
+            if (i == 0)
+                memory("warm_tabs");
+            const bool scores = i % 2 == 0;
+            const double ms = click(scores ? "tab1" : "tab0");
+            if (window->property("page").toInt() != int(scores) || !visible(scores ? "browsePanel" : "heroScore"))
+                qFatal("Tab failed to change");
+            if (i >= 0)
+                tabs << ms;
+        }
+        memory("after_40_tabs");
+        click("tab3");
+        QTest::qWait(500);
+        for (int i = -6; i < 100; ++i) {
+            const auto previous = swap;
+            const bool rewind = i % 2 == 0;
+            const double ms = click(rewind ? "rewind" : "forward");
+            auto *wave = visible("waveform");
+            if (!session || session->property("delay").toInt() != (rewind ? 30 : 0) || !wave ||
+                (wave->property("head").toDouble() < 1) != rewind)
+                qFatal("Seek failed to move the playhead");
+            if (i >= 0)
+                seeks << ms;
+            if (i > 0)
+                intervals << (swap - previous) / 1e6;
+        }
+        report("following_scores", tabs);
+        report("seek", seeks);
+        report("seek_frame_interval", intervals);
+        if (app.platformName() == "wayland" && hz > 0) {
+            // Long intervals can include input and compositor delays. These are
+            // Qt swaps, not hardware presentation timestamps or a dropped-frame count.
+            const auto slow = std::count_if(intervals.begin(), intervals.end(),
+                                            [hz](double ms) { return ms > 1500.0 / hz; });
+            printf("seek_intervals_over_1.5_periods=%lld/%lld\n", qlonglong(slow), qlonglong(intervals.size()));
+        }
     }
     auto switchPlayer = [&](bool small) {
-        QList<double> entering, leaving;
+        QList<double> entering, leaving, populatedFrames;
         const QSize expected(480, small ? 320 : 480);
         window->setProperty("smallSize", expected);
         for (int i = -2; i < 24; ++i) {
@@ -271,21 +327,13 @@ int main(int argc, char **argv) {
             if (i >= 0) {
                 entering << enter;
                 leaving << leave;
+                populatedFrames << lastComplete;
             }
         }
         report(small ? "compact_short" : "compact", entering);
         report(small ? "restore_short" : "restore", leaving);
+        report(small ? "restore_short_complete" : "restore_complete", populatedFrames);
     };
-    report("following_scores", tabs);
-    report("seek", seeks);
-    report("seek_frame_interval", intervals);
-    if (app.platformName() == "wayland" && hz > 0) {
-        // Long intervals can include input and compositor delays. These are
-        // Qt swaps, not hardware presentation timestamps or a dropped-frame count.
-        const auto slow = std::count_if(intervals.begin(), intervals.end(),
-                                        [hz](double ms) { return ms > 1500.0 / hz; });
-        printf("seek_intervals_over_1.5_periods=%lld/%lld\n", qlonglong(slow), qlonglong(intervals.size()));
-    }
     switchPlayer(false);
     switchPlayer(true);
     memory("after_52_round_trips");

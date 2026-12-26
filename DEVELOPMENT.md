@@ -84,25 +84,44 @@ percentile and maximum milliseconds from a click to the first offscreen
 software frame for tab changes, replay steps and switching player size.
 The frame interval during rapid seeks includes input dispatch. These demo
 measurements include artwork reads and exclude display latency, audio
-decoding and station startup. For player switches the incoming player must
-be visible at scene graph synchronization and the window must have the
-requested size at both synchronization and swap.
+decoding and station startup.
+
+Add `--live-switches` to exercise the same 52 player round trips directly
+in Radio with live bindings. This mode uses an empty temporary profile,
+disables score polling and leaves the audio helper stopped. It skips the
+demo tab and seek loops. Use headers matching the target build.
+
+For player switches the incoming player must be visible, the backdrop
+must fit the target size and the Play control must be within the window
+at scene graph synchronization. The window must have the requested size
+at both synchronization and swap. Play may be disabled in the silent
+fixture. The restore metrics measure that first matching frame.
+`restore_complete` and `restore_short_complete` also require the search
+box and the same visible station row IDs as the initial Radio view.
+Both timings start at the click. The driver waits for the directory
+before reversing again. The checks cover layout and row presence.
+Image decoding completion and physical presentation are outside their
+scope. Use this same driver for both builds when comparing earlier
+revisions, since older drivers could count a frame with stale geometry.
 
 Add `--profile` to trace each switch in milliseconds from click start.
 `input_ms` marks the start of mouse release handling and `release_at_ms`
 marks its return. Their difference includes synchronous QML work.
 `item_at_ms` marks when the selected loader publishes its item, including
 reuse. It does not isolate construction cost. `sync_at_ms` and `swap_at_ms`
-bound the final synchronization and rendering interval. `size_swap_at_ms`
+bound the synchronization and rendering interval for the player.
+`complete_at_ms` records the first swap with the populated directory
+on restore and matches the player swap on entry. `size_swap_at_ms`
 records the first swap at the target size and mode even if the player
 was not ready. `resize_at_ms` is the first matching Qt resize event and
 can follow the swap. It is only a proxy for compositor timing. A missing
 event is recorded as -1. Iterations -1 and 0 are warmups, 1–24 are
 measured and -2 marks the separate 32-second visit.
 
-The Linux driver samples process RSS before navigation, after four warmups,
-after 40 switches and after 52 player round trips. Compare runs on the same
-host, since RSS includes shared pages and memory the allocator can reuse.
+The Linux driver samples process RSS at startup and after 52 player
+round trips. The demo also samples after four tab warmups and 40 switches.
+Compare runs on the same host, since RSS includes shared pages and memory
+the allocator can reuse.
 The player builds one layout at a time. Three separate probes enter the
 480 × 320 window, sample RSS and the former player's lifetime at one second,
 then check the same session on return after 32 seconds.
