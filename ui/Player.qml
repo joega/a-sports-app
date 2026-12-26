@@ -131,6 +131,9 @@ GlassCard {
         height: player.recordingOnly ? 62 : player.full ? 46 : 32
         sourceComponent: ActionKey {
             objectName: "recordingStatus"
+            fill: player.strip && !player.recordingOnly ? "transparent" : "#b2482434"
+            outlined: framed
+            Accessible.description: qsTr("Recording continues independently of playback")
             readonly property int limit: player.narrow ? 9 : 20
             // The selected station can differ from the one the recorder is capturing.
             leftPadding: player.recordingOnly ? 56 : 0
@@ -144,7 +147,7 @@ GlassCard {
                 x: 8
                 anchors.verticalCenter: parent.verticalCenter
             }
-            text: "Recording " + player.abbreviated(player.recordingStation, limit)
+            text: qsTr("Recording %1").arg(player.abbreviated(player.recordingStation, limit))
                   + (app.dvr.activeCount > 1 ? " +" + (app.dvr.activeCount - 1) : "")
             hint: "Open recording in Library · " + player.recordingStation
             emphatic: player.strip
@@ -286,14 +289,14 @@ GlassCard {
         }
         OutputButton {}
     }
-    ActionKey {
+    IconKey {
         visible: player.strip && (!player.radio || !player.source.canStop)
         glyph: "expand"
         iconSize: 28
         anchors.right: parent.right
         anchors.rightMargin: 21
         anchors.verticalCenter: parent.verticalCenter
-        hint: "Open radio"
+        hint: qsTr("Open Radio")
         onClicked: app.navigate(3)
     }
     Row {
@@ -302,41 +305,57 @@ GlassCard {
         anchors.rightMargin: player.strip || player.narrow ? 10 : 31
         y: player.center - height / 2
         spacing: player.narrow ? 6 : 14
-        ActionKey {
-            visible: player.full && app.dvr.available && player.showWave && !player.saved
-            enabled: !app.dvr.busy && player.source.positionMs >= 250
-            framed: true
-            objectName: "clipRadio"
-            glyph: "clip"
-            hint: "Clip the last two minutes at the playhead"
-            onClicked: app.dvr.openClip("live", "")
+        Loader {
+            active: !player.sample && !player.saved && (!player.radio || (player.full && app.dvr.available))
+            visible: active && width > 0
+            sourceComponent: player.radio ? captureActions : previewActions
         }
-        ActionKey {
-            visible: player.full && app.dvr.available && !player.saved && !app.dvr.recordings.some(row => row.status === "recording" && row.stationId === app.session.stationId)
-            framed: true
-            dot: true
-            objectName: "recordRadio"
-            text: player.narrow && player.showWave ? "" : "Record"
-            hint: "Record " + live.targetStation
-            px: 20
-            onClicked: app.dvr.openRecord("now", app.session.stationId, "")
+        Component {
+            id: captureActions
+            Row {
+                spacing: player.narrow ? 6 : 14
+                ActionKey {
+                    visible: player.showWave
+                    enabled: !app.dvr.busy && player.source.positionMs >= 250
+                    framed: true
+                    objectName: "clipRadio"
+                    glyph: "clip"
+                    hint: "Clip the last two minutes at the playhead"
+                    onClicked: app.dvr.openClip("live", "")
+                }
+                ActionKey {
+                    visible: !app.dvr.recordings.some(row => row.status === "recording" && row.stationId === app.session.stationId)
+                    framed: true
+                    dot: true
+                    objectName: "recordRadio"
+                    text: player.narrow && player.showWave ? "" : "Record"
+                    hint: "Record " + live.targetStation
+                    px: 20
+                    onClicked: app.dvr.openRecord("now", app.session.stationId, "")
+                }
+            }
         }
-        ActionKey {
-            visible: player.full && !player.sample && !player.radio
-            framed: true
-            glyph: "clip"
-            text: "Clip"
-            onClicked: app.session.player.saveEntry(app.session.stationId, "Clip", 30)
-        }
-        ActionKey {
-            visible: !player.sample && !player.radio
-            framed: true
-            dot: true
-            objectName: "record"
-            px: 23
-            height: 49
-            text: app.session.player.recordStart >= 0 ? "Stop" : "Record"
-            onClicked: app.session.player.record(app.session.stationId)
+        Component {
+            id: previewActions
+            Row {
+                spacing: player.narrow ? 6 : 14
+                ActionKey {
+                    visible: player.full
+                    framed: true
+                    glyph: "clip"
+                    text: "Clip"
+                    onClicked: app.session.player.saveEntry(app.session.stationId, "Clip", 30)
+                }
+                ActionKey {
+                    framed: true
+                    dot: true
+                    objectName: "record"
+                    px: 23
+                    height: 49
+                    text: app.session.player.recordStart >= 0 ? "Stop" : "Record"
+                    onClicked: app.session.player.record(app.session.stationId)
+                }
+            }
         }
         ActionKey {
             visible: player.radio ? player.source.canStop : player.sample && app.session.ready

@@ -133,6 +133,10 @@ TestCase {
         audio.retryAttempt = 0
         audio.stationUnavailable = true
         compare(player.retryStatus, "Offline · Retry")
+        compare(player.compactRetry, "Paused · Offline · Retry")
+        audio.durationMs = 0
+        compare(player.compactRetry, "Offline · Retry")
+        audio.durationMs = 3000
         keyClick(Qt.Key_R)
         compare(audio.retries, 2)
         compare(audio.tuned, "")

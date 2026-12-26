@@ -28,7 +28,9 @@ ActionKey {
     ink: needsAction ? app.design.ink : app.mint
     emphatic: !saved && !app.sampleMode
     px: mini ? 14 : dock ? app.design.caption : app.design.body
-    enabled: !app.sampleMode || dock || needsAction
+    // A buffering label must never issue a surprise seek while reconnecting.
+    readonly property bool pending: app.liveMode && source.waiting && !needsAction && !saved
+    enabled: !pending && (!app.sampleMode || dock || needsAction)
     opacity: 1
     text: {
         if (outputError)
@@ -36,7 +38,7 @@ ActionKey {
         if (failed)
             return qsTr("Retry");
         if (reconnect)
-            return source.canSeek ? source.retryStatus : qsTr("Retry now");
+            return !source.canSeek ? qsTr("Retry now") : mini ? source.compactRetry : source.retryStatus;
         if (app.sampleMode)
             return dock ? qsTr("Stop") : elapsed;
         if (saved) {
@@ -55,6 +57,7 @@ ActionKey {
             return qsTr("Output −%1 s").arg((app.outputs.delayMs / 1000).toFixed(1));
         return "●  LIVE";
     }
+    Accessible.description: reconnect && paused ? qsTr("Playback stays paused while the stream reconnects") : ""
     hint: outputError ? qsTr("Choose audio output")
         : reconnect ? source.retryHint
         : failed ? qsTr("Retry · %1").arg(source.error)

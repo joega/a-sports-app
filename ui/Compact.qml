@@ -108,7 +108,7 @@ Item {
                 hint: qsTr("Pinned games  ·  Ctrl+Shift+P")
                 onClicked: app.openPinnedRadio()
             }
-            ActionKey {
+            IconKey {
                 objectName: "compactFollowing"
                 visible: app.liveMode
                 width: 34
@@ -123,7 +123,7 @@ Item {
                 onClicked: app.showFollowingWindow()
             }
             OutputButton { width: 34; iconSize: 18 }
-            ActionKey {
+            IconKey {
                 width: 34
                 height: width
                 iconSize: 18
@@ -132,7 +132,7 @@ Item {
                 objectName: "restore"
                 onClicked: app.togglePlayerSize()
             }
-            ActionKey {
+            IconKey {
                 width: 34
                 height: width
                 iconSize: 18

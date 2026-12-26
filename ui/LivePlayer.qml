@@ -33,6 +33,10 @@ QtObject {
     readonly property string retryHint: canSeek ? qsTr("Retry now and keep buffered audio") : qsTr("Retry this station now")
     readonly property string retryStatus: retryNeeded ? qsTr("Offline · Retry")
         : retrying ? qsTr("Retrying %1/%2").arg(service.retryAttempt).arg(service.retryLimit) : ""
+    // Pausing and recovering a live stream can happen at the same time.
+    // The small player has only one label beside the timeline for both.
+    readonly property string compactRetry: state === "paused" && canSeek
+        ? qsTr("Paused · %1").arg(retryStatus) : retryStatus
     readonly property bool waiting: !error && !canToggle && (!ready || state === "connecting"
         || state === "buffering" || state === "interrupted" || state === "recovering")
     readonly property string status: {
