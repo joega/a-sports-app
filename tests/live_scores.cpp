@@ -3125,6 +3125,33 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void compactHeaderLifetime() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        QVERIFY(!window->findChild<QQuickItem *>("compactHeader"));
+        click("tab3");
+        click("compactButton");
+        QPointer<QQuickItem> header = item("compactHeader");
+        QPointer<QQuickItem> player = item("compactPlayer");
+        QVERIFY(header && player);
+        click("compactSchedules");
+        QTRY_VERIFY(item("compactNow"));
+        click("restore");
+        QTRY_VERIFY(item("radioPlayer"));
+        QTRY_VERIFY(player.isNull());
+        QVERIFY(header && !header->isVisible() && !header->isEnabled());
+        QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
+        QTRY_VERIFY(item("compactListen") && item("compactListen")->hasActiveFocus());
+        QCOMPARE(item("compactHeader"), header.data());
+        QVERIFY(!item("compactNow"));
+        QTest::keyClick(window, Qt::Key_Right);
+        QTRY_VERIFY(item("compactLibrary")->hasActiveFocus() && item("compactNow"));
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void compactStationLifetime() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());

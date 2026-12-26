@@ -780,6 +780,8 @@ ApplicationWindow {
         if (!compact) {
             leavingPage(-1);
             radioStations.park();
+        } else {
+            compactHeader.slot = null;
         }
         // Unload before changing scale so only the incoming page lays out
         // at the new size. Playback and recording live in the session.
@@ -1019,6 +1021,20 @@ ApplicationWindow {
                 interval: 1000
                 onTriggered: radioStations.release()
             }
+        }
+        // Keep compact navigation after first use, but let the page,
+        // library and transport unload. The slot preserves tab order.
+        Loader {
+            id: compactHeader
+            property Item slot: null
+            parent: slot
+            visible: !!slot
+            enabled: visible
+            width: slot?.width ?? 480
+            height: 50
+            active: false
+            onSlotChanged: if (slot) active = true
+            source: "CompactHeader.qml"
         }
         // Keep navigation across player switches. A direct compact
         // launch pays for it on the first visit to a desktop page.
