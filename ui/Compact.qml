@@ -272,6 +272,12 @@ Item {
                 }
             }
         }
+        ControlSurface {
+            visible: heart.visible && toggle.visible
+            anchors.fill: actions
+            color: app.highContrast ? app.design.field : "#66102032"
+            border.color: app.design.divider
+        }
         Column {
             id: actions
             anchors.right: parent.right
@@ -280,6 +286,8 @@ Item {
                 id: heart
                 visible: !compact.saved && !app.sampleMode
                 objectName: "compactFavorite"
+                Accessible.role: Accessible.CheckBox
+                Accessible.checked: compact.favorite
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: toggle.visible ? toggle.width : 40
                 height: 26 + 14 * identity.actionGrowth
@@ -301,7 +309,7 @@ Item {
                     highlighted: presets.visible
                     outlined: app.highContrast
                     width: implicitWidth + 8
-                    fill: highlighted ? app.design.selected : app.design.surface
+                    fill: highlighted ? app.design.selected : "transparent"
                     Accessible.checked: presets.visible
                     hint: presets.visible ? qsTr("Hide presets") : qsTr("Show favorite stations in preset order")
                     onClicked: app.session.presetsExpanded = !app.session.presetsExpanded

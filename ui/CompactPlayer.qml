@@ -97,7 +97,7 @@ GlassCard {
         px: deck.scaled(app.design.micro, app.design.caption)
         height: deck.scaled(27, 39)
         iconSize: 17
-        fill: app.design.surface
+        fill: deck.saved || app.highContrast ? app.design.surface : "transparent"
     }
     Row {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -148,7 +148,8 @@ GlassCard {
             objectName: deck.recording ? "recordingStatus" : "recordRadio"
             enabled: deck.demo || (app.dvr.available && !app.dvr.busy)
             dot: true
-            fill: deck.recording ? "#38ff7477" : app.design.surface
+            width: implicitWidth + 12
+            fill: deck.recording ? "#38ff7477" : app.highContrast ? app.design.surface : "transparent"
             emphatic: deck.recording
             text: deck.recording ? qsTr("Recording") : qsTr("Record")
             hint: deck.recording ? qsTr("Review active recording") : qsTr("Record %1").arg(app.session.station.name)
@@ -161,7 +162,7 @@ GlassCard {
         }
         Control {
             objectName: "stop"
-            width: deck.saved ? 68 : implicitWidth
+            width: deck.saved ? 68 : implicitWidth + 12
             text: qsTr("Stop")
             hint: qsTr("Stop playback")
             glyph: "stop"
@@ -170,7 +171,7 @@ GlassCard {
         }
         Control {
             objectName: "compactSleep"
-            width: deck.saved ? 98 : implicitWidth
+            width: deck.saved ? 98 : implicitWidth + 12
             text: app.session.sleepUntil ? Qt.formatTime(new Date(app.session.sleepUntil), "h:mm AP") : qsTr("Sleep")
             hint: qsTr("Sleep timer")
             glyph: "moon"
