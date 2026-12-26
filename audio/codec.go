@@ -82,10 +82,11 @@ const mp3Lookahead = 2048
 // After synchronization dr_mp3 only needs this frame and the next header.
 // Waiting for 2 KiB on every frame adds ~180 ms at 80 kb/s. Keep the full
 // search window for free format, bitrate changes and resynchronization.
-func peekMP3(r *bufio.Reader, frameBytes int, header [4]C.uint8_t) ([]byte, error) {
-	if frameBytes == 0 || r.Buffered() >= mp3Lookahead {
+func peekMP3(r *bufio.Reader, frameBytes int, dec *C.ma_dr_mp3dec) ([]byte, error) {
+	if frameBytes == 0 {
 		return r.Peek(mp3Lookahead)
 	}
+	header := dec.header
 	matches := func(h []byte) bool {
 		// Same sync, version, layer, protection, bitrate and sample rate.
 		return h[0] == 0xff && h[1] == byte(header[1]) && h[2]&0xfc == byte(header[2])&0xfc
@@ -94,11 +95,29 @@ func peekMP3(r *bufio.Reader, frameBytes int, header [4]C.uint8_t) ([]byte, erro
 	if err != nil {
 		return head, err
 	}
+	// A new tagged segment is independent of the previous bit reservoir.
+	// Only check for ID3 at a synchronized frame boundary. Keep the old
+	// header as a size hint if the next segment uses the same format.
+	if string(head[:3]) == "ID3" {
+		if err := skipID3(r); err != nil {
+			return nil, err
+		}
+		C.ma_dr_mp3dec_init(dec)
+		head, err = r.Peek(4)
+		if err != nil {
+			return head, err
+		}
+	}
 	if matches(head) {
 		n := frameBytes + int(head[2]>>1&1) // Layer III padding byte
 		pair, err := r.Peek(n + 4)
 		if err != nil || matches(pair[n:]) {
 			return pair, err
+		}
+		// dr_mp3 rejects a complete frame followed by a non-audio header.
+		// Present just the last frame and leave the tag for the next read.
+		if string(pair[n:n+3]) == "ID3" {
+			return pair[:n], nil
 		}
 	}
 	return r.Peek(mp3Lookahead)
@@ -117,7 +136,7 @@ func decodeMP3(r *bufio.Reader, sink sampleSink) error {
 	skipped := 0
 	var frameBytes int
 	for {
-		data, err := peekMP3(r, frameBytes, dec.header)
+		data, err := peekMP3(r, frameBytes, &dec)
 		if len(data) < 4 {
 			return err
 		}
