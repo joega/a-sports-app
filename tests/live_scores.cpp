@@ -3267,6 +3267,8 @@ class LiveScoreTests : public QObject {
                         label(small ? "compactTitle" : "radioStationName"), {}};
             for (const auto *name : {"sceneBackdrop", small ? "compactPlayer" : "radioPlayer",
                                     small ? "compactStationLogo" : "radioStationArtwork",
+                                    small ? "compactListen" : "filterAll",
+                                    small ? "restore" : "searchStations",
                                     "play", "rewind", "forward", "volume"}) {
                 auto *control = item(name);
                 frame.boxes << (control && control->opacity() > 0
