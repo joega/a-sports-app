@@ -2,6 +2,8 @@
 
 ## 0.2.0 — in development
 
+- Switching straight back from the compact player reuses the station list for up to one second. The compact station picker still opens with a fresh search.
+
 - Returning to Radio after a long compact session reuses the small team logos in On air now. Resizing the station directory skips intermediate logo sizes.
 
 - Radio restores faster while scores change. The MP3 player keeps the final audio frame when a stream joins two individually tagged segments.
