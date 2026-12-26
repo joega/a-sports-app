@@ -6,8 +6,10 @@ Item {
     id: radio
     readonly property alias activePlayer: fullPlayer
     readonly property bool shortPage: height < 810
+    // Leave two full station targets below the on-air listing at 760 × 560.
+    readonly property bool tightListings: app.liveMode && height < 680 && app.session.radio.onAir.length > 0
     readonly property real playerHeight: fullPlayer.idle ? (shortPage ? 112 : 134)
-        : Math.min(268, Math.max(166, stage.height * 0.216))
+        : Math.min(268, Math.max(tightListings ? 158 : 166, stage.height * 0.216))
     readonly property real stationsHeight: height - heroHeight - playerHeight - stage.panelGap
     readonly property real heroHeight: Math.min(510, Math.max(192, Math.min(stage.height * 0.416 - 82, height - stage.panelGap - 404)))
     readonly property real noticeY: fullPlayer.y
@@ -209,18 +211,20 @@ Item {
         id: liveDirectory
         GlassCard {
             objectName: "radioDirectory"
+            readonly property int inset: radio.tightListings ? 10 : 14
             Loader {
                 id: onAir
                 active: app.session.radio.onAir.length > 0
-                sourceComponent: OnAirNow {}
-                x: 14
-                y: 14
-                width: parent.width - 28
+                sourceComponent: OnAirNow { dense: radio.tightListings }
+                x: parent.inset
+                y: parent.inset
+                width: parent.width - 2 * x
             }
             StationList {
                 anchors.fill: parent
-                anchors.margins: 14
-                anchors.topMargin: 14 + (onAir.height ? onAir.height + 6 : 0)
+                dense: radio.tightListings
+                anchors.margins: parent.inset
+                anchors.topMargin: parent.inset + (onAir.height ? onAir.height + (dense ? 4 : 6) : 0)
                 selected: app.session.stationId
                 onChosen: id => app.session.tune(id)
             }
@@ -244,7 +248,7 @@ Item {
                 height: 48
             }
             Rectangle {
-                width: 1
+                width: stage.ruleWidth
                 height: 32
                 color: "#50ffffff"
                 anchors.verticalCenter: parent.verticalCenter
@@ -320,7 +324,7 @@ Item {
                     height: parent.height / (app.liveMode ? 2 : 4)
                     Rectangle {
                         width: parent.width
-                        height: 1
+                        height: stage.ruleWidth
                         color: "#35ffffff"
                     }
                     Rectangle {

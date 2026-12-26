@@ -6,6 +6,7 @@ Item {
     id: directory
     property bool pairing: false
     property bool compact: false
+    property bool dense: false
     readonly property bool narrow: !compact && !pairing && width < 1190
     required property string selected
     signal chosen(string id)
@@ -96,7 +97,7 @@ Item {
     }
     Row {
         x: 4
-        y: directory.compact ? 47 : 4
+        y: directory.compact ? 47 : directory.dense ? 0 : 4
         spacing: directory.compact || directory.narrow ? 4 : 8
         LabelText {
             visible: !directory.pairing && !directory.compact && !directory.narrow
@@ -149,7 +150,7 @@ Item {
         id: searchBox
         anchors.right: parent.right
         anchors.rightMargin: directory.compact ? 48 : 8
-        y: directory.compact ? 0 : 5
+        y: directory.compact ? 0 : directory.dense ? 1 : 5
         width: (directory.compact ? parent.width - 52 : directory.pairing ? 356
             : directory.narrow ? Math.min(340, parent.width * 0.34) : 342) - (clearRecent.visible ? clearRecent.width + 8 : 0)
         height: directory.compact ? 40 : 46
@@ -227,7 +228,7 @@ Item {
         // A restored selection must not start a scroll from row zero that
         // competes with the stored viewport. Keep short keyboard moves fluid.
         highlightMoveDuration: activeFocus && app.motion ? 100 : 0
-        y: directory.compact ? 86 : 64
+        y: directory.compact ? 86 : directory.dense ? 54 : 64
         width: parent.width
         height: parent.height - y
         clip: true

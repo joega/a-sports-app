@@ -1961,6 +1961,10 @@ class LiveScoreTests : public QObject {
         click("closeSports");
         window->resize(760, 560);
         QTRY_COMPARE(window->width(), 760);
+        QTRY_VERIFY(item("stationsList") && item("onAirNow"));
+        auto *directory = item("stationsList");
+        QTRY_VERIFY(directory->height() >= 2 * directory->property("rowHeight").toReal());
+        QVERIFY(directory->property("rowHeight").toReal() >= 52);
         capture("radio-on-air-small");
         click("onAirGameDay");
         QTRY_COMPARE(window->property("overlay").toString(), "GameDay");
@@ -3223,6 +3227,13 @@ class LiveScoreTests : public QObject {
                     }
                     auto *deck = item("compactPlayer");
                     const auto box = deck->mapRectToScene(deck->boundingRect());
+                    auto *mute = item("mute");
+                    auto *volumeLabel = item("compactVolume");
+                    QVERIFY(mute && volumeLabel);
+                    const auto left = mute->mapToScene({0, 0}).x() - box.left();
+                    const auto right = box.right() - volumeLabel->mapToScene({volumeLabel->width(), 0}).x();
+                    QVERIFY(left >= 8 && qAbs(left - right) <= 1);
+                    QVERIFY(!volumeLabel->property("truncated").toBool());
                     QVERIFY(box.width() <= 534 && box.height() <= 247);
                     QVERIFY(qAbs(box.center().x() - size.width() / 2.) <= 1);
                     const auto *bar = item("compactHeader");
@@ -3247,6 +3258,10 @@ class LiveScoreTests : public QObject {
                                 ? QStringLiteral("Loading schedules…") : QStringLiteral("Loading library…"));
                             auto *manage = item("compactManage");
                             QVERIFY(manage);
+                            auto *rule = item("compactFooterRule");
+                            QVERIFY(rule);
+                            QVERIFY(rule->mapRectToScene(rule->boundingRect()).height()
+                                    * window->effectiveDevicePixelRatio() >= 0.999);
                             const auto button = manage->mapRectToScene(manage->boundingRect());
                             QVERIFY(QRectF(QPointF(), size).contains(button));
                             auto *header = item("compactHeader");

@@ -3,6 +3,7 @@ import QtQuick
 ControlSurface {
     id: strip
     objectName: "onAirNow"
+    property bool dense: false
     readonly property var entries: app.liveMode ? app.session.radio.onAir : []
     readonly property bool narrow: width < 1060
     readonly property bool paging: entries.length > 1
@@ -25,10 +26,10 @@ ControlSurface {
     }
 
     visible: !!entry
-    implicitHeight: entry ? 66 : 0
+    implicitHeight: entry ? (dense ? 60 : 66) : 0
     radius: 12
     color: "#78102a40"
-    border.color: "#35ffffff"
+    outlined: app.highContrast
 
     component AirAction: ActionKey {
         height: 44
@@ -146,7 +147,8 @@ ControlSurface {
             objectName: "onAirGameDay"
             text: qsTr("Game day")
             hint: qsTr("Open Game day for %1").arg(strip.matchup)
-            framed: true
+            framed: app.highContrast
+            width: implicitWidth + (framed ? 0 : 12)
             onClicked: if (strip.entry) app.openOnAirGame(strip.entry.id)
         }
         AirAction {
