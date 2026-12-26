@@ -941,7 +941,7 @@ ApplicationWindow {
             requested: app.scene
             treatment: app.session.sceneTreatment
             cityFallback: !app.compact && app.page < 3 ? Scenes.sportFor(app.session.game?.league) : "neutral"
-            motion: app.motion
+            motion: app.motion && !app.highContrast && app.visible && app.visibility !== Window.Minimized
             compact: app.compact
             synchronous: app.demoCapture
         }

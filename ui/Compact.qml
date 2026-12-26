@@ -79,8 +79,6 @@ Item {
                     height: 32
                     dot: modelData === "Library" && app.dvr.activeCount > 0
                     highlighted: compact.tab === modelData
-                    selectedFill: app.design.selected
-                    outlined: highlighted && app.highContrast
                     text: modelData
                     px: tabs.tight ? app.design.micro : 15
                     onClicked: compact.tab = modelData

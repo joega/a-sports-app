@@ -46,5 +46,5 @@ QtObject {
     readonly property int controlRadius: 12
     readonly property int panelRadius: 20
     readonly property int dialogRadius: 24
-    readonly property int hoverMs: app.motion ? 100 : 0
+    readonly property int hoverMs: app.motion && app.visible && app.visibility !== Window.Minimized ? 100 : 0
 }

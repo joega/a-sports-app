@@ -1053,12 +1053,17 @@ class LiveScoreTests : public QObject {
                         QVERIFY(player->height() <= 156);
                 }
                 const QStringList pages{"following", "scores", "standings", "radio", "library"};
+                auto *design = window->property("design").value<QObject *>();
+                QVERIFY(design);
                 // Selection is immediate. When motion is enabled the old
                 // fill fades out while the newly selected tab fades in.
                 for (int i = 0; i < 5; ++i) {
                     auto *tab = item(QString("tab%1").arg(i));
                     QVERIFY(tab);
                     QCOMPARE(tab->property("highlighted").toBool(), i == page);
+                    QVERIFY(!tab->property("outlined").toBool());
+                    QCOMPARE(tab->property("selectedFill").value<QColor>(),
+                             design->property("selected").value<QColor>());
                     QTRY_COMPARE_WITH_TIMEOUT(tab->property("fill").value<QColor>().alpha() > 0, i == page, 1000);
                 }
                 capture(QString("desktop-%1-%2").arg(size.width()).arg(pages[page]));

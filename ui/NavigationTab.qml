@@ -2,6 +2,8 @@ import QtQuick
 
 SelectionTab {
     property int pageIndex: 0
+    selectedFill: app.design.selected
+    outlined: highlighted && app.highContrast
     focusPolicy: highlighted || activeFocus ? Qt.StrongFocus : Qt.ClickFocus
     // Keep navigation arrows local. Modified arrows remain available to
     // station switching and application back navigation.

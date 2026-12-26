@@ -69,7 +69,7 @@ Window {
         id: boardPhotos
         objectName: "scoreBackdrop"
         anchors.fill: parent
-        motion: app.motion
+        motion: app.motion && !app.highContrast && detached.visible && detached.visibility !== Window.Minimized
         treatment: app.session.sceneTreatment
         requested: list.league ? Scenes.resolve(null, null, 1, false, list.league) : "boston"
     }
