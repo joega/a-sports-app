@@ -123,8 +123,9 @@ was not ready. `resize_at_ms` and `resize_done_ms` bracket delivery
 of the first matching Qt resize event. They can follow the swap.
 Only compare the end of resize with item creation when they occur in
 that order. These markers measure Qt dispatch and cannot isolate time
-in the compositor. A missing event is recorded as -1. Iterations -1 and 0 are warmups, 1–24 are
-measured and -2 marks the separate 32-second visit.
+in the compositor. A missing event is recorded as -1. Iterations -1 and
+0 are warmups, positive numbers are timed visits and -2 marks the separate
+32-second visit.
 
 The Linux driver samples process RSS at startup and after 52 player
 round trips. The demo also samples after four tab warmups and 40 switches.
@@ -213,7 +214,10 @@ Use `--memory-stress` for 250 round trips at 480 × 320. Add
 after 500 ms in each layout. The probe checks that every outgoing page and
 player dies and that the session survives. A final compact sample at three
 seconds includes idle reclamation. On Linux with glibc, staying compact
-for two seconds allows the allocator to return unused pages to the OS.
+for two seconds lets the QML engine collect unused script objects before
+the allocator returns free pages to the OS. A held mouse button or open
+overlay skips this one-shot cleanup. Close overlays and release the
+pointer before testing memory. Rapid reversals restart the timer.
 Use the same allocator and renderer when comparing measurements.
 
 On Linux with readable `/proc/self/smaps_rollup`, the settled stress and
