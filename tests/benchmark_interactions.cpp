@@ -70,6 +70,22 @@ static void memory(const char *phase) {
         printf("rss_kib phase=%s value=%lld\n", phase, rss);
 }
 
+// Read the kernel's page-table totals only at settled checkpoints.
+// VmRSS also includes file-backed code and artwork that may vary by run.
+static void settledMemory(const char *phase, QQuickWindow *window) {
+    memory(phase);
+    QFile rollup("/proc/self/smaps_rollup");
+    if (!rollup.open(QIODevice::ReadOnly))
+        return;
+    for (const auto &line : rollup.readAll().split('\n')) {
+        if (!line.startsWith("Anonymous:"))
+            continue;
+        printf("settled_memory phase=%s anonymous_kib=%lld window_objects=%lld\n", phase,
+               line.simplified().split(' ').value(1).toLongLong(), qlonglong(window->findChildren<QObject *>().size()));
+        break;
+    }
+}
+
 // QTest::mouseClick also pumps events. Time the actual release handler so
 // frames delivered by that event pump aren't charged to QML construction.
 class DemoApplication : public QGuiApplication {
@@ -300,7 +316,7 @@ int main(int argc, char **argv) {
         QTest::qWait(31000);
         if (previous || !visible("compactPlayer") || window->size() != mini)
             qFatal("The hidden player was retained or the compact player changed");
-        memory("compact_after_expiry");
+        settledMemory("compact_after_expiry", window);
         const double ms = click("restore", full, -2);
         if (!visible("radioPlayer") || window->findChild<QObject *>("session") != session)
             qFatal("Failed to restore Radio with the original session after expiry");
@@ -405,7 +421,7 @@ int main(int argc, char **argv) {
                 // The earlier samples deliberately precede any idle reclamation.
                 // Keep those comparable and record one separate settled value.
                 QTest::qWait(2500);
-                memory("compact_settled_250");
+                settledMemory("compact_settled_250", window);
             }
         };
         int trip = 0;

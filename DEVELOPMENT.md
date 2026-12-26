@@ -214,6 +214,13 @@ seconds includes idle reclamation. On Linux with glibc, staying compact
 for two seconds allows the allocator to return unused pages to the OS.
 Use the same allocator and renderer when comparing measurements.
 
+On Linux with readable `/proc/self/smaps_rollup`, the settled stress and
+32-second expiry checkpoints also print `settled_memory`. Compare
+`anonymous_kib` across fresh processes in alternating order. It includes
+allocator arenas and other anonymous pages while excluding ordinary
+file-backed code and artwork. The object count includes hidden controls.
+Neither measurement alone proves that a particular object leaked.
+
 The player builds one layout at a time. Three separate probes enter the
 480 × 320 window, sample RSS and the former player's lifetime at one second,
 then check the same session on return after 32 seconds.
