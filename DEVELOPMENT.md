@@ -110,6 +110,12 @@ marks its return. Their difference includes synchronous QML work.
 `item_at_ms` marks when the selected loader publishes its item, including
 reuse. It does not isolate construction cost. `sync_at_ms` and `swap_at_ms`
 bound the synchronization and rendering interval for the player.
+The Qt signals at `render_at_ms` and `rendered_at_ms` bracket rendering
+within that interval. The basic render loop runs on the GUI thread.
+`thread_ms` and `process_ms` measure CPU consumed between the click and
+the first usable swap by that thread and the entire GUI process respectively.
+Both exclude the audio helper and compositor. Concurrent work can make
+process CPU time exceed elapsed time.
 `complete_at_ms` records the first swap with the populated directory
 on restore and matches the player swap on entry. `size_swap_at_ms`
 records the first swap at the target size and mode even if the player

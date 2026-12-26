@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <ctime>
 #include <optional>
 
 // Capture the visible fixture rows before leaving Radio. A list shell,
@@ -34,6 +35,15 @@ static QSet<QString> stationRows(QQuickItem *directory) {
     };
     visit(visit, directory);
     return rows;
+}
+
+// Linux benchmark, basic render loop. Separate GUI thread time from
+// the work of other threads in this process. Both exclude helper CPU time.
+static qint64 cpuTime(clockid_t id) {
+    timespec t{};
+    if (clock_gettime(id, &t))
+        qFatal("Cannot measure CPU time");
+    return t.tv_sec * 1000000000LL + t.tv_nsec;
 }
 
 static void report(const char *name, QList<double> samples) {
@@ -147,7 +157,17 @@ int main(int argc, char **argv) {
     bool targetCompact = false;
     const bool profile = app.arguments().contains("--profile");
     qint64 sync = 0, firstSizeSwap = 0, loaded = 0;
+    qint64 renderStart = 0, renderEnd = 0, cpuStart = 0, cpuSwap = 0;
+    qint64 processStart = 0, processSwap = 0;
     if (profile) {
+        QObject::connect(window, &QQuickWindow::beforeRendering, &loop, [&] {
+            if (app.tracked && !swap)
+                renderStart = clock.nsecsElapsed();
+        });
+        QObject::connect(window, &QQuickWindow::afterRendering, &loop, [&] {
+            if (app.tracked && !swap)
+                renderEnd = clock.nsecsElapsed();
+        });
         // Observe the selected loader in either the retained or recreated UI.
         // Its item can be published before the final layout and image reads.
         auto *surface = new QQmlExpression(qmlContext(window), window, "pageLoader.item", &loop);
@@ -196,8 +216,13 @@ int main(int argc, char **argv) {
                 return;
             }
         }
-        if (!swap)
+        if (!swap) {
             swap = now;
+            if (app.tracked) {
+                cpuSwap = cpuTime(CLOCK_THREAD_CPUTIME_ID);
+                processSwap = cpuTime(CLOCK_PROCESS_CPUTIME_ID);
+            }
+        }
         if (targetSize.isValid() && !populated)
             return;
         complete = now;
@@ -221,6 +246,11 @@ int main(int argc, char **argv) {
         app.requested = size;
         app.releaseStart = app.released = app.resized = 0;
         stale = 0;
+        renderStart = renderEnd = 0;
+        if (app.tracked) {
+            processStart = cpuTime(CLOCK_PROCESS_CPUTIME_ID);
+            cpuStart = cpuTime(CLOCK_THREAD_CPUTIME_ID);
+        }
         const auto start = clock.nsecsElapsed();
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center);
         if (!complete) {
@@ -241,10 +271,12 @@ int main(int argc, char **argv) {
             auto elapsed = [&](qint64 time) { return time ? (time - start) / 1e6 : -1.; };
             printf("player_trace action=%s target=%dx%d iteration=%d input_ms=%.2f item_at_ms=%.2f "
                    "release_at_ms=%.2f resize_at_ms=%.2f "
-                   "size_swap_at_ms=%.2f sync_at_ms=%.2f swap_at_ms=%.2f complete_at_ms=%.2f skipped_swaps=%d\n",
+                   "size_swap_at_ms=%.2f sync_at_ms=%.2f render_at_ms=%.2f rendered_at_ms=%.2f "
+                   "thread_ms=%.2f process_ms=%.2f swap_at_ms=%.2f complete_at_ms=%.2f skipped_swaps=%d\n",
                    targetCompact ? "compact" : "restore", size.width(), size.height(), iteration,
                    elapsed(app.releaseStart), elapsed(loaded), elapsed(app.released), elapsed(app.resized),
-                   elapsed(firstSizeSwap), elapsed(sync), elapsed(swap), lastComplete, stale);
+                   elapsed(firstSizeSwap), elapsed(sync), elapsed(renderStart), elapsed(renderEnd),
+                   (cpuSwap - cpuStart) / 1e6, (processSwap - processStart) / 1e6, elapsed(swap), lastComplete, stale);
         }
         return (swap - start) / 1e6;
     };
