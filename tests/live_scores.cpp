@@ -1061,7 +1061,7 @@ class LiveScoreTests : public QObject {
                     auto *tab = item(QString("tab%1").arg(i));
                     QVERIFY(tab);
                     QCOMPARE(tab->property("highlighted").toBool(), i == page);
-                    QVERIFY(!tab->property("outlined").toBool());
+                    QCOMPARE(tab->property("outlined").toBool(), i == page);
                     QCOMPARE(tab->property("selectedFill").value<QColor>(),
                              design->property("selected").value<QColor>());
                     QTRY_COMPARE_WITH_TIMEOUT(tab->property("fill").value<QColor>().alpha() > 0, i == page, 1000);
