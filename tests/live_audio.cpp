@@ -894,7 +894,9 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(audio.playing() && !item("waveform"));
         click("play");
         QTRY_VERIFY(audio.state() == "paused" && audio.durationMs() > 0 && item("waveform"));
+        QPointer<QQuickItem> temporaryTrack = item("waveform");
         click("liveButton");
+        QTRY_VERIFY(temporaryTrack.isNull());
         QTRY_VERIFY(audio.playing() && audio.durationMs() == 0);
         QCOMPARE(original, 1);
 
@@ -3358,7 +3360,9 @@ class LiveAudioTests : public QObject {
         capture("radio-live-only");
         click("play");
         QTRY_VERIFY(audio.state() == "paused" && item("waveform"));
+        QPointer<QQuickItem> temporaryTrack = item("waveform");
         click("liveButton");
+        QTRY_VERIFY(temporaryTrack.isNull());
         QTRY_VERIFY(audio.playing() && !item("waveform"));
         audio.setRewindMinutes(30);
         QTRY_VERIFY(audio.playing() && item("waveform"));

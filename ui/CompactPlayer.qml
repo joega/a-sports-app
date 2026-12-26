@@ -8,7 +8,7 @@ GlassCard {
     }
     implicitHeight: scaled(162, 247)
     function playerControl(name) {
-        return [wave, mute, volume, ...transport.children].find(key => key.objectName === name);
+        return [wave.item, mute, volume, ...transport.children].find(key => key?.objectName === name);
     }
     readonly property var source: app.session.player
     readonly property bool saved: app.dvr.saved
@@ -31,10 +31,10 @@ GlassCard {
         width: parent.width - 36
         y: deck.scaled(8, 14)
         height: deck.scaled(26, 40)
-        Waveform {
+        Loader {
             id: wave
-            objectName: "waveform"
-            visible: deck.seekable
+            active: deck.seekable
+            sourceComponent: Waveform { objectName: "waveform" }
             x: deck.alternatives ? feeds.width + 8 : 0
             width: Math.max(1, edge.x - x - 12)
             height: parent.height

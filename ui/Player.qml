@@ -4,7 +4,7 @@ GlassCard {
     id: player
     required property string mode
     function playerControl(name) {
-        return [wave, mute, volume, ...transport.children].find(key => key.objectName === name);
+        return [wave.item, mute, volume, ...transport.children].find(key => key?.objectName === name);
     }
     readonly property var source: app.session.player
     readonly property bool sample: app.sampleMode
@@ -111,12 +111,16 @@ GlassCard {
             }
         }
     }
-    Waveform {
+    // Status and recording use these bounds even without a seek track.
+    // Avoid constructing the canvas, timers and input handlers until needed.
+    Loader {
         id: wave
-        objectName: "waveform"
-        step: player.strip ? (width < 190 ? 3 : width < 320 ? 4 : 5) : width > 700 ? 7 : 5
+        active: player.showWave && !(player.strip && alternatives.visible)
+        sourceComponent: Waveform {
+            objectName: "waveform"
+            step: player.strip ? (width < 190 ? 3 : width < 320 ? 4 : 5) : width > 700 ? 7 : 5
+        }
         z: 1 // Keep the seek preview above the status row.
-        visible: player.showWave && !(player.strip && alternatives.visible)
         x: player.strip ? transport.x + transport.width + (player.narrow ? 12 : 24) : player.gutter
         y: player.strip ? (parent.height - height) / 2
             : player.showWave ? live.y + live.height + 6 : player.statusTop
