@@ -15,6 +15,9 @@
 #include <cstdio>
 #include <ctime>
 #include <optional>
+#if defined(__GLIBC__) && defined(__linux__)
+#include <malloc.h>
+#endif
 
 // Capture the visible fixture rows before leaving Radio. A list shell,
 // search box or an offscreen delegate alone cannot satisfy the restore.
@@ -74,6 +77,15 @@ static void memory(const char *phase) {
 // VmRSS also includes file-backed code and artwork that may vary by run.
 static void settledMemory(const char *phase, QQuickWindow *window) {
     memory(phase);
+#if defined(__GLIBC__) && defined(__linux__)
+#if __GLIBC_PREREQ(2, 33)
+    // glibc tracks free arena space separately from mmap allocations.
+    // These are allocator statistics, not counts of resident pages.
+    const auto heap = mallinfo2();
+    printf("allocator_memory phase=%s used_kib=%zu free_kib=%zu mapped_kib=%zu\n", phase,
+           heap.uordblks / 1024, heap.fordblks / 1024, heap.hblkhd / 1024);
+#endif
+#endif
     QFile rollup("/proc/self/smaps_rollup");
     if (!rollup.open(QIODevice::ReadOnly))
         return;
@@ -94,12 +106,16 @@ class DemoApplication : public QGuiApplication {
     QElapsedTimer clock;
     QQuickWindow *tracked = nullptr;
     QSize requested;
-    qint64 releaseStart = 0, released = 0, resized = 0;
+    qint64 releaseStart = 0, released = 0, resized = 0, resizeDone = 0;
 
     bool notify(QObject *receiver, QEvent *event) override {
         if (event->type() == QEvent::Resize && receiver == tracked && !resized
-            && static_cast<QResizeEvent *>(event)->size() == requested)
+            && static_cast<QResizeEvent *>(event)->size() == requested) {
             resized = clock.nsecsElapsed();
+            const bool handled = QGuiApplication::notify(receiver, event);
+            resizeDone = clock.nsecsElapsed();
+            return handled;
+        }
         if (event->type() == QEvent::MouseButtonRelease && receiver == tracked) {
             releaseStart = clock.nsecsElapsed();
             const bool handled = QGuiApplication::notify(receiver, event);
@@ -260,7 +276,7 @@ int main(int argc, char **argv) {
         ready = populated = false;
         app.tracked = profile && size.isValid() ? window : nullptr;
         app.requested = size;
-        app.releaseStart = app.released = app.resized = 0;
+        app.releaseStart = app.released = app.resized = app.resizeDone = 0;
         stale = 0;
         renderStart = renderEnd = 0;
         if (app.tracked) {
@@ -288,11 +304,13 @@ int main(int argc, char **argv) {
             printf("player_trace action=%s target=%dx%d iteration=%d input_ms=%.2f item_at_ms=%.2f "
                    "release_at_ms=%.2f resize_at_ms=%.2f "
                    "size_swap_at_ms=%.2f sync_at_ms=%.2f render_at_ms=%.2f rendered_at_ms=%.2f "
-                   "thread_ms=%.2f process_ms=%.2f swap_at_ms=%.2f complete_at_ms=%.2f skipped_swaps=%d\n",
+                   "thread_ms=%.2f process_ms=%.2f swap_at_ms=%.2f complete_at_ms=%.2f skipped_swaps=%d"
+                   " resize_done_ms=%.2f\n",
                    targetCompact ? "compact" : "restore", size.width(), size.height(), iteration,
                    elapsed(app.releaseStart), elapsed(loaded), elapsed(app.released), elapsed(app.resized),
                    elapsed(firstSizeSwap), elapsed(sync), elapsed(renderStart), elapsed(renderEnd),
-                   (cpuSwap - cpuStart) / 1e6, (processSwap - processStart) / 1e6, elapsed(swap), lastComplete, stale);
+                   (cpuSwap - cpuStart) / 1e6, (processSwap - processStart) / 1e6, elapsed(swap), lastComplete, stale,
+                   elapsed(app.resizeDone));
         }
         return (swap - start) / 1e6;
     };

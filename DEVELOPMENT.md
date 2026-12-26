@@ -119,9 +119,11 @@ process CPU time exceed elapsed time.
 `complete_at_ms` records the first swap with the populated directory
 on restore and matches the player swap on entry. `size_swap_at_ms`
 records the first swap at the target size and mode even if the player
-was not ready. `resize_at_ms` is the first matching Qt resize event and
-can follow the swap. It is only a proxy for compositor timing. A missing
-event is recorded as -1. Iterations -1 and 0 are warmups, 1–24 are
+was not ready. `resize_at_ms` and `resize_done_ms` bracket delivery
+of the first matching Qt resize event. They can follow the swap.
+Only compare the end of resize with item creation when they occur in
+that order. These markers measure Qt dispatch and cannot isolate time
+in the compositor. A missing event is recorded as -1. Iterations -1 and 0 are warmups, 1–24 are
 measured and -2 marks the separate 32-second visit.
 
 The Linux driver samples process RSS at startup and after 52 player
@@ -224,7 +226,10 @@ by copying each build to its own fresh directory. A freshly linked
 binary and a copied binary can have different amounts of their embedded
 artwork mapped into resident pages. Check `/proc/<pid>/smaps` for the
 executable mapping if RSS and anonymous memory move in opposite directions.
-Neither measurement alone proves that a particular object leaked.
+With glibc 2.33 or newer, `allocator_memory` also reports allocated
+and free arena space and separately mapped space via `mallinfo2`.
+Free arena space can include pages already returned to the OS. These
+values do not add up to RSS or establish whether an object leaked.
 
 The player builds one layout at a time. Three separate probes enter the
 480 × 320 window, sample RSS and the former player's lifetime at one second,
