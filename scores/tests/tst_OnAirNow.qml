@@ -17,6 +17,7 @@ TestCase {
             width: 882
             height: 80
             property bool liveMode: true
+            property bool highContrast: false
             property font defaultFont
             readonly property string typeface: defaultFont.family
             property color mint: "aquamarine"
@@ -67,6 +68,13 @@ TestCase {
         verify(!strip.visible)
         radio.onAir = [first, second]
         verify(strip.visible)
+        compare(strip.height, 66)
+        strip.dense = data.width < 1000
+        compare(strip.height, strip.dense ? 60 : 66)
+        verify(!strip.outlined && !day.framed)
+        host.highContrast = true
+        verify(strip.outlined && day.framed)
+        host.highContrast = false
         compare(findChild(host, "onAirMatchup").text, "BOS vs NYY")
         compare(findChild(host, "onAirStation").text, "Boston")
         verify(waitForRendering(strip))

@@ -196,9 +196,9 @@ Item {
         id: fullPlayer
         objectName: "radioPlayer"
         mode: "full"
-        y: radio.heroHeight
+        y: parent.heroHeight
         width: parent.width
-        height: radio.playerHeight
+        height: parent.playerHeight
     }
     Loader {
         anchors.bottom: parent.bottom
