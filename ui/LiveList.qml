@@ -667,22 +667,21 @@ GlassCard {
                 readonly property bool card: panel.gridMode
                 // Preserve common columns across the slate, including games
                 // with no feed. Give names priority over empty clock gutters.
-                readonly property real leagueWidth: card ? (panel.narrow ? 72 : 90) : panel.narrow ? 68 : 76
+                readonly property real leagueWidth: card && !panel.narrow ? 90 : leagueBadge.implicitWidth + 14
                 readonly property real scoreWidth: card ? 64 : panel.narrow ? 100 : 120
                 readonly property real statusWidth: card ? width - leagueWidth - 58 : Math.min(178, width * 0.175)
                 readonly property real teamWidth: card ? width - 32 : (width - leagueWidth - scoreWidth - statusWidth - 14) / 2
                 width: panel.gridMode ? row.width : actions.x - 6
                 height: panel.gridMode ? row.height - 46 : row.height
                 onClicked: panel.open(row.modelData, false)
-                LabelText {
-                    x: select.card ? 16 : 12
-                    width: select.leagueWidth - x - 6
-                    height: select.card ? 36 : parent.height
-                    text: panel.dataSource.leagueName(row.game.league)
-                    px: app.design.body
-                    fontSizeMode: Text.HorizontalFit
-                    minimumPixelSize: 16
-                    color: app.design.muted
+                LeagueBadge {
+                    id: leagueBadge
+                    objectName: "leagueBadge-" + row.modelData
+                    x: select.card ? 10 : 8
+                    height: Math.min(implicitHeight, parent.height - 4)
+                    y: ((select.card ? 36 : parent.height) - height) / 2
+                    league: panel.dataSource.leagueName(row.game.league)
+                    onField: row.onField
                 }
                 // Keep one set of badges while switching views. Grid stacks
                 // each team with its own right-aligned points, as in ScoreSide.

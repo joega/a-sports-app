@@ -30,6 +30,27 @@ TestCase {
         return Qt.rgba(mint.r, mint.g, mint.b, alpha / 255);
     }
 
+    Component {
+        id: leagueBadge
+        Ui.LeagueBadge { league: "NCAAM"; onField: false }
+    }
+    function test_leagueBadge() {
+        const badge = createTemporaryObject(leagueBadge, app);
+        verify(badge);
+        for (const name of ["NCAAM", "NCAAF", "WNBA", "MLS"]) {
+            badge.league = name;
+            tryCompare(badge, "truncated", false, 1000, name);
+        }
+        const neutral = badge.color;
+        badge.onField = true;
+        compare(badge.color, design.selected);
+        badge.onField = false;
+        compare(badge.color, neutral);
+        app.highContrast = true;
+        compare(badge.color, design.field);
+        app.highContrast = false;
+    }
+
     Ui.ActionKey {
         id: action
         x: 10

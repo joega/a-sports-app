@@ -298,7 +298,7 @@ Item {
             height: matchup.height - y
             gradient: Gradient {
                 GradientStop { position: 0; color: "#00081324" }
-                GradientStop { position: 0.34; color: app.design.photoLabelShade }
+                GradientStop { position: 0.27; color: app.design.photoLabelShade }
                 GradientStop { position: 0.75; color: app.design.photoActionShade }
                 GradientStop { position: 1; color: "#00081324" }
             }
@@ -466,7 +466,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             text: app.liveMode ? [app.session.game.venue, app.session.game.tv ? "TV  " + app.session.game.tv : ""].filter(Boolean).join("   ·   ") : app.session.game.venue
             px: app.design.lead
-            color: app.design.muted
+            color: app.design.text
             shadow: true
         }
         Row {

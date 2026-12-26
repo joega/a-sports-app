@@ -2079,6 +2079,9 @@ class LiveScoreTests : public QObject {
         QVERIFY(dot.right() < clock->width() - clock->property("paintedWidth").toReal());
         QVERIFY(qAbs(dot.center().y() - clock->height() / 2) < 1);
         QVERIFY(!item("liveMarker-mlb:789"));
+        auto *badge = item("leagueBadge-nhl:123");
+        QVERIFY(badge && badge->property("onField").toBool());
+        QVERIFY(!badge->property("truncated").toBool());
         click("pin-nhl:123");
         click("pin-mlb:789");
         QTRY_COMPARE(profile.scoreboardSettings()["pins"].toList().size(), 2);
@@ -2100,6 +2103,8 @@ class LiveScoreTests : public QObject {
         QCOMPARE(label("scorePoints-nhl:123-1"), "•");
         QVERIFY(!item("liveDetail-nhl:123") && !item("watch-nhl:123"));
         QVERIFY(!item("liveMarker-nhl:123"));
+        auto *protectedBadge = item("leagueBadge-nhl:123");
+        QVERIFY(protectedBadge && !protectedBadge->property("onField").toBool());
         window->resize(760, 560);
         waitForDelegates(engine);
         QTRY_COMPARE(window->width(), 760);
