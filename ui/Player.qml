@@ -201,7 +201,8 @@ GlassCard {
     LabelText {
         objectName: "audioError"
         visible: !alternatives.visible && (player.sample || player.radio) && !player.showWave && !player.recordingOnly && !player.idle
-        text: player.failed ? player.source.error : player.radio ? player.source.status : "Connecting to audio helper…"
+        text: player.failed ? player.source.error : player.radio && !player.strip ? player.source.playerStatus
+            : player.radio ? player.source.status : "Connecting to audio helper…"
         x: wave.x
         width: wave.width
         y: wave.y + (wave.height - height) / 2

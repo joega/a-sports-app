@@ -3350,6 +3350,18 @@ class LiveAudioTests : public QObject {
         window->resize(360, 240);
         capture("radio-minimum");
         window->resize(480, 480);
+        // Use the same stream through Live only, temporary rewind and return.
+        audio.setRewindMinutes(0);
+        QTRY_VERIFY(audio.playing() && audio.rewindMinutes() == 0 && !item("waveform"));
+        QTRY_COMPARE(label("audioError"), "Live only · Silent output");
+        QVERIFY(!item("rewind")->isEnabled() && !item("forward")->isEnabled());
+        capture("radio-live-only");
+        click("play");
+        QTRY_VERIFY(audio.state() == "paused" && item("waveform"));
+        click("liveButton");
+        QTRY_VERIFY(audio.playing() && !item("waveform"));
+        audio.setRewindMinutes(30);
+        QTRY_VERIFY(audio.playing() && item("waveform"));
         QVERIFY(audio.playing());
         QCOMPARE(wbz, 1);
         click("stop");

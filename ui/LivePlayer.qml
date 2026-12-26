@@ -24,6 +24,13 @@ QtObject {
     readonly property int recordStart: -1
     readonly property var library: []
     readonly property bool canSeek: ready && durationMs > 0 && state !== "error"
+    // Live only acquires a temporary timeline on Pause. Restore the hint
+    // only at the live edge, leaving retry and output messages intact.
+    readonly property bool liveOnly: ready && playing && state === "playing" && !service.savedId
+        && service.rewindMinutes === 0 && durationMs === 0
+    readonly property string playerStatus: liveOnly
+        ? (silent ? qsTr("Live only · Silent output") : qsTr("Live only · Pause to keep your place"))
+        : status
     readonly property bool canToggle: ready && (playing || state === "paused" || state === "idle")
     readonly property bool canStop: ready && state !== "idle"
     readonly property bool retrying: service.retryAttempt > 0

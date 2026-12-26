@@ -49,8 +49,8 @@ GlassCard {
             text: deck.failed ? deck.source.error
                 : !app.liveMode ? qsTr("Connecting…")
                 : deck.source.ready && deck.source.state === "idle" ? qsTr("Press Play or Space to listen")
-                : deck.source.status
-            color: deck.failed ? "#ffd0c9" : app.liveMode && deck.source.waiting ? app.mint : app.design.muted
+                : deck.source.playerStatus
+            color: deck.failed ? "#ffd0c9" : app.liveMode && (deck.source.waiting || deck.source.liveOnly) ? app.mint : app.design.muted
             px: deck.scaled(15, app.design.caption)
             maximumLineCount: height >= 38 ? 2 : 1
             wrapMode: Text.Wrap

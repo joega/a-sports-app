@@ -573,8 +573,9 @@ the player silent. Unmute restores the previous listening volume when available.
 ### Listening options
 
 **Listening options** sets 5, 15 or 30 minutes of history or **Live only**.
-Reducing history can discard earlier audio. Pausing in live-only mode opens
-a temporary buffer until you return to live. Set a sleep timer for 1–240
+Reducing history can discard earlier audio. In **Live only**, pause to keep
+your place for up to 15 minutes. **Go live** clears that temporary history.
+Set a sleep timer for 1–240
 minutes. It stops playback even if you switch stations. Captures keep running.
 A full quit clears the timer. In **Recording settings**, save a default
 duration of 1–720 minutes for new recordings and schedules. The initial value is 60 minutes. Games keep

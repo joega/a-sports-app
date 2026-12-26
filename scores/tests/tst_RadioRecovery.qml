@@ -40,6 +40,7 @@ TestCase {
                 property real volume: 1
                 property int positionMs: 1000
                 property int durationMs: 3000
+                property int rewindMinutes: 30
                 property bool presenting: true
                 property var peaks: []
                 property int retryAttempt: 2
@@ -71,6 +72,25 @@ TestCase {
         compare(player.peaks, [])
         audio.savedId = ""
         compare(player.peaks, audio.peaks)
+    }
+    function test_liveOnlyHint() {
+        failOnWarning(/.*/)
+        const host = createTemporaryObject(harness, this)
+        const audio = host.audio
+        const player = host.session.player
+        audio.playing = true
+        audio.state = "playing"
+        audio.nullOutput = false
+        audio.durationMs = 0
+        compare(player.playerStatus, "Playing")
+        audio.rewindMinutes = 0
+        compare(player.playerStatus, "Live only · Pause to keep your place")
+        audio.durationMs = 1000
+        verify(!player.liveOnly)
+        audio.durationMs = 0
+        audio.state = "interrupted"
+        verify(!player.liveOnly)
+        compare(player.playerStatus, player.status)
     }
     function test_waitingForAudio() {
         failOnWarning(/.*/)
