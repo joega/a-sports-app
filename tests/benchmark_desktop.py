@@ -12,6 +12,11 @@ import endurance_desktop as endurance
 
 
 class EnduranceTests(unittest.TestCase):
+    def test_station_loop_matches_decoded_duration(self):
+        station = bench.Station
+        self.assertEqual(station.tag_bytes, 45)
+        self.assertEqual((len(station.audio) - station.tag_bytes) / 10000, 2049408 / 32000)
+
     def test_live_only_has_one_connection_and_no_public_clock(self):
         good = dict(status="Playing", seekable=False, position=0, requests=1, active=1, ring=[])
         endurance.check_live_only(**good)

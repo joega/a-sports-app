@@ -94,6 +94,10 @@ class Station(BaseHTTPRequestHandler):
     # ballpark.mp3 is a constant 80 kbit/s. Pace both clients at the same rate.
     audio = (ROOT / "audio/ballpark.mp3").read_bytes()
 
+    # Keep ID3 joins in the decoder workload. Counting the prefix as music
+    # would slow the sender by 4.5 ms per loop, about 760 ms in three hours.
+    tag_bytes = 10 + sum(byte << shift for byte, shift in zip(audio[6:10], (21, 14, 7, 0))) if audio.startswith(b"ID3") else 0
+
     def do_GET(self):
         self.send_response(200)
         self.send_header("Content-Type", "audio/mpeg")
@@ -106,7 +110,7 @@ class Station(BaseHTTPRequestHandler):
                 for offset in range(0, len(self.audio), 1000):
                     chunk = self.audio[offset:offset + 1000]
                     self.wfile.write(chunk)
-                    deadline += len(chunk) / 10000
+                    deadline += (len(chunk) - (self.tag_bytes if offset == 0 else 0)) / 10000
                     time.sleep(max(0, deadline - time.monotonic()))
         except ConnectionError:
             pass
