@@ -401,3 +401,52 @@ func TestRetuneJoinsBlockedReceiverWithoutFlushingPool(t *testing.T) {
 		t.Fatal("stop did not isolate the active request", tr.flushes.Load())
 	}
 }
+
+func TestStopReclaimsOnlyOnceAfterQuietPeriod(t *testing.T) {
+	r := &radio{output: &player{}}
+	stop := request{Op: "stop"}
+	if err := r.apply(stop); err != nil || !r.reclaimAt.IsZero() {
+		t.Fatal("an idle Stop should not schedule collection", err)
+	}
+
+	tr := &blockedRadioTransport{started: make(chan string, 2), stopped: make(chan string, 2)}
+	old := client
+	client = &http.Client{Transport: tr}
+	defer func() { client = old }()
+	defer r.close()
+	for i := 1; i <= 2; i++ {
+		if err := r.apply(request{Op: "tune", Station: "custom-test", Generation: uint64(i), StreamURL: "https://radio.invalid/test"}); err != nil {
+			t.Fatal(err)
+		}
+		if !r.reclaimAt.IsZero() {
+			t.Fatal("tuning left the previous cleanup armed")
+		}
+		select {
+		case <-tr.started:
+		case <-time.After(2 * time.Second):
+			t.Fatal("receiver never started")
+		}
+		if err := r.apply(stop); err != nil {
+			t.Fatal(err)
+		}
+		if r.reclaimAt.IsZero() || r.reclaimDue(r.reclaimAt.Add(-time.Nanosecond)) {
+			t.Fatal("Stop must leave time for a quick retune")
+		}
+	}
+	now := r.reclaimAt
+	if !r.reclaimDue(now) || r.reclaimDue(now.Add(time.Minute)) {
+		t.Fatal("idle cleanup should run exactly once")
+	}
+}
+
+func TestDVRActivityCancelsIdleReclaim(t *testing.T) {
+	for _, d := range []*dvrSession{
+		{recordingActive: true}, {frozen: &FrozenAudio{}},
+		{exporting: make(chan error)}, {changed: true},
+	} {
+		d.radio = &radio{reclaimAt: time.Now().Add(time.Second)}
+		if _, err := d.tick(); err != nil || !d.reclaimAt.IsZero() {
+			t.Fatal("DVR work left idle cleanup pending", err)
+		}
+	}
+}

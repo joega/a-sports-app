@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -28,6 +29,7 @@ type LiveFields struct {
 }
 
 type radio struct {
+	reclaimAt                           time.Time
 	vault                               airplayVault
 	startCast, startSonos, startAirplay networkStart
 	prepareAirplay                      airplayPrepare
@@ -182,6 +184,7 @@ func (r *radio) apply(c request) error {
 		if err != nil {
 			return err
 		}
+		r.reclaimAt = time.Time{}
 		r.close()
 		r.station, r.generation, r.failure = c.Station, c.Generation, nil
 		h, err := newHistoryPlayer(Seconds)
@@ -207,7 +210,11 @@ func (r *radio) apply(c request) error {
 		}()
 		return nil
 	case "stop", "quit":
+		release := c.Op == "stop" && r.history != nil
 		r.close()
+		if release {
+			r.reclaimAt = time.Now().Add(5 * time.Second)
+		}
 		r.station, r.failure = "", nil
 		return nil
 	case "volume":
@@ -263,10 +270,24 @@ func (r *radio) apply(c request) error {
 	return nil
 }
 
+// The command loop owns this deadline. A retune cancels it, so the
+// collector never runs on a decoder or device callback and quick switches
+// can reuse the previous stream's pages.
+func (r *radio) reclaimDue(now time.Time) bool {
+	if r.reclaimAt.IsZero() || now.Before(r.reclaimAt) {
+		return false
+	}
+	r.reclaimAt = time.Time{}
+	return r.history == nil && r.manager == nil && r.verification == nil
+}
+
 // Device generations are independent of the station generation. Reopening an
 // output must preserve the stream, cursor, volume and any pause in progress.
 func (r *radio) tick() (bool, error) {
 	r.finishVerification()
+	if !r.reclaimAt.IsZero() && r.reclaimDue(time.Now()) {
+		debug.FreeOSMemory()
+	}
 	h := r.history
 	if h == nil {
 		return false, nil

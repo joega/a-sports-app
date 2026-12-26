@@ -50,6 +50,7 @@ type dvrSession struct {
 	store                recording.Store
 	dir                  string
 	managed              bool
+	recordingActive      bool
 	initError            error
 	changed              bool
 	result               *libraryResult
@@ -99,6 +100,7 @@ func (d *dvrSession) nextReply(id uint64, err error, outputs *outputSnapshot, ga
 			s.Library.Error = d.initError.Error()
 		} else {
 			state := d.store.Snapshot()
+			d.recordingActive = state.ActiveCount != 0
 			for i := range state.Schedules {
 				state.Schedules[i].StreamURL = ""
 			}
@@ -194,6 +196,12 @@ func (d *dvrSession) tick() (bool, error) {
 		}
 	}
 	head, completed, warnings := d.saved.Drain()
+	// Use the recorder updates we already receive. Never poll a remote
+	// owner or copy the library just to decide whether to release memory.
+	if !d.reclaimAt.IsZero() && (head.ID != "" || preview.Length > 0 || d.frozen != nil ||
+		d.exporting != nil || d.recordingActive || (d.changed && !d.managed)) {
+		d.reclaimAt = time.Time{}
+	}
 	if d.kind == "recording" {
 		for _, id := range completed {
 			d.progress(id, 0, true)
