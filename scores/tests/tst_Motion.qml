@@ -77,17 +77,21 @@ TestCase {
 
     function test_feedbackLifetime() {
         action.hint = "Listen to the broadcast";
-        const loader = action.background.children[0];
-        tryVerify(() => !loader.item);
+        tryVerify(() => !wash.item);
         mouseMove(action, 12, 16);
-        tryVerify(() => !!loader.item);
-        const first = loader.item;
+        tryVerify(() => !!wash.item);
+        const first = wash.item;
         const tip = findChild(first, "controlTip");
         verify(tip && tip.active);
         tryVerify(() => tip.elapsed && tip.item && tip.item.visible);
         compare(tip.item.text, action.hint);
         mouseMove(app, 290, 140);
-        tryVerify(() => !loader.item && !Qt.isQtObject(first));
+        verify(!tip.active);
+        mouseMove(action, 12, 16);
+        compare(wash.item, first);
+        verify(tip.active);
+        mouseMove(app, 290, 140);
+        tryVerify(() => !wash.item && !Qt.isQtObject(first));
         action.hint = Qt.binding(() => action.text);
     }
 

@@ -2,6 +2,9 @@
 
 ## 0.2.0 — in development
 
+- Switching between Radio and the compact player takes less work during playback. Alternating rows and a stronger call sign make the selected station easier to spot.
+- Following and Scores share clearer league labels. Hidden games keep a neutral badge, and venue and TV details stand out better against the skyline.
+
 - Live only builds the rewind track when you pause and releases it when you return to live. Radio skips unused station controls when switching layouts. After Stop, the audio helper gives unused memory back during idle time.
 
 - Radio leaves more room for stations when the rewind timeline is hidden. The compact player groups Favorite and Presets and gives Play more prominence.
