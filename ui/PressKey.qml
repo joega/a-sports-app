@@ -19,7 +19,7 @@ AbstractButton {
         && !!app.design?.hoverMs && !app.highContrast && !app.demoCapture
     property string hint: text
     property bool truncated: false
-    readonly property real feedback: wash.opacity
+    readonly property real pressWashOpacity: wash.opacity
     implicitWidth: 42
     implicitHeight: app.design?.controlHeight ?? 48
     opacity: enabled || !parent?.enabled ? 1 : 0.52

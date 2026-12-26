@@ -10,7 +10,7 @@ PressKey {
         Glyph {
             anchors.centerIn: parent
             // Press the symbol without changing its hit area or row position.
-            scale: key.animateFeedback ? 1 - Math.max(0, key.feedback - 0.10) : 1
+            scale: key.animateFeedback ? 1 - Math.max(0, key.pressWashOpacity - 0.10) : 1
             name: key.glyph
             ink: key.ink
             width: key.iconSize

@@ -23,7 +23,7 @@ PressKey {
                 // Reuse the press wash for a small heart tap, without moving
                 // the hit target or starting a new animation on row reuse.
                 scale: (name === "heart" || name === "outline") && key.animateFeedback
-                    ? 1 - Math.max(0, key.feedback - 0.10) : 1
+                    ? 1 - Math.max(0, key.pressWashOpacity - 0.10) : 1
                 ink: key.ink
                 width: key.iconSize
                 height: width
