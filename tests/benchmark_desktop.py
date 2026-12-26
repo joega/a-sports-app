@@ -8,10 +8,21 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import benchmark_desktop as bench
+import benchmark_interactions as interactions
 import endurance_desktop as endurance
 
 
 class EnduranceTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux CPU topology")
+    def test_cpu_pair_requires_siblings_within_affinity(self):
+        with patch.object(interactions.os, "sched_getaffinity", return_value={0, 1, 2}), \
+                patch.object(interactions.shutil, "which", return_value="/usr/bin/taskset"), \
+                patch.object(Path, "read_text", side_effect=["0-1", "0-1", "0-1", "2-3"]):
+            interactions.check_cpu_pair(0, 1)
+            for pair in [(1, 1), (2, 3), (1, 2)]:
+                with self.subTest(pair=pair), self.assertRaises(ValueError):
+                    interactions.check_cpu_pair(*pair)
+
     def test_station_loop_matches_decoded_duration(self):
         # Exercise the sender's deadlines at two tagged joins without waiting
         # in real time. The standalone decode yields 2,049,408 frames at 32 kHz.

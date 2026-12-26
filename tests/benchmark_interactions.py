@@ -18,6 +18,7 @@ import os
 import sys
 from pathlib import Path
 import shlex
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -36,11 +37,42 @@ def playback_fixture(stack, env, build):
     return server
 
 
+def check_cpu_pair(gui, worker):
+    if not sys.platform.startswith("linux"):
+        raise ValueError("--cpu-pair requires Linux affinity and topology information")
+    allowed = os.sched_getaffinity(0)
+    if gui == worker or not {gui, worker} <= allowed:
+        raise ValueError("Choose two different CPUs available to this process")
+
+    def siblings(cpu):
+        path = Path(f"/sys/devices/system/cpu/cpu{cpu}/topology/thread_siblings_list")
+        return path.read_text().strip()
+
+    if siblings(gui) != siblings(worker):
+        raise ValueError("Both CPUs must be hardware threads of the same core")
+    if not shutil.which("taskset"):
+        raise ValueError("The CPU contention probe needs taskset")
+
+
+def start_worker(stack, cpu, timeout):
+    # Cap the worker lifetime independently in case the driver exits abnormally.
+    work = f"""import time
+end = time.monotonic() + {timeout}
+while time.monotonic() < end:
+    pass
+"""
+    worker = stack.enter_context(subprocess.Popen(["taskset", "-c", str(cpu), sys.executable, "-c", work]))
+    stack.callback(worker.terminate)
+    return worker
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("build", type=Path)
     parser.add_argument("--profile", action="store_true",
                         help="trace each player click, resize and render stage through the matching swap")
+    parser.add_argument("--cpu-pair", nargs=2, type=int, metavar=("GUI", "WORKER"),
+                        help="pin the driver and one busy worker to sibling CPUs for a short playback comparison")
     parser.add_argument("--memory-stress", action="store_true",
                         help="check page release and sample RSS and objects over 250 short round trips "
                              "(demo by default, add --live-switches for live UI)")
@@ -75,6 +107,13 @@ def main():
         parser.error("--score-seconds requires --playback and a duration from 20 to 43200 seconds")
     if args.memory_stress and (args.playback or args.live_restore or args.first_restore or args.settled):
         parser.error("--memory-stress cannot be combined with playback or expiry checks")
+    if args.cpu_pair:
+        if not args.playback or args.score_seconds > 60:
+            parser.error("--cpu-pair requires --playback with at most 60 seconds of score replay")
+        try:
+            check_cpu_pair(*args.cpu_pair)
+        except (ValueError, OSError) as error:
+            parser.error(str(error))
     root = Path(__file__).resolve().parents[1]
 
     # Reuse the target's QML, packed artwork and optional platform libraries.
@@ -139,7 +178,16 @@ def main():
         elif args.settled:
             command.append("--settled")
         timeout = 150 if args.memory_stress else (100 if args.settled else 60)
-        subprocess.run(command, cwd=temp, env=env, check=True, timeout=timeout + args.score_seconds)
+        timeout += args.score_seconds
+        worker = None
+        if args.cpu_pair:
+            gui, sibling = args.cpu_pair
+            print(f"cpu_pair gui={gui} worker={sibling}", flush=True)
+            worker = start_worker(stack, sibling, timeout)
+            command = ["taskset", "-c", str(gui), *command]
+        subprocess.run(command, cwd=temp, env=env, check=True, timeout=timeout)
+        if worker and worker.poll() is not None:
+            raise RuntimeError("Contention worker exited before the benchmark finished")
         if server and server.requests != 1:
             raise RuntimeError(f"Expected one stream request, got {server.requests}")
         if server:

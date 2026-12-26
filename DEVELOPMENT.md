@@ -138,6 +138,24 @@ python3 -B tests/benchmark_interactions.py build --headless-wayland --profile --
 python3 -B tests/benchmark_interactions.py build --headless-wayland --profile --playback rewind
 ```
 
+For controlled CPU contention on Linux, use `--cpu-pair GUI WORKER`.
+Pick two allowed logical CPUs that share a physical core, for example
+2 and 3 **only if** `lscpu -e=CPU,CORE,SOCKET` shows the same core and
+socket. The probe checks sibling topology and requires `taskset`. It
+pins the GUI and its child decoder to the first CPU and runs one busy
+worker on the second. The loopback server and compositor remain unpinned.
+Use short playback runs with at most 60 seconds of score replay. The
+worker stops when the test exits and has an independent timeout.
+
+```sh
+python3 -B tests/benchmark_interactions.py build --headless-wayland --profile --playback rewind --score-seconds 20 --multi-league --cpu-pair 2 3
+```
+
+Compare identical builds of the driver across revisions. Reverse the
+order of the two builds in the second run. Keep the delay between clicks
+consistent. The desktop station controls can now survive a quick reversal
+within one second. Longer visits measure rebuilding the directory.
+
 The probe checks both layouts, the expected presence of the seek track,
 the same station and session, a single HTTP request and successful Stop.
 The rewind cursor must advance. Live only exposes no seekable duration.
