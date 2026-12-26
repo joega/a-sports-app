@@ -96,7 +96,7 @@ GlassCard {
                     color: (live.paused || live.delayed) && player.showWave ? app.mint : app.design.muted
                 }
             }
-            ActionKey {
+            PressKey {
                 parent: identity.parent
                 objectName: "dockOpenRadio"
                 x: identity.x - 6
@@ -169,7 +169,7 @@ GlassCard {
         y: live.y
         height: live.height
         width: 134
-        sourceComponent: ActionKey {
+        sourceComponent: TextKey {
             objectName: "playerBookmark"
             enabled: app.dvr.canBookmark
             opacity: enabled ? 1 : 0.5
@@ -181,7 +181,7 @@ GlassCard {
             onClicked: app.dvr.bookmarkNow()
         }
     }
-    ActionKey {
+    TextKey {
         id: alternatives
         objectName: "playerAlternatives"
         visible: player.radio && !player.saved && (!!app.session.radio.reportedAlternative

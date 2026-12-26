@@ -61,20 +61,22 @@ Item {
                 px: 20
                 onClicked: app.overlay = "Health"
             }
-            ActionKey {
-                objectName: "pinnedRadio"
-                visible: app.session.catalog.scorePins.length > 0
+            Loader {
+                active: app.session.catalog.scorePins.length > 0
                 anchors.right: options.left
                 anchors.rightMargin: app.design.inset
                 y: options.y
                 height: options.height
-                iconSize: 21
-                framed: true
-                glyph: "pinned"
-                text: radio.width >= 1160 ? qsTr("Pinned games") : ""
-                hint: qsTr("Pinned games  ·  Ctrl+Shift+P")
-                px: 20
-                onClicked: app.openPinnedRadio()
+                sourceComponent: ActionKey {
+                    objectName: "pinnedRadio"
+                    iconSize: 21
+                    framed: true
+                    glyph: "pinned"
+                    text: radio.width >= 1160 ? qsTr("Pinned games") : ""
+                    hint: qsTr("Pinned games  ·  Ctrl+Shift+P")
+                    px: 20
+                    onClicked: app.openPinnedRadio()
+                }
             }
             ActionKey {
                 id: options
@@ -299,7 +301,7 @@ Item {
                     stage.forceActiveFocus();
                 }
             }
-            ActionKey {
+            IconKey {
                 visible: search.text !== ""
                 anchors.right: parent.right
                 glyph: "close"
@@ -336,7 +338,7 @@ Item {
                         color: selected ? app.accentFill(0x36, "#367ae6c7") : "transparent"
                         radius: 11
                     }
-                    ActionKey {
+                    PressKey {
                         objectName: "station-" + modelData
                         width: parent.width - 82
                         height: parent.height
@@ -378,7 +380,7 @@ Item {
                             px: 23
                         }
                     }
-                    ActionKey {
+                    IconKey {
                         anchors.right: parent.right
                         anchors.rightMargin: 21
                         anchors.verticalCenter: parent.verticalCenter

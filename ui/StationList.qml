@@ -109,7 +109,7 @@ Item {
         }
         Repeater {
             model: directory.pairing ? ["All","Favorites"] : ["All","Favorites","Recent","Sports","News","Custom"]
-            ActionKey {
+            TextKey {
                 required property string modelData
                 objectName: modelData === "Favorites" ? "filter" : "filter" + modelData
                 text: modelData
@@ -184,7 +184,7 @@ Item {
                 stage.forceActiveFocus();
             }
         }
-        ActionKey {
+        IconKey {
             visible: !!search.text
             anchors.right: parent.right
             glyph: "close"
@@ -198,7 +198,7 @@ Item {
             }
         }
     }
-    ActionKey {
+    TextKey {
         id: clearRecent
         objectName: "clearRecent"
         anchors.right: searchBox.left
@@ -352,7 +352,7 @@ Item {
                 x: row.width - 208 - directory.orderWidth
                 width: 60
                 anchors.verticalCenter: parent.verticalCenter
-                sourceComponent: ActionKey {
+                sourceComponent: TextKey {
                     objectName: "edit-" + row.modelData
                     text: qsTr("Edit")
                     px: 19
@@ -362,7 +362,7 @@ Item {
                     }
                 }
             }
-            ActionKey {
+            TextKey {
                 visible: !directory.pairing && !directory.compact
                 objectName: "stationInfo-" + row.modelData
                 anchors.right: parent.right
@@ -388,7 +388,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 Repeater {
                     model: directory.ordering ? [-1, 1] : []
-                    ActionKey {
+                    IconKey {
                         required property int modelData
                         readonly property bool up: modelData < 0
                         objectName: (up ? "presetUp-" : "presetDown-") + row.modelData
@@ -436,7 +436,7 @@ Item {
                 : qsTr("No matching stations")
             px: directory.compact ? 16 : 20
         }
-        ActionKey {
+        TextKey {
             objectName: "resetStationFilters"
             visible: list.height >= 78
             anchors.horizontalCenter: parent.horizontalCenter

@@ -1,6 +1,6 @@
 import QtQuick
 
-ActionKey {
+TextKey {
     id: last
     readonly property var station: app.session.catalog.stations[app.session.lastStation]
     objectName: "lastStation"

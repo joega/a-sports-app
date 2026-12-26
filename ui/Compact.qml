@@ -207,7 +207,7 @@ Item {
                     id: gameLink
                     active: !identity.tight && !compact.saved && !!app.session.radio.contextGame
                     visible: active
-                    sourceComponent: ActionKey {
+                    sourceComponent: TextKey {
                         objectName: "compactGameDay"
                         height: 17 + 3 * identity.expansion
                         width: Math.min(implicitWidth, details.width)
@@ -299,7 +299,7 @@ Item {
                 id: toggle
                 active: app.liveMode && !compact.saved && app.session.presets.length > 0
                 visible: active
-                sourceComponent: ActionKey {
+                sourceComponent: TextKey {
                     objectName: "compactPresets"
                     height: 26 + 4 * identity.actionGrowth
                     text: qsTr("Presets")

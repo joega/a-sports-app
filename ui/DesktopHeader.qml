@@ -22,7 +22,7 @@ Item {
         onClicked: app.navigate(pageIndex)
     }
 
-    component ToolKey: ActionKey {
+    component ToolKey: IconKey {
         width: stage.narrow ? 48 : 54
         height: header.height - 6
         iconSize: stage.narrow ? 24 : 25
