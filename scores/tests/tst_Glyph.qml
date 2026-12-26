@@ -35,6 +35,7 @@ TestCase {
 
     function init() {
         failOnWarning(/.*/);
+        stage.visible = true;
         stage.unit = 1;
         icon.width = 18;
         icon.name = "window";
@@ -51,6 +52,32 @@ TestCase {
             tryVerify(() => !grabImage(backdrop).equals(previous));
             previous = grabImage(backdrop);
         }
+    }
+
+    function test_hiddenToolbarRepaints() {
+        icon.name = "";
+        waitForRendering(backdrop);
+        const empty = grabImage(backdrop);
+        icon.name = "heart";
+        icon.ink = "red";
+        stage.unit = 1.5;
+        tryVerify(() => !grabImage(backdrop).equals(empty));
+        const expected = grabImage(backdrop);
+
+        stage.unit = 1;
+        icon.name = "window";
+        icon.ink = "white";
+        tryVerify(() => !grabImage(backdrop).equals(expected));
+        stage.visible = false;
+        tryVerify(() => grabImage(backdrop).equals(empty));
+        stage.unit = 1.5;
+        icon.ink = "red";
+        icon.name = "heart";
+        waitForRendering(backdrop);
+        stage.visible = true;
+        tryVerify(() => grabImage(backdrop).equals(expected));
+        icon.name = "";
+        tryVerify(() => grabImage(backdrop).equals(empty));
     }
 
     function test_transportUpdates() {

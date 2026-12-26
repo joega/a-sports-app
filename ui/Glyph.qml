@@ -10,8 +10,10 @@ Item {
     readonly property int extent: Math.max(1, Math.round(Math.min(width, height) * viewScale))
     // Keep fine lines visible when the slim toolbar is scaled down.
     readonly property real pen: Math.min(2.5, Math.max(1.9, 36 / extent))
-    onInkChanged: surface.requestPaint()
-    onNameChanged: surface.requestPaint()
+    // Canvas can ask for paint while its page is hidden during a resize.
+    // Defer context creation and drawing until the icon is on screen.
+    onInkChanged: if (surface.visible) surface.requestPaint()
+    onNameChanged: if (surface.visible) surface.requestPaint()
     Canvas {
         id: surface
         // Match the rounded texture size even at fractional display scales.
@@ -23,8 +25,10 @@ Item {
         anchors.centerIn: parent
         anchors.alignWhenCentered: false
         scale: Math.round(pixels) / pixels / icon.viewScale
-        onCanvasSizeChanged: requestPaint()
-        onPaint: icon.draw(getContext("2d"))
+        visible: !!icon.name
+        onVisibleChanged: if (visible) requestPaint()
+        onCanvasSizeChanged: if (visible) requestPaint()
+        onPaint: if (visible) icon.draw(getContext("2d"))
     }
     function draw(c) {
         c.reset();
