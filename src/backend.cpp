@@ -120,10 +120,26 @@ bool needsLightEdge(const QImage &mark) {
 }
 
 class Badges : public QQuickImageProvider {
+    // Qt may evict unused textures during a long compact visit. Keep only
+    // small, finished team marks. Charge at least 1 KiB per entry so even
+    // tiny requests are bounded. Never hold the lock while painting.
+    QMutex mutex;
+    QCache<QPair<QString, int>, QImage> marks{128 * 1024};
+
   public:
     Badges() : QQuickImageProvider(QQuickImageProvider::Image) {}
     QImage requestImage(const QString &key, QSize *size, const QSize &requested) override {
         const auto id = markName(key);
+        const int edge = std::min(requested.width(), requested.height());
+        const bool small = edge > 1 && edge <= 128 && !id.isEmpty();
+        if (small) {
+            QMutexLocker lock(&mutex);
+            if (const auto *hit = marks.object({id, edge})) {
+                if (size)
+                    *size = hit->size();
+                return *hit;
+            }
+        }
         const auto path = QStringLiteral(":/assets/teams/") + id;
         const bool vector = id == "bos" || id == "nyy";
         const auto raster = vector || id.isEmpty() ? QImage() : QImage(path);
@@ -168,6 +184,10 @@ class Badges : public QQuickImageProvider {
         }
         if (requested.isValid())
             logo = logo.scaled(requested, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        if (small) {
+            QMutexLocker lock(&mutex);
+            marks.insert({id, edge}, new QImage(logo), std::max<qsizetype>(1024, logo.sizeInBytes()));
+        }
         if (size)
             *size = logo.size();
         return logo;

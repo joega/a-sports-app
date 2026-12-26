@@ -251,6 +251,20 @@ class LiveScoreTests : public QObject {
             return provider->requestImage(key, nullptr, QSize(64, 64));
         };
         QVERIFY(logo("nfl-3") != logo("nba-4"));
+        const auto first = logo("nhl-6");
+        QSize reported;
+        const auto shared = provider->requestImage("bru", &reported, QSize(72, 64));
+        QCOMPARE(reported, first.size());
+        QCOMPARE(shared.cacheKey(), first.cacheKey());
+        // A caller writing to its copy must not alter future badge requests.
+        auto copy = logo("nhl-6");
+        copy.fill(Qt::transparent);
+        QCOMPARE(logo("nhl-6"), first);
+        for (int side = 116; side <= 120; ++side)
+            QCOMPARE(provider->requestImage("nhl-6", nullptr, QSize(side, side)).width(), side);
+        const auto rebuilt = logo("nhl-6");
+        QVERIFY(rebuilt.cacheKey() != first.cacheKey());
+        QCOMPARE(rebuilt, first);
         // Washington's dark wordmark should keep a light edge at list size.
         auto lightPixels = [](const QImage &mark) {
             int count = 0;
