@@ -292,7 +292,8 @@ Item {
             ControlSurface {
                 anchors.fill: parent
                 anchors.margins: 1
-                color: row.selected ? app.design.selected : "transparent"
+                color: row.selected ? app.design.selected
+                    : row.index % 2 ? "#0bffffff" : "transparent"
                 outlined: row.selected
                 border.color: focused ? app.mint : app.design.selectedStroke
                 focused: list.currentIndex === row.index && (list.activeFocus || search.activeFocus)
@@ -338,7 +339,8 @@ Item {
                     width: parent.width * 0.25
                     height: parent.height
                     text: row.info?.call || ""
-                    color: app.design.muted
+                    bold: row.selected
+                    color: row.selected ? app.design.text : app.design.muted
                     px: app.design.body
                 }
                 LabelText {
