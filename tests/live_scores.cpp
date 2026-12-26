@@ -943,6 +943,15 @@ class LiveScoreTests : public QObject {
         QTRY_VERIFY(focused("compactListen"));
         QCOMPARE(volume(), initialVolume);
         capture("keyboard-compact");
+        QTest::keyClick(window, Qt::Key_4, Qt::ControlModifier);
+        QTRY_VERIFY(focused("compactLibrary") && item("compactNow"));
+        item("compactNow")->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_VERIFY(focused("compactListen") && !item("compactNow"));
+        QTest::keyClick(window, Qt::Key_Right);
+        QTRY_VERIFY(focused("compactLibrary"));
+        QTest::keyClick(window, Qt::Key_Home);
+        QTRY_VERIFY(focused("compactListen"));
         QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
         QTRY_VERIFY(focused("searchScores"));
         QCOMPARE(label("searchScores").toLower(), "b s");

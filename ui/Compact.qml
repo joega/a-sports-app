@@ -6,10 +6,10 @@ Item {
     property string tab: "Listen"
     onVisibleChanged: if (!visible) tab = "Listen"
     readonly property int currentTab: tabKeys.model.indexOf(tab)
-    function selectTab(index) {
+    function selectTab(index, reason = Qt.TabFocusReason) {
         const next = (index + tabKeys.count) % tabKeys.count;
         tab = tabKeys.model[next];
-        tabKeys.itemAt(next).forceActiveFocus(Qt.TabFocusReason);
+        tabKeys.itemAt(next).forceActiveFocus(reason);
     }
     // Main scales smaller windows to at least 480 × 320 logical pixels.
     // Share each extra pixel between the station, skyline and controls.
@@ -27,7 +27,7 @@ Item {
     Shortcut {
         sequence: "Ctrl+4"
         enabled: compact.visible && app.liveMode && !app.overlay
-        onActivated: compact.tab = "Library"
+        onActivated: compact.selectTab(tabKeys.model.indexOf("Library"))
     }
     Connections {
         target: app
@@ -340,7 +340,9 @@ Item {
         anchors.bottomMargin: compact.inset + 12
         sourceComponent: CompactLibrary {
             schedules: compact.tab === "Schedules"
-            onListen: compact.tab = "Listen"
+            // The activating row is about to be destroyed. Give keyboard
+            // users an immediate path back to the other tabs.
+            onListen: compact.selectTab(0, app.activeFocusItem?.visualFocus ? Qt.TabFocusReason : Qt.MouseFocusReason)
         }
     }
     MouseArea {

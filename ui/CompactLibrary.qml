@@ -60,7 +60,9 @@ GlassCard {
         text: qsTr("Manage")
         hint: qsTr("Open %1 in the full window").arg(panel.section)
         glyph: "expand"
-        framed: true
+        fill: app.design.surface
+        outlined: app.highContrast
+        width: implicitWidth + 16
         iconSize: 15
         height: 34
         px: 15
