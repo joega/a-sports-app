@@ -46,6 +46,8 @@ def main():
                              "(demo by default, add --live-switches for live UI)")
     parser.add_argument("--score-seconds", type=int, default=0,
                         help="spread playback switches across 20–43200 seconds of local NHL refreshes")
+    parser.add_argument("--score-trips", type=int,
+                        help="timed round trips per compact size for --score-seconds (1–24, default 24)")
     parser.add_argument("--multi-league", action="store_true",
                         help="also replay NBA, NFL and Premier League each second with --score-seconds")
     expiry = parser.add_mutually_exclusive_group()
@@ -65,6 +67,8 @@ def main():
     surfaces.add_argument("--wayland", action="store_true",
                           help="Show the demo on the current Wayland display (use a floating window)")
     args = parser.parse_args()
+    if args.score_trips is not None and (not args.score_seconds or not 1 <= args.score_trips <= 24):
+        parser.error("--score-trips requires --score-seconds and a count from 1 to 24")
     if args.multi_league and not args.score_seconds:
         parser.error("--multi-league requires --score-seconds")
     if args.score_seconds and (not args.playback or not 20 <= args.score_seconds <= 43200):
@@ -120,6 +124,8 @@ def main():
             if args.score_seconds:
                 env["SPORTS_TEST_SCORE_FIXTURE"] = str(root / "scores/tests/fixtures/nhl/live.json")
                 command.extend(["--score-seconds", str(args.score_seconds)])
+                if args.score_trips:
+                    command.extend(["--score-trips", str(args.score_trips)])
                 if args.multi_league:
                     command.append("--multi-league")
             if args.playback == "rewind":

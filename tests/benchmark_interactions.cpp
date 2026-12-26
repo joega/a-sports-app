@@ -414,10 +414,15 @@ int main(int argc, char **argv) {
     }
     ScorePlayback scores;
     const int seconds = withScores ? app.arguments().value(scoreOption + 1).toInt() : 0;
-    // 48 measured round trips, excluding the immediate-reversal warmups.
+    const int tripOption = app.arguments().indexOf("--score-trips");
+    const int trips = tripOption < 0 ? 24 : app.arguments().value(tripOption + 1).toInt();
+    if (tripOption >= 0 && (!withScores || trips < 1 || trips > 24))
+        qFatal("Expected --score-seconds and 1–24 measured round trips per layout");
     if (withScores && (!playback || seconds < 20 || seconds > 43200))
         qFatal("Expected --playback and a 20–43200 second score run");
-    const int dwell = (seconds * 1000 + 95) / 96;
+    // Two layouts with a dwell on each side of each timed round trip.
+    const int visits = 4 * trips;
+    const int dwell = (seconds * 1000 + visits - 1) / visits;
     if (seconds) {
         scores.start(engine, window, &*audio, multiLeague, [&] {
             if (interrupted || !audio->playing())
@@ -432,7 +437,7 @@ int main(int argc, char **argv) {
         QList<double> entering, leaving, populatedFrames;
         const QSize expected(480, small ? 320 : 480);
         window->setProperty("smallSize", expected);
-        for (int i = -2; i < 24; ++i) {
+        for (int i = -2; i < trips; ++i) {
             const double enter = click("compactButton", expected, i + 1);
             // Reverse immediately after the first matching swap during
             // warmup, while the previous Wayland configure can still arrive.
@@ -461,7 +466,7 @@ int main(int argc, char **argv) {
             if (i >= 0) {
                 if (seconds && !visible("onAirNow"))
                     qFatal("Radio lost the live game");
-                if (seconds && (i == 0 || i == 11 || i == 23))
+                if (seconds && (i == 0 || i == (trips - 1) / 2 || i == trips - 1))
                     memory(small ? "score_short_return" : "score_tall_return");
                 entering << enter;
                 leaving << leave;
@@ -486,7 +491,7 @@ int main(int argc, char **argv) {
         scores.finish();
         click("tab3");
     }
-    memory("after_52_round_trips");
+    memory(trips == 24 ? "after_52_round_trips" : "after_score_trips");
     if (playback) {
         const int advanced = audio->positionMs() - initialPosition;
         if (interrupted || !audio->playing() || (rewind ? advanced <= 0 : audio->durationMs() != 0))

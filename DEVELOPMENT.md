@@ -152,6 +152,12 @@ Linux build. Repeat with `--playback live-only` to exercise the other mode.
 python3 -B tests/benchmark_interactions.py build --headless-wayland --profile --playback rewind --score-seconds 10800 --multi-league
 ```
 
+To isolate returns after a long compact visit, add `--score-trips 1`
+and use `--score-seconds 450`. This gives one timed visit per size and
+112.5 seconds per layout, the same dwell as the three-hour run. Four
+immediate-reversal warmups remain separate. A single visit is useful
+for a trace. Use repeated runs for a latency distribution.
+
 Each second the driver replays NHL, NBA, NFL and Premier League fixtures
 in one burst and checks all four games after the last publication. This
 tests local provider processing with a paced MP3 and silent output. No
