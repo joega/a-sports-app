@@ -2,6 +2,10 @@
 
 ## 0.2.0 — in development
 
+- Radio leaves more room for stations when the rewind timeline is hidden. The compact player groups Favorite and Presets and gives Play more prominence.
+- Following and Scores give longer team names more room. Standings highlights followed teams and lines up the links to team pages.
+- The main tabs share the compact player's selection tint. Background transitions finish when you minimize the window. Linux builds with glibc can return unused memory after playback and recording stop.
+
 - Skipping forward to the live edge keeps a small audio reserve to avoid a buffering gap. Live only sends fewer updates while you listen and shows the rewind timeline as soon as you pause.
 
 - The compact player opens with fewer controls to build and returns unused memory after settling on Linux with glibc. Hidden playback skips waveform scans while keeping the playback clock and recorder up to date.

@@ -190,6 +190,15 @@ listening, restoring, pausing, resuming and stopping in one process. Compare
 stopped RSS and `open_fds` between cycles. The check rejects stalled playback,
 cursor drift while paused or stopped and unexpected reconnects.
 
+Add `--settle-seconds 60` to a run with `--cycles` to sample again after
+a minute idle. The wait is excluded from the sample. Check the `processes`
+array for the app and audio helper separately. Compare the last `stopped`
+and `settled` samples with the initial `idle` measurement. Linux builds
+with glibc ask the allocator to return unused desktop pages after five
+seconds without a playback session or active recording. Retuning restarts
+the wait. The audio helper has its own allocator. Retained resident memory
+alone does not establish whether a resource leaked.
+
 To measure startup separately, add `--startup-only --runs 10` to the
 `--sports` command above. Exclude launch 0 when comparing warm medians.
 The script records window mapping, the updater readiness acknowledgement,
