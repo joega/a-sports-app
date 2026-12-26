@@ -663,7 +663,7 @@ ApplicationWindow {
             navigationOrigin = null;
             return;
         }
-        navigationOrigin = pageLoader.activeFocus && !(activeFocusItem instanceof NavigationTab)
+        navigationOrigin = (pageLoader.activeFocus || desktopHeader.activeFocus) && !(activeFocusItem instanceof NavigationTab)
             ? activeFocusItem : null;
         pageLoader.item?.selectTab(pageLoader.item.currentTab);
     }
@@ -679,7 +679,7 @@ ApplicationWindow {
             leavingPage(to);
         page = to;
         overlay = "";
-        if (!pageLoader.activeFocus)
+        if (!pageLoader.activeFocus && !desktopHeader.activeFocus)
             stage.forceActiveFocus();
     }
     function leagueShortcut(league) {
@@ -955,6 +955,19 @@ ApplicationWindow {
                     color: app.backdrop.shade("#60051525")
                 }
             }
+        }
+        // Keep only navigation across player switches. A direct compact
+        // launch pays for it on the first visit to a desktop page.
+        Loader {
+            id: desktopHeader
+            objectName: "desktopHeader"
+            anchors.fill: parent
+            property bool visited: false
+            active: visited || !app.compact
+            onLoaded: visited = true
+            visible: !app.compact
+            enabled: visible && !app.overlay
+            source: "DesktopHeader.qml"
         }
         Loader {
             id: pageLoader
