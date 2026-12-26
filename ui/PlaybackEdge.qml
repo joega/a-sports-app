@@ -2,7 +2,7 @@ import QtQuick
 
 // The same action sits beside the timeline in all three players. Only the
 // full player has room to put the listening state on its own line.
-ActionKey {
+TextKey {
     id: edge
     required property string mode
     readonly property bool mini: mode === "mini"

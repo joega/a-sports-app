@@ -1,7 +1,21 @@
 import QtQuick
 
-ActionKey {
+TextKey {
     id: tab
+    property bool dot: false
+    // Reserve the recording marker only on Library, keeping the label
+    // and marker centered as a single unit without an icon canvas.
+    leftPadding: dot ? marker.width + Math.round(px * 0.42) : 0
+    Rectangle {
+        id: marker
+        visible: tab.dot
+        width: Math.round(tab.px * 0.5)
+        height: width
+        radius: width
+        color: "#ff7477"
+        x: Math.max(0, (tab.width - tab.implicitContentWidth - tab.leftPadding) / 2)
+        anchors.verticalCenter: parent.verticalCenter
+    }
     // The rim marks selection without changing text metrics or tab positions.
     outlined: highlighted
     Accessible.role: Accessible.PageTab

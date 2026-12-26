@@ -6,7 +6,7 @@ PressKey {
     id: key
     property int px: app.design?.lead ?? 22
     truncated: caption.truncated
-    implicitWidth: Math.max(42, caption.implicitWidth + (framed ? 36 : 12))
+    implicitWidth: Math.max(42, caption.implicitWidth + leftPadding + rightPadding + (framed ? 36 : 12))
     contentItem: LabelText {
         id: caption
         horizontalAlignment: Text.AlignHCenter

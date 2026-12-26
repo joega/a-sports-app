@@ -44,6 +44,7 @@ TestCase {
         highContrast = false;
         demoCapture = false;
         tab.highlighted = false;
+        tab.dot = false;
         action.enabled = true;
         action.visible = true;
         app.forceActiveFocus();
@@ -95,6 +96,19 @@ TestCase {
         tab.highlighted = true;
         compare(tab.fill, design.selected);
         compare(Qt.size(tab.width, tab.height), size);
+    }
+
+    function test_recordingTab() {
+        const width = tab.implicitWidth;
+        const label = tab.contentItem;
+        tab.dot = true;
+        verify(tab.leftPadding > 0);
+        compare(tab.implicitWidth, width + tab.leftPadding);
+        verify(!label.truncated);
+        compare(tab.Accessible.name, "Scores");
+        tab.dot = false;
+        compare(tab.implicitWidth, width);
+        compare(tab.leftPadding, 0);
     }
 
     function test_compactContrast() {
