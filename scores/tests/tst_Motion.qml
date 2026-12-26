@@ -9,6 +9,8 @@ TestCase {
     visible: true
     width: 320
     height: 180
+    property bool compact: false
+    property int visibility: Window.Windowed
     property bool motion: true
     property bool highContrast: false
     property bool demoCapture: false
@@ -37,6 +39,8 @@ TestCase {
     function init() {
         failOnWarning(/.*/);
         motion = false;
+        compact = false;
+        visibility = Window.Windowed;
         highContrast = false;
         demoCapture = false;
         tab.highlighted = false;
@@ -76,21 +80,40 @@ TestCase {
         compare(tab.ink, mint);
         verify(tab.background.border.width > 0);
         compare(tab.background.border.color, design.selectedStroke);
-        verify(tab.fill.a < design.surface.a);
+        verify(tab.fill.a < design.selected.a);
         motion = false;
-        compare(tab.fill, design.surface);
+        compare(tab.fill, design.selected);
         tab.highlighted = false;
         compare(tab.background.border.width, 0);
         compare(tab.fill.a, 0);
         motion = true;
         tab.highlighted = true;
-        tryCompare(tab, "fill", design.surface);
+        tryCompare(tab, "fill", design.selected);
         tab.highlighted = false;
         highContrast = true;
         compare(tab.fill.a, 0);
         tab.highlighted = true;
-        compare(tab.fill, design.surface);
+        compare(tab.fill, design.selected);
         compare(Qt.size(tab.width, tab.height), size);
+    }
+
+    function test_compactContrast() {
+        compact = true;
+        tab.highlighted = true;
+        compare(tab.background.border.width, 0);
+        highContrast = true;
+        verify(tab.background.border.width > 0);
+        compare(tab.fill, design.selected);
+    }
+
+    function test_minimizeDuringSelection() {
+        tab.highlighted = true;
+        verify(tab.animateFeedback);
+        visibility = Window.Minimized;
+        verify(!tab.animateFeedback);
+        compare(tab.fill, design.selected);
+        tab.highlighted = false;
+        compare(tab.fill.a, 0);
     }
 
     function test_favoritePress() {
