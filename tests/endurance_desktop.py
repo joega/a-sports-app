@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Opt-in Linux desktop run with a scheduled capture and a rolling rewind buffer.
+"""Linux desktop run with a rolling capture or a Live only listening session.
 
 Run with a built GUI beside its matching helper. Needs the dependencies of
-tools/benchmark_desktop.py and ffmpeg. Emits JSON lines. Uses only loopback.
+tools/benchmark_desktop.py and ffmpeg (recording) or wtype (Live only).
+Emits JSON lines. Uses only loopback.
 """
 from contextlib import ExitStack
 import argparse
@@ -61,10 +62,14 @@ def check_transport(phase, status, requests, elapsed, position, delay, window=RE
         raise RuntimeError(f"{phase}: expected {expected:.2f}s, observed {position:.2f}s")
 
 
-def check_resources(row, baseline, ring, elapsed):
+def check_growth(row, baseline):
     # Generous same-session growth guards, independent of host library sizes.
     if row["open_fds"] > baseline["open_fds"] + 8 or row["rss_mib"] > baseline["rss_mib"] + 64:
         raise RuntimeError("Excessive descriptor or RSS growth")
+
+
+def check_resources(row, baseline, ring, elapsed):
+    check_growth(row, baseline)
     if not 0 < ring <= RING_BYTES or (elapsed > REWIND_SECONDS + 15 and ring != RING_BYTES):
         raise RuntimeError(f"Unexpected rewind size: {ring}")
 
@@ -97,7 +102,72 @@ def check_release(pid, library, active):
         raise RuntimeError("Rewind file, partial capture or station connection remained after Stop")
 
 
-def listen(app, msg, bus, server, library, minutes, rewind_minutes):
+def check_live_only(status, seekable, position, requests, active, ring):
+    if status != "Playing" or seekable or position:
+        raise RuntimeError("Expected playback without a rewind timeline")
+    if requests != 1 or active != 1 or ring:
+        raise RuntimeError("Live only opened another stream or disk history")
+
+
+def listen_live_only(pid, msg, env, player, get, server, visible, minutes):
+    # Use only the private Wayland socket created by bench.desktop.
+    def window():
+        return next((w for w in bench.windows(msg("-t", "get_tree"))
+                     if w["pid"] == pid and w["focused"]), None)
+
+    def key(*args):
+        bench.wait(window)
+        subprocess.run(["wtype", "-s", "100", *args, "-s", "100"], env=env, check=True, timeout=4)
+
+    def switch(compact):
+        key("-M", "ctrl", "-k", "e", "-m", "ctrl")
+        bench.wait(lambda: (w := window()) and (w["window_rect"]["width"] <= 600) == compact)
+
+    def steady():
+        check_live_only(get("PlaybackStatus"), get("CanSeek"), get("Position"),
+                        server.requests, server.active, rewind_files(pid))
+
+    bench.wait(lambda: get("PlaybackStatus") == "Playing")
+    steady()
+    baseline = {}
+    for cycle in range(1, minutes + 1):
+        switch(True)
+        for phase, seconds in (("compact", 10), ("background", 35), ("visible", 15)):
+            if phase == "background":
+                msg("workspace 2")
+                bench.wait(lambda: not visible())
+            elif phase == "visible":
+                msg("workspace 1")
+                bench.wait(visible)
+                switch(False)
+            steady()
+            row = bench.measure(pid, "sports", phase, seconds, cycle=cycle)
+            steady()
+            check_growth(row, baseline.setdefault(phase, row))
+
+    # Live only has no MPRIS position until Pause. Use the retained audio
+    # to verify resume, then the same Go live shortcut used by listeners.
+    player.Pause(timeout=3)
+    bench.wait(lambda: get("PlaybackStatus") == "Paused" and get("CanSeek"))
+    held = int(get("Position"))
+    time.sleep(4)
+    if int(get("Position")) != held or rewind_files(pid):
+        raise RuntimeError("Temporary pause moved or wrote a rewind file")
+    player.Play(timeout=3)
+    bench.wait(lambda: get("PlaybackStatus") == "Playing" and int(get("Position")) > held + 1_000_000)
+    before = int(get("Position"))
+    started = time.monotonic()
+    player.Seek(30_000_000, timeout=3)
+    # Subtract normal clock progress. A no-op Seek must fail even if
+    # playback eventually crosses the original four-second pause.
+    bench.wait(lambda: int(get("Position")) - before > (time.monotonic() - started + 2) * 1e6)
+    key("-k", "g")
+    bench.wait(lambda: not get("CanSeek"))
+    steady()
+    bench.emit(check="live_only", cycles=minutes, requests=server.requests, rewind_files=0)
+
+
+def listen(app, msg, bus, server, library, minutes, rewind_minutes, env):
     import dbus
 
     def visible():
@@ -137,6 +207,10 @@ def listen(app, msg, bus, server, library, minutes, rewind_minutes):
     if server.requests or get("PlaybackStatus") != "Stopped":
         raise RuntimeError("Expected idle desktop before playback and scheduled capture")
     player.Play(timeout=3)
+    if not rewind_minutes:
+        listen_live_only(app.pid, msg, env, player, get, server, visible, minutes)
+        stop_and_check(app, player, get, server, library, idle, 1)
+        return
     bench.wait(lambda: get("Position") > 0)
     began = time.monotonic()
     bench.measure(app.pid, "sports", "warmup", 15)
@@ -179,17 +253,22 @@ def listen(app, msg, bus, server, library, minutes, rewind_minutes):
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file",
                     "-i", path, "-f", "null", "-"], check=True, timeout=60)
     bench.emit(check="decoded", seconds=recording["durationSeconds"], capture_bytes=size)
+    stop_and_check(app, player, get, server, library, idle, 2)
+    bench.emit(check="complete", cycles=cycle, seconds=recording["durationSeconds"], requests=server.requests)
+
+
+def stop_and_check(app, player, get, server, library, idle, expected):
     player.Stop(timeout=3)
     bench.wait(lambda: get("PlaybackStatus") == "Stopped")
     bench.wait(lambda: server.active == 0)
     time.sleep(2)
     stopped = bench.measure(app.pid, "sports", "stopped", 5)
-    if get("PlaybackStatus") != "Stopped" or server.requests != 2:
+    if get("PlaybackStatus") != "Stopped" or server.requests != expected:
         raise RuntimeError("Unexpected transport or connection after Stop")
     check_release(app.pid, library, server.active)
+    check_growth(stopped, idle)
     bench.emit(check="released", active=server.active, fd_delta=stopped["open_fds"] - idle["open_fds"],
                rss_delta_mib=round(stopped["rss_mib"] - idle["rss_mib"], 2))
-    bench.emit(check="complete", cycles=cycle, seconds=recording["durationSeconds"], requests=server.requests)
 
 
 def exercise(exe, minutes, rewind_minutes):
@@ -210,15 +289,18 @@ def exercise(exe, minutes, rewind_minutes):
         env.update(A_SPORTS_APP_WEEI_URL=url, A_SPORTS_APP_WBZ_URL=url)
         library = root / "data/a-sports-app/dvr"
         library.mkdir(parents=True)
-        # Seed the schedule, then release the library lock before starting Qt.
-        with patch.dict(os.environ, env, clear=True), helper(exe.with_name("a-sports-audio"),
-                                                           library, strict=True) as recorder:
-            recorder.dvr("schedule", schedule=schedule(dt.datetime.now(dt.timezone.utc), minutes, url))
-        if server.requests:
-            raise RuntimeError("Capture started before desktop launch")
+        if rewind_minutes:
+            # Seed the schedule, then release the library lock before starting Qt.
+            with patch.dict(os.environ, env, clear=True), helper(exe.with_name("a-sports-audio"),
+                                                               library, strict=True) as recorder:
+                recorder.dvr("schedule", schedule=schedule(dt.datetime.now(dt.timezone.utc), minutes, url))
+            if server.requests:
+                raise RuntimeError("Capture started before desktop launch")
+        elif not msg('for_window [title="^A Sports App$"] floating enable')[0]["success"]:
+            raise RuntimeError("Cannot isolate player geometry")
         app = stack.enter_context(bench.process([exe, "--mode", "live", "--null-output",
                                                  "--view", "radio"], env))
-        listen(app, msg, bus, server, library, minutes, rewind_minutes)
+        listen(app, msg, bus, server, library, minutes, rewind_minutes, env)
 
 
 def terminate(signum, frame):
@@ -230,11 +312,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exe", type=Path, help="built a-sports-app executable")
     parser.add_argument("--minutes", type=int, default=30,
-                        help="scheduled minutes, 1–30 (default crosses the 30-minute rewind boundary)")
-    parser.add_argument("--rewind-minutes", type=int, choices=(5, 15, 30), default=30,
+                        help="scheduled minutes or Live only cycles (default 30)")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--live-only", action="store_true",
+                       help="1–720 one-minute desktop cycles, without a recording (requires wtype)")
+    modes.add_argument("--rewind-minutes", type=int, choices=(5, 15, 30), default=30,
                         help="live rewind window (default 30 minutes)")
     args = parser.parse_args()
-    if not 1 <= args.minutes <= 30:
-        parser.error("Select 1–30 minutes")
+    limit = 720 if args.live_only else 30
+    if not 1 <= args.minutes <= limit:
+        parser.error(f"Select 1–{limit} minutes")
     signal.signal(signal.SIGTERM, terminate)
-    exercise(args.exe.resolve(strict=True), args.minutes, args.rewind_minutes)
+    exercise(args.exe.resolve(strict=True), args.minutes, 0 if args.live_only else args.rewind_minutes)

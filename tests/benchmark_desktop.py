@@ -12,6 +12,14 @@ import endurance_desktop as endurance
 
 
 class EnduranceTests(unittest.TestCase):
+    def test_live_only_has_one_connection_and_no_public_clock(self):
+        good = dict(status="Playing", seekable=False, position=0, requests=1, active=1, ring=[])
+        endurance.check_live_only(**good)
+        for changed in (dict(status="Paused"), dict(seekable=True), dict(position=1),
+                        dict(requests=2), dict(active=0), dict(ring=["history"])):
+            with self.subTest(changed=changed), self.assertRaises(RuntimeError):
+                endurance.check_live_only(**(good | changed))
+
     def test_capture_window(self):
         for second in range(60):
             now = dt.datetime(2026, 12, 31, 23, 59, second, 500000, tzinfo=dt.timezone.utc)
