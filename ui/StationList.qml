@@ -7,6 +7,7 @@ Item {
     property bool pairing: false
     property bool compact: false
     property bool dense: false
+    property bool rowsActive: true
     readonly property bool narrow: !compact && !pairing && width < 1190
     required property string selected
     signal chosen(string id)
@@ -256,7 +257,7 @@ Item {
                 Math.round(height / (directory.narrow ? 60 : 72))))
         cacheBuffer: 0
         reuseItems: true
-        model: directory.matches
+        model: directory.rowsActive ? directory.matches : null
         // Qt cannot remove the current focus item from Tab traversal.
         // Hand focus back before dropping an empty list from the chain.
         activeFocusOnTab: activeFocus || count > 0

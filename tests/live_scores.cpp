@@ -3152,6 +3152,40 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void compactStationRowsExpire() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        click("tab3");
+        waitForDelegates(engine);
+        QPointer<QQuickItem> list = item("stationsList");
+        QPointer<QQuickItem> toolbar = item("filterAll");
+        QVERIFY(list && toolbar);
+        const int count = list->property("count").toInt();
+        QVERIFY(count > 5);
+        list->forceActiveFocus(Qt::TabFocusReason);
+        for (int i = 0; i < 5; ++i)
+            QTest::keyClick(window, Qt::Key_Down);
+        QTRY_COMPARE(list->property("currentIndex").toInt(), 5);
+        QPointer<QQuickItem> row = list->property("currentItem").value<QQuickItem *>();
+        QVERIFY(row);
+        QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
+        QTRY_VERIFY(item("compactPlayer"));
+        QTRY_VERIFY_WITH_TIMEOUT(row.isNull(), 2500);
+        QVERIFY(list && toolbar && !toolbar->isEnabled());
+        QCOMPARE(list->property("count").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(item("filterAll"), toolbar.data());
+        QTRY_COMPARE(list->property("count").toInt(), count);
+        QTRY_COMPARE(list->property("currentIndex").toInt(), 5);
+        QTRY_VERIFY(list->hasActiveFocus());
+        click("tab1");
+        QTRY_VERIFY(list.isNull() && toolbar.isNull());
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void compactStationLifetime() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());

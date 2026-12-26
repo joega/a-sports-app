@@ -998,10 +998,12 @@ ApplicationWindow {
             function attach(target) {
                 expire.stop();
                 slot = target;
-                if (item)
+                if (item) {
+                    item.rowsActive = true;
                     item.restoreSelection();
-                else
+                } else {
                     active = true;
+                }
             }
             function park() {
                 if (!slot)
@@ -1019,7 +1021,12 @@ ApplicationWindow {
                 id: expire
                 // Expire before the two-second compact memory reclaim.
                 interval: 1000
-                onTriggered: radioStations.release()
+                onTriggered: {
+                    if (radioStations.item?.canParkEmpty)
+                        radioStations.item.rowsActive = false;
+                    else
+                        radioStations.release();
+                }
             }
         }
         // Keep compact navigation after first use, but let the page,
