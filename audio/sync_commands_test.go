@@ -125,3 +125,37 @@ func TestSyncCommandsValidateAndSwitch(t *testing.T) {
 		t.Fatal("could not reset delay")
 	}
 }
+
+// A forward skip or drag to the live edge must leave a small amount of
+// playable audio for the next callback, even before another packet arrives.
+func TestPlayingSeekKeepsLiveHeadroom(t *testing.T) {
+	for _, delay := range []int{0, 1500} {
+		h := newTestPlayer(t, 5)
+		h.setSyncDelay(delay)
+		feed(t, h, 4)
+		r := radio{history: h, rewind: 5}
+		end := 4000
+		seek := func() {
+			t.Helper()
+			if err := r.apply(request{Op: "seek", Position: &end}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		seek()
+		h.Render(make([]byte, 4*block))
+		if h.played != block || h.rebuffering || h.cursor != h.end-h.syncDelay-Rate/8+block {
+			t.Fatalf("delay=%d, cursor=%d, rendered=%d, buffering=%t", delay, h.cursor, h.played, h.rebuffering)
+		}
+		// A second forward skip inside the reserve must never replay audio.
+		at := h.cursor
+		seek()
+		if h.cursor != at {
+			t.Fatal("forward skip moved back or discarded the reserve")
+		}
+		h.paused = true
+		seek()
+		if !h.paused || h.cursor != h.end-h.syncDelay {
+			t.Fatal("paused seek lost its exact position")
+		}
+	}
+}

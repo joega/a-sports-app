@@ -40,7 +40,11 @@ func (p *Player) seekLocked(position int64) {
 	p.warm()
 }
 
-func (p *Player) goLiveLocked() {
+func (p *Player) liveTargetLocked() int64 {
 	// Keep the usual 125 ms of headroom for input jitter.
-	p.seekLocked(p.end - p.syncDelay - Rate/8)
+	return p.end - p.syncDelay - Rate/8
+}
+
+func (p *Player) goLiveLocked() {
+	p.seekLocked(p.liveTargetLocked())
 }

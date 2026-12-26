@@ -242,7 +242,14 @@ func (r *radio) apply(c request) error {
 		if c.Position == nil || *c.Position < 0 || *c.Position > int((h.end-h.first())*1000/Rate) {
 			return errors.New("invalid positionMs")
 		}
-		h.seekLocked(h.first() + int64(*c.Position)*Rate/1000)
+		target := h.first() + int64(*c.Position)*Rate/1000
+		if !h.paused && target > h.cursor {
+			// A forward skip to the edge can otherwise starve the very
+			// next callback. Preserve the Go Live reserve without moving
+			// backwards or discarding the temporary pause history.
+			target = min(target, max(h.cursor, h.liveTargetLocked()))
+		}
+		h.seekLocked(target)
 	case "live":
 		h.goLiveLocked()
 		h.paused = false
