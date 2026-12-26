@@ -156,26 +156,29 @@ Item {
                 }
             }
         }
-        ActionKey {
-            objectName: "pairedMatchup"
-            visible: !!radio.linkedGame
+        Loader {
+            active: !!radio.linkedGame
+            visible: active
             anchors.horizontalCenter: parent.horizontalCenter
             height: 40
-            fill: "#ce10263c"
-            framed: true
-            px: 22
-            iconSize: 20
-            ink: app.mint
-            glyph: radio.linkedGame?.masked ? "hide" : "pulse"
-            text: {
-                const game = radio.linkedGame;
-                if (!game)
-                    return "";
-                return app.session.radio.contextLabel + "   ·   " + (game.masked ? qsTr("Score protected")
-                    : app.session.radio.linkedGame ? qsTr("Game day") : qsTr("Listed broadcast"));
+            sourceComponent: ActionKey {
+                objectName: "pairedMatchup"
+                fill: "#ce10263c"
+                framed: true
+                px: 22
+                iconSize: 20
+                ink: app.mint
+                glyph: radio.linkedGame?.masked ? "hide" : "pulse"
+                text: {
+                    const game = radio.linkedGame;
+                    if (!game)
+                        return "";
+                    return app.session.radio.contextLabel + "   ·   " + (game.masked ? qsTr("Score protected")
+                        : app.session.radio.linkedGame ? qsTr("Game day") : qsTr("Listed broadcast"));
+                }
+                hint: qsTr("Open Game day for %1").arg(app.session.radio.contextLabel)
+                onClicked: app.session.radio.openContext()
             }
-            hint: qsTr("Open Game day for %1").arg(app.session.radio.contextLabel)
-            onClicked: app.session.radio.openContext()
         }
         LabelText {
             visible: !radio.linkedGame

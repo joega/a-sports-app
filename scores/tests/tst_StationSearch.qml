@@ -92,6 +92,23 @@ TestCase {
         compare(field.text.toLowerCase(), "b");
         compare(chosenId, "");
     }
+    function test_emptyActionLifetime() {
+        const view = createTemporaryObject(directory, app);
+        const field = findChild(view, "searchStations");
+        const list = findChild(view, "stationsList");
+        compare(list.count, 5);
+        verify(!findChild(view, "resetStationFilters"));
+        field.text = "no such station";
+        tryCompare(list, "count", 0);
+        const reset = findChild(view, "resetStationFilters");
+        verify(reset && reset.visible);
+        mouseClick(reset);
+        tryCompare(list, "count", 5);
+        tryCompare(field, "activeFocus", true);
+        compare(field.text, "");
+        tryVerify(() => !Qt.isQtObject(reset));
+    }
+
     function test_preserveTopStationAcrossSizes() {
         const before = createTemporaryObject(directory, app);
         before.anchors.fill = undefined;

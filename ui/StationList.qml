@@ -28,10 +28,12 @@ Item {
     readonly property var teamHits: searching ? StationSearch.teamMatches(catalog.teams, usualTeams, search.text,
         !pairing && !compact && app.session.radio?.showContext ? app.session.radio.onAir : []) : ({})
     // Keep the current delegate and its keyboard focus across score refreshes.
-    readonly property string matchKeys: JSON.stringify(!searching && filter === "All" ? orderedIds : recent
+    // The default directory has no search dependencies. Bind the existing
+    // array directly instead of round-tripping every ID through JSON.
+    readonly property string matchKeys: !searching && filter === "All" ? "" : JSON.stringify(recent
         ? StationSearch.matches(catalog.stations, app.session.recentStations, "All", search.text, [], false, teamHits, searchIndex)
         : StationSearch.matches(catalog.stations, orderedIds, filter, search.text, app.session.favorites, favoritesOnly, teamHits, searchIndex))
-    readonly property var matches: JSON.parse(matchKeys)
+    readonly property var matches: matchKeys ? JSON.parse(matchKeys) : orderedIds
     function choose(id) {
         if (id)
             chosen(id);
@@ -421,35 +423,37 @@ Item {
             }
         }
     }
-    Column {
-        visible: !list.count
+    Loader {
+        active: !directory.matches.length
         width: parent.width
         y: list.y + Math.max(0, (list.height - height) / 2)
-        spacing: 8
-        LabelText {
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            text: search.text.trim() ? qsTr("No matching stations")
-                : directory.recent ? qsTr("Stations appear here after you listen.")
-                : directory.favoritesOnly ? qsTr("No favorites in this view")
-                : !directory.compact && directory.filter === "Custom" ? qsTr("Add a direct stream to see it here.")
-                : qsTr("No matching stations")
-            px: directory.compact ? 16 : 20
-        }
-        TextKey {
-            objectName: "resetStationFilters"
-            visible: list.height >= 78
-            anchors.horizontalCenter: parent.horizontalCenter
-            height: 38
-            px: directory.compact ? 15 : 18
-            ink: app.mint
-            framed: true
-            text: qsTr("Show all stations")
-            onClicked: {
-                directory.filter = "All";
-                directory.favoritesOnly = false;
-                search.clear();
-                directory.focusSearch();
+        sourceComponent: Column {
+            spacing: 8
+            LabelText {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: search.text.trim() ? qsTr("No matching stations")
+                    : directory.recent ? qsTr("Stations appear here after you listen.")
+                    : directory.favoritesOnly ? qsTr("No favorites in this view")
+                    : !directory.compact && directory.filter === "Custom" ? qsTr("Add a direct stream to see it here.")
+                    : qsTr("No matching stations")
+                px: directory.compact ? 16 : 20
+            }
+            TextKey {
+                objectName: "resetStationFilters"
+                visible: list.height >= 78
+                anchors.horizontalCenter: parent.horizontalCenter
+                height: 38
+                px: directory.compact ? 15 : 18
+                ink: app.mint
+                framed: true
+                text: qsTr("Show all stations")
+                onClicked: {
+                    directory.filter = "All";
+                    directory.favoritesOnly = false;
+                    search.clear();
+                    directory.focusSearch();
+                }
             }
         }
     }
