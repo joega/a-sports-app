@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"os"
@@ -25,7 +26,8 @@ func (r *loopingAAC) Read(dst []byte) (int, error) {
 // many PCM ring wraps. This is a sample clock, not a device or network test.
 func TestLiveOnlyAACContinuity(t *testing.T) {
 	seconds := 12
-	if os.Getenv("A_SPORTS_APP_LIVE_SOAK") == "1" {
+	long := os.Getenv("A_SPORTS_APP_LIVE_SOAK") == "1"
+	if long {
 		seconds = 6 * 60 * 60
 	}
 	tone, err := os.ReadFile("testdata/tone.aac")
@@ -90,4 +92,50 @@ func TestLiveOnlyAACContinuity(t *testing.T) {
 		}
 	}
 	t.Logf("matched %d stereo frames over %d seconds", p.played, seconds)
+	checkLiveOnlyPause(t, p, long)
+}
+
+// Exercise Pause after the sample-clock run, including eviction at the
+// temporary 15-minute boundary. Resume must read real Opus history before
+// Go live discards it and returns to the short PCM path.
+func checkLiveOnlyPause(t *testing.T, p *Player, long bool) {
+	t.Helper()
+	r := radio{history: p, rewind: 0}
+	command := func(op string) {
+		t.Helper()
+		if err := r.apply(request{Op: op}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	command("pause")
+	held := p.cursor
+	seconds := 4
+	if long {
+		seconds = 15*60 + 2
+	}
+	feed(t, p, seconds)
+	oldest := max(held, p.end-15*60*Rate)
+	retained := p.end - oldest
+	if p.first() != oldest || p.cursor != oldest || p.liveOnly || !p.paused || p.disk != nil {
+		t.Fatalf("temporary history: floor=%d cursor=%d want=%d", p.first(), p.cursor, oldest)
+	}
+	command("play")
+	out := make([]byte, 4*block)
+	p.Render(out)
+	if p.cursor != oldest+block || bytes.Equal(out, make([]byte, len(out))) {
+		t.Fatal("resume did not play the oldest retained audio")
+	}
+	command("live")
+	if err := p.Append(make([]int16, 2*block)); err != nil {
+		t.Fatal(err)
+	}
+	if !p.liveOnly || !p.deferred || p.end-p.cursor != Rate/8+block {
+		t.Fatal("failed to return to Live only")
+	}
+	for _, page := range p.packets.pages {
+		if page != nil {
+			t.Fatal("Go live retained temporary compressed history")
+		}
+	}
+	t.Logf("resumed after %ds pause with %.2fs retained, then released history", seconds, float64(retained)/Rate)
 }
