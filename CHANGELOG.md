@@ -2,7 +2,7 @@
 
 ## 0.2.0 — in development
 
-- Switching straight back from the compact player reuses the station list for up to one second. The compact station picker still opens with a fresh search.
+- The compact player reuses its toolbar and reopens on Listen. Returning to Radio within a second keeps the station rows ready. Longer visits release the rows and reuse the default search and filter controls. The compact station picker still opens with a fresh search.
 
 - Returning to Radio after a long compact session reuses the small team logos in On air now. Resizing the station directory skips intermediate logo sizes.
 

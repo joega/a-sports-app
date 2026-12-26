@@ -153,8 +153,17 @@ python3 -B tests/benchmark_interactions.py build --headless-wayland --profile --
 
 Compare identical builds of the driver across revisions. Reverse the
 order of the two builds in the second run. Keep the delay between clicks
-consistent. The desktop station controls can now survive a quick reversal
-within one second. Longer visits measure rebuilding the directory.
+consistent. The 20-second example waits 209 ms in each layout. It tests
+quick reversals with the station rows still available. Repeat with
+`--score-seconds 30 --score-trips 3` to spend 2.5 seconds in each layout.
+This crosses the one-second row expiry and the two-second Linux memory
+reclaim. Pool several runs before interpreting the slower frames.
+
+On the default Radio view only the idle search and filter controls and
+empty list survive a longer compact visit. Searches and filtered views
+unload completely. Opening the compact station picker also releases the
+desktop directory. The compact toolbar is built on its first visit and
+detached from the window on restore. Both players still unload on exit.
 
 The probe checks both layouts, the expected presence of the seek track,
 the same station and session, a single HTTP request and successful Stop.
