@@ -101,6 +101,8 @@ ApplicationWindow {
     }
     readonly property OutputPreferences outputs: OutputPreferences { owner: app }
     readonly property Dvr dvr: Dvr { owner: app }
+    readonly property bool playbackIdle: liveMode && !session.player.hasSession
+        && !dvr.activeCount && !dvr.working
     readonly property StationHealth stationHealth: StationHealth { owner: app }
     readonly property DailyTools daily: DailyTools { owner: app }
     readonly property GameAlerts gameAlerts: GameAlerts { owner: app }

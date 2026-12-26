@@ -233,18 +233,24 @@ void loadSportsWindow(QQmlApplicationEngine &engine, QString view, QVariantMap p
     engine.setInitialProperties(properties);
     engine.load(QUrl("qrc:/ui/Main.qml"));
 #if defined(Q_OS_LINUX) && defined(__GLIBC__)
-    // After repeated resizes glibc can keep the released full-size surfaces
-    // resident in its arenas. Keep them hot during rapid switches and give
-    // unused pages back only after the player has settled in compact mode.
+    // glibc can keep released surfaces and playback buffers resident in
+    // its arenas. Debounce the two transitions separately so restoring the
+    // full window never schedules a trim just because playback is idle.
     if (auto *window = engine.rootObjects().value(0)) {
-        auto *settled = new QTimer(window);
-        settled->setSingleShot(true);
-        settled->setInterval(2000);
-        QObject::connect(window, SIGNAL(compactChanged()), settled, SLOT(start()));
-        QObject::connect(settled, &QTimer::timeout, window, [window] {
-            if (window->property("compact").toBool())
-                malloc_trim(512 * 1024);
-        });
+        auto reclaimAfter = [window](const char *signal, const char *condition, int delay) {
+            auto *timer = new QTimer(window);
+            timer->setSingleShot(true);
+            timer->setInterval(delay);
+            QObject::connect(window, signal, timer, SLOT(start()));
+            QObject::connect(timer, &QTimer::timeout, window, [window, condition] {
+                if (window->property(condition).toBool())
+                    malloc_trim(512 * 1024);
+            });
+        };
+        reclaimAfter(SIGNAL(compactChanged()), "compact", 2000);
+        // Do not reclaim between quick retunes or while recording.
+        if (window->property("liveMode").toBool())
+            reclaimAfter(SIGNAL(playbackIdleChanged()), "playbackIdle", 5000);
     }
 #endif
 }
