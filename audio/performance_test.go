@@ -105,16 +105,24 @@ func BenchmarkRewindPage(b *testing.B) {
 // One second of routine background ticks with a full 30-minute rewind window.
 // Include the DVR session and exclude JSON encoding and audio decoding.
 func BenchmarkBackgroundProgress(b *testing.B) {
+	benchmarkBackgroundProgress(b, false)
+}
+
+func BenchmarkBackgroundDeferred(b *testing.B) {
+	benchmarkBackgroundProgress(b, true)
+}
+
+func benchmarkBackgroundProgress(b *testing.B, deferred bool) {
 	h := &Player{capacity: Seconds * Rate, end: Seconds * Rate, peaks: make([]uint16, Seconds*50+preroll+2)}
 	d := &dvrSession{radio: &radio{history: h, output: &player{}}}
-	g := progressGate{interval: 10}
+	g := progressGate{interval: 10, deferPeaks: deferred}
 	d.nextReply(1, nil, nil, &g)
 	b.ReportAllocs()
 	for b.Loop() {
 		for range 10 {
 			s, send := d.nextReply(0, nil, nil, &g)
-			if send && len(s.Peaks) != peakCount {
-				b.Fatal("missing waveform")
+			if send && (s.PeaksDeferred != deferred || (len(s.Peaks) == peakCount) == deferred) {
+				b.Fatal("unexpected waveform delivery")
 			}
 		}
 	}
@@ -164,4 +172,21 @@ func TestBackgroundWaveformDelivery(t *testing.T) {
 	d.result = &libraryResult{Action: "export"}
 	check(0, nil, true)
 	check(0, nil, false)
+}
+
+func TestHiddenWaveformResumesOnCommand(t *testing.T) {
+	h := &Player{capacity: Rate, end: block, peaks: []uint16{16384}}
+	d := &dvrSession{radio: &radio{history: h, output: &player{}}}
+	g := progressGate{interval: 10, deferPeaks: true}
+	d.nextReply(1, nil, nil, &g)
+	h.title = "Changed while hidden"
+	h.peaks[0] = 8192
+	frame, send := d.nextReply(0, nil, nil, &g)
+	if !send || !frame.PeaksDeferred || frame.Peaks != nil || frame.Metadata != h.title || frame.Duration == 0 {
+		t.Fatal("hidden updates must keep metadata and time without building peaks")
+	}
+	frame, send = d.nextReply(2, nil, nil, &g)
+	if !send || frame.PeaksDeferred || len(frame.Peaks) != peakCount || frame.Peaks[0] != .25 {
+		t.Fatal("command did not refresh the visible waveform")
+	}
 }

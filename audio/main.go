@@ -20,6 +20,7 @@ const (
 
 type request struct {
 	Background *bool           `json:"background,omitempty"`
+	DeferPeaks bool            `json:"deferPeaks,omitempty"`
 	DelayMs    int             `json:"delayMs,omitempty"`
 	Stored     bool            `json:"stored,omitempty"`
 	PIN        *string         `json:"pin,omitempty"`
@@ -40,15 +41,16 @@ type reply struct {
 	Output *outputSnapshot `json:"output,omitempty"`
 	*dvrFields
 	*LiveFields
-	Version  int       `json:"v"`
-	ID       uint64    `json:"id"`
-	OK       bool      `json:"ok"`
-	Error    string    `json:"error,omitempty"`
-	Playing  bool      `json:"playing"`
-	Position int       `json:"positionMs"`
-	Duration int       `json:"durationMs"`
-	Volume   float64   `json:"volume"`
-	Peaks    []float64 `json:"peaks"`
+	Version       int       `json:"v"`
+	ID            uint64    `json:"id"`
+	OK            bool      `json:"ok"`
+	Error         string    `json:"error,omitempty"`
+	Playing       bool      `json:"playing"`
+	Position      int       `json:"positionMs"`
+	Duration      int       `json:"durationMs"`
+	Volume        float64   `json:"volume"`
+	Peaks         []float64 `json:"peaks"`
+	PeaksDeferred bool      `json:"peaksDeferred,omitempty"`
 }
 
 func (p *player) nextReply(id uint64, err error, outputs *outputSnapshot, _ *progressGate) (reply, bool) {
@@ -127,6 +129,7 @@ type progressGate struct {
 	previous        LiveFields
 	interval, ticks int
 	previewing      bool
+	deferPeaks      bool
 }
 
 func (g *progressGate) send(frame reply) bool {
@@ -201,6 +204,7 @@ func serve(p controller, in io.Reader, out io.Writer) error {
 				err = p.apply(cmd)
 				if err == nil && cmd.Op == "hello" && cmd.Background != nil {
 					progress.interval = 2
+					progress.deferPeaks = *cmd.Background && cmd.DeferPeaks
 					if *cmd.Background {
 						progress.interval = 10
 					}

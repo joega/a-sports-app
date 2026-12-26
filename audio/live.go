@@ -325,12 +325,15 @@ func (r *radio) baseSnapshot(id uint64, err error, outputs *outputSnapshot) repl
 // Decide whether to publish while the timeline is locked, so the cursor,
 // duration and waveform always describe the same history window.
 func (r *radio) finishSnapshot(s reply, gate *progressGate) (reply, bool) {
+	// A hidden window still needs its timeline and recorder events. Skip
+	// scanning the rewind ring under the render lock until the next command.
+	s.PeaksDeferred = gate.deferPeaks && s.ID == 0
 	var bins [peakCount]uint16
 	if h := r.history; h != nil {
 		h.mu.Lock()
 		r.liveState(&s, h)
 		send := gate.send(s)
-		if send {
+		if send && !s.PeaksDeferred {
 			h.waveform(bins[:])
 		}
 		h.mu.Unlock()
@@ -339,6 +342,9 @@ func (r *radio) finishSnapshot(s reply, gate *progressGate) (reply, bool) {
 		}
 	} else if !gate.send(s) {
 		return reply{}, false
+	}
+	if s.PeaksDeferred {
+		return s, true
 	}
 	s.Peaks = make([]float64, peakCount)
 	for i, v := range bins {

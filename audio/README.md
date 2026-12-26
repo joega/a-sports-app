@@ -77,6 +77,10 @@ A live client can include an optional boolean `background` on `hello` to
 request routine updates every 200 ms when visible or one second when hidden.
 Visible saved playback and clip previews keep the 100 ms cadence. Commands,
 transport changes, device events and recorder updates bypass this limit.
+With `background: true`, clients can also request `deferPeaks: true`.
+Unsolicited snapshots then carry `peaksDeferred: true` and `peaks: null`.
+The timeline keeps advancing. All command replies include full peaks,
+including the `hello` that switches back to foreground updates.
 A malformed request without a usable ID can also produce an ID-zero error.
 
 | Field | Meaning |

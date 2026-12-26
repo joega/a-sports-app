@@ -29,6 +29,9 @@ class LiveAudioTests : public QObject {
 
     // An opt-in measurement row, never a wall-clock threshold in CI.
     void measureRuntime(Audio &audio, Profile &profile) {
+        // Use the same exposure observation as the production window.
+        audio.watchWindow(window);
+        QTRY_VERIFY(audio.presenting());
         const int interval = qEnvironmentVariableIntValue("SPORTS_BENCHMARK_MS");
         QVERIFY(interval >= 1000);
         auto measure = [&](const char *phase) {
@@ -47,6 +50,10 @@ class LiveAudioTests : public QObject {
             const auto start = std::clock();
             QTimer::singleShot(interval, Qt::PreciseTimer, &loop, &QEventLoop::quit);
             loop.exec(); // no polling while measuring idle CPU
+            if (qstrcmp(phase, "hidden") == 0) {
+                QCOMPARE(frames.load(), 0);
+                QCOMPARE(peaks, 0);
+            }
             const double cpu = double(std::clock() - start) / CLOCKS_PER_SEC;
             const double seconds = wall.nsecsElapsed() / 1e9;
             QFile status("/proc/self/status");
@@ -71,10 +78,12 @@ class LiveAudioTests : public QObject {
         QVERIFY(!window->close());
         QVERIFY(!window->isVisible());
         const auto cursor = audio.positionMs();
+        QTRY_VERIFY(!audio.presenting());
         measure("hidden");
         QVERIFY(audio.playing() && audio.positionMs() > cursor);
         window->show();
         QVERIFY(QTest::qWaitForWindowExposed(window));
+        QTRY_VERIFY(audio.presenting());
         click("compactButton");
         QTRY_COMPARE(window->size(), QSize(480, 480));
         measure("compact");

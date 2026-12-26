@@ -126,6 +126,10 @@ static int fakeHelper(QString mode) {
         }
         if (mode == "peaks")
             reply["peaks"] = QJsonArray{1.1};
+        if (mode == "deferred") {
+            reply["peaks"] = QJsonValue::Null;
+            reply["peaksDeferred"] = true;
+        }
         if (op == "output" || op == "outputs" || op == "castOutputs" || op == "sonosOutputs" ||
             op == "airplayOutputs" || op == "pairAirplay" || op == "rememberAirplay" || op == "forgetAirplay") {
             if (op == "airplayOutputs") {
@@ -269,7 +273,7 @@ class AudioTests : public QObject {
     }
     void badReplies_data() {
         QTest::addColumn<QString>("mode");
-        for (const char *name : {"id", "version", "peaks", "oversize", "silent"})
+        for (const char *name : {"id", "version", "peaks", "deferred", "oversize", "silent"})
             QTest::newRow(name) << QString::fromLatin1(name);
     }
     void badReplies() {

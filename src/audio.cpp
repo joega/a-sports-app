@@ -512,6 +512,8 @@ void Audio::dispatch() {
     if (live && pendingOp == "hello") {
         sentBackground = background;
         request.insert("background", background);
+        if (background)
+            request.insert("deferPeaks", true);
     }
     request.insert("v", 1);
     request.insert("id", pending);
@@ -670,10 +672,17 @@ void Audio::accept(const QJsonObject &frame) {
     if (!frame["ok"].toBool() && !outputReply)
         return fail(tr("Audio unavailable. Check your output device."));
     const auto samples = frame["peaks"].toArray();
+    // An in-flight hidden update can precede the foreground hello reply.
+    // Every command reply, especially that first visible snapshot, must
+    // still supply a waveform. Older helpers always send complete frames.
+    const bool deferred = frame["peaksDeferred"].toBool();
+    if (deferred && (!live || id || !frame["peaks"].isNull() ||
+                     (!sentBackground && !(pending && pendingOp == "hello"))))
+        return fail(tr("Invalid audio state."));
     const int end = frame["durationMs"].toInt(-1);
     const int cursor = frame["positionMs"].toInt(-1);
     if (!frame["playing"].isBool() || !normalized(frame["volume"]) || end < (live ? 0 : 1) || cursor < 0 ||
-        cursor > end || (samples.isEmpty() && (!live || end > 0)) || samples.size() > 256 ||
+        cursor > end || (!deferred && samples.isEmpty() && (!live || end > 0)) || samples.size() > 256 ||
         !std::all_of(samples.constBegin(), samples.constEnd(), normalized))
         return fail(tr("Invalid audio state."));
 
@@ -732,7 +741,7 @@ void Audio::accept(const QJsonObject &frame) {
         level = newVolume;
         emit volumeChanged();
     }
-    if (peakSamples != samples) {
+    if ((!deferred || !end) && peakSamples != samples) {
         peakSamples = samples;
         waveform.clear();
         emit peaksChanged();
