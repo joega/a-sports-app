@@ -3165,6 +3165,8 @@ class LiveScoreTests : public QObject {
         QVERIFY(header && directory);
         QPointer<QQuickItem> stations = directory->property("item").value<QQuickItem *>();
         QVERIFY(stations);
+        QPointer<QQuickItem> play = item("play");
+        QVERIFY(play);
         const auto desktop = header->size();
         const auto scale = stations->property("artworkScale").toReal();
         QVERIFY(scale > 0 && scale < 1);
@@ -3175,6 +3177,7 @@ class LiveScoreTests : public QObject {
 
         click("compactButton");
         QTRY_VERIFY(item("compactPlayer"));
+        QCOMPARE(item("play"), play.data());
         window->resize(360, 240);
         QTRY_COMPARE(window->size(), QSize(360, 240));
         QVERIFY(!header->isVisible() && !directory->isVisible());
@@ -3192,6 +3195,11 @@ class LiveScoreTests : public QObject {
         window->resize(1440, 1000);
         QTRY_VERIFY(header->size() != desktop);
         QTRY_VERIFY(stations->property("artworkScale").toReal() != scale);
+        QVERIFY(play);
+        QCOMPARE(item("play"), play.data());
+        // With no active stream or recording there is no dock to host the keys.
+        click("tab1");
+        QTRY_VERIFY(!play);
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
