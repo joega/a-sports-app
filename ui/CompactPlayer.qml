@@ -182,12 +182,13 @@ GlassCard {
         opacity: deck.expansion
         x: 18
         width: parent.width - 36
-        height: 1
+        height: stage.ruleWidth
         color: app.divider
         y: deck.scaled(127, 194)
     }
     Row {
         x: 12
+        width: parent.width - 2 * x
         anchors.bottom: parent.bottom
         anchors.bottomMargin: deck.scaled(4, 9)
         spacing: 10
@@ -206,15 +207,16 @@ GlassCard {
         VolumeSlider {
             id: volume
             objectName: "volume"
-            width: deck.width - 116
+            width: parent.width - mute.width - volumeLabel.width - 2 * parent.spacing
             height: deck.scaled(29, 36)
             expansion: deck.expansion
         }
         LabelText {
+            id: volumeLabel
             objectName: "compactVolume"
-            text: app.session.volume ? Math.round(app.session.volume * 100) + "%" : qsTr("Muted")
+            text: volume.value ? Math.round(volume.value * 100) + "%" : qsTr("Muted")
             px: app.design.micro
-            width: 44
+            width: Math.max(48, implicitWidth)
             horizontalAlignment: Text.AlignRight
             color: app.design.muted
             anchors.verticalCenter: parent.verticalCenter

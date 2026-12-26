@@ -79,6 +79,8 @@ Item {
                     height: 32
                     dot: modelData === "Library" && app.dvr.activeCount > 0
                     highlighted: compact.tab === modelData
+                    selectedFill: app.design.selected
+                    outlined: highlighted && app.highContrast
                     text: modelData
                     px: tabs.tight ? app.design.micro : 15
                     onClicked: compact.tab = modelData
@@ -192,7 +194,7 @@ Item {
             Artwork {
                 id: logo
                 objectName: "compactStationLogo"
-                decodeWidth: 90
+                decodeWidth: 98
                 sample: app.sampleMode
                 width: parent.height
                 height: width
@@ -232,7 +234,7 @@ Item {
                             : [compact.station?.call, compact.station?.city?.split(",")[0]].filter(Boolean).join("   ·   ");
                     }
                     px: app.design.micro + (app.design.caption - app.design.micro) * identity.expansion
-                    color: app.design.muted
+                    color: app.design.text
                     shadow: true
                 }
                 LabelText {
@@ -297,7 +299,8 @@ Item {
                     text: qsTr("Presets")
                     px: app.design.micro
                     highlighted: presets.visible
-                    outlined: true
+                    outlined: app.highContrast
+                    width: implicitWidth + 8
                     fill: highlighted ? app.design.selected : app.design.surface
                     Accessible.checked: presets.visible
                     hint: presets.visible ? qsTr("Hide presets") : qsTr("Show favorite stations in preset order")

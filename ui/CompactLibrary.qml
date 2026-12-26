@@ -38,7 +38,8 @@ GlassCard {
             ActionKey {
                 required property string modelData
                 objectName: "compact-" + modelData
-                text: panel.schedules ? qsTr("Schedules") : modelData === "Clips" ? qsTr("Clips") : qsTr("Recordings")
+                text: panel.schedules ? (panel.dvr.available ? qsTr("Plans  ·  %1").arg(panel.entries.length) : qsTr("Recording plans"))
+                    : modelData === "Clips" ? qsTr("Clips") : qsTr("Recordings")
                 px: 15
                 enabled: !panel.schedules
                 highlighted: !panel.schedules && panel.section === modelData
@@ -68,7 +69,7 @@ GlassCard {
     Loader {
         id: filters
         readonly property RecordingFilters controls: item as RecordingFilters
-        x: 10
+        x: 12
         y: 45
         active: panel.shows
         visible: active && panel.dvr.recordings.length > 0
@@ -101,7 +102,7 @@ GlassCard {
             readonly property bool current: !panel.schedules && row.id === panel.dvr.savedId
             readonly property bool canPlay: !panel.schedules && (active ? !!row.growingFrames : !!row.playable)
             objectName: "compactItem-" + row.id
-            width: list.width - 12
+            width: list.width - (list.contentHeight > list.height ? 12 : 0)
             height: panel.schedules ? Math.max(panel.tight ? 64 : 78, lines.height + (panel.tight ? 8 : 16)) : panel.tight ? 50 : 62
             fill: current ? app.design.selected : app.highContrast ? app.design.surface : "#19d7eaff"
             highlighted: current
@@ -177,7 +178,8 @@ GlassCard {
                     id: detail
                     width: parent.width
                     objectName: "compactProgram-" + entry.row.id
-                    color: entry.active ? "#ffa59d" : app.design.muted
+                    color: entry.active ? "#ffa59d" : panel.schedules && !entry.row.skipped && entry.row.enabled
+                        && entry.row.nextStart ? app.mint : app.design.muted
                     px: app.design.micro
                     fontSizeMode: panel.schedules ? Text.HorizontalFit : Text.FixedSize
                     minimumPixelSize: 12
@@ -213,7 +215,7 @@ GlassCard {
                     px: app.design.micro
                     minimumPixelSize: 12
                     fontSizeMode: Text.HorizontalFit
-                    color: app.mint
+                    color: app.design.muted
                     text: range ? qsTr("Capture  %1").arg(range) : ""
                 }
                 LabelText {
@@ -281,7 +283,14 @@ GlassCard {
                 : qsTr("No recordings yet."))
         }
     }
-    Rectangle { x: 12; width: parent.width - 24; y: parent.height - (panel.tight ? 40 : 50); height: 1; color: app.divider }
+    Rectangle {
+        objectName: "compactFooterRule"
+        x: 12
+        width: parent.width - 2 * x
+        y: parent.height - (panel.tight ? 40 : 50)
+        height: stage.ruleWidth
+        color: app.divider
+    }
     PressKey {
         objectName: "compactNow"
         anchors.bottom: parent.bottom

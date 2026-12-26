@@ -926,6 +926,8 @@ ApplicationWindow {
         // Small windows can shrink the controls. Extra room belongs to the skyline.
         readonly property real unit: app.compact ? Math.min(1, viewWidth / 480, viewHeight / 320)
             : app.liveMode ? Math.max(0.8, desktopScale) : desktopScale
+        // A one-unit divider can round away when the entire stage shrinks.
+        readonly property real ruleWidth: Math.max(1, 1 / (unit * Screen.devicePixelRatio))
         transformOrigin: Item.TopLeft
         scale: unit
         width: viewWidth / unit

@@ -341,7 +341,7 @@ Item {
         y: 73
     }
     readonly property bool filtered: filters.filtered || games.filtered
-    Rectangle { y: 64; width: parent.width; height: 1; color: app.design.divider }
+    Rectangle { y: 64; width: parent.width; height: stage.ruleWidth; color: app.design.divider }
     Loader {
         active: page.schedules && !page.showAvailability
         y: 74
@@ -611,7 +611,7 @@ Item {
         visible: list.visible
         x: list.width + 5
         y: list.y
-        width: 1
+        width: stage.ruleWidth
         height: list.height
         color: app.design.divider
     }
