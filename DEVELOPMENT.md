@@ -214,6 +214,24 @@ five-minute rewind boundary. The default run takes about 33 minutes and
 checks the full 30-minute buffer. Each run reports resource samples and
 requires the recording to decode through the end.
 
+To check everyday **Live only** playback, add `wtype` to the Linux desktop
+dependencies. The keys go to a private headless Wayland session. Each cycle
+spends 10 seconds in compact mode, 35 seconds on a different workspace and
+15 seconds back in full Radio. Allow extra time for startup, resizing,
+pause, resume, seek, Go live and shutdown. Use a stable copy of the app
+and its matching helper if another build will run at the same time.
+
+```sh
+python3 -B tests/endurance_desktop.py build/a-sports-app --live-only --minutes 2
+python3 -B tests/endurance_desktop.py build/a-sports-app --live-only --minutes 240
+```
+
+The desktop test checks one uninterrupted loopback station connection, no
+disk rewind file, temporary seekability on pause and resource growth by
+layout. The player and helper CPU figures are percentages of one logical
+processor. For callback continuity and deliberate network interruptions
+use the [paced AAC and accelerated sample checks](audio/README.md) as well.
+
 To rehearse game recording, run
 `python3 bin/soak-dvr --helper build/a-sports-audio --game`. The local test
 pauses playback of a growing file, extends the deadline for overtime, drops

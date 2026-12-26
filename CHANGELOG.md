@@ -2,6 +2,8 @@
 
 ## 0.2.0 — in development
 
+- Skipping forward to the live edge keeps a small audio reserve to avoid a buffering gap. Live only sends fewer updates while you listen and shows the rewind timeline as soon as you pause.
+
 - The compact player opens with fewer controls to build and returns unused memory after settling on Linux with glibc. Hidden playback skips waveform scans while keeping the playback clock and recorder up to date.
 - Small Radio windows fit two stations beneath On air now. Compact Library and Schedules keep the playback bar separate at minimum size and give the program time more emphasis than recording padding.
 

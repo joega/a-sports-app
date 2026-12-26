@@ -75,6 +75,9 @@ Every reply includes the current snapshot. Responses echo the request ID.
 During playback, unsolicited snapshots use ID zero about every 100 ms.
 A live client can include an optional boolean `background` on `hello` to
 request routine updates every 200 ms when visible or one second when hidden.
+Steady **Live only** playback has no playhead to animate and sends one
+routine update per second even when visible. Pause starts a temporary
+timeline and restores the regular waveform cadence immediately.
 Visible saved playback and clip previews keep the 100 ms cadence. Commands,
 transport changes, device events and recorder updates bypass this limit.
 With `background: true`, clients can also request `deferPeaks: true`.
@@ -374,6 +377,25 @@ Use `A_SPORTS_APP_LIVE_SOAK=1 go test -count=1 -v -run '^TestLiveOnlyAACContinui
 to check six hours on an accelerated sample clock. It compares both stereo
 channels from the converter with the rendered samples, including PCM ring
 wraps. It uses a local tone and does not measure network or speaker dropouts.
+The long run then exercises a 902-second pause, checks the oldest retained
+audio in the 900-second window and releases the temporary pages on Go live.
+
+For a wall-clock trial use a Go test environment with the native audio
+dependencies available. Run from this directory with a test timeout longer
+than the selected duration (1 minute to 12 hours).
+
+```sh
+A_SPORTS_APP_RADIO_SOAK=4m go test -count=1 -v -timeout 6m -run '^TestRadioEndurance$' .
+```
+
+The test directs the WBZ-FM entry to a local paced AAC fixture and uses the
+null device. It drops the connection during playback and again during a
+ten-second pause, resumes the buffered audio, returns to live and stops.
+Like Yakker's desktop endurance test it checks decoded and rendered frames
+separately. The log includes elapsed, received and rendered time, queued
+delay and connection count. Expect three connections in total. Five seconds
+without progress outside an intentional pause fails the run. A short dropout
+can still pass this guard. No external stream or physical speaker is tested.
 
 Duration covers at most 30 minutes of stereo 48 kHz audio. Position and
 seek targets are relative to the oldest retained frame. Pause can only
