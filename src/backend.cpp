@@ -23,6 +23,10 @@
 
 ScenePhotos::ScenePhotos() : QQuickImageProvider(QQuickImageProvider::Image) {}
 
+static QImage glassSample(const QImage &small) {
+    return small.scaled(380, 305, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+}
+
 QVariantList ScenePhotos::treatments() const {
     QVariantList result;
     for (const auto &look : sceneTreatments)
@@ -64,10 +68,12 @@ QImage ScenePhotos::requestImage(const QString &id, QSize *size, const QSize &) 
                     line[x] = treatment.apply(line[x]);
             }
         }
-        auto blur = photo.scaled(76, 61, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-                        .scaled(380, 305, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        auto small = photo.scaled(76, 61, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        auto blur = glassSample(small);
         QMutexLocker lock(&mutex);
-        samples.insert(id, new QImage(std::move(blur)));
+        samples.insert(id, new QImage(std::move(small)));
+        preparedId = id;
+        prepared = std::move(blur);
     }
     if (size)
         *size = photo.size();
@@ -75,9 +81,19 @@ QImage ScenePhotos::requestImage(const QString &id, QSize *size, const QSize &) 
 }
 
 QImage ScenePhotos::sample(const QString &id) {
-    QMutexLocker lock(&mutex);
-    const auto *blur = samples.object(id);
-    return blur ? *blur : QImage();
+    QImage small;
+    {
+        QMutexLocker lock(&mutex);
+        const auto *cached = samples.object(id);
+        if (!cached)
+            return {};
+        if (id == preparedId)
+            return prepared;
+        small = *cached;
+    }
+    // Overlapping decodes can finish before the GUI takes the earlier
+    // result. Repeat only the final scaling step, outside the cache lock.
+    return glassSample(small);
 }
 
 namespace {

@@ -77,6 +77,30 @@ class DemoWindowTests : public QObject {
             QCOMPARE(preview.convertToFormat(format), expected.convertToFormat(format));
         }
     }
+    void overlappingSceneSamples() {
+        ScenePhotos photos;
+        auto expected = [](const QImage &photo) {
+            return photo.scaled(76, 61, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                .scaled(380, 305, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        };
+        const auto dusk = expected(photos.requestImage("boston/soft-dusk", nullptr, {}));
+        const auto mono = expected(photos.requestImage("boston/monochrome", nullptr, {}));
+        // The second result can be ready before the first is taken.
+        const auto active = photos.sample("boston/monochrome");
+        QCOMPARE(active, mono);
+        QCOMPARE(photos.sample("boston/soft-dusk"), dusk);
+        QVERIFY(photos.sample("missing").isNull());
+        for (const auto &city : {"london", "chicago", "dallas", "atlanta", "seattle", "manhattan", "denver"}) {
+            const auto key = QString::fromLatin1(city) + "/soft-dusk";
+            const auto next = expected(photos.requestImage(key, nullptr, {}));
+            QCOMPARE(photos.sample(key), next);
+        }
+        // Dusk was touched more recently than monochrome. Evicting the
+        // oldest key must leave the image held by a visible layer intact.
+        QVERIFY(photos.sample("boston/monochrome").isNull());
+        QCOMPARE(photos.sample("boston/soft-dusk"), dusk);
+        QCOMPARE(active, mono);
+    }
     void treatmentColors() {
         ScenePhotos photos;
         const QColor sunset(230, 120, 60, 128);

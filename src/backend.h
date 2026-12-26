@@ -6,8 +6,7 @@
 #include <QQuickImageProvider>
 #include <QQuickPaintedItem>
 
-// The provider decodes each photograph and prepares its glass sample together.
-// Active layers hold implicitly shared copies even after cache eviction.
+// Active layers hold implicitly shared glass samples even after eviction.
 class ScenePhotos : public QQuickImageProvider {
     Q_OBJECT
     Q_PROPERTY(QVariantList treatments READ treatments CONSTANT)
@@ -20,7 +19,11 @@ class ScenePhotos : public QQuickImageProvider {
 
   private:
     QMutex mutex;
+    // Keep only the latest decode at display size. Older keys need just
+    // the small intermediate image for a delayed handoff to another layer.
     QCache<QString, QImage> samples{8};
+    QString preparedId;
+    QImage prepared;
 };
 
 // A frosted pane samples its own portion of the photographic backdrop.
