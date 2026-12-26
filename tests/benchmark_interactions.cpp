@@ -43,10 +43,10 @@ static QSet<QString> stationRows(QQuickItem *directory) {
 
 // Linux benchmark, basic render loop. Separate GUI thread time from
 // the work of other threads in this process. Both exclude helper CPU time.
-static qint64 cpuTime(clockid_t id) {
+static qint64 clockNs(clockid_t id) {
     timespec t{};
     if (clock_gettime(id, &t))
-        qFatal("Cannot measure CPU time");
+        qFatal("Cannot sample benchmark clock");
     return t.tv_sec * 1000000000LL + t.tv_nsec;
 }
 
@@ -192,6 +192,7 @@ int main(int argc, char **argv) {
     qint64 sync = 0, firstSizeSwap = 0, loaded = 0;
     qint64 renderStart = 0, renderEnd = 0, cpuStart = 0, cpuSwap = 0;
     qint64 processStart = 0, processSwap = 0;
+    qint64 monotonicStart = 0, cpuSync = 0;
     // Count only this GUI thread, never the decoder or the compositor.
     rusage usageStart{}, usageSwap{};
     if (profile) {
@@ -222,8 +223,11 @@ int main(int argc, char **argv) {
     QObject::connect(window, &QQuickWindow::beforeSynchronizing, &loop, [&] {
         if (complete || !targetSize.isValid())
             return;
-        if (!swap)
+        if (!swap) {
             sync = clock.nsecsElapsed();
+            if (app.tracked)
+                cpuSync = clockNs(CLOCK_THREAD_CPUTIME_ID);
+        }
         auto *scene = visible("sceneBackdrop");
         auto *player = visible(targetCompact ? "compactPlayer" : "radioPlayer");
         auto *play = player ? QuickItems::visible(player, "play") : nullptr;
@@ -254,8 +258,8 @@ int main(int argc, char **argv) {
         if (!swap) {
             swap = now;
             if (app.tracked) {
-                cpuSwap = cpuTime(CLOCK_THREAD_CPUTIME_ID);
-                processSwap = cpuTime(CLOCK_PROCESS_CPUTIME_ID);
+                cpuSwap = clockNs(CLOCK_THREAD_CPUTIME_ID);
+                processSwap = clockNs(CLOCK_PROCESS_CPUTIME_ID);
                 if (getrusage(RUSAGE_THREAD, &usageSwap))
                     qFatal("Cannot read GUI thread usage");
             }
@@ -287,8 +291,10 @@ int main(int argc, char **argv) {
         if (app.tracked) {
             if (getrusage(RUSAGE_THREAD, &usageStart))
                 qFatal("Cannot read GUI thread usage");
-            processStart = cpuTime(CLOCK_PROCESS_CPUTIME_ID);
-            cpuStart = cpuTime(CLOCK_THREAD_CPUTIME_ID);
+            processStart = clockNs(CLOCK_PROCESS_CPUTIME_ID);
+            cpuStart = clockNs(CLOCK_THREAD_CPUTIME_ID);
+            // Correlate slow frames across processes without using wall time.
+            monotonicStart = clockNs(CLOCK_MONOTONIC);
         }
         const auto start = clock.nsecsElapsed();
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center);
@@ -312,14 +318,16 @@ int main(int argc, char **argv) {
                    "release_at_ms=%.2f resize_at_ms=%.2f "
                    "size_swap_at_ms=%.2f sync_at_ms=%.2f render_at_ms=%.2f rendered_at_ms=%.2f "
                    "thread_ms=%.2f process_ms=%.2f swap_at_ms=%.2f complete_at_ms=%.2f skipped_swaps=%d"
-                   " resize_done_ms=%.2f minor_faults=%ld major_faults=%ld voluntary=%ld involuntary=%ld\n",
+                   " resize_done_ms=%.2f minor_faults=%ld major_faults=%ld voluntary=%ld involuntary=%ld"
+                   " start_mono_ms=%.2f thread_to_sync_ms=%.2f\n",
                    targetCompact ? "compact" : "restore", size.width(), size.height(), iteration,
                    elapsed(app.releaseStart), elapsed(loaded), elapsed(app.released), elapsed(app.resized),
                    elapsed(firstSizeSwap), elapsed(sync), elapsed(renderStart), elapsed(renderEnd),
                    (cpuSwap - cpuStart) / 1e6, (processSwap - processStart) / 1e6, elapsed(swap), lastComplete, stale,
                    elapsed(app.resizeDone), usageSwap.ru_minflt - usageStart.ru_minflt,
                    usageSwap.ru_majflt - usageStart.ru_majflt, usageSwap.ru_nvcsw - usageStart.ru_nvcsw,
-                   usageSwap.ru_nivcsw - usageStart.ru_nivcsw);
+                   usageSwap.ru_nivcsw - usageStart.ru_nivcsw, monotonicStart / 1e6,
+                   sync ? (cpuSync - cpuStart) / 1e6 : -1.);
         }
         return (swap - start) / 1e6;
     };

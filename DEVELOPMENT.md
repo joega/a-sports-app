@@ -114,6 +114,11 @@ The Qt signals at `render_at_ms` and `rendered_at_ms` bracket rendering
 within that interval. The basic render loop runs on the GUI thread.
 `thread_ms` and `process_ms` measure CPU consumed between the click and
 the first usable swap by that thread and the entire GUI process respectively.
+On Linux, `start_mono_ms` uses CLOCK_MONOTONIC to align concurrent traces
+on the same machine. Add `complete_at_ms` for the end of the interval.
+`thread_to_sync_ms` is the GUI thread CPU time up to the matching frame's
+synchronization signal. Subtract it from `thread_ms` to estimate CPU
+during synchronization and drawing. A missing signal gives -1.
 The Linux driver also reports GUI thread counters from click preparation
 through the first usable swap. `minor_faults` and `major_faults` count
 page faults without and with I/O. `voluntary` and `involuntary` count
@@ -171,7 +176,9 @@ On the default Radio view only the idle search and filter controls and
 empty list survive a longer compact visit. Searches and filtered views
 unload completely. Opening the compact station picker also releases the
 desktop directory. The compact toolbar is built on its first visit and
-detached from the window on restore. Both players still unload on exit.
+detached from the window on restore. Radio and compact share the five transport buttons during a switch.
+Both player surfaces still unload on exit. Leaving Radio without an
+active session or recording also releases the buttons.
 
 The probe checks both layouts, the expected presence of the seek track,
 the same station and session, a single HTTP request and successful Stop.
