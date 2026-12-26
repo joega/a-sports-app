@@ -19,13 +19,17 @@ Item {
     readonly property real orderWidth: ordering ? (compact ? 78 : 96) : 0
     readonly property var orderedIds: favoritesOnly ? app.session.presets
         : app.session.presets.concat(catalog.stationIds.filter(id => !app.session.favorites.includes(id)))
-    readonly property var usualTeams: StationSearch.teamsByStation(catalog.teams)
-    readonly property var teamHits: search.text.trim() ? StationSearch.teamMatches(catalog.teams, usualTeams, search.text,
+    // Construct the indexes only while searching. Subsequent keystrokes
+    // and live score refreshes reuse the same normalized station fields.
+    readonly property bool searching: !!search.text.trim()
+    readonly property var searchIndex: searching ? StationSearch.indexStations(catalog.stations) : null
+    readonly property var usualTeams: searching ? StationSearch.teamsByStation(catalog.teams) : ({})
+    readonly property var teamHits: searching ? StationSearch.teamMatches(catalog.teams, usualTeams, search.text,
         !pairing && !compact && app.session.radio?.showContext ? app.session.radio.onAir : []) : ({})
     // Keep the current delegate and its keyboard focus across score refreshes.
-    readonly property string matchKeys: JSON.stringify(recent
-        ? StationSearch.matches(catalog.stations, app.session.recentStations, "All", search.text, [], false, teamHits)
-        : StationSearch.matches(catalog.stations, orderedIds, filter, search.text, app.session.favorites, favoritesOnly, teamHits))
+    readonly property string matchKeys: JSON.stringify(!searching && filter === "All" ? orderedIds : recent
+        ? StationSearch.matches(catalog.stations, app.session.recentStations, "All", search.text, [], false, teamHits, searchIndex)
+        : StationSearch.matches(catalog.stations, orderedIds, filter, search.text, app.session.favorites, favoritesOnly, teamHits, searchIndex))
     readonly property var matches: JSON.parse(matchKeys)
     function choose(id) {
         if (id)
@@ -58,9 +62,13 @@ Item {
         target: directory.pairing ? null : app
         function onFocusStationSearch() { directory.focusSearch(); }
         function onLeavingPage() {
-            if (!directory.compact)
-                app.pageState.radio = app.saveView(list, search, {filter: directory.filter,
-                    favorites: directory.favoritesOnly, id: directory.matches[list.currentIndex]});
+            if (directory.compact)
+                return;
+            const offset = Math.max(0, list.contentY - list.originY) / list.rowHeight;
+            const first = Math.floor(offset);
+            app.pageState.radio = app.saveView(list, search, {filter: directory.filter,
+                favorites: directory.favoritesOnly, id: directory.matches[list.currentIndex],
+                firstId: directory.matches[first], fraction: offset - first});
         }
     }
     onMatchesChanged: if (list) list.currentIndex = matches.length ? 0 : -1
@@ -79,7 +87,12 @@ Item {
         }
     }
     function restoreDirectory() {
-        app.restoreView(list, search, app.pageState.radio);
+        // The number and height of visible rows can change while away.
+        // Keep the same station at the top, including a partially shown row.
+        const state = app.pageState.radio;
+        const index = matches.indexOf(state.firstId);
+        app.restoreView(list, search, index < 0 ? state : Object.assign({}, state,
+            {offset: (index + state.fraction) * list.rowHeight}));
     }
     Row {
         x: 4
@@ -221,6 +234,8 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         // Selecting a game can unload the entire Radio page this frame.
         // Keep offscreen delegates from outliving the page or picker.
+        readonly property real rowHeight: directory.compact ? 53 : directory.pairing ? 62
+            : Math.max(52, height / Math.max(2, Math.round(height / (directory.narrow ? 60 : 72))))
         cacheBuffer: 0
         reuseItems: true
         model: directory.matches
@@ -261,8 +276,7 @@ Item {
             readonly property string problem: app.stationHealth?.failed(modelData) ? app.stationHealth.label(modelData) : ""
             readonly property bool selected: modelData === directory.selected
             width: list.width - 16
-            height: directory.compact ? 53 : directory.pairing ? 62
-                : Math.max(52, list.height / Math.max(2, Math.round(list.height / (directory.narrow ? 60 : 72))))
+            height: list.rowHeight
             ControlSurface {
                 anchors.fill: parent
                 anchors.margins: 1
@@ -280,7 +294,7 @@ Item {
                 radius: 1.5
                 color: app.mint
             }
-            ActionKey {
+            PressKey {
                 objectName: directory.pairing ? "pairingStation" + row.index : "station-" + row.modelData
                 width: parent.width - directory.orderWidth - (directory.compact ? 50 : directory.pairing ? 0 : row.info?.custom ? 212 : 148)
                 height: parent.height
@@ -329,17 +343,19 @@ Item {
                     px: directory.compact ? app.design.micro : app.design.body
                 }
             }
-            ActionKey {
-                visible: !directory.pairing && !directory.compact && !!row.info?.custom
-                objectName: "edit-" + row.modelData
-                x: parent.width - 208 - directory.orderWidth
+            Loader {
+                active: !directory.pairing && !directory.compact && !!row.info?.custom
+                x: row.width - 208 - directory.orderWidth
                 width: 60
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Edit"
-                px: 19
-                onClicked: {
-                    app.editingStation = row.modelData;
-                    app.overlay = "Station";
+                sourceComponent: ActionKey {
+                    objectName: "edit-" + row.modelData
+                    text: qsTr("Edit")
+                    px: 19
+                    onClicked: {
+                        app.editingStation = row.modelData;
+                        app.overlay = "Station";
+                    }
                 }
             }
             ActionKey {
@@ -384,7 +400,7 @@ Item {
                     }
                 }
             }
-            ActionKey {
+            IconKey {
                 visible: !directory.pairing
                 objectName: "heart-" + row.modelData
                 anchors.right: parent.right

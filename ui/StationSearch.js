@@ -60,16 +60,35 @@ function teamMatches(teams, usual, query, onAir = []) {
     return result;
 }
 
-function matches(stations, ids, filter, query, favorites = [], favoritesOnly = false, teamHits = {}) {
-    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+function normalize(text) {
+    return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+function stationText(s) {
+    // Only the public part of a station's website belongs in search.
+    return normalize([s.name, s.call, s.city, s.country, countries[(s.country || "").toUpperCase()],
+        s.category, s.website?.split(/[?#]/)[0]].join(" "));
+}
+
+function indexStations(stations) {
+    const index = {};
+    for (const id of Object.keys(stations))
+        index[id] = stationText(stations[id]);
+    return index;
+}
+
+function matches(stations, ids, filter, query, favorites = [], favoritesOnly = false, teamHits = {}, index = null) {
+    const terms = normalize(query).split(/\s+/).filter(Boolean);
     const first = [], rest = [];
     for (const id of ids) {
         const s = stations[id];
         if (!s || (filter !== "All" && s.category !== filter.toLowerCase()))
             continue;
-        const detail = [s.name, s.call, s.city, s.country, countries[(s.country || "").toUpperCase()], s.category, s.website?.split(/[?#]/)[0]].join(" ").toLowerCase();
-        if (!teamHits[id] && !terms.every(term => detail.includes(term)))
-            continue;
+        if (terms.length && !teamHits[id]) {
+            const detail = index?.[id] ?? stationText(s);
+            if (!terms.every(term => detail.includes(term)))
+                continue;
+        }
         if (favorites.includes(id))
             first.push(id);
         else if (!favoritesOnly)

@@ -10,7 +10,8 @@ TestCase {
     signal leavingPage()
     property var pageState: ({})
     function saveView(view, search, choices) { return Object.assign(choices, {query: search.text}); }
-    function restoreView(view, search, state) {}
+    property real restoredOffset: -1
+    function restoreView(view, search, state) { restoredOffset = state.offset; }
     width: 930
     height: 430
     visible: true
@@ -91,6 +92,25 @@ TestCase {
         compare(field.text.toLowerCase(), "b");
         compare(chosenId, "");
     }
+    function test_preserveTopStationAcrossSizes() {
+        const before = createTemporaryObject(directory, app);
+        before.anchors.fill = undefined;
+        before.width = 920;
+        before.height = 235;
+        const list = findChild(before, "stationsList");
+        tryCompare(list, "count", 5);
+        list.forceLayout();
+        list.contentY = list.originY + 1.25 * list.rowHeight;
+        app.leavingPage();
+        compare(pageState.radio.firstId, "knbr-am");
+        const after = createTemporaryObject(directory, app);
+        const restored = findChild(after, "stationsList");
+        after.anchors.fill = undefined;
+        after.height = 255;
+        after.width = 920;
+        tryVerify(() => restored.rowHeight !== list.rowHeight);
+        tryCompare(app, "restoredOffset", 1.25 * restored.rowHeight);
+    }
     function test_search() {
         const list = createTemporaryObject(directory, app);
         const field = findChild(list, "searchStations");
@@ -98,9 +118,12 @@ TestCase {
             field.text = query;
             compare(list.matches, ids, query);
         }
-        compare(list.usualTeams.wfan, ["nfl:19", "mlb:10"]);
+        compare(list.searchIndex, null);
         check("  Red   soX ", ["weei-fm"]);
+        compare(list.usualTeams.wfan, ["nfl:19", "mlb:10"]);
+        const index = list.searchIndex;
         check("Boston Red Sox", ["weei-fm"]);
+        verify(list.searchIndex === index);
         check("NYY", ["wfan"]);
         check("Giants", ["wfan", "knbr-am"]);
         check("Giants San Francisco", ["knbr-am"]);
@@ -124,6 +147,16 @@ TestCase {
         list.filter = "Recent";
         compare(list.matches, ["knbr-am", "wfan"]);
         compare(chosenId, "");
+    }
+    function test_accentsAndPublicFields() {
+        const stations = {x: {name: "Radio Montréal", website: "https://example.com/public?secret=1#note"}};
+        const index = Search.indexStations(stations);
+        for (const cache of [null, index]) {
+            for (const term of ["montreal", "Montréal", "public radio"])
+                compare(Search.matches(stations, ["x"], "All", term, [], false, {}, cache), ["x"]);
+            for (const term of ["secret", "note"])
+                compare(Search.matches(stations, ["x"], "All", term, [], false, {}, cache), []);
+        }
     }
     function test_listings() {
         const list = createTemporaryObject(directory, app);
