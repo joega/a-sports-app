@@ -186,42 +186,48 @@ Item {
                 stage.forceActiveFocus();
             }
         }
-        IconKey {
-            visible: !!search.text
+        Loader {
+            active: !!search.text
             anchors.right: parent.right
-            glyph: "close"
-            iconSize: 18
             height: parent.height
-            objectName: "clearStationSearch"
-            hint: qsTr("Clear search")
-            onClicked: {
-                search.clear();
-                search.forceActiveFocus();
+            sourceComponent: IconKey {
+                glyph: "close"
+                iconSize: 18
+                objectName: "clearStationSearch"
+                hint: qsTr("Clear search")
+                onClicked: {
+                    search.clear();
+                    search.forceActiveFocus();
+                }
             }
         }
     }
-    TextKey {
+    Loader {
         id: clearRecent
-        objectName: "clearRecent"
         anchors.right: searchBox.left
         anchors.rightMargin: 8
         y: searchBox.y
         height: searchBox.height
-        visible: directory.recent && app.session.recentStations.length > 0
-        text: directory.clearing ? qsTr("Clear all?") : qsTr("Clear recent")
-        hint: qsTr("Clear recent stations from this profile")
-        px: directory.compact ? 15 : 17
         width: directory.compact ? 112 : 126
-        fill: directory.clearing ? "#8854252c" : "#25122131"
-        onClicked: {
-            if (directory.clearing)
-                app.session.setRecentStations([]);
-            directory.clearing = !directory.clearing;
-        }
-        Timer {
-            running: directory.clearing
-            interval: 4000
-            onTriggered: directory.clearing = false
+        active: directory.recent && app.session.recentStations.length > 0
+        visible: active
+        onActiveChanged: if (!active) directory.clearing = false
+        sourceComponent: TextKey {
+            objectName: "clearRecent"
+            text: directory.clearing ? qsTr("Clear all?") : qsTr("Clear recent")
+            hint: qsTr("Clear recent stations from this profile")
+            px: directory.compact ? 15 : 17
+            fill: directory.clearing ? "#8854252c" : "#25122131"
+            onClicked: {
+                directory.clearing = !directory.clearing;
+                if (!directory.clearing)
+                    app.session.setRecentStations([]);
+            }
+            Timer {
+                running: directory.clearing
+                interval: 4000
+                onTriggered: directory.clearing = false
+            }
         }
     }
     ListView {
@@ -383,26 +389,28 @@ Item {
                 Keys.onEnterPressed: clicked()
                 onClicked: app.openStationInfo(row.modelData)
             }
-            Row {
-                visible: directory.ordering
+            Loader {
+                active: directory.ordering
                 anchors.right: parent.right
                 anchors.rightMargin: 52
                 anchors.verticalCenter: parent.verticalCenter
-                Repeater {
-                    model: directory.ordering ? [-1, 1] : []
-                    IconKey {
-                        required property int modelData
-                        readonly property bool up: modelData < 0
-                        objectName: (up ? "presetUp-" : "presetDown-") + row.modelData
-                        width: directory.orderWidth / 2
-                        height: Math.min(width, row.height)
-                        enabled: up ? row.index > 0 : row.index < list.count - 1
-                        opacity: enabled ? 1 : 0.3
-                        glyph: "down"
-                        rotation: up ? 180 : 0
-                        iconSize: directory.compact ? 17 : 21
-                        hint: (up ? qsTr("Move %1 up") : qsTr("Move %1 down")).arg(row.info?.name || "")
-                        onClicked: directory.move(row.modelData, modelData)
+                sourceComponent: Row {
+                    Repeater {
+                        model: [-1, 1]
+                        IconKey {
+                            required property int modelData
+                            readonly property bool up: modelData < 0
+                            objectName: (up ? "presetUp-" : "presetDown-") + row.modelData
+                            width: directory.orderWidth / 2
+                            height: Math.min(width, row.height)
+                            enabled: up ? row.index > 0 : row.index < list.count - 1
+                            opacity: enabled ? 1 : 0.3
+                            glyph: "down"
+                            rotation: up ? 180 : 0
+                            iconSize: directory.compact ? 17 : 21
+                            hint: (up ? qsTr("Move %1 up") : qsTr("Move %1 down")).arg(row.info?.name || "")
+                            onClicked: directory.move(row.modelData, modelData)
+                        }
                     }
                 }
             }

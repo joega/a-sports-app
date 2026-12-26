@@ -185,25 +185,28 @@ GlassCard {
             onClicked: app.dvr.bookmarkNow()
         }
     }
-    TextKey {
+    Loader {
         id: alternatives
-        objectName: "playerAlternatives"
-        visible: player.radio && !player.saved && (!!app.session.radio.reportedAlternative
+        visible: active
+        active: player.radio && !player.saved && (!!app.session.radio.reportedAlternative
             || ((player.failed || player.source.retryNeeded) && player.source.service.stationUnavailable
                 && !!app.session.radio.alternativeGame(app.session.stationId)))
-        text: player.full && !player.showWave && !app.session.radio.reportedAlternative ? qsTr("Station unavailable · Other feeds") : qsTr("Other feeds")
-        hint: qsTr("Choose another broadcast of this game")
-        width: Math.min(implicitWidth, wave.width)
+        width: Math.min(item?.implicitWidth ?? 0, wave.width)
         x: player.full && player.showWave ? live.x - width - 10 : wave.x + (wave.width - width) / 2
         y: player.full && player.showWave ? live.y : wave.y + (wave.height - height) / 2
         height: live.height
-        framed: true
-        ink: app.mint
-        px: player.strip ? 17 : 20
-        onClicked: {
-            if (app.compact)
-                app.switchSize();
-            app.session.radio.openAlternatives(app.session.stationId);
+        sourceComponent: TextKey {
+            objectName: "playerAlternatives"
+            text: player.full && !player.showWave && !app.session.radio.reportedAlternative ? qsTr("Station unavailable · Other feeds") : qsTr("Other feeds")
+            hint: qsTr("Choose another broadcast of this game")
+            framed: true
+            ink: app.mint
+            px: player.strip ? 17 : 20
+            onClicked: {
+                if (app.compact)
+                    app.switchSize();
+                app.session.radio.openAlternatives(app.session.stationId);
+            }
         }
     }
     LabelText {
@@ -298,15 +301,17 @@ GlassCard {
         }
         OutputButton {}
     }
-    IconKey {
-        visible: player.strip && (!player.radio || !player.source.canStop)
-        glyph: "expand"
-        iconSize: 28
+    Loader {
+        active: player.strip && (!player.radio || !player.source.canStop)
         anchors.right: parent.right
         anchors.rightMargin: 21
         anchors.verticalCenter: parent.verticalCenter
-        hint: qsTr("Open Radio")
-        onClicked: app.navigate(3)
+        sourceComponent: IconKey {
+            glyph: "expand"
+            iconSize: 28
+            hint: qsTr("Open Radio")
+            onClicked: app.navigate(3)
+        }
     }
     Row {
         visible: !player.strip || (player.radio && player.source.canStop)
