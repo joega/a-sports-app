@@ -228,13 +228,12 @@ Item {
                 y: parent.inset
                 width: parent.width - 2 * x
             }
-            StationList {
+            Item {
                 anchors.fill: parent
-                dense: radio.tightListings
+                readonly property bool dense: radio.tightListings
                 anchors.margins: parent.inset
                 anchors.topMargin: parent.inset + (onAir.height ? onAir.height + (dense ? 4 : 6) : 0)
-                selected: app.session.stationId
-                onChosen: id => app.session.tune(id)
+                Component.onCompleted: radioStations.attach(this)
             }
         }
     }

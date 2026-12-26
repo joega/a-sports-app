@@ -64,10 +64,11 @@ Item {
     }
     Connections {
         target: directory.pairing ? null : app
-        function onFocusStationSearch() { directory.focusSearch(); }
+        function onFocusStationSearch() { if (directory.visible) directory.focusSearch(); }
         function onLeavingPage() {
-            if (directory.compact)
+            if (directory.compact || !directory.visible)
                 return;
+            list.cancelFlick();
             const offset = Math.max(0, list.contentY - list.originY) / list.rowHeight;
             const first = Math.floor(offset);
             app.pageState.radio = app.saveView(list, search, {filter: directory.filter,
@@ -76,7 +77,8 @@ Item {
         }
     }
     onMatchesChanged: if (list) list.currentIndex = matches.length ? 0 : -1
-    Component.onCompleted: {
+    Component.onCompleted: restoreSelection()
+    function restoreSelection() {
         if (compact) {
             focusSearch();
         } else if (!pairing && app.pageState.radio) {

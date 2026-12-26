@@ -3125,6 +3125,56 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void compactStationLifetime() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        click("tab3");
+        waitForDelegates(engine);
+        QPointer<QQuickItem> directory = item("stationsList");
+        QPointer<QQuickItem> player = item("radioPlayer");
+        QVERIFY(directory && player);
+        click("filterNews");
+        auto *search = item("searchStations");
+        QVERIFY(search && search->setProperty("text", "Boston"));
+        search->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
+        QTRY_VERIFY(item("compactPlayer"));
+        QVERIFY(!item("stationsList") && !item("searchStations"));
+        QVERIFY(directory && !directory->isEnabled());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(item("searchStations") && item("searchStations")->hasActiveFocus());
+        QCOMPARE(item("stationsList"), directory.data());
+        QCOMPARE(label("searchStations"), "Boston");
+        QVERIFY(item("filterNews")->property("selected").toBool());
+        QTRY_VERIFY(player.isNull());
+
+        // A separate compact picker must not share a query or receive a
+        // second focus request from a hidden desktop search box.
+        click("compactButton");
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(item("closeStations") && item("searchStations")->hasActiveFocus());
+        QCOMPARE(label("searchStations"), QString());
+        QTRY_VERIFY(directory.isNull());
+        click("closeStations");
+        click("restore");
+        QTRY_COMPARE(label("searchStations"), "Boston");
+        directory = item("stationsList");
+        QVERIFY(directory);
+        click("compactButton");
+        QTRY_VERIFY_WITH_TIMEOUT(directory.isNull(), 2500);
+        QVERIFY(item("compactPlayer"));
+        click("restore");
+        QTRY_COMPARE(label("searchStations"), "Boston");
+        directory = item("stationsList");
+        QVERIFY(directory);
+        click("tab1");
+        QTRY_VERIFY(directory.isNull());
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void compactRadioTransitionFrames() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());

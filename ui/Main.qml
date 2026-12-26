@@ -401,6 +401,8 @@ ApplicationWindow {
             pageFocus.forceActiveFocus(Qt.TabFocusReason);
     }
     onOverlayChanged: {
+        if (compact && overlay === "Stations")
+            radioStations.release();
         if (gameBack && gameBack.destination !== overlay)
             gameTrail = [];
         if (overlay === "Following" || overlay === "Import")
@@ -677,8 +679,10 @@ ApplicationWindow {
         finishWelcome();
         agendaOrigin = null;
         pendingMatch = null;
-        if (!compact && page !== to)
+        if (!compact && page !== to) {
             leavingPage(to);
+            radioStations.release();
+        }
         page = to;
         overlay = "";
         if (!pageLoader.activeFocus && !desktopHeader.activeFocus)
@@ -773,8 +777,10 @@ ApplicationWindow {
         if (visibility === Window.Maximized || visibility === Window.FullScreen)
             showNormal();
         overlay = "";
-        if (!compact)
+        if (!compact) {
             leavingPage(-1);
+            radioStations.park();
+        }
         // Unload before changing scale so only the incoming page lays out
         // at the new size. Playback and recording live in the session.
         stage.forceActiveFocus();
@@ -972,7 +978,49 @@ ApplicationWindow {
                 }
             }
         }
-        // Keep only navigation across player switches. A direct compact
+        // A quick reversal can reuse the desktop station controls. Their
+        // visual parent is a slot on Radio, but the window owns this loader.
+        // Never keep the player, the glass surface or live sports listings.
+        Loader {
+            id: radioStations
+            objectName: "desktopStations"
+            property Item slot: null
+            property size parkedSize: Qt.size(0, 0)
+            parent: slot || stage
+            visible: !!slot
+            enabled: visible
+            width: slot ? slot.width : parkedSize.width
+            height: slot ? slot.height : parkedSize.height
+            active: false
+            source: "DesktopStations.qml"
+            function attach(target) {
+                expire.stop();
+                slot = target;
+                if (item)
+                    item.restoreSelection();
+                else
+                    active = true;
+            }
+            function park() {
+                if (!slot)
+                    return;
+                parkedSize = Qt.size(width, height);
+                slot = null;
+                expire.restart();
+            }
+            function release() {
+                expire.stop();
+                active = false;
+                slot = null;
+            }
+            Timer {
+                id: expire
+                // Expire before the two-second compact memory reclaim.
+                interval: 1000
+                onTriggered: radioStations.release()
+            }
+        }
+        // Keep navigation across player switches. A direct compact
         // launch pays for it on the first visit to a desktop page.
         Loader {
             id: desktopHeader
