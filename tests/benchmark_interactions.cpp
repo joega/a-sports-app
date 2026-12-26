@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <ctime>
 #include <optional>
+#include <sys/resource.h>
 #if defined(__GLIBC__) && defined(__linux__)
 #include <malloc.h>
 #endif
@@ -191,6 +192,8 @@ int main(int argc, char **argv) {
     qint64 sync = 0, firstSizeSwap = 0, loaded = 0;
     qint64 renderStart = 0, renderEnd = 0, cpuStart = 0, cpuSwap = 0;
     qint64 processStart = 0, processSwap = 0;
+    // Count only this GUI thread, never the decoder or the compositor.
+    rusage usageStart{}, usageSwap{};
     if (profile) {
         QObject::connect(window, &QQuickWindow::beforeRendering, &loop, [&] {
             if (app.tracked && !swap)
@@ -253,6 +256,8 @@ int main(int argc, char **argv) {
             if (app.tracked) {
                 cpuSwap = cpuTime(CLOCK_THREAD_CPUTIME_ID);
                 processSwap = cpuTime(CLOCK_PROCESS_CPUTIME_ID);
+                if (getrusage(RUSAGE_THREAD, &usageSwap))
+                    qFatal("Cannot read GUI thread usage");
             }
         }
         if (targetSize.isValid() && !populated)
@@ -280,6 +285,8 @@ int main(int argc, char **argv) {
         stale = 0;
         renderStart = renderEnd = 0;
         if (app.tracked) {
+            if (getrusage(RUSAGE_THREAD, &usageStart))
+                qFatal("Cannot read GUI thread usage");
             processStart = cpuTime(CLOCK_PROCESS_CPUTIME_ID);
             cpuStart = cpuTime(CLOCK_THREAD_CPUTIME_ID);
         }
@@ -305,12 +312,14 @@ int main(int argc, char **argv) {
                    "release_at_ms=%.2f resize_at_ms=%.2f "
                    "size_swap_at_ms=%.2f sync_at_ms=%.2f render_at_ms=%.2f rendered_at_ms=%.2f "
                    "thread_ms=%.2f process_ms=%.2f swap_at_ms=%.2f complete_at_ms=%.2f skipped_swaps=%d"
-                   " resize_done_ms=%.2f\n",
+                   " resize_done_ms=%.2f minor_faults=%ld major_faults=%ld voluntary=%ld involuntary=%ld\n",
                    targetCompact ? "compact" : "restore", size.width(), size.height(), iteration,
                    elapsed(app.releaseStart), elapsed(loaded), elapsed(app.released), elapsed(app.resized),
                    elapsed(firstSizeSwap), elapsed(sync), elapsed(renderStart), elapsed(renderEnd),
                    (cpuSwap - cpuStart) / 1e6, (processSwap - processStart) / 1e6, elapsed(swap), lastComplete, stale,
-                   elapsed(app.resizeDone));
+                   elapsed(app.resizeDone), usageSwap.ru_minflt - usageStart.ru_minflt,
+                   usageSwap.ru_majflt - usageStart.ru_majflt, usageSwap.ru_nvcsw - usageStart.ru_nvcsw,
+                   usageSwap.ru_nivcsw - usageStart.ru_nivcsw);
         }
         return (swap - start) / 1e6;
     };

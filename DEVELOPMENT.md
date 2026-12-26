@@ -114,7 +114,12 @@ The Qt signals at `render_at_ms` and `rendered_at_ms` bracket rendering
 within that interval. The basic render loop runs on the GUI thread.
 `thread_ms` and `process_ms` measure CPU consumed between the click and
 the first usable swap by that thread and the entire GUI process respectively.
-Both exclude the audio helper and compositor. Concurrent work can make
+The Linux driver also reports GUI thread counters from click preparation
+through the first usable swap. `minor_faults` and `major_faults` count
+page faults without and with I/O. `voluntary` and `involuntary` count
+context switches. These totals help investigate a slow frame alongside
+thread CPU time. They cannot identify a specific blocking call.
+Both CPU clocks exclude the audio helper and compositor. Concurrent work can make
 process CPU time exceed elapsed time.
 `complete_at_ms` records the first swap with the populated directory
 on restore and matches the player swap on entry. `size_swap_at_ms`
