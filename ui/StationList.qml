@@ -19,6 +19,7 @@ Item {
     readonly property bool ordering: favoritesOnly && !pairing && filter === "All" && !search.text.trim()
     readonly property real orderWidth: ordering ? (compact ? 78 : 96) : 0
     readonly property var orderedIds: favoritesOnly ? app.session.presets
+        : !app.session.presets.length ? catalog.stationIds
         : app.session.presets.concat(catalog.stationIds.filter(id => !app.session.favorites.includes(id)))
     // Construct the indexes only while searching. Subsequent keystrokes
     // and live score refreshes reuse the same normalized station fields.
@@ -86,7 +87,10 @@ Item {
             const index = matches.indexOf(state.id);
             if (index >= 0)
                 list.currentIndex = index;
-            Qt.callLater(restoreDirectory);
+            // A fresh list is already at its first row. Forcing another
+            // layout on restore is only needed for scroll or focus recovery.
+            if (state.offset || state.focus || index > 0 || state.firstId !== matches[0])
+                Qt.callLater(restoreDirectory);
         }
     }
     function restoreDirectory() {

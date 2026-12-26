@@ -67,6 +67,13 @@ TestCase {
         compare(radio.onAir.length, 1)
         compare(radio.onAir[0].feeds.length, 2)
         compare(radio.confidence(radio.onAir[0].feeds[0]), "Listed")
+        host.catalog.stations = {"wfan":{name:"New York"}, "weei-fm":{name:"Boston"}}
+        const listing = radio.onAir[0].feeds[0]
+        verify(listing.name.length > 0)
+        verify(listing.caption === undefined)
+        const detailed = radio.reportToday("mlb:1").feeds[0]
+        compare(listing.name, detailed.name)
+        verify(detailed.caption.includes(listing.name))
         compare(host.player.tuned, "")
         host.stationHealth.failures = ["wfan"]
         compare(radio.onAir[0].feeds.length, 1)

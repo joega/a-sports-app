@@ -342,7 +342,17 @@ QtObject {
     // Use today's snapshot even while Scores is browsing a different date.
     // Reading the cached assignments never expands the club request queue.
     readonly property var onAir: owner.liveMode && app.page === 3 && !app.compact
-        ? Discovery.discover(liveRows, id => reportToday(id), catalog.scorePins ?? []) : []
+        ? Discovery.discover(liveRows, id => identifyFeeds(resolveToday(id)), catalog.scorePins ?? []) : []
+    // Discovery and station search need only the identity and availability
+    // of each feed. Build detailed picker notes only on the full report path.
+    function identifyFeeds(result) {
+        for (const row of result.feeds) {
+            row.name = catalog.stations[row.station]?.name ?? "";
+            row.failed = failed(row.station);
+            row.review = !!row.issue || result.shared.includes(row.station) || result.conflicts.includes(row.station);
+        }
+        return result;
+    }
     function reportToday(id) {
         return catalog.dateKey ? describe(liveGames[id], liveRows[id], () => resolveToday(id)) : report(id);
     }
@@ -353,7 +363,7 @@ QtObject {
         // A disappearing control must not reveal that a protected game ended.
         if (!game || !publicGame || (!publicGame.masked && !publicGame.live && publicGame.status !== "scheduled"))
             return {feeds: [], summary: "", missing: ""};
-        const result = lookup();
+        const result = identifyFeeds(lookup());
         const sideNames = {home: "Home", away: "Away", national: "National"};
         const lines = [];
         for (const row of result.feeds) {
@@ -361,10 +371,7 @@ QtObject {
             const reason = row.reason === "Team radio" ? "Usual station · unconfirmed"
                          : row.reason === "Team listing" ? "Bundled team listing"
                          : row.reason === "UK radio slot" ? "UK time slot · unconfirmed" : row.reason;
-            row.name = catalog.stations[row.station]?.name ?? "";
             row.description = [sideNames[row.side], catalog.teams[team]?.name, reason].filter(Boolean).join("  ·  ");
-            row.failed = failed(row.station);
-            row.review = !!row.issue || result.shared.includes(row.station) || result.conflicts.includes(row.station);
             row.note = [row.issue === "region" ? qsTr("Marked by you · Region blocked.")
                         : row.issue === "program" ? qsTr("Marked by you · Different program.") : "",
                         row.failed ? app.stationHealth.label(row.station) || qsTr("Unavailable") : "",
