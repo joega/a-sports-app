@@ -328,7 +328,15 @@ Item {
             height: page.narrow ? 58 : 66
             radius: 10
             color: favorite ? app.design.selected : rowIndex % 2 ? "#0dffffff" : "transparent"
-            ActionKey {
+            Rectangle {
+                visible: row.favorite
+                anchors.verticalCenter: parent.verticalCenter
+                width: 4
+                height: row.height * 0.56
+                radius: width / 2
+                color: app.mint
+            }
+            PressKey {
                 id: openKey
                 height: parent.height
                 width: parent.width - 64
@@ -347,7 +355,8 @@ Item {
                     height: parent.height
                     horizontalAlignment: Text.AlignHCenter
                     text: row.standing?.rank ?? "–"
-                    color: "#cbdcea"
+                    color: row.favorite ? app.mint : app.design.muted
+                    bold: row.favorite
                 }
                 TeamMark {
                     x: page.narrow ? 48 : 62
@@ -370,20 +379,20 @@ Item {
                 LabelText {
                     id: contextLabel
                     x: teamName.x
-                    width: metrics.x - x - 6
+                    width: teamName.width
                     height: text ? 24 : 0
                     anchors.bottom: parent.bottom
                     text: row.context
-                    color: "#c6d9ec"
-                    px: 16
+                    color: app.design.muted
+                    px: app.design.caption
                 }
                 Glyph {
                     name: "right"
-                    ink: app.mint
+                    ink: openKey.hovered || openKey.visualFocus ? app.mint : app.design.subtle
                     width: 18
                     height: width
-                    x: teamName.x + Math.min(teamName.contentWidth, teamName.width) + 8
-                    anchors.verticalCenter: teamName.verticalCenter
+                    x: metrics.x - width - 8
+                    anchors.verticalCenter: parent.verticalCenter
                 }
             }
             Row {
@@ -403,7 +412,7 @@ Item {
                     }
                 }
             }
-            ActionKey {
+            IconKey {
                 id: favoriteKey
                 objectName: "standingFavorite-" + row.team?.id
                 onActiveFocusChanged: if (activeFocus) list.currentIndex = row.index
@@ -413,6 +422,8 @@ Item {
                 anchors.rightMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !!row.team
+                Accessible.role: Accessible.CheckBox
+                Accessible.checked: row.favorite
                 glyph: row.favorite ? "heart" : "outline"
                 ink: row.favorite ? app.mint : "#cfdeeb"
                 hint: "Toggle favorite for " + teamName.text

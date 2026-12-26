@@ -80,6 +80,7 @@ Window {
         id: stage
         transformOrigin: Item.TopLeft
         readonly property real unit: Math.min(1, detached.width / 960)
+        readonly property real ruleWidth: Math.max(1, 1 / (unit * Screen.devicePixelRatio))
         scale: unit
         width: detached.width / scale
         height: detached.height / scale

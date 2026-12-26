@@ -665,9 +665,11 @@ GlassCard {
                     + (!row.available.listen ? "" : row.available.linked
                         ? qsTr(" Shift+Enter to return to Radio.") : qsTr(" Shift+Enter to listen."))
                 readonly property bool card: panel.gridMode
-                readonly property real leagueWidth: panel.narrow ? 72 : 90
-                readonly property real scoreWidth: card ? 64 : panel.narrow ? 106 : 140
-                readonly property real statusWidth: card ? width - leagueWidth - 58 : Math.min(200, width * 0.19)
+                // Preserve common columns across the slate, including games
+                // with no feed. Give names priority over empty clock gutters.
+                readonly property real leagueWidth: card ? (panel.narrow ? 72 : 90) : panel.narrow ? 68 : 76
+                readonly property real scoreWidth: card ? 64 : panel.narrow ? 100 : 120
+                readonly property real statusWidth: card ? width - leagueWidth - 58 : Math.min(178, width * 0.175)
                 readonly property real teamWidth: card ? width - 32 : (width - leagueWidth - scoreWidth - statusWidth - 14) / 2
                 width: panel.gridMode ? row.width : actions.x - 6
                 height: panel.gridMode ? row.height - 46 : row.height
@@ -712,7 +714,8 @@ GlassCard {
                             // Only a confirmed final result can quiet the losing side.
                             bold: outcome.text !== "L"
                             color: outcome.text === "L" ? app.design.muted : app.design.text
-                            px: !select.card && panel.narrow ? app.design.body : app.design.lead
+                            px: select.card ? app.design.lead : panel.narrow ? app.design.body
+                                : select.teamWidth < 280 ? app.design.action : app.design.lead
                             wrapMode: select.card ? Text.NoWrap : Text.WordWrap
                             maximumLineCount: select.card ? 1 : 2
                             fontSizeMode: select.card ? Text.HorizontalFit : Text.Fit
@@ -910,7 +913,7 @@ GlassCard {
             }
             Rectangle {
                 width: parent.width
-                height: 1
+                height: stage.ruleWidth
                 visible: !panel.gridMode && row.index > 0
                 color: app.design.divider
             }
