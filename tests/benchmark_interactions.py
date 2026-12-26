@@ -44,6 +44,8 @@ def main():
     parser.add_argument("--memory-stress", action="store_true",
                         help="check page release and sample RSS and objects over 250 short round trips "
                              "(demo by default, add --live-switches for live UI)")
+    parser.add_argument("--score-seconds", type=int, default=0,
+                        help="spread playback switches across 20–3600 seconds of local NHL refreshes")
     expiry = parser.add_mutually_exclusive_group()
     expiry.add_argument("--playback", choices=("live-only", "rewind"),
                         help="switch while decoding a paced loopback MP3 through the matching silent helper")
@@ -61,6 +63,8 @@ def main():
     surfaces.add_argument("--wayland", action="store_true",
                           help="Show the demo on the current Wayland display (use a floating window)")
     args = parser.parse_args()
+    if args.score_seconds and (not args.playback or not 20 <= args.score_seconds <= 3600):
+        parser.error("--score-seconds requires --playback and a duration from 20 to 3600 seconds")
     if args.memory_stress and (args.playback or args.live_restore or args.first_restore or args.settled):
         parser.error("--memory-stress cannot be combined with playback or expiry checks")
     root = Path(__file__).resolve().parents[1]
@@ -109,6 +113,9 @@ def main():
         if args.playback:
             server = playback_fixture(stack, env, args.build)
             command.append("--playback")
+            if args.score_seconds:
+                env["SPORTS_TEST_SCORE_FIXTURE"] = str(root / "scores/tests/fixtures/nhl/live.json")
+                command.extend(["--score-seconds", str(args.score_seconds)])
             if args.playback == "rewind":
                 command.append("--rewind")
         elif args.live_switches:
@@ -120,7 +127,7 @@ def main():
         elif args.settled:
             command.append("--settled")
         timeout = 150 if args.memory_stress else (100 if args.settled else 60)
-        subprocess.run(command, cwd=temp, env=env, check=True, timeout=timeout)
+        subprocess.run(command, cwd=temp, env=env, check=True, timeout=timeout + args.score_seconds)
         if server and server.requests != 1:
             raise RuntimeError(f"Expected one stream request, got {server.requests}")
 

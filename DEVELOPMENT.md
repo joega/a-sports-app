@@ -137,6 +137,20 @@ the same station and session, a single HTTP request and successful Stop.
 The rewind cursor must advance. Live only exposes no seekable duration.
 Timings measure the Qt frame swap. Use a listening trial for audible gaps.
 
+Add `--score-seconds 180` to either playback command to spread the 48
+timed round trips over at least three minutes. Choose 20–3600 seconds.
+The driver changes a local NHL response every second and passes it through
+the provider parser, scoreboard cache and live catalog. Public polling
+stays disabled. This deliberately stresses updates more often than normal.
+Each return must show the live broadcast. The last check visits Scores
+and waits for another score change with the player still present.
+
+The probe rejects stalled updates, a missing layout, changes in transport,
+and a rewind cursor more than two seconds from the paced stream, allowing
+for rollover. In Live only, max_drift_ms is unused because there is no
+timeline. Compare RSS samples within the same layout. The printed gaps
+measure score delivery on the Qt event loop, not audible gaps at a speaker.
+
 Use `--memory-stress` for 250 round trips at 480 × 320. Add
 `--live-switches` to exercise the isolated live station directory. At trips
 1, 10, 52, 100 and 250 compare window object counts and resident memory

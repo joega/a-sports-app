@@ -1,4 +1,5 @@
 #include "QuickItems.h"
+#include "ScorePlayback.h"
 #include "audio.h"
 #include "backend.h"
 #include "profile.h"
@@ -398,6 +399,19 @@ int main(int argc, char **argv) {
                 interrupted = true;
         });
     }
+    ScorePlayback scores;
+    const int option = app.arguments().indexOf("--score-seconds");
+    const int seconds = option < 0 ? 0 : app.arguments().value(option + 1).toInt();
+    // 48 measured round trips, excluding the immediate-reversal warmups.
+    if (option >= 0 && (!playback || seconds < 20 || seconds > 3600))
+        qFatal("Expected --playback and a 20–3600 second score run");
+    const int dwell = (seconds * 1000 + 95) / 96;
+    if (seconds) {
+        scores.start(engine, window, &*audio);
+        QTest::qWait(200);
+        if (!visible("onAirNow"))
+            qFatal("Missing live Radio listing");
+    }
     auto switchPlayer = [&](bool small) {
         QList<double> entering, leaving, populatedFrames;
         const QSize expected(480, small ? 320 : 480);
@@ -407,7 +421,9 @@ int main(int argc, char **argv) {
             // Reverse immediately after the first matching swap during
             // warmup, while the previous Wayland configure can still arrive.
             const bool reverseImmediately = i < 0 && app.platformName() == "wayland";
-            if (!reverseImmediately && app.platformName() == "wayland")
+            if (seconds && i >= 0)
+                QTest::qWait(dwell);
+            else if (!reverseImmediately && app.platformName() == "wayland")
                 QTest::qWait(100);
             if (!visible("compactPlayer") || window->size() != expected
                 || window->property("tallRadio").toBool() == small)
@@ -415,7 +431,9 @@ int main(int argc, char **argv) {
             if (playback && (interrupted || !audio->playing() || bool(visible("waveform")) != rewind))
                 qFatal("Playback or seek track changed in compact mode %d", i);
             const double leave = click("restore", full, i + 1);
-            if (app.platformName() == "wayland")
+            if (seconds && i >= 0)
+                QTest::qWait(dwell);
+            else if (app.platformName() == "wayland")
                 QTest::qWait(100);
             if (window->size() != full || window->property("smallSize").toSize() != expected || !visible("radioPlayer")
                 || window->findChild<QObject *>("session") != session)
@@ -425,6 +443,10 @@ int main(int argc, char **argv) {
             if (playback && (interrupted || !audio->playing() || bool(visible("waveform")) != rewind))
                 qFatal("Playback or seek track changed during switch %d", i);
             if (i >= 0) {
+                if (seconds && !visible("onAirNow"))
+                    qFatal("Radio lost the live game");
+                if (seconds && (i == 0 || i == 11 || i == 23))
+                    memory(small ? "score_short_return" : "score_tall_return");
                 entering << enter;
                 leaving << leave;
                 populatedFrames << lastComplete;
@@ -436,6 +458,18 @@ int main(int argc, char **argv) {
     };
     switchPlayer(false);
     switchPlayer(true);
+    if (seconds) {
+        click("tab1");
+        const auto previousScore = scores.score;
+        if (!QTest::qWaitFor([&] {
+                auto *row = visible("score-nhl:2026020010");
+                return scores.score != previousScore && row && row->property("text").toString() == scores.score
+                    && visible("playerStrip");
+            }, 3000))
+            qFatal("Latest score and active player did not reach Scores");
+        scores.finish();
+        click("tab3");
+    }
     memory("after_52_round_trips");
     if (playback) {
         const int advanced = audio->positionMs() - initialPosition;
