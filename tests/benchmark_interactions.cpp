@@ -88,6 +88,8 @@ int main(int argc, char **argv) {
     DemoApplication app(argc, argv);
     QQuickStyle::setStyle("Basic");
     const bool playback = app.arguments().contains("--playback");
+    const int scoreOption = app.arguments().indexOf("--score-seconds");
+    const bool withScores = scoreOption >= 0;
     const bool rewind = app.arguments().contains("--rewind");
     const bool live = playback || app.arguments().contains("--live-restore") || app.arguments().contains("--live-switches");
     std::optional<QTemporaryDir> root;
@@ -170,7 +172,8 @@ int main(int argc, char **argv) {
         ready = window->size() == targetSize && scene && !bounds.isEmpty()
             && scene->mapRectToScene(scene->boundingRect()).size().toSize() == targetSize
             && QRectF(QPointF(), targetSize).contains(bounds);
-        populated = ready && (targetCompact || stationRows(visible("radioDirectory")) == expectedRows);
+        populated = ready && (targetCompact || ((!withScores || visible("onAirNow"))
+                                                && stationRows(visible("radioDirectory")) == expectedRows));
     });
     // The basic render loop emits on the GUI thread, sometimes inside mouseClick.
     QObject::connect(window, &QQuickWindow::frameSwapped, &loop, [&] {
@@ -381,6 +384,7 @@ int main(int argc, char **argv) {
     }
     int initialPosition = 0;
     bool interrupted = false;
+    QMetaObject::Connection monitor;
     if (playback) {
         audio->watchWindow(window);
         audio->retry();
@@ -394,16 +398,20 @@ int main(int argc, char **argv) {
             qFatal("Local playback failed to start");
         QTest::qWait(500);
         initialPosition = audio->positionMs();
-        QObject::connect(&*audio, &Audio::stateChanged, &loop, [&] {
-            if (!audio->playing() || audio->stationId() != "weei-fm" || audio->state() != "playing")
+        monitor = QObject::connect(&*audio, &Audio::stateChanged, &loop, [&] {
+            if (!audio->playing() || audio->stationId() != "weei-fm" || audio->state() != "playing") {
+                if (!interrupted)
+                    fprintf(stderr, "Transport changed at %lld ms: state=%s playing=%d station_matches=%d\n",
+                            static_cast<long long>(clock.elapsed()), qPrintable(audio->state()), audio->playing(),
+                            audio->stationId() == "weei-fm");
                 interrupted = true;
+            }
         });
     }
     ScorePlayback scores;
-    const int option = app.arguments().indexOf("--score-seconds");
-    const int seconds = option < 0 ? 0 : app.arguments().value(option + 1).toInt();
+    const int seconds = withScores ? app.arguments().value(scoreOption + 1).toInt() : 0;
     // 48 measured round trips, excluding the immediate-reversal warmups.
-    if (option >= 0 && (!playback || seconds < 20 || seconds > 3600))
+    if (withScores && (!playback || seconds < 20 || seconds > 3600))
         qFatal("Expected --playback and a 20–3600 second score run");
     const int dwell = (seconds * 1000 + 95) / 96;
     if (seconds) {
@@ -476,6 +484,8 @@ int main(int argc, char **argv) {
         if (interrupted || !audio->playing() || (rewind ? advanced <= 0 : audio->durationMs() != 0))
             qFatal("Audio continuity check failed");
         printf("playback rewind=%d advanced_ms=%d\n", audio->rewindMinutes(), advanced);
+        // Stop is intentional. Do not report its state change as a dropout.
+        QObject::disconnect(monitor);
         audio->stop();
         if (!QTest::qWaitFor([&] { return audio->state() == "idle"; }, 3000))
             qFatal("Audio service did not stop");

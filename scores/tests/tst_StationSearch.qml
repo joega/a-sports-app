@@ -63,6 +63,7 @@ TestCase {
     function init() {
         highContrast = false;
         pageState = {};
+        restoredOffset = -1;
         failOnWarning(/.*/);
         opened = chosenId = "";
         session.radio.onAir = [];
@@ -112,6 +113,19 @@ TestCase {
         tryVerify(() => !Qt.isQtObject(reset));
     }
 
+    function test_topRowRestore_data() {
+        return [{tag: "untouched", focus: ""}, {tag: "keyboard", focus: "search"}];
+    }
+    function test_topRowRestore(data) {
+        app.pageState.radio = {filter: "All", favorites: false, query: "", id: "wfan",
+            firstId: "wfan", fraction: 0, offset: 0, focus: data.focus};
+        const view = createTemporaryObject(directory, app);
+        const list = findChild(view, "stationsList");
+        verify(waitForRendering(view));
+        compare(list.currentIndex, 0);
+        compare(list.contentY, list.originY);
+        compare(restoredOffset, data.focus ? 0 : -1);
+    }
     function test_preserveTopStationAcrossSizes() {
         const before = createTemporaryObject(directory, app);
         before.anchors.fill = undefined;
