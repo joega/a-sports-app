@@ -219,6 +219,11 @@ On Linux with readable `/proc/self/smaps_rollup`, the settled stress and
 `anonymous_kib` across fresh processes in alternating order. It includes
 allocator arenas and other anonymous pages while excluding ordinary
 file-backed code and artwork. The object count includes hidden controls.
+For RSS comparisons, stage both executables the same way, for example
+by copying each build to its own fresh directory. A freshly linked
+binary and a copied binary can have different amounts of their embedded
+artwork mapped into resident pages. Check `/proc/<pid>/smaps` for the
+executable mapping if RSS and anonymous memory move in opposite directions.
 Neither measurement alone proves that a particular object leaked.
 
 The player builds one layout at a time. Three separate probes enter the

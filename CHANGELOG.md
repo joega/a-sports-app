@@ -2,6 +2,8 @@
 
 ## 0.2.0 — in development
 
+- Switching to compact mode skips drawing hidden icons. Browsing stations in several cities uses less memory for the frosted panels and keeps the same background detail.
+
 - The compact player reuses its toolbar and reopens on Listen. Returning to Radio within a second keeps the station rows ready. Longer visits release the rows and reuse the default search and filter controls. The compact station picker still opens with a fresh search.
 
 - Returning to Radio after a long compact session reuses the small team logos in On air now. Resizing the station directory skips intermediate logo sizes.
