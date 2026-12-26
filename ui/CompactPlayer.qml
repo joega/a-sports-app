@@ -55,19 +55,22 @@ GlassCard {
             maximumLineCount: height >= 38 ? 2 : 1
             wrapMode: Text.Wrap
         }
-        ActionKey {
+        Loader {
             id: feeds
-            objectName: "playerAlternatives"
-            visible: deck.alternatives
-            width: Math.min(implicitWidth + 8, edge.visible ? edge.x - 8 : track.width)
-            fill: app.design.selected
-            text: deck.seekable || app.session.radio.reportedAlternative ? qsTr("Other feeds") : qsTr("Station unavailable · Other feeds")
-            height: parent.height
-            ink: app.mint
-            px: 15
-            onClicked: {
-                app.switchSize();
-                app.session.radio.openAlternatives(app.session.stationId);
+            active: deck.alternatives
+            visible: active
+            sourceComponent: ActionKey {
+                objectName: "playerAlternatives"
+                width: Math.min(implicitWidth + 8, edge.visible ? edge.x - 8 : track.width)
+                fill: app.design.selected
+                text: deck.seekable || app.session.radio.reportedAlternative ? qsTr("Other feeds") : qsTr("Station unavailable · Other feeds")
+                height: track.height
+                ink: app.mint
+                px: 15
+                onClicked: {
+                    app.switchSize();
+                    app.session.radio.openAlternatives(app.session.stationId);
+                }
             }
         }
         PlaybackEdge {

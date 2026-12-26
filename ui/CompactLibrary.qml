@@ -13,7 +13,7 @@ GlassCard {
     readonly property bool tight: height < 210
     readonly property var entries: {
         if (!schedules)
-            return clips ? dvr.clips : filters.entries;
+            return clips ? dvr.clips : (filters.controls?.entries ?? []);
         // A successful skip removes the reservation. Keep the game reachable
         // here so the user can undo it in Record by team.
         const booked = new Set(dvr.schedules.map(row => row.teamGame));
@@ -26,7 +26,6 @@ GlassCard {
     tint: app.highContrast ? "#f5102030" : "#d411273b"
     radius: app.design.controlRadius + 4
     onSectionChanged: {
-        if (filters) filters.filter = "all";
         if (list) list.positionViewAtBeginning();
     }
 
@@ -66,14 +65,18 @@ GlassCard {
         px: 15
         onClicked: panel.dvr.showLibrary(panel.section)
     }
-    RecordingFilters {
+    Loader {
         id: filters
+        readonly property RecordingFilters controls: item as RecordingFilters
         x: 10
         y: 45
-        small: true
-        recordings: panel.shows ? panel.dvr.recordings : []
-        visible: recordings.length > 0
-        onFilterChanged: if (list) list.positionViewAtBeginning()
+        active: panel.shows
+        visible: active && panel.dvr.recordings.length > 0
+        sourceComponent: RecordingFilters {
+            small: true
+            recordings: panel.dvr.recordings
+            onFilterChanged: if (list) list.positionViewAtBeginning()
+        }
     }
     ListView {
         id: list
@@ -88,7 +91,7 @@ GlassCard {
         reuseItems: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {}
-        delegate: ActionKey {
+        delegate: PressKey {
             id: entry
             required property var modelData
             required property int index
@@ -274,12 +277,12 @@ GlassCard {
             text: !panel.dvr.available ? (panel.dvr.loading
                 ? (panel.schedules ? qsTr("Loading schedules…") : panel.dvr.availabilityText)
                 : qsTr("Recorder unavailable. Open Manage for help.")) : panel.dvr.error || (panel.schedules ? qsTr("No schedules yet. Open Manage to add one.")
-                : panel.clips ? qsTr("No clips saved yet.") : filters.filtered && filters.visible ? qsTr("No matches. Choose All to see every show.")
+                : panel.clips ? qsTr("No clips saved yet.") : filters.visible && filters.controls?.filtered ? qsTr("No matches. Choose All to see every show.")
                 : qsTr("No recordings yet."))
         }
     }
     Rectangle { x: 12; width: parent.width - 24; y: parent.height - (panel.tight ? 40 : 50); height: 1; color: app.divider }
-    ActionKey {
+    PressKey {
         objectName: "compactNow"
         anchors.bottom: parent.bottom
         x: 12

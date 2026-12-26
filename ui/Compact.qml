@@ -97,16 +97,19 @@ Item {
             anchors.rightMargin: 10
             y: 9
             spacing: 4
-            ActionKey {
-                objectName: "compactPinnedRadio"
-                visible: app.liveMode && app.session.catalog.scorePins.length > 0
-                width: 32
-                height: width
-                iconSize: 17
-                glyph: "pinned"
-                ink: app.mint
-                hint: qsTr("Pinned games  ·  Ctrl+Shift+P")
-                onClicked: app.openPinnedRadio()
+            Loader {
+                active: app.liveMode && app.session.catalog.scorePins.length > 0
+                visible: active
+                sourceComponent: ActionKey {
+                    objectName: "compactPinnedRadio"
+                    width: 32
+                    height: width
+                    iconSize: 17
+                    glyph: "pinned"
+                    ink: app.mint
+                    hint: qsTr("Pinned games  ·  Ctrl+Shift+P")
+                    onClicked: app.openPinnedRadio()
+                }
             }
             IconKey {
                 objectName: "compactFollowing"
@@ -168,7 +171,7 @@ Item {
                 GradientStop { position: 1; color: "#00081324" }
             }
         }
-        ActionKey {
+        PressKey {
             objectName: "compactStations"
             width: heart.visible ? actions.x - 8 : parent.width
             height: parent.height
@@ -195,22 +198,26 @@ Item {
                 height: width
             }
             Column {
+                id: details
                 x: logo.width + 14
                 width: parent.width - x
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: identity.tight ? 1 : 2 + 3 * identity.expansion
-                ActionKey {
+                Loader {
                     id: gameLink
-                    objectName: "compactGameDay"
-                    visible: !identity.tight && !compact.saved && !!app.session.radio.contextGame
-                    height: 17 + 3 * identity.expansion
-                    width: Math.min(implicitWidth, parent.width)
-                    px: 13 + 2 * identity.expansion
-                    ink: app.mint
-                    fill: "#ad10263c"
-                    text: app.session.radio.contextLabel + "  ›"
-                    hint: qsTr("Open Game day for %1").arg(app.session.radio.contextLabel)
-                    onClicked: app.session.radio.openContext()
+                    active: !identity.tight && !compact.saved && !!app.session.radio.contextGame
+                    visible: active
+                    sourceComponent: ActionKey {
+                        objectName: "compactGameDay"
+                        height: 17 + 3 * identity.expansion
+                        width: Math.min(implicitWidth, details.width)
+                        px: 13 + 2 * identity.expansion
+                        ink: app.mint
+                        fill: "#ad10263c"
+                        text: app.session.radio.contextLabel + "  ›"
+                        hint: qsTr("Open Game day for %1").arg(app.session.radio.contextLabel)
+                        onClicked: app.session.radio.openContext()
+                    }
                 }
                 LabelText {
                     visible: !identity.tight && !gameLink.visible
@@ -267,7 +274,7 @@ Item {
             id: actions
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            ActionKey {
+            IconKey {
                 id: heart
                 visible: !compact.saved && !app.sampleMode
                 objectName: "compactFavorite"
@@ -280,19 +287,22 @@ Item {
                 iconSize: 19 + 3 * identity.actionGrowth
                 onClicked: app.session.toggleFavorite(app.session.stationId)
             }
-            ActionKey {
+            Loader {
                 id: toggle
-                objectName: "compactPresets"
-                visible: app.liveMode && !compact.saved && app.session.presets.length > 0
-                height: 26 + 4 * identity.actionGrowth
-                text: qsTr("Presets")
-                px: app.design.micro
-                highlighted: presets.visible
-                outlined: true
-                fill: highlighted ? app.design.selected : app.design.surface
-                Accessible.checked: presets.visible
-                hint: presets.visible ? qsTr("Hide presets") : qsTr("Show favorite stations in preset order")
-                onClicked: app.session.presetsExpanded = !app.session.presetsExpanded
+                active: app.liveMode && !compact.saved && app.session.presets.length > 0
+                visible: active
+                sourceComponent: ActionKey {
+                    objectName: "compactPresets"
+                    height: 26 + 4 * identity.actionGrowth
+                    text: qsTr("Presets")
+                    px: app.design.micro
+                    highlighted: presets.visible
+                    outlined: true
+                    fill: highlighted ? app.design.selected : app.design.surface
+                    Accessible.checked: presets.visible
+                    hint: presets.visible ? qsTr("Hide presets") : qsTr("Show favorite stations in preset order")
+                    onClicked: app.session.presetsExpanded = !app.session.presetsExpanded
+                }
             }
         }
     }
