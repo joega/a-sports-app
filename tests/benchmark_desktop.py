@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import benchmark_desktop as bench
@@ -13,9 +13,28 @@ import endurance_desktop as endurance
 
 class EnduranceTests(unittest.TestCase):
     def test_station_loop_matches_decoded_duration(self):
-        station = bench.Station
-        self.assertEqual(station.tag_bytes, 45)
-        self.assertEqual((len(station.audio) - station.tag_bytes) / 10000, 2049408 / 32000)
+        # Exercise the sender's deadlines at two tagged joins without waiting
+        # in real time. The standalone decode yields 2,049,408 frames at 32 kHz.
+        station = Mock(audio=bench.Station.audio, tag_bytes=bench.Station.tag_bytes)
+        station.server.requests = 0
+        sent = 0
+        joins = []
+
+        def write(chunk):
+            nonlocal sent
+            if sent % len(station.audio) == 0:
+                self.assertTrue(chunk.startswith(b"ID3"))
+                if len(joins) == 2:
+                    raise ConnectionResetError
+                joins.append(sent)
+            sent += len(chunk)
+            self.assertLessEqual(sent, 2 * len(station.audio))
+
+        station.wfile.write.side_effect = write
+        with patch.object(bench.time, "monotonic", return_value=0), patch.object(bench.time, "sleep") as sleep:
+            bench.Station.do_GET(station)
+        self.assertEqual(joins, [0, len(station.audio)])
+        self.assertAlmostEqual(sleep.call_args.args[0], 2 * 2049408 / 32000)
 
     def test_live_only_has_one_connection_and_no_public_clock(self):
         good = dict(status="Playing", seekable=False, position=0, requests=1, active=1, ring=[])
