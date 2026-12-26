@@ -780,6 +780,7 @@ ApplicationWindow {
         if (!compact) {
             leavingPage(-1);
             radioStations.park();
+            stage.parkedDesktop = Qt.size(stage.width, stage.height);
         } else {
             compactHeader.slot = null;
         }
@@ -794,8 +795,10 @@ ApplicationWindow {
         compact = !compact;
         width = s.width;
         height = s.height;
-        if (!compact)
+        if (!compact) {
+            stage.parkedDesktop = Qt.size(0, 0);
             desktopHeader.active = true;
+        }
         pageLoader.active = true;
         // A tiling compositor may choose different bounds or refuse the
         // request. Always resume tracking the actual window next turn.
@@ -919,8 +922,13 @@ ApplicationWindow {
     Item {
         id: stage
         clip: true
-        readonly property bool narrow: app.liveMode && !app.compact && width < 1290
-        readonly property bool shortWindow: app.liveMode && !app.compact && height < 900
+        // Keep the desktop navigation at its last logical size through
+        // the native resize and the entire compact visit.
+        property size parkedDesktop: Qt.size(0, 0)
+        readonly property real desktopWidth: parkedDesktop.width || width
+        readonly property real desktopHeight: parkedDesktop.height || height
+        readonly property bool narrow: app.liveMode && desktopWidth < 1290
+        readonly property bool shortWindow: app.liveMode && desktopHeight < 900
         readonly property int gutter: narrow || shortWindow ? 20 : 36
         readonly property int panelGap: narrow || shortWindow ? 14 : 24
         readonly property int pageHeader: shortWindow ? 84 : Math.min(160, Math.round(height * 0.13))
@@ -987,6 +995,8 @@ ApplicationWindow {
             id: radioStations
             objectName: "desktopStations"
             property Item slot: null
+            property real parkedScale: 1
+            property bool parkedDense: false
             property size parkedSize: Qt.size(0, 0)
             parent: slot || stage
             visible: !!slot
@@ -1009,6 +1019,8 @@ ApplicationWindow {
                 if (!slot)
                     return;
                 parkedSize = Qt.size(width, height);
+                parkedScale = stage.unit;
+                parkedDense = slot.dense;
                 slot = null;
                 expire.restart();
             }
@@ -1048,7 +1060,8 @@ ApplicationWindow {
         Loader {
             id: desktopHeader
             objectName: "desktopHeader"
-            anchors.fill: parent
+            width: stage.desktopWidth
+            height: stage.desktopHeight
             active: !app.initialCompact
             visible: !app.compact
             enabled: visible && !app.overlay

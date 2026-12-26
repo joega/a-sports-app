@@ -7,6 +7,7 @@ Item {
     property bool pairing: false
     property bool compact: false
     property bool dense: false
+    property real artworkScale: stage.unit
     property bool rowsActive: true
     readonly property bool narrow: !compact && !pairing && width < 1190
     required property string selected
@@ -326,6 +327,7 @@ Item {
                     x: directory.compact ? 7 : 14
                     anchors.verticalCenter: parent.verticalCenter
                     stationId: row.modelData
+                    decodeWidth: Math.max(1, Math.ceil(width * directory.artworkScale))
                     height: Math.min(52, parent.height - 10)
                     width: height
                 }

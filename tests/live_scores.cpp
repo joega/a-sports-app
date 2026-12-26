@@ -3152,6 +3152,49 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void compactParksDesktopLayout() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        click("tab3");
+        waitForDelegates(engine);
+        auto *header = item("desktopHeader");
+        auto *directory = item("desktopStations");
+        QVERIFY(header && directory);
+        QPointer<QQuickItem> stations = directory->property("item").value<QQuickItem *>();
+        QVERIFY(stations);
+        const auto desktop = header->size();
+        const auto scale = stations->property("artworkScale").toReal();
+        QVERIFY(scale > 0 && scale < 1);
+        QSignalSpy widthChanges(header, &QQuickItem::widthChanged);
+        QSignalSpy heightChanges(header, &QQuickItem::heightChanged);
+        const auto *meta = stations->metaObject();
+        QSignalSpy scaleChanges(stations, meta->property(meta->indexOfProperty("artworkScale")).notifySignal());
+
+        click("compactButton");
+        QTRY_VERIFY(item("compactPlayer"));
+        window->resize(360, 240);
+        QTRY_COMPARE(window->size(), QSize(360, 240));
+        QVERIFY(!header->isVisible() && !directory->isVisible());
+        QCOMPARE(header->size(), desktop);
+        QCOMPARE(widthChanges.count(), 0);
+        QCOMPARE(heightChanges.count(), 0);
+        QCOMPARE(scaleChanges.count(), 0);
+
+        click("restore");
+        QTRY_VERIFY(item("stationsList"));
+        QVERIFY(stations && header->isVisible());
+        QCOMPARE(header->size(), desktop);
+        QCOMPARE(stations->property("artworkScale").toReal(), scale);
+        // Change both aspect ratio and scale, above the desktop scale floor.
+        window->resize(1440, 1000);
+        QTRY_VERIFY(header->size() != desktop);
+        QTRY_VERIFY(stations->property("artworkScale").toReal() != scale);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void compactStationRowsExpire() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());
