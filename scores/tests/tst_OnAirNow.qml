@@ -69,6 +69,18 @@ TestCase {
         radio.onAir = [first, second]
         verify(strip.visible)
         compare(strip.height, 66)
+        // Narrow and wide layouts share the same square raster. The test
+        // provider is unavailable, so the team text must remain visible.
+        const away = findChild(host, "onAirAwayMark")
+        const home = findChild(host, "onAirHomeMark")
+        for (const w of [882, 1340, data.width]) {
+            host.width = w
+            compare(away.width, w < 1060 ? 38 : 46)
+            compare(away.pixels, 46)
+            compare(home.pixels, 46)
+            compare(findChild(away, "teamFallback").text, "BOS")
+            compare(findChild(home, "teamFallback").text, "NYY")
+        }
         strip.dense = data.width < 1000
         compare(strip.height, strip.dense ? 60 : 66)
         verify(!strip.outlined && !day.framed)

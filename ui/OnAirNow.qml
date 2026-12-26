@@ -69,12 +69,18 @@ ControlSurface {
         anchors.leftMargin: strip.narrow ? 16 : 30
         anchors.verticalCenter: parent.verticalCenter
         spacing: 4
+        // The Loader can start narrow while the directory gets its width.
+        // Decode at the larger of the two sizes once for either layout.
         TeamMark {
+            objectName: "onAirAwayMark"
+            decodeSize: 46
             teamId: strip.game?.a ?? ""
             width: strip.narrow ? 38 : 46
             height: width
         }
         TeamMark {
+            objectName: "onAirHomeMark"
+            decodeSize: 46
             teamId: strip.game?.b ?? ""
             width: strip.narrow ? 38 : 46
             height: width
