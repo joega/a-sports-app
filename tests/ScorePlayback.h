@@ -3,6 +3,8 @@
 #include "audio.h"
 #include <QElapsedTimer>
 #include <QFile>
+#include <QDir>
+#include <functional>
 #include <QQmlApplicationEngine>
 #include <QTimer>
 #include <algorithm>
@@ -23,35 +25,67 @@ class ScorePlayback {
 public:
     QString score;
 
-    void start(QQmlApplicationEngine &engine, QObject *window, Audio *audio) {
-        QFile file(qEnvironmentVariable("SPORTS_TEST_SCORE_FIXTURE"));
+    void start(QQmlApplicationEngine &engine, QObject *window, Audio *audio, bool multiLeague,
+               std::function<void()> heartbeat) {
+        const QFileInfo nhl(qEnvironmentVariable("SPORTS_TEST_SCORE_FIXTURE"));
+        QVariantMap bodies;
+        auto load = [&](const QString &league, const QString &path) {
+            QFile file(path);
+            if (!file.open(QIODevice::ReadOnly))
+                qFatal("Missing replay data for %s", qPrintable(league));
+            bodies.insert(league, QString::fromUtf8(file.readAll()));
+        };
+        load("nhl", nhl.filePath());
+        if (multiLeague) {
+            const auto fixtures = nhl.dir();
+            load("nba", fixtures.filePath("../espn/nba-live.json"));
+            load("nfl", fixtures.filePath("../espn/nfl-live.json"));
+            load("eng.1", fixtures.filePath("../espn/epl-live.json"));
+        }
         auto *source = window->findChild<QObject *>("scoreSource");
-        if (!source || source->property("enabled").toBool() || !file.open(QIODevice::ReadOnly))
-            qFatal("Expected isolated score source and NHL fixture");
-        // Use the same parser and publication path as a successful provider
-        // response. Change the wire data, never the displayed score model.
+        if (!source || source->property("enabled").toBool())
+            qFatal("Expected isolated score source");
+        // Drive a burst of successful responses through the production parsers.
+        // Check all rows after the last publish to catch overwritten leagues.
         auto create = engine.evaluate(R"JS(
-            (function(feed, catalog, body) {
-                const payload = JSON.parse(body);
-                const game = payload.games[0];
-                game.startTimeUTC = new Date(Date.now() - 600000).toISOString();
+            (function(feed, catalog, bodies) {
+                const fixtures = Object.keys(bodies).map(league => {
+                    const payload = JSON.parse(bodies[league]);
+                    const nhl = league === "nhl";
+                    const game = nhl ? payload.games[0] : payload.events[0];
+                    const start = new Date(Date.now() - (nhl ? 1200000 : 600000)).toISOString();
+                    if (nhl) game.startTimeUTC = start;
+                    else game.date = start;
+                    const home = nhl ? game.homeTeam :
+                        game.competitions[0].competitors.find(t => t.homeAway === "home");
+                    return {league, payload, home, provider: nhl ? "nhl" : "espn"};
+                });
                 return function(points) {
-                    game.homeTeam.score = points;
                     feed.roll(Date.now());
-                    feed.publish("nhl", feed.parse("nhl", JSON.stringify(payload), "nhl"), "", "nhl");
-                    const row = catalog.games["nhl:" + game.id];
-                    if (!row?.live || row.stale || row.scoreSample.homeScore !== points)
-                        throw new Error("Live score did not reach the catalog");
-                    return row.score;
+                    for (const f of fixtures) {
+                        f.home.score = f.provider === "nhl" ? points : String(points);
+                        const result = feed.parse(f.provider, JSON.stringify(f.payload), f.league);
+                        if (!result || result.errors.length || result.games.length !== 1)
+                            throw new Error("Invalid replay for " + f.league);
+                        f.id = result.games[0].id;
+                        feed.publish(f.league, result, "", f.provider);
+                    }
+                    for (const f of fixtures) {
+                        const row = catalog.games[f.id];
+                        if (!row?.live || row.stale || row.scoreSample.homeScore !== points)
+                            throw new Error("Missing fresh score for " + f.id);
+                    }
+                    return catalog.games["nhl:2026020010"].score;
                 };
             })
         )JS");
         publish = create.call({engine.newQObject(source), engine.newQObject(window).property("session").property("catalog"),
-                               QString::fromUtf8(file.readAll())});
+                               engine.toScriptValue(bodies)});
         if (!publish.isCallable())
             qFatal("Invalid score fixture: %s", qPrintable(publish.toString()));
+        printf("score_feeds leagues=%s\n", qPrintable(bodies.keys().join(',')));
         clock.start();
-        auto update = [this, window, audio, start = audio->positionMs()] {
+        auto update = [this, window, audio, heartbeat, start = audio->positionMs()] {
             const int now = int(clock.elapsed());
             longestGap = std::max(longestGap, now - previous);
             previous = now;
@@ -69,6 +103,11 @@ public:
                 qFatal("Score update %d failed: %s", updates, qPrintable(value.toString()));
             score = value.toString();
             compactUpdates += window->property("compact").toBool();
+            if (updates % 60 == 1) {
+                printf("score_progress elapsed_ms=%d updates=%d compact=%d full=%d max_gap_ms=%d max_drift_ms=%d position_ms=%d\n",
+                       now, updates, compactUpdates, updates - compactUpdates, longestGap, maxDrift, audio->positionMs());
+                heartbeat();
+            }
         };
         update();
         QObject::connect(&timer, &QTimer::timeout, &timer, update);

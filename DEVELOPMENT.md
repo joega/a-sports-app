@@ -138,12 +138,27 @@ The rewind cursor must advance. Live only exposes no seekable duration.
 Timings measure the Qt frame swap. Use a listening trial for audible gaps.
 
 Add `--score-seconds 180` to either playback command to spread the 48
-timed round trips over at least three minutes. Choose 20–3600 seconds.
+timed round trips over at least three minutes. Choose 20–43200 seconds.
 The driver changes a local NHL response every second and passes it through
 the provider parser, scoreboard cache and live catalog. Public polling
 stays disabled. This deliberately stresses updates more often than normal.
 Each return must show the live broadcast. The last check visits Scores
 and waits for another score change with the player still present.
+
+For a three-hour session with simultaneous updates, run this on an integrated
+Linux build. Repeat with `--playback live-only` to exercise the other mode.
+
+```sh
+python3 -B tests/benchmark_interactions.py build --headless-wayland --profile --playback rewind --score-seconds 10800 --multi-league
+```
+
+Each second the driver replays NHL, NBA, NFL and Premier League fixtures
+in one burst and checks all four games after the last publication. This
+tests local provider processing with a paced MP3 and silent output. No
+public scores or live broadcasts are fetched. The minute progress lines
+count bursts, include both layout counts and sample GUI memory. The
+`playback_passed` marker requires the final Scores check, successful Stop
+and a single station request when using the score workload.
 
 The probe rejects stalled updates, a missing layout, changes in transport,
 and a rewind cursor more than two seconds from the paced stream, allowing

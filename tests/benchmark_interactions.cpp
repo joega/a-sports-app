@@ -89,6 +89,7 @@ int main(int argc, char **argv) {
     QQuickStyle::setStyle("Basic");
     const bool playback = app.arguments().contains("--playback");
     const int scoreOption = app.arguments().indexOf("--score-seconds");
+    const bool multiLeague = app.arguments().contains("--multi-league");
     const bool withScores = scoreOption >= 0;
     const bool rewind = app.arguments().contains("--rewind");
     const bool live = playback || app.arguments().contains("--live-restore") || app.arguments().contains("--live-switches");
@@ -102,8 +103,11 @@ int main(int argc, char **argv) {
             qFatal("Cannot create isolated profile");
         settings.emplace(root->path());
         if (playback) {
+            QVariantMap profile{{"stationId", "weei-fm"}, {"rewindMinutes", rewind ? 30 : 0}};
+            if (multiLeague)
+                profile["enabledLeagues"] = QStringList{"nhl", "nba", "nfl", "eng.1"};
             if (!qEnvironmentVariable("A_SPORTS_APP_WEEI_URL").startsWith("http://127.0.0.1:") ||
-                !settings->save({{"stationId", "weei-fm"}, {"rewindMinutes", rewind ? 30 : 0}}))
+                !settings->save(profile))
                 qFatal("Expected an isolated loopback stream and profile");
             audio.emplace(qEnvironmentVariable("SPORTS_TEST_HELPER"), QStringList{"--live", "--null-output"});
         } else {
@@ -411,11 +415,15 @@ int main(int argc, char **argv) {
     ScorePlayback scores;
     const int seconds = withScores ? app.arguments().value(scoreOption + 1).toInt() : 0;
     // 48 measured round trips, excluding the immediate-reversal warmups.
-    if (withScores && (!playback || seconds < 20 || seconds > 3600))
-        qFatal("Expected --playback and a 20–3600 second score run");
+    if (withScores && (!playback || seconds < 20 || seconds > 43200))
+        qFatal("Expected --playback and a 20–43200 second score run");
     const int dwell = (seconds * 1000 + 95) / 96;
     if (seconds) {
-        scores.start(engine, window, &*audio);
+        scores.start(engine, window, &*audio, multiLeague, [&] {
+            if (interrupted || !audio->playing())
+                qFatal("Audio interrupted during score replay");
+            memory(window->property("compact").toBool() ? "compact" : "full");
+        });
         QTest::qWait(200);
         if (!visible("onAirNow"))
             qFatal("Missing live Radio listing");
