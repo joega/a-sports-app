@@ -44,16 +44,19 @@ static void report(const char *name, QList<double> samples) {
 
 // Sample the Linux process between runs, outside measured clicks.
 // RSS includes shared pages and allocator caches, so compare equal runs.
-static void memory(const char *phase) {
+static qint64 residentKiB() {
     QFile status("/proc/self/status");
     if (!status.open(QIODevice::ReadOnly))
-        return;
-    for (const auto &line : status.readAll().split('\n')) {
-        if (line.startsWith("VmRSS:")) {
-            printf("rss_kib phase=%s value=%lld\n", phase, line.simplified().split(' ').value(1).toLongLong());
-            break;
-        }
-    }
+        return 0;
+    for (const auto &line : status.readAll().split('\n'))
+        if (line.startsWith("VmRSS:"))
+            return line.simplified().split(' ').value(1).toLongLong();
+    return 0;
+}
+
+static void memory(const char *phase) {
+    if (const auto rss = residentKiB())
+        printf("rss_kib phase=%s value=%lld\n", phase, rss);
 }
 
 // QTest::mouseClick also pumps events. Time the actual release handler so
@@ -301,6 +304,66 @@ int main(int argc, char **argv) {
                                             [hz](double ms) { return ms > 1500.0 / hz; });
             printf("seek_intervals_over_1.5_periods=%lld/%lld\n", qlonglong(slow), qlonglong(intervals.size()));
         }
+    }
+    if (app.arguments().contains("--memory-stress")) {
+        // Keep the same geometry for every sample. Let Qt retire the outgoing
+        // page normally, without forcing a QML GC or trimming allocator caches.
+        const QSize mini(480, 320);
+        window->setProperty("smallSize", mini);
+        auto *loader = visible("pageLoader");
+        QPointer<QObject> originalSession = session;
+        if (!loader || !session)
+            qFatal("Missing loader or session before stress run");
+        struct Baseline {
+            qint64 rss = 0;
+            qsizetype objects = 0;
+        } compactBase, fullBase;
+        int released = 0;
+        auto transition = [&](int trip, bool compact, bool sample) {
+            QPointer<QObject> page = loader->property("item").value<QObject *>();
+            QPointer<QQuickItem> player = visible(compact ? "radioPlayer" : "compactPlayer");
+            if (!page || !player)
+                qFatal("Missing outgoing page or player at trip %d", trip);
+            click(compact ? "compactButton" : "restore", compact ? mini : full, trip);
+            if (sample)
+                QTest::qWait(500);
+            else if (app.platformName() == "wayland")
+                QTest::qWait(100);
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+            if (page || player)
+                qFatal("Trip %d entering %s retained page=%d player=%d", trip,
+                       compact ? "compact" : "full", !!page, !!player);
+            ++released;
+            if (!originalSession || window->findChild<QObject *>("session") != originalSession
+                || window->size() != (compact ? mini : full)
+                || !visible(compact ? "compactPlayer" : "radioPlayer"))
+                qFatal("Session or player changed after swap at trip %d", trip);
+            if (!sample)
+                return;
+            const auto rss = residentKiB();
+            const auto objects = window->findChildren<QObject *>().size();
+            if (!rss)
+                qFatal("Cannot sample process RSS");
+            auto &base = compact ? compactBase : fullBase;
+            if (trip == 1)
+                base = {rss, objects};
+            printf("memory_stress trip=%d layout=%s rss_kib=%lld delta_kib=%lld window_objects=%lld "
+                   "delta_objects=%lld released_pages=%d released_players=%d\n",
+                   trip, compact ? "compact" : "full", qlonglong(rss), qlonglong(rss - base.rss),
+                   qlonglong(objects), qlonglong(objects - base.objects), released, released);
+            // Broad runaway limits, not a leak detector. Compare like layouts.
+            if (rss - base.rss > 128 * 1024 || objects - base.objects > 256)
+                qFatal("Stress growth exceeded 128 MiB or 256 window descendants at trip %d", trip);
+        };
+        int trip = 0;
+        for (int checkpoint : {1, 10, 52, 100, 250}) {
+            while (trip < checkpoint) {
+                ++trip;
+                transition(trip, true, trip == checkpoint);
+                transition(trip, false, trip == checkpoint);
+            }
+        }
+        return 0;
     }
     auto switchPlayer = [&](bool small) {
         QList<double> entering, leaving, populatedFrames;

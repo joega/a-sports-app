@@ -26,6 +26,9 @@ def main():
     parser.add_argument("build", type=Path)
     parser.add_argument("--profile", action="store_true",
                         help="trace each player click, resize and render stage through the matching swap")
+    parser.add_argument("--memory-stress", action="store_true",
+                        help="check page release and sample RSS and objects over 250 short round trips "
+                             "(demo by default, add --live-switches for live UI)")
     expiry = parser.add_mutually_exclusive_group()
     expiry.add_argument("--live-switches", action="store_true",
                         help="repeat tall and short switches using isolated live Radio without polling or audio")
@@ -41,6 +44,8 @@ def main():
     surfaces.add_argument("--wayland", action="store_true",
                           help="Show the demo on the current Wayland display (use a floating window)")
     args = parser.parse_args()
+    if args.memory_stress and (args.live_restore or args.first_restore or args.settled):
+        parser.error("--memory-stress cannot be combined with expiry checks")
     root = Path(__file__).resolve().parents[1]
 
     # Reuse the target's QML, packed artwork and optional platform libraries.
@@ -79,6 +84,8 @@ def main():
             env.pop("QT_QUICK_BACKEND")
         env["QSG_RENDER_LOOP"] = "basic"
         command = [driver]
+        if args.memory_stress:
+            command.append("--memory-stress")
         if args.profile:
             command.append("--profile")
         if args.live_switches:
@@ -89,7 +96,8 @@ def main():
             command.append("--first-restore")
         elif args.settled:
             command.append("--settled")
-        subprocess.run(command, cwd=temp, env=env, check=True, timeout=100 if args.settled else 60)
+        timeout = 150 if args.memory_stress else (100 if args.settled else 60)
+        subprocess.run(command, cwd=temp, env=env, check=True, timeout=timeout)
 
 
 if __name__ == "__main__":
