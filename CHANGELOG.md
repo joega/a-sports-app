@@ -2,6 +2,8 @@
 
 ## 0.2.0 — in development
 
+- Radio restores faster while scores change. The MP3 player keeps the final audio frame when a stream joins two individually tagged segments.
+
 - Switching between Radio and the compact player takes less work during playback. Alternating rows and a stronger call sign make the selected station easier to spot.
 - Following and Scores share clearer league labels. Hidden games keep a neutral badge, and venue and TV details stand out better against the skyline.
 
