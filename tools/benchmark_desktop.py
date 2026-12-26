@@ -169,7 +169,7 @@ def windows(node):
         yield from windows(child)
 
 
-def soak(pid, player, props, msg, mapped, server, cycles, seconds):
+def soak(pid, player, props, msg, mapped, server, cycles, seconds, settle_seconds=0):
     """Start on the second workspace with the original stream still playing."""
     def status():
         return props.Get(MPRIS + ".Player", "PlaybackStatus", timeout=3)
@@ -208,6 +208,12 @@ def soak(pid, player, props, msg, mapped, server, cycles, seconds):
         window("resumed", "Playing")
         player.Stop(timeout=3)
         window("stopped", "Stopped")
+        if settle_seconds and cycle == cycles:
+            # Compare equal windows, never average the wait into the samples.
+            time.sleep(settle_seconds)
+            if status() != "Stopped" or cursor() or server.requests != cycle:
+                raise RuntimeError("Playback resumed while settling")
+            window("settled", "Stopped")
 
 
 def startup(app, bus, service, server, start):
@@ -246,7 +252,7 @@ def first_progress(player, props, server, start, ready):
                 launch_to_progress_ms=round((progressed - start) * 1000, 1))
 
 
-def exercise(name, exe, runs, seconds, cycles=0, startup_only=False):
+def exercise(name, exe, runs, seconds, cycles=0, startup_only=False, settle_seconds=0):
     import dbus
 
     with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
@@ -325,7 +331,7 @@ def exercise(name, exe, runs, seconds, cycles=0, startup_only=False):
                     if name != "sportray" and position() - after < seconds * 800000:
                         raise RuntimeError("Playback stalled on another workspace")
                     if name == "sports" and cycles:
-                        soak(app.pid, player, props, msg, mapped, server, cycles, seconds)
+                        soak(app.pid, player, props, msg, mapped, server, cycles, seconds, settle_seconds)
 
 
 if __name__ == "__main__":
@@ -337,6 +343,8 @@ if __name__ == "__main__":
     parser.add_argument("--seconds", type=int, default=10, help="seconds per sampling window")
     parser.add_argument("--cycles", type=int, default=0,
                         help="extra background, pause, resume and stop cycles for --sports")
+    parser.add_argument("--settle-seconds", type=int, default=0,
+                        help="repeat the last stopped sample after this idle period (requires --cycles)")
     parser.add_argument("--startup-only", action="store_true",
                         help="time --sports through readiness and first null-output cursor progress per launch")
     args = parser.parse_args()
@@ -345,10 +353,12 @@ if __name__ == "__main__":
         parser.error("Select at least one executable and positive sampling parameters.")
     if args.startup_only and (set(apps) != {"sports"} or args.cycles):
         parser.error("--startup-only requires --sports alone without cycles.")
+    if args.settle_seconds < 0 or (args.settle_seconds and not args.cycles):
+        parser.error("A nonnegative idle period requires --cycles.")
     if args.cycles < 0 or (args.cycles and not args.sports):
         parser.error("Use a nonnegative cycle count with --sports.")
     # MPRIS position is relative to the sliding 30-minute rewind buffer.
     if args.cycles and args.seconds > 300:
         parser.error("Use at most 300 seconds per window and increase the cycle count instead.")
     for name, path in apps.items():
-        exercise(name, path.resolve(strict=True), args.runs, args.seconds, args.cycles, args.startup_only)
+        exercise(name, path.resolve(strict=True), args.runs, args.seconds, args.cycles, args.startup_only, args.settle_seconds)

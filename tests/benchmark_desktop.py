@@ -133,7 +133,7 @@ class SoakTests(unittest.TestCase):
     def workspace(self, command):
         self.visible = command == "workspace 1"
 
-    def exercise(self, fault=None):
+    def exercise(self, fault=None, settle=0):
         def measure(pid, name, phase, seconds, cycle):
             self.windows.append((phase, self.visible, self.requests))
             if self.status == "Playing" and fault != "stall":
@@ -145,7 +145,7 @@ class SoakTests(unittest.TestCase):
 
         with patch.object(bench, "measure", measure), patch.object(bench.time, "sleep"), \
                 patch.object(bench, "emit"), patch.object(bench, "wait", lambda check: self.assertTrue(check())):
-            bench.soak(123, self, self, self.workspace, lambda: self.visible, self, 2, 5)
+            bench.soak(123, self, self, self.workspace, lambda: self.visible, self, 2, 5, settle)
 
     def test_one_stream_per_cycle(self):
         self.exercise()
@@ -153,6 +153,11 @@ class SoakTests(unittest.TestCase):
             (phase, phase != "background", cycle)
             for cycle in (1, 2) for phase in ("background", "paused", "resumed", "stopped")
         ])
+
+    def test_final_idle_sample(self):
+        self.exercise(settle=60)
+        self.assertEqual(len(self.windows), 9)
+        self.assertEqual(self.windows[-1], ("settled", True, 2))
 
     def test_rejects_stall(self):
         with self.assertRaisesRegex(RuntimeError, "stalled"):
