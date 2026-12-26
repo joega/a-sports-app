@@ -123,6 +123,20 @@ round trips. The demo also samples after four tab warmups and 40 switches.
 Compare runs on the same host, since RSS includes shared pages and memory
 the allocator can reuse.
 
+For actual playback, use an integrated build with its matching audio
+helper beside the executable. These Linux probes serve the bundled MP3
+at its normal bitrate on loopback and decode through a silent output.
+
+```sh
+python3 -B tests/benchmark_interactions.py build --headless-wayland --profile --playback live-only
+python3 -B tests/benchmark_interactions.py build --headless-wayland --profile --playback rewind
+```
+
+The probe checks both layouts, the expected presence of the seek track,
+the same station and session, a single HTTP request and successful Stop.
+The rewind cursor must advance. Live only exposes no seekable duration.
+Timings measure the Qt frame swap. Use a listening trial for audible gaps.
+
 Use `--memory-stress` for 250 round trips at 480 × 320. Add
 `--live-switches` to exercise the isolated live station directory. At trips
 1, 10, 52, 100 and 250 compare window object counts and resident memory

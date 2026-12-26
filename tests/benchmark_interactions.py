@@ -13,12 +13,27 @@ including input dispatch and state checks. It is not a display refresh interval.
 
 import argparse
 from contextlib import ExitStack
+from http.server import ThreadingHTTPServer
 import os
 import sys
 from pathlib import Path
 import shlex
 import subprocess
 import tempfile
+import threading
+
+
+def playback_fixture(stack, env, build):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    from benchmark_desktop import Station
+    helper = (build / "a-sports-audio").resolve(strict=True)
+    server = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Station))
+    server.requests = 0
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    stack.callback(server.shutdown)
+    env.update(SPORTS_TEST_HELPER=str(helper),
+               A_SPORTS_APP_WEEI_URL=f"http://127.0.0.1:{server.server_port}/fixture.mp3")
+    return server
 
 
 def main():
@@ -30,6 +45,8 @@ def main():
                         help="check page release and sample RSS and objects over 250 short round trips "
                              "(demo by default, add --live-switches for live UI)")
     expiry = parser.add_mutually_exclusive_group()
+    expiry.add_argument("--playback", choices=("live-only", "rewind"),
+                        help="switch while decoding a paced loopback MP3 through the matching silent helper")
     expiry.add_argument("--live-switches", action="store_true",
                         help="repeat tall and short switches using isolated live Radio without polling or audio")
     expiry.add_argument("--live-restore", action="store_true",
@@ -44,8 +61,8 @@ def main():
     surfaces.add_argument("--wayland", action="store_true",
                           help="Show the demo on the current Wayland display (use a floating window)")
     args = parser.parse_args()
-    if args.memory_stress and (args.live_restore or args.first_restore or args.settled):
-        parser.error("--memory-stress cannot be combined with expiry checks")
+    if args.memory_stress and (args.playback or args.live_restore or args.first_restore or args.settled):
+        parser.error("--memory-stress cannot be combined with playback or expiry checks")
     root = Path(__file__).resolve().parents[1]
 
     # Reuse the target's QML, packed artwork and optional platform libraries.
@@ -88,7 +105,13 @@ def main():
             command.append("--memory-stress")
         if args.profile:
             command.append("--profile")
-        if args.live_switches:
+        server = None
+        if args.playback:
+            server = playback_fixture(stack, env, args.build)
+            command.append("--playback")
+            if args.playback == "rewind":
+                command.append("--rewind")
+        elif args.live_switches:
             command.append("--live-switches")
         elif args.live_restore:
             command.append("--live-restore")
@@ -98,6 +121,8 @@ def main():
             command.append("--settled")
         timeout = 150 if args.memory_stress else (100 if args.settled else 60)
         subprocess.run(command, cwd=temp, env=env, check=True, timeout=timeout)
+        if server and server.requests != 1:
+            raise RuntimeError(f"Expected one stream request, got {server.requests}")
 
 
 if __name__ == "__main__":

@@ -86,7 +86,9 @@ class DemoApplication : public QGuiApplication {
 int main(int argc, char **argv) {
     DemoApplication app(argc, argv);
     QQuickStyle::setStyle("Basic");
-    const bool live = app.arguments().contains("--live-restore") || app.arguments().contains("--live-switches");
+    const bool playback = app.arguments().contains("--playback");
+    const bool rewind = app.arguments().contains("--rewind");
+    const bool live = playback || app.arguments().contains("--live-restore") || app.arguments().contains("--live-switches");
     std::optional<QTemporaryDir> root;
     std::optional<Profile> settings;
     std::optional<Audio> audio;
@@ -96,8 +98,14 @@ int main(int argc, char **argv) {
         if (!root->isValid())
             qFatal("Cannot create isolated profile");
         settings.emplace(root->path());
-        // Exercise live bindings without starting the helper or polling games.
-        audio.emplace(root->filePath("unused-helper"), QStringList{"--live"});
+        if (playback) {
+            if (!qEnvironmentVariable("A_SPORTS_APP_WEEI_URL").startsWith("http://127.0.0.1:") ||
+                !settings->save({{"stationId", "weei-fm"}, {"rewindMinutes", rewind ? 30 : 0}}))
+                qFatal("Expected an isolated loopback stream and profile");
+            audio.emplace(qEnvironmentVariable("SPORTS_TEST_HELPER"), QStringList{"--live", "--null-output"});
+        } else {
+            audio.emplace(root->filePath("unused-helper"), QStringList{"--live"});
+        }
         loadSportsWindow(engine, "radio", {{"liveMode", true}, {"welcome", false},
             {"scorePolling", false}, {"audioService", QVariant::fromValue(&*audio)},
             {"profile", QVariant::fromValue(&*settings)}});
@@ -370,6 +378,26 @@ int main(int argc, char **argv) {
         }
         return 0;
     }
+    int initialPosition = 0;
+    bool interrupted = false;
+    if (playback) {
+        audio->watchWindow(window);
+        audio->retry();
+        if (!QTest::qWaitFor([&] { return audio->ready() && audio->rewindMinutes() == (rewind ? 30 : 0); }, 5000))
+            qFatal("Audio service did not start with the expected rewind setting");
+        audio->tune("weei-fm");
+        auto started = [&] {
+            return audio->playing() && (rewind ? audio->positionMs() >= 1000 : audio->durationMs() == 0);
+        };
+        if (!QTest::qWaitFor(started, 5000))
+            qFatal("Local playback failed to start");
+        QTest::qWait(500);
+        initialPosition = audio->positionMs();
+        QObject::connect(&*audio, &Audio::stateChanged, &loop, [&] {
+            if (!audio->playing() || audio->stationId() != "weei-fm" || audio->state() != "playing")
+                interrupted = true;
+        });
+    }
     auto switchPlayer = [&](bool small) {
         QList<double> entering, leaving, populatedFrames;
         const QSize expected(480, small ? 320 : 480);
@@ -384,6 +412,8 @@ int main(int argc, char **argv) {
             if (!visible("compactPlayer") || window->size() != expected
                 || window->property("tallRadio").toBool() == small)
                 qFatal("Compact failed. Use a floating window for this benchmark.");
+            if (playback && (interrupted || !audio->playing() || bool(visible("waveform")) != rewind))
+                qFatal("Playback or seek track changed in compact mode %d", i);
             const double leave = click("restore", full, i + 1);
             if (app.platformName() == "wayland")
                 QTest::qWait(100);
@@ -392,6 +422,8 @@ int main(int argc, char **argv) {
                 qFatal("Restore %d failed: expected %dx%d, got %dx%d, radio=%d, same session=%d", i,
                        full.width(), full.height(), window->width(), window->height(), !!visible("radioPlayer"),
                        window->findChild<QObject *>("session") == session);
+            if (playback && (interrupted || !audio->playing() || bool(visible("waveform")) != rewind))
+                qFatal("Playback or seek track changed during switch %d", i);
             if (i >= 0) {
                 entering << enter;
                 leaving << leave;
@@ -405,6 +437,15 @@ int main(int argc, char **argv) {
     switchPlayer(false);
     switchPlayer(true);
     memory("after_52_round_trips");
+    if (playback) {
+        const int advanced = audio->positionMs() - initialPosition;
+        if (interrupted || !audio->playing() || (rewind ? advanced <= 0 : audio->durationMs() != 0))
+            qFatal("Audio continuity check failed");
+        printf("playback rewind=%d advanced_ms=%d\n", audio->rewindMinutes(), advanced);
+        audio->stop();
+        if (!QTest::qWaitFor([&] { return audio->state() == "idle"; }, 3000))
+            qFatal("Audio service did not stop");
+    }
     if (app.arguments().contains("--settled"))
         settledRestore();
 }
