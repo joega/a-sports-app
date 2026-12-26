@@ -18,7 +18,10 @@ TestCase {
     readonly property var session: QtObject {
         readonly property bool ready: true
         property bool playing: false
-        readonly property QtObject player: QtObject { property bool hasSession: false }
+        readonly property QtObject player: QtObject {
+            property bool hasSession: false
+            function togglePlayback() { app.session.playing = !app.session.playing; }
+        }
         property real volume: 0.5
         function setVolume(value) { volume = value; }
     }
@@ -215,6 +218,22 @@ TestCase {
             keyClick(Qt.Key_Left);
             verify(session.volume < 1);
         }
+    }
+    function test_transportPressKeepsTarget() {
+        const row = createTemporaryObject(transport, app);
+        const play = findChild(row, "play");
+        const mark = play.contentItem.children[0];
+        const target = Qt.rect(play.x, play.y, play.width, play.height);
+        app.motion = true;
+        mousePress(play, play.width / 2, play.height / 2);
+        verify(mark.scale < 1);
+        compare(Qt.rect(play.x, play.y, play.width, play.height), target);
+        app.motion = false;
+        compare(mark.scale, 1);
+        mouseRelease(play, play.width / 2, play.height / 2);
+        verify(session.playing);
+        session.playing = false;
+        verify(!play.down);
     }
     function test_transport() {
         const row = createTemporaryObject(transport, app);

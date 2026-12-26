@@ -305,7 +305,7 @@ GlassCard {
             text: panel.dvr.saved ? panel.dvr.title(panel.dvr.playingRow) : app.session.station.name
         }
     }
-    ActionKey {
+    PlayKey {
         objectName: "compactToggle"
         anchors.right: parent.right
         anchors.rightMargin: 12
@@ -314,13 +314,5 @@ GlassCard {
         height: panel.tight ? 30 : 36
         width: height
         iconSize: panel.tight ? 16 : 19
-        enabled: app.session.player.canToggle
-        round: true
-        fill: app.mint
-        ink: app.design.ink
-        glyph: app.session.player.waiting ? "clock" : app.session.playing ? "pause" : "play"
-        hint: app.session.player.waiting ? app.session.player.status
-            : app.session.playing ? qsTr("Pause") : qsTr("Play")
-        onClicked: app.session.player.togglePlayback()
     }
 }

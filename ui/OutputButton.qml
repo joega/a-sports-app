@@ -1,6 +1,6 @@
 import QtQuick
 
-ActionKey {
+IconKey {
     visible: !!app.audioService
     objectName: visible ? "outputButton" : ""
     glyph: app.audioService?.outputId.startsWith("cast-") ? "cast"

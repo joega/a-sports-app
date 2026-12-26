@@ -266,7 +266,7 @@ GlassCard {
         x: player.strip ? parent.width - width - (player.radio && player.source.canStop ? 70 : 86) : player.narrow ? 14 : 28
         y: player.center - height / 2
         spacing: player.narrow ? 4 : 12
-        ActionKey {
+        IconKey {
             id: mute
             objectName: "mute"
             glyph: app.session.volume > 0 ? "volume" : "mute"

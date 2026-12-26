@@ -190,7 +190,7 @@ GlassCard {
         spacing: 10
         enabled: app.session.ready
         opacity: enabled ? 1 : 0.5
-        ActionKey {
+        IconKey {
             id: mute
             objectName: "mute"
             glyph: app.session.volume > 0 ? "volume" : "mute"
