@@ -403,6 +403,11 @@ class DemoWindowTests : public QObject {
         QCOMPARE(label("liveButton"), "Go live");
         QVERIFY(label("dockDelay").startsWith("−0:3"));
         QVERIFY(bounds("dockDelay").bottom() < bounds("liveButton").top());
+        const auto normalWave = bounds("waveform");
+        const auto normalPx = find("liveButton")->property("px");
+        // A wider fallback font can push both labels past the minimum dock width.
+        QVERIFY(find("liveButton")->setProperty("px", 22));
+        QVERIFY(!find("liveButton")->property("truncated").toBool());
         const auto pausedWave = bounds("waveform");
         click("play");
         QVERIFY(label("playerContext").startsWith("Delayed"));
@@ -411,6 +416,9 @@ class DemoWindowTests : public QObject {
         QVERIFY(!find("dockDelay"));
         QCOMPARE(label("liveButton"), "●  LIVE");
         QCOMPARE(bounds("waveform"), pausedWave);
+        QVERIFY(!find("liveButton")->property("truncated").toBool());
+        QVERIFY(find("liveButton")->setProperty("px", normalPx));
+        QCOMPARE(bounds("waveform"), normalWave);
         click("rewind");
         click("play");
         click("compactButton");

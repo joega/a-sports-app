@@ -247,7 +247,11 @@ GlassCard {
         id: live
         mode: player.mode
         visible: needsAction || (player.showWave && (player.strip || !player.sample))
-        width: player.strip ? Math.max(92, Math.min(implicitWidth + 16, 175))
+        // Keep the seek target stationary even when a fallback font makes
+        // one of the dock labels wider than the default button.
+        readonly property real dockWidth: text === goLiveLabel || text === liveLabel
+            ? 6 * px : implicitWidth + 16
+        width: player.strip ? Math.max(92, Math.min(dockWidth, 175))
             : Math.min(implicitWidth + 16, player.width * 0.42)
         height: player.full ? (player.tight ? 32 : 38) : 40
         x: player.strip ? volumeRow.x - width - (player.narrow ? 10 : 18) : parent.width - width - player.gutter

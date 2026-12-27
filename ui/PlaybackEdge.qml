@@ -7,6 +7,8 @@ TextKey {
     required property string mode
     readonly property bool mini: mode === "mini"
     readonly property bool dock: mode === "strip"
+    readonly property string goLiveLabel: qsTr("Go live")
+    readonly property string liveLabel: "●  LIVE"
     readonly property var source: app.session.player
     readonly property bool saved: app.dvr.saved
     readonly property bool failed: !!source.error
@@ -44,18 +46,18 @@ TextKey {
         if (saved) {
             if (mini)
                 return (paused ? qsTr("Paused") + " · " : "") + savedTime + "  ·  " + qsTr("Go live");
-            return dock ? qsTr("Go live") : qsTr("Go live on %1").arg(targetStation);
+            return dock ? goLiveLabel : qsTr("Go live on %1").arg(targetStation);
         }
         if (app.liveMode && !app.session.playing && !paused)
             return source.status;
         if (paused || delayed) {
             if (!mini)
-                return qsTr("Go live");
+                return goLiveLabel;
             return [paused ? qsTr("Paused") : "", offset, qsTr("Go live")].filter(Boolean).join(" · ");
         }
         if (app.liveMode && app.outputs.delayMs)
             return qsTr("Output −%1 s").arg((app.outputs.delayMs / 1000).toFixed(1));
-        return "●  LIVE";
+        return liveLabel;
     }
     Accessible.description: reconnect && paused ? qsTr("Playback stays paused while the stream reconnects") : ""
     hint: outputError ? qsTr("Choose audio output")
