@@ -1,17 +1,25 @@
 #include "radiopanel.h"
 #include <QBuffer>
+#include <QFile>
 #include <QImageReader>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocalSocket>
 #include <QRegularExpression>
+#include <sys/stat.h>
+#include <unistd.h>
 
 RadioPanel::RadioPanel(const QString &path, QObject *parent)
     : QObject(parent), lock(path + ".lock") {
     // Only remove stale sockets under our own runtime directory and lock.
     if (!lock.tryLock())
         return;
-    QLocalServer::removeServer(path);
+    struct stat existing {};
+    if (::lstat(QFile::encodeName(path).constData(), &existing) == 0) {
+        if (!S_ISSOCK(existing.st_mode) || existing.st_uid != ::getuid())
+            return;
+        QLocalServer::removeServer(path);
+    }
     server.setSocketOptions(QLocalServer::UserAccessOption);
     if (!server.listen(path))
         return;
@@ -53,7 +61,7 @@ void RadioPanel::receive(QLocalSocket *client) {
         const auto line = client->readLine();
         const auto obj = QJsonDocument::fromJson(line).object();
         const auto name = obj.value("action").toString();
-        if (line.size() > 1024 || name.isEmpty()) {
+        if (line.size() > 1024 || name.isEmpty() || name.size() > 32) {
             client->abort();
             return;
         }

@@ -27,8 +27,9 @@ QtObject {
         problem: !!dvr.error, savedTitle: dvr.saved ? dvr.title(dvr.playingRow) : "",
         savedId: dvr.savedId, speed: dvr.speed, bookmark: dvr.canBookmark, marked: dvr.bookmarkSaved
     })
+    readonly property int positionSeconds: expanded ? Math.floor(player.positionMs / 1000) : 0
     readonly property var timeline: !expanded ? null : ({
-        cursor: Math.floor(player.positionMs / 1000), end: player.buffered, delay: player.delay, seek: player.canSeek
+        cursor: positionSeconds, end: player.buffered, delay: player.delay, seek: player.canSeek
     })
     readonly property var directory: !expanded ? null : ({
         rows: session.catalog.stationIds.slice(0, 512).map(id => {
@@ -69,9 +70,9 @@ QtObject {
         function onAction(name, args) { panel.dispatch(name, args); }
     }
     function dispatch(name, args) {
-        if (!expanded || blocked)
+        if (!expanded || blocked || owner.quitting)
             return;
-        if (["compact", "settings", "manage", "schedule"].includes(name)) {
+        if (["compact", "settings", "manage", "schedule", "newSchedule"].includes(name)) {
             owner.restoreMain();
             if (owner.overlay)
                 return;
@@ -84,6 +85,9 @@ QtObject {
                 if (owner.compact)
                     owner.switchSize();
                 owner.overlay = "Settings";
+            } else if (name === "newSchedule" && !dvr.busy && dvr.available && args.id === session.stationId) {
+                dvr.showLibrary("Schedules");
+                dvr.openRecord("once", session.stationId, "");
             } else if (name === "schedule" && !dvr.busy && dvr.available) {
                 const row = dvr.schedules.find(r => r.id === args.id);
                 if (row) {
@@ -112,7 +116,7 @@ QtObject {
             if (name === "record" && !dvr.saved && args.id === session.stationId && !jobs.length
                     && [15, 30, 60, 180].includes(args.minutes))
                 dvr.send("record", {schedule: {stationId: args.id, label: ""}, durationMinutes: args.minutes});
-            else if (name === "stopRecord" && jobs.length === 1 && args.id === jobs[0].id)
+            else if (name === "stopRecord" && !dvr.saved && jobs.length === 1 && args.id === jobs[0].id)
                 dvr.send("stopRecord", {id: args.id, kind: "recording", stopSource: "compact"});
             else if (name === "saved" && ["recording", "clip"].includes(args.kind)) {
                 const row = (args.kind === "clip" ? dvr.clips : dvr.recordings).find(r => r.id === args.id);

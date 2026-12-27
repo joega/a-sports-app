@@ -5,6 +5,9 @@ Uses the same dependencies and loopback fixture as endurance_desktop.py.
 No shell plugin installation, live profiles, remote stations or speakers.
 """
 from contextlib import contextmanager, ExitStack
+import datetime as dt
+import os
+from unittest.mock import patch
 import json
 from pathlib import Path
 import socket
@@ -14,7 +17,7 @@ import threading
 import time
 import dbus
 
-from endurance_desktop import bench, LoopbackServer, Station
+from endurance_desktop import bench, LoopbackServer, Station, helper, schedule
 
 
 @contextmanager
@@ -32,6 +35,12 @@ def desktop(exe):
         profile = root / "config/a-sports-app/live/profile.json"
         profile.parent.mkdir(parents=True)
         profile.write_text(json.dumps(dict(version=1, settings=dict(enabledLeagues=[], alerts=False, rewindMinutes=0))))
+        library = root / "data/a-sports-app/dvr"
+        library.mkdir(parents=True)
+        later = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)
+        fixture = dict(schedule(later, 15, url), label="Morning radio", stationName="98.5 The Sports Hub")
+        with patch.dict(os.environ, env, clear=True), helper(exe.with_name("a-sports-audio"), library, strict=True) as recorder:
+            recorder.dvr("schedule", schedule=fixture)
         stack.enter_context(bench.process([exe, "--mode", "live", "--null-output", "--view", "radio"], env))
         service = bench.MPRIS + ".ASportsApp"
         path = root / "a-sports-radio-v1"
@@ -65,6 +74,8 @@ def exercise(exe):
         assert list(state) == ["bar"]
         send("open")
         until(lambda s: s.get("detail", {}).get("available") and "library" in s and "directory" in s)
+        assert state["library"]["schedules"][0]["title"] == "Morning radio"
+        assert state["library"]["schedules"][0]["date"]
         assert len(state["directory"]["rows"]) > 50
         send("station", id="wbz-fm")
         until(lambda s: s["bar"]["id"] == "wbz-fm")

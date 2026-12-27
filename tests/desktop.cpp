@@ -513,6 +513,11 @@ class DesktopTests : public QObject {
     void radioPanel() {
         QTemporaryDir dir;
         const auto path = dir.filePath("radio");
+        QFile unrelated(dir.filePath("regular"));
+        QVERIFY(unrelated.open(QIODevice::WriteOnly));
+        unrelated.close();
+        RadioPanel occupied(unrelated.fileName());
+        QVERIFY(QFileInfo(unrelated).isFile());
         RadioPanel panel(path);
         RadioPanel second(path);
         QSignalSpy commands(&panel, &RadioPanel::action);
