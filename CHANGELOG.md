@@ -2,6 +2,8 @@
 
 ## 0.2.0 — in development
 
+- Radio skips rebuilding team and broadcast lists when only the score or clock changes. The player reuses its mute and volume controls when you switch between compact and full Radio.
+
 - Radio remembers your selection in On air now when you visit Scores or switch player sizes, as long as the game is still listed. Returning to live playback keeps the seek bar in place across different system fonts.
 
 - Live only waits until you need a timeline to build waveform history. Repeated score checks with unchanged results skip rebuilding game and broadcast lists.
