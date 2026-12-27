@@ -207,7 +207,13 @@ func (p *Player) encodeBlock(pos int64, pcm []int16) error {
 }
 func (p *Player) publishBlock() {
 	if p.peaks != nil {
-		p.peaks[(p.end/block)%p.packets.slots] = Peak(p.pending[:])
+		if p.liveOnly && p.deferred {
+			// No timeline is visible. Drop any temporary Pause history.
+			p.peaks = []uint16{}
+		} else {
+			p.restorePeaks()
+			p.peaks[(p.end/block)%p.packets.slots] = Peak(p.pending[:])
+		}
 	}
 	copy(p.tail[(p.end%recent)*2:], p.pending[:])
 	p.end += block

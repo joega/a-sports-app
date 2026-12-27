@@ -14,15 +14,35 @@ func (p *Player) EnableWaveform() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.peaks == nil {
-		p.peaks = make([]uint16, p.packets.slots)
+		if p.liveOnly {
+			p.peaks = []uint16{}
+		} else {
+			p.peaks = make([]uint16, p.packets.slots)
+		}
+	}
+}
+
+// A non-nil empty slice requests peaks once there is a timeline. While
+// the live backlog fits in tail, it already contains every retained sample.
+// Rebuild at most two seconds on Pause, rewind enable or an input burst,
+// before the producer can overwrite any of those samples. Caller holds mu.
+func (p *Player) restorePeaks() {
+	if p.peaks == nil || len(p.peaks) != 0 {
+		return
+	}
+	p.peaks = make([]uint16, p.packets.slots)
+	for i := max(0, p.end-recent, p.first()) / block; i < p.end/block; i++ {
+		offset := 2 * (i * block % recent)
+		p.peaks[i%p.packets.slots] = Peak(p.tail[offset : offset+2*block])
 	}
 }
 
 // Called under mu for the same window as the cursor and duration.
 func (p *Player) waveform(bins []uint16) {
-	if len(p.peaks) == 0 || p.end == 0 {
+	if p.peaks == nil || p.end == 0 {
 		return
 	}
+	p.restorePeaks()
 	first := p.first() / block
 	if first >= p.end/block {
 		return

@@ -139,3 +139,65 @@ func checkLiveOnlyPause(t *testing.T, p *Player, long bool) {
 	}
 	t.Logf("resumed after %ds pause with %.2fs retained, then released history", seconds, float64(retained)/Rate)
 }
+
+// Compare a deferred waveform with all retained PCM blocks, including
+// a partial first block and audio crossing the end of the circular buffer.
+func TestLiveOnlyDeferredPeaks(t *testing.T) {
+	for _, transition := range []string{"pause", "rewind", "backlog"} {
+		t.Run(transition, func(t *testing.T) {
+			p := newTestPlayer(t, Seconds)
+			p.configureRewind(0)
+			p.EnableWaveform()
+			var samples stereo
+			appendBlock := func(i int64) {
+				samples[1] = -int16(i + 1)
+				if err := p.Append(samples[:]); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for i := int64(0); i < 205; i++ {
+				p.cursor = max(0, p.end-12*block+17)
+				appendBlock(i)
+			}
+			if p.peaks == nil || cap(p.peaks) != 0 {
+				t.Fatal("steady live retained a peak ring")
+			}
+			r := radio{history: p, rewind: 0}
+			switch transition {
+			case "pause":
+				if err := r.apply(request{Op: "pause"}); err != nil {
+					t.Fatal(err)
+				}
+			case "rewind":
+				p.configureRewind(5)
+			case "backlog":
+				for i := int64(205); i < 320; i++ {
+					appendBlock(i)
+				}
+				if p.deferred {
+					t.Fatal("did not leave the short PCM path")
+				}
+				if err := r.apply(request{Op: "pause"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var bins [peakCount]uint16
+			p.waveform(bins[:])
+			if len(p.peaks) == 0 {
+				t.Fatal("no peaks on the first seekable snapshot")
+			}
+			for i := p.first() / block; i < p.end/block; i++ {
+				if got := p.peaks[i%p.packets.slots]; got != uint16(i+1) {
+					t.Fatalf("frame %d peak %d", i, got)
+				}
+			}
+			if err := r.apply(request{Op: "live"}); err != nil {
+				t.Fatal(err)
+			}
+			appendBlock(p.end / block)
+			if cap(p.peaks) != 0 {
+				t.Fatal("retained peak ring after Go live")
+			}
+		})
+	}
+}
