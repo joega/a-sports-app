@@ -9,7 +9,7 @@ Rectangle {
   implicitWidth: Style.space(36)
   implicitHeight: implicitWidth
   radius: height / 2
-  color: Qt.alpha(Commons.Color.popups.text, 0.09)
+  color: Qt.alpha(Commons.Color.popups.text, 0.16)
   function request() { if (team && link && visible) link.request(team.id) }
   onTeamChanged: Qt.callLater(request)
   onVisibleChanged: if (visible) Qt.callLater(request)

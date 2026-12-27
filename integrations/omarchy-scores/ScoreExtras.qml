@@ -127,12 +127,15 @@ Loader {
   Component {
     id: details
     Page {
-      ScoreCard { Layout.fillWidth: true; Layout.preferredHeight: height; popup: root.popup; game: root.game; focusable: false }
+      Matchup { id: hero; Layout.fillWidth: true; popup: root.popup; game: root.game }
       Caption {
         visible: !!text; Layout.fillWidth: true; wrapMode: Text.WordWrap
         text: root.report.liveDetail || ""
+        horizontalAlignment: Text.AlignHCenter
       }
       RowLayout {
+        Layout.alignment: Qt.AlignHCenter
+        spacing: Style.space(7)
         ScoreKey {
           visible: !!root.report.revealable || !!root.report.revealed
           text: root.popup.t(root.report.revealed ? "conceal" : "reveal")
@@ -144,13 +147,20 @@ Loader {
           onClicked: root.popup.launch("listen",root.game.id)
         }
         ScoreKey {
+          visible: !!root.game.canWatch
+          symbol: root.game.watched ? "bell" : "bellOutline"
+          selected: !!root.game.watched
+          text: root.popup.t(root.game.watched ? "unwatch" : "watch")
+          onClicked: root.popup.send("watch",{id:root.game.id})
+        }
+        ScoreKey {
           text: root.popup.t("open"); bordered: true
           onClicked: root.popup.launch("game",root.game.id)
         }
       }
       Ui.PanelSeparator { Layout.fillWidth: true }
-      TeamRow { team: root.game.a }
-      TeamRow { team: root.game.b }
+      TeamRow { team: hero.side.first }
+      TeamRow { team: hero.side.second }
       Repeater {
         model: ["periods","stats"]
         ColumnLayout {
@@ -165,8 +175,8 @@ Loader {
               Layout.fillWidth: true; font.bold: true
               text: root.popup.t(group.modelData === "periods" ? "period" : "stats")
             }
-            Metric { Layout.preferredWidth: Style.space(72); text: root.game.a.code; font.bold: true }
-            Metric { Layout.preferredWidth: Style.space(72); text: root.game.b.code; font.bold: true }
+            Metric { Layout.preferredWidth: Style.space(72); text: hero.side.first.code; font.bold: true }
+            Metric { Layout.preferredWidth: Style.space(72); text: hero.side.second.code; font.bold: true }
           }
           Repeater {
             model: group.entries
@@ -174,8 +184,8 @@ Loader {
               id: line
               required property var modelData
               Caption { Layout.fillWidth: true; text: line.modelData[0] }
-              Metric { Layout.preferredWidth: Style.space(72); text: line.modelData[1] }
-              Metric { Layout.preferredWidth: Style.space(72); text: line.modelData[2] }
+              Metric { Layout.preferredWidth: Style.space(72); text: line.modelData[hero.side.home ? 2 : 1] }
+              Metric { Layout.preferredWidth: Style.space(72); text: line.modelData[hero.side.home ? 1 : 2] }
             }
           }
         }

@@ -13,6 +13,8 @@ function codePoint(value) {
 }
 
 var GLYPHS = {
+  bell: codePoint(0xf009a),
+  bellOutline: codePoint(0xf009c),
   star: codePoint(0xf04ce),
   starOutline: codePoint(0xf04d2),
   settings: codePoint(0xf0493),
@@ -33,6 +35,8 @@ var GLYPHS = {
 }
 
 var FALLBACKS = {
+  bell: "!",
+  bellOutline: "+",
   star: "*",
   starOutline: "*",
   settings: "[ ]",

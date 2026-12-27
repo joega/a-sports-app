@@ -9,7 +9,7 @@ ScoreKey {
   required property var popup
   required property var game
   readonly property var side: Scores.perspective(game, popup.team)
-  readonly property string statusText: game.masked ? popup.t("protected") : game.stale ? popup.t("stale") : game.detail
+  readonly property string statusText: game.masked ? "• – •" : game.stale ? popup.t("stale") : game.detail
   readonly property string info: [game.venue, game.tv].filter(Boolean).join("   ·   ")
   readonly property bool live: !!game.live && !game.stale
   height: Style.space(info && !popup.compact ? 87 : 66)
@@ -58,7 +58,7 @@ ScoreKey {
       }
       ScoreKey {
         visible: !!root.game.canWatch
-        symbol: root.game.watched ? "star" : "starOutline"
+        symbol: root.game.watched ? "bell" : "bellOutline"
         selected: !!root.game.watched
         horizontalPadding: Style.space(5)
         tooltipText: root.popup.t(root.game.watched ? "unwatch" : "watch")

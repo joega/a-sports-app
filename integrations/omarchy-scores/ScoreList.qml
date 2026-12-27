@@ -14,6 +14,7 @@ ColumnLayout {
     || (popup.scope === "following" && (l.followed || board.favorites.some(t => t.id.startsWith(l.id+":")))))
   readonly property bool problem: relevant.some(l => !["loading","fresh"].includes(l.state))
   readonly property string viewKey: [popup.scope,popup.day,popup.team,popup.filter,board.offset].join("/")
+  readonly property string favoriteKey: JSON.stringify(board.favorites || [])
   property string cursor: ""
   spacing: Style.space(7)
   onViewKeyChanged: { cursor = ""; list.positionViewAtBeginning() }
@@ -102,7 +103,7 @@ ColumnLayout {
       Layout.fillWidth: true; Layout.preferredHeight: Style.space(38)
       orientation: ListView.Horizontal
       clip: true; spacing: Style.space(5)
-      model: root.board.favorites || []
+      model: JSON.parse(root.favoriteKey)
       delegate: ScoreKey {
         required property var modelData
         width: rail.height; height: width
@@ -135,23 +136,28 @@ ColumnLayout {
     Layout.fillWidth: true; Layout.fillHeight: true
     clip: true; spacing: Style.space(6)
     boundsBehavior: Flickable.StopAtBounds
-    model: root.rows
-    delegate: Column {
+    // A clock or score change must not rebuild the entire list and snap
+    // the reader back to the top. Keep slots and rebind their current game.
+    model: root.rows.length
+    delegate: Loader {
       id: entry
       required property int index
-      required property var modelData
+      readonly property var row: root.rows[index]
       width: list.width
-      spacing: Style.space(5)
-      Caption {
-        visible: entry.index === 0 || root.rows[entry.index-1]?.section !== entry.modelData.section
-        text: root.popup.t(entry.modelData.section)
-        color: entry.modelData.section === "live" ? root.popup.accent : Commons.Color.popups.text
-        font.bold: true
-        topPadding: Style.space(3)
-      }
-      ScoreCard {
-        width: parent.width; popup: root.popup; game: entry.modelData.game
-        hasCursor: root.cursor === game.id
+      active: !!row
+      sourceComponent: Column {
+        spacing: Style.space(5)
+        Caption {
+          visible: entry.index === 0 || root.rows[entry.index-1]?.section !== entry.row?.section
+          text: root.popup.t(entry.row?.section)
+          color: entry.row?.section === "live" ? root.popup.accent : Commons.Color.popups.text
+          font.bold: true
+          topPadding: Style.space(3)
+        }
+        ScoreCard {
+          width: parent.width; popup: root.popup; game: entry.row.game
+          hasCursor: root.cursor === game.id
+        }
       }
     }
   }
