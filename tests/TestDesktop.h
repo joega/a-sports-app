@@ -3,10 +3,26 @@
 #include <QStringList>
 #include <QVariantMap>
 
+class TestPanel : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool connected MEMBER connected NOTIFY clientsChanged)
+    Q_PROPERTY(bool expanded MEMBER expanded NOTIFY clientsChanged)
+  public:
+    bool connected = false, expanded = false;
+    QVariantMap cache;
+    Q_INVOKABLE void publish(const QString &key, const QVariantMap &value) { cache[key] = value; }
+    Q_INVOKABLE QString badge(const QString &id) { return id; }
+  signals:
+    void clientsChanged();
+    void action(const QString &name, const QVariantMap &args = {});
+};
+
 class TestDesktop : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QObject *scoresPanel MEMBER scoresPanel CONSTANT)
     Q_PROPERTY(bool available MEMBER available NOTIFY availableChanged)
   public:
+    QObject *scoresPanel = nullptr;
     bool available = true;
     QStringList alerts;
     QString station, state;

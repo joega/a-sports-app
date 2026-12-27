@@ -25,9 +25,12 @@ QtObject {
     // Detached windows share this scheduler and its per-host limits. Only
     // distinct explicit dates need extra work. An empty date uses liveGames.
     property var windowViews: []
+    // The shell has a single shared browser, separate from the three
+    // detachable windows and the main app's current date.
+    property var panelView: null
     readonly property var windowRequests: {
         const requests = {}
-        for (const view of windowViews.slice(0, 3)) {
+        for (const view of windowViews.slice(0, 3).concat(panelView ? [panelView] : [])) {
             const date = view.date
             if (typeof date !== "string" || !/^\d{8}$/.test(date) || !Dates.isDateKey(iso(date)))
                 continue
@@ -201,6 +204,21 @@ QtObject {
                 provider: current.provider ?? route?.provider ?? "", errorCode: current.errorCode ?? ""}
         }
         return rows
+    }
+
+    function refreshPanel(date, league) {
+        if (!enabled)
+            return
+        const slots = []
+        for (const id of selected) {
+            if (league && league !== id)
+                continue
+            const target = date || liveDay(id)
+            if (wanted(id, target) && pending[id]?.date !== target)
+                slots.push(id + ":" + target)
+        }
+        manualKeys = Array.from(new Set(manualKeys.concat(slots)))
+        poll(Date.now())
     }
 
     function refresh() {

@@ -85,6 +85,7 @@ QtObject {
     // Saving an unrelated preference should not restart the scheduler.
     readonly property string recordSelection: JSON.stringify(Object.keys(profile?.settings.teamRecordings ?? {}))
     readonly property var recordingData: Planner.project(source.teamFeed.slates, source.recordTeams)
+    readonly property ScoresPanel shellScores: ScoresPanel { owner: app; model: catalog }
     readonly property LiveScores source: LiveScores {
         objectName: "scoreSource"
         enabled: catalog.polling
@@ -94,6 +95,7 @@ QtObject {
         radioDemand: app.session?.radio?.listingDay ?? ""
         reminderRadioDay: app.session?.radio?.reminderDay ?? ""
         scheduleStorage: catalog.profile
+        panelView: catalog.shellScores?.request ?? null
         windowViews: app.scoreWindows.map(view => ({date: view.dateKey, league: view.leagueFilter}))
         leagues: catalog.enabledLeagues
         dateKey: catalog.dateKey

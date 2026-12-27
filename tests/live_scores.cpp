@@ -111,6 +111,72 @@ class LiveScoreTests : public QObject {
     void initTestCase() { QQuickStyle::setStyle("Basic"); }
     void init() { warnings.clear(); }
 
+    void nativeScores() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        TestPanel panel;
+        TestDesktop desktop;
+        desktop.scoresPanel = &panel;
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile, &desktop);
+        engine.globalObject().setProperty("win", engine.newQObject(window));
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        QVERIFY(panel.cache.isEmpty());
+        panel.connected = true;
+        emit panel.clientsChanged();
+        const auto bar = [&] { return panel.cache.value("bar").toMap(); };
+        const auto board = [&] { return panel.cache.value("board").toMap(); };
+        const auto report = [&] { return panel.cache.value("report").toMap(); };
+        QTRY_COMPARE(bar().value("kind").toString(), "live-favorite");
+        QCOMPARE(panel.cache.size(), 1);
+        panel.expanded = true;
+        emit panel.clientsChanged();
+        QTRY_COMPARE(board().value("total").toInt(), 2);
+        const QVariantMap pick{{"id", "nhl:123"}};
+        emit panel.action("detail", pick);
+        QTRY_COMPARE(report().value("game").toMap().value("score").toString(), "1 – 2");
+        emit panel.action("watch", pick);
+        QTRY_VERIFY(report().value("game").toMap().value("watched").toBool());
+        emit panel.action("undo");
+        QTRY_VERIFY(!report().value("game").toMap().value("watched").toBool());
+        evaluate(engine, "win.session.radio.spoilerMode = true; win.session.radio.revealed = ['nhl:123@'+feed.liveDay('nhl')]");
+        QTRY_VERIFY(bar().value("hidden").toBool());
+        QTRY_VERIFY(report().value("revealable").toBool());
+        QCOMPARE(report().size(), 2);
+        for (auto entry : board().value("games").toList()) {
+            QVERIFY(entry.toMap().value("masked").toBool());
+            QVERIFY(!entry.toMap().contains("score"));
+            QVERIFY(!entry.toMap().contains("detail"));
+        }
+        emit panel.action("watch", pick);
+        emit panel.action("reveal", pick);
+        QTRY_VERIFY(report().value("revealed").toBool());
+        QVERIFY(!report().value("game").toMap().value("watched").toBool());
+        QVERIFY(bar().value("hidden").toBool());
+        panel.expanded = false;
+        emit panel.clientsChanged();
+        panel.expanded = true;
+        emit panel.clientsChanged();
+        emit panel.action("detail", pick);
+        QTRY_VERIFY(report().value("revealable").toBool());
+        emit panel.action("view", {{"scope","nhl"},{"date",""},{"table",true}});
+        QTRY_VERIFY(panel.cache.value("standings").toMap().value("hidden").toBool());
+        QTRY_VERIFY(report().isEmpty());
+        const auto past = QDate::currentDate().addDays(-2).toString("yyyyMMdd");
+        emit panel.action("view", {{"scope","all"},{"date",past}});
+        QTRY_COMPARE(board().value("date").toString(), past);
+        emit panel.action("view", {{"scope","all"},{"date","99991340"}});
+        evaluate(engine, "win.session.radio.spoilerMode = false");
+        QTRY_COMPARE(bar().value("kind").toString(), "live-favorite");
+        QCOMPARE(board().value("date").toString(), past);
+        QVERIFY(engine.evaluate("!!feed.panelView && !feed.dateKey").toBool());
+        panel.expanded = false;
+        emit panel.clientsChanged();
+        QVERIFY(engine.evaluate("!feed.panelView").toBool());
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join("\n")));
+    }
+
     void radioScoreRefresh() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());
