@@ -791,7 +791,7 @@ ApplicationWindow {
         // Qt can render after the native resize but before both dimension
         // bindings update. Lay out the first frame at the requested size.
         const s = compact ? fullSize : fitCompact(smallSize);
-        stage.switchingSize = s;
+        stage.requestedLayout = stage.layoutFor(s.width, s.height, !compact);
         compact = !compact;
         width = s.width;
         height = s.height;
@@ -932,24 +932,29 @@ ApplicationWindow {
         readonly property int gutter: narrow || shortWindow ? 20 : 36
         readonly property int panelGap: narrow || shortWindow ? 14 : 24
         readonly property int pageHeader: shortWindow ? 84 : Math.min(160, Math.round(height * 0.13))
-        property size switchingSize: Qt.size(0, 0)
-        function followWindow() { switchingSize = Qt.size(0, 0); }
-        readonly property real viewWidth: switchingSize.width || app.width
-        readonly property real viewHeight: switchingSize.height || app.height
-        // Keep the live desktop readable at the 760 × 560 minimum.
-        // Pages reflow down to 950 × 700 logical units. The offline study
-        // retains its original fixed grid.
-        readonly property real desktopScale: Math.min(viewWidth / 1310, viewHeight / 990,
-            Math.sqrt(viewWidth * viewHeight / 1568000))
-        // Small windows can shrink the controls. Extra room belongs to the skyline.
-        readonly property real unit: app.compact ? Math.min(1, viewWidth / 480, viewHeight / 320)
-            : app.liveMode ? Math.max(0.8, desktopScale) : desktopScale
+        // Publish dimensions and scale together. Applying the new bounds
+        // with the outgoing scale policy resizes every icon twice.
+        property var requestedLayout: null
+        function followWindow() { requestedLayout = null; }
+        function layoutFor(w, h, mini) {
+            // Keep the live desktop readable at the 760 × 560 minimum.
+            // Compact controls stop growing at their natural size.
+            let scale = Math.min(1, w / 480, h / 320);
+            if (!mini) {
+                scale = Math.min(w / 1310, h / 990, Math.sqrt(w * h / 1568000));
+                if (app.liveMode)
+                    scale = Math.max(0.8, scale);
+            }
+            return {width: w / scale, height: h / scale, scale};
+        }
+        readonly property var layout: requestedLayout ?? layoutFor(app.width, app.height, app.compact)
+        readonly property real unit: layout.scale
         // A one-unit divider can round away when the entire stage shrinks.
         readonly property real ruleWidth: Math.max(1, 1 / (unit * Screen.devicePixelRatio))
         transformOrigin: Item.TopLeft
         scale: unit
-        width: viewWidth / unit
-        height: viewHeight / unit
+        width: layout.width
+        height: layout.height
         focus: true
         SceneBackdrop {
             id: backgroundPhotos

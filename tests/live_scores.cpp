@@ -3282,6 +3282,20 @@ class LiveScoreTests : public QObject {
         window->resize(1440, 1000);
         QTRY_VERIFY(header->size() != desktop);
         QTRY_VERIFY(stations->property("artworkScale").toReal() != scale);
+        // Change both dimensions and the scale policy in a single switch.
+        // No transient desktop scale at the compact bounds (or vice versa).
+        auto *stage = header->parentItem();
+        const auto fullScale = stage->scale();
+        QSignalSpy scaleSteps(stage, &QQuickItem::scaleChanged);
+        click("compactButton");
+        QTRY_VERIFY(item("compactPlayer"));
+        QVERIFY(stage->scale() != fullScale);
+        QCOMPARE(scaleSteps.count(), 1);
+        scaleSteps.clear();
+        click("restore");
+        QTRY_VERIFY(item("stationsList"));
+        QCOMPARE(stage->scale(), fullScale);
+        QCOMPARE(scaleSteps.count(), 1);
         QVERIFY(play);
         QCOMPARE(item("play"), play.data());
         // With no active stream or recording there is no dock to host the keys.
