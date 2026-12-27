@@ -28,7 +28,20 @@ Ui.Panel {
   property string priorScope: "following"
   property string section: ""
   readonly property bool settings: section !== ""
-  onSectionChanged: if (opened) send("directory",{active:section === "picks"})
+  onSectionChanged: if (opened) {
+    send("directory",{active:section === "picks"})
+    if (section !== "agenda") send("agenda",{active:false})
+  }
+  function schedule(id, page = 0, recent = false) {
+    section = "agenda"
+    send("agenda",{active:true,id,page,recent})
+  }
+  function showDay(g) {
+    section = ""
+    page = "scores"
+    applyFilter("all","")
+    view(g.a.id.split(":")[0],g.date)
+  }
   function applyFilter(value, id = team) { send("filter", {filter:value, id}) }
 
   readonly property bool detail: !!dataSet.selected && !settings
@@ -60,7 +73,7 @@ Ui.Panel {
     } else view(scope, offset ? Scores.key(Scores.day(day,offset)) : "")
   }
   function back() {
-    if (settings) section = section === "settings" ? "" : "settings"
+    if (settings) section = ["settings","agenda"].includes(section) ? "" : "settings"
     else if (detail) send("detail",{id:""})
     else if (page !== "scores") tab("scores")
     else { close(); return }
@@ -95,6 +108,7 @@ Ui.Panel {
         const k = event.key
         if (k === Qt.Key_Z && event.modifiers === Qt.ControlModifier && root.dataSet.undo) root.send("undo")
         else if (event.modifiers !== Qt.NoModifier || root.settings) return
+        else if (k === Qt.Key_A && !root.detail) root.schedule(root.team)
         else if (k === Qt.Key_R) root.send("refresh")
         else if (root.detail) return
         else if (k === Qt.Key_S) root.tab("standings")
@@ -193,7 +207,8 @@ Ui.Panel {
           Layout.fillHeight: true; Layout.fillWidth: true
           visible: active
           active: root.ready && (root.settings || root.detail || root.page === "standings")
-          sourceComponent: root.settings ? prefs : extras
+          sourceComponent: root.section === "agenda" ? agenda : root.settings ? prefs : extras
+          Component { id: agenda; ScoreAgenda { popup: root } }
           Component { id: prefs; ScorePreferences { popup: root } }
           Component { id: extras; ScoreExtras { popup: root } }
         }

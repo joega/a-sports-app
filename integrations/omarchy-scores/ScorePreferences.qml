@@ -65,7 +65,7 @@ Loader {
           Layout.fillWidth: true; leftAlign: true
           text: root.popup.t(modelData)
           symbol: ["star","soccerField","settings","calendar"][index]
-          onClicked: if (modelData === "agenda") root.popup.launch("calendar")
+          onClicked: if (modelData === "agenda") root.popup.schedule("")
             else root.popup.section = modelData
         }
       }

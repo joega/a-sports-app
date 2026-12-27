@@ -34,7 +34,7 @@ Loader {
       Layout.fillWidth: true
       Layout.preferredHeight: Style.space(40)
       tooltipText: root.popup.t("team").arg(Scores.label(row.team.name))
-      onClicked: root.popup.launch("team",row.team.id)
+      onClicked: root.popup.schedule(row.team.id)
       RowLayout {
         anchors { fill: parent; margins: Style.space(3) }
         spacing: Style.space(7)

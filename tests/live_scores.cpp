@@ -152,6 +152,12 @@ class LiveScoreTests : public QObject {
         QTRY_COMPARE(board().value("total").toInt(), 1);
         emit panel.action("filter", {{"filter","all"}});
         QTRY_COMPARE(board().value("total").toInt(), 2);
+        const auto agenda = [&] { return panel.cache.value("agenda").toMap(); };
+        emit panel.action("agenda", {{"active",true},{"id","nhl:6"},{"page",0}});
+        QTRY_COMPARE(agenda().value("count").toInt(), 1);
+        QVERIFY(!agenda().value("ready").toBool());
+        emit panel.action("loadAgenda");
+        QTRY_COMPARE(agenda().value("games").toList().size(), 1);
         const QVariantMap pick{{"id", "nhl:123"}};
         emit panel.action("detail", pick);
         QTRY_COMPARE(report().value("game").toMap().value("score").toString(), "1 – 2");
@@ -162,6 +168,8 @@ class LiveScoreTests : public QObject {
         evaluate(engine, "win.session.radio.spoilerMode = true; win.session.radio.revealed = ['nhl:123@'+feed.liveDay('nhl')]");
         QTRY_VERIFY(bar().value("hidden").toBool());
         QTRY_VERIFY(report().value("revealable").toBool());
+        QTRY_VERIFY(agenda().value("hidden").toBool());
+        QVERIFY(agenda().value("games").toList().isEmpty());
         QCOMPARE(report().size(), 2);
         for (auto entry : board().value("games").toList()) {
             QVERIFY(entry.toMap().value("masked").toBool());

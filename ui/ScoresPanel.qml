@@ -19,6 +19,7 @@ QtObject {
     readonly property var feed: model.source
     readonly property var radio: owner.session?.radio
     readonly property var tables: feed.standings
+    readonly property ScoresAgenda calendar: ScoresAgenda { host: panel }
     property string date: ""
     property string scope: "following"
     property string selected: ""
@@ -190,6 +191,10 @@ QtObject {
             filter = args.filter;
             teamFilter = id;
             offset = 0;
+        } else if (name === "agenda") {
+            calendar.browse(args);
+        } else if (name === "loadAgenda") {
+            calendar.load();
         } else if (name === "directory") {
             picking = args.active === true;
         } else if (name === "option" && alertKeys.includes(id) && typeof args.value === "boolean") {

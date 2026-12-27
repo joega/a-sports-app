@@ -54,8 +54,9 @@ function packet(line) {
     if (key === "report" && value.game && !validGame(value.game)) return null
     if (key === "standings" && value.groups && !value.groups.every(g => g.rows.every(r => validTeam(r.team)))) return null
     if (key === "directory" && value.teams && !value.teams.every(validTeam)) return null
+    if (key === "agenda" && value.games && (value.games.length > 128 || !value.games.every(validGame))) return null
     if (key === "preferences" && (!Array.isArray(value.leagues) || !value.options)) return null
-    if (["bar", "board", "report", "standings", "marks", "directory", "preferences"].includes(key)) return {key, value}
+    if (["bar", "board", "report", "standings", "marks", "directory", "preferences", "agenda"].includes(key)) return {key, value}
   } catch (_) {}
   return null
 }

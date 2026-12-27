@@ -118,6 +118,11 @@ ColumnLayout {
       }
     }
     ScoreKey {
+      symbol: "calendar"
+      tooltipText: root.popup.t("agenda")
+      onClicked: root.popup.schedule(root.popup.team)
+    }
+    ScoreKey {
       visible: rail.contentWidth > rail.width
       symbol: rail.atXEnd ? "chevronLeft" : "chevronRight"
       tooltipText: root.popup.t(rail.atXEnd ? "previous" : "next")

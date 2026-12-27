@@ -42,7 +42,7 @@
   "resume": "Resume ticker",
   "hide": "Hide ticker",
   "shortcuts": "Shortcuts",
-  "keys": "[ / ]  Previous / next day\nT  Today    G  Calendar    S  Standings\nF  Filter    R  Refresh    Ctrl+Z  Undo\n↑ ↓  Select game    Enter  Details    Esc  Back",
+  "keys": "[ / ]  Previous / next day\nT  Today    G  Calendar    S  Standings\nF  Filter    R  Refresh    A  Agenda    Ctrl+Z  Undo\n↑ ↓  Select game    Enter  Details    Esc  Back",
   "details": "Game details",
   "open": "Full details",
   "reveal": "Reveal here",
@@ -78,5 +78,14 @@
   "alertsHelp": "Only favorites and watched games send alerts. Protected games stay silent.",
   "teamHelp": "Pick a favorite without changing which leagues are enabled.",
   "noGames": "No games today.",
-  "more": "More"
+  "more": "More",
+  "recent": "Recent results",
+  "load": "Load schedules",
+  "busy": "Finish the open calendar in A Sports App first.",
+  "coverage": "First %1 eligible teams of %2 selected",
+  "noSchedule": "No schedule available for this selection.",
+  "viewDay": "View day",
+  "fullSchedule": "Open in app",
+  "noData": "Load schedules to see games for these dates.",
+  "noResults": "No games in this range."
 }
