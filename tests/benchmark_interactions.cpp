@@ -41,15 +41,6 @@ static QSet<QString> stationRows(QQuickItem *directory) {
     return rows;
 }
 
-// Linux benchmark, basic render loop. Separate GUI thread time from
-// the work of other threads in this process. Both exclude helper CPU time.
-static qint64 clockNs(clockid_t id) {
-    timespec t{};
-    if (clock_gettime(id, &t))
-        qFatal("Cannot sample benchmark clock");
-    return t.tv_sec * 1000000000LL + t.tv_nsec;
-}
-
 static void report(const char *name, QList<double> samples) {
     std::sort(samples.begin(), samples.end());
     auto percentile = [&](double p) { return samples.at(std::ceil(p * samples.size()) - 1); };
@@ -107,12 +98,13 @@ class DemoApplication : public QGuiApplication {
     QElapsedTimer clock;
     QQuickWindow *tracked = nullptr;
     QSize requested;
-    qint64 releaseStart = 0, released = 0, resized = 0, resizeDone = 0;
+    qint64 resizeCpu = 0, releaseStart = 0, released = 0, resized = 0, resizeDone = 0;
 
     bool notify(QObject *receiver, QEvent *event) override {
         if (event->type() == QEvent::Resize && receiver == tracked && !resized
             && static_cast<QResizeEvent *>(event)->size() == requested) {
             resized = clock.nsecsElapsed();
+            resizeCpu = clockNs(CLOCK_THREAD_CPUTIME_ID);
             const bool handled = QGuiApplication::notify(receiver, event);
             resizeDone = clock.nsecsElapsed();
             return handled;
@@ -197,7 +189,7 @@ int main(int argc, char **argv) {
     qint64 sync = 0, firstSizeSwap = 0, loaded = 0;
     qint64 renderStart = 0, renderEnd = 0, cpuStart = 0, cpuSwap = 0;
     qint64 processStart = 0, processSwap = 0;
-    qint64 monotonicStart = 0, cpuSync = 0;
+    qint64 monotonicStart = 0, cpuSync = 0, cpuLoaded = 0;
     // Count only this GUI thread, never the decoder or the compositor.
     rusage usageStart{}, usageSwap{};
     if (profile) {
@@ -217,8 +209,10 @@ int main(int argc, char **argv) {
         if (surface->hasError())
             qFatal("%s", qPrintable(surface->error().toString()));
         QObject::connect(surface, &QQmlExpression::valueChanged, &loop, [&, surface] {
-            if (surface->evaluate().value<QObject *>() && app.tracked)
+            if (surface->evaluate().value<QObject *>() && app.tracked) {
                 loaded = clock.nsecsElapsed();
+                cpuLoaded = clockNs(CLOCK_THREAD_CPUTIME_ID);
+            }
         });
     }
     int stale = 0;
@@ -324,7 +318,8 @@ int main(int argc, char **argv) {
                    "size_swap_at_ms=%.2f sync_at_ms=%.2f render_at_ms=%.2f rendered_at_ms=%.2f "
                    "thread_ms=%.2f process_ms=%.2f swap_at_ms=%.2f complete_at_ms=%.2f skipped_swaps=%d"
                    " resize_done_ms=%.2f minor_faults=%ld major_faults=%ld voluntary=%ld involuntary=%ld"
-                   " start_mono_ms=%.2f thread_to_sync_ms=%.2f\n",
+                   " start_mono_ms=%.2f thread_to_sync_ms=%.2f"
+                   " thread_to_resize_ms=%.2f thread_to_item_ms=%.2f\n",
                    targetCompact ? "compact" : "restore", size.width(), size.height(), iteration,
                    elapsed(app.releaseStart), elapsed(loaded), elapsed(app.released), elapsed(app.resized),
                    elapsed(firstSizeSwap), elapsed(sync), elapsed(renderStart), elapsed(renderEnd),
@@ -332,7 +327,9 @@ int main(int argc, char **argv) {
                    elapsed(app.resizeDone), usageSwap.ru_minflt - usageStart.ru_minflt,
                    usageSwap.ru_majflt - usageStart.ru_majflt, usageSwap.ru_nvcsw - usageStart.ru_nvcsw,
                    usageSwap.ru_nivcsw - usageStart.ru_nivcsw, monotonicStart / 1e6,
-                   sync ? (cpuSync - cpuStart) / 1e6 : -1.);
+                   sync ? (cpuSync - cpuStart) / 1e6 : -1.,
+                   app.resized ? (app.resizeCpu - cpuStart) / 1e6 : -1.,
+                   loaded ? (cpuLoaded - cpuStart) / 1e6 : -1.);
         }
         return (swap - start) / 1e6;
     };
@@ -512,7 +509,7 @@ int main(int argc, char **argv) {
     const int visits = 4 * trips;
     const int dwell = (seconds * 1000 + visits - 1) / visits;
     if (seconds) {
-        scores.start(engine, window, &*audio, multiLeague, allLeagues, [&] {
+        scores.start(engine, window, &*audio, multiLeague, allLeagues, profile, [&] {
             if (interrupted || !audio->playing())
                 qFatal("Audio interrupted during score replay");
             memory(window->property("compact").toBool() ? "compact" : "full");

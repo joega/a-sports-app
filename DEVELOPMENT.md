@@ -223,6 +223,13 @@ count bursts, include both layout counts and sample GUI memory. The
 `playback_passed` marker requires the final Scores check, successful Stop
 and a single station request when using the score workload.
 
+With `--profile`, each `score_trace` records elapsed and GUI thread time
+for parsing, publishing and checking the entire batch. It includes synchronous
+bindings and excludes later paints. Match `start_mono_ms` to `player_trace`
+to check for overlap. The player's `thread_to_resize_ms` and
+`thread_to_item_ms` share a CPU clock origin with `thread_to_sync_ms`.
+They are cumulative milestones. A missing milestone is reported as −1.
+
 The probe rejects stalled updates, a missing layout, changes in transport,
 and a rewind cursor more than two seconds from the paced stream, allowing
 for rollover. In Live only, max_drift_ms is unused because there is no

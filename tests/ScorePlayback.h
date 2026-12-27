@@ -9,6 +9,16 @@
 #include <QTimer>
 #include <algorithm>
 #include <cstdio>
+#include <ctime>
+
+// Linux benchmark, basic render loop. Separate GUI thread time from
+// the work of other threads in this process. Both exclude helper CPU time.
+static qint64 clockNs(clockid_t id) {
+    timespec t{};
+    if (clock_gettime(id, &t))
+        qFatal("Cannot sample benchmark clock");
+    return t.tv_sec * 1000000000LL + t.tv_nsec;
+}
 
 // Test-only provider replay. Polling stays disabled so neither the score
 // source nor the station needs a public network connection.
@@ -25,7 +35,7 @@ class ScorePlayback {
 public:
     QString score;
 
-    void start(QQmlApplicationEngine &engine, QObject *window, Audio *audio, bool multiLeague, bool allLeagues,
+    void start(QQmlApplicationEngine &engine, QObject *window, Audio *audio, bool multiLeague, bool allLeagues, bool profile,
                std::function<void()> heartbeat) {
         const QFileInfo nhl(qEnvironmentVariable("SPORTS_TEST_SCORE_FIXTURE"));
         QVariantMap bodies;
@@ -91,7 +101,7 @@ public:
             qFatal("Invalid score fixture: %s", qPrintable(publish.toString()));
         printf("score_feeds leagues=%s\n", qPrintable(bodies.keys().join(',')));
         clock.start();
-        auto update = [this, window, audio, heartbeat, start = audio->positionMs()] {
+        auto update = [this, window, audio, heartbeat, profile, start = audio->positionMs()] {
             const int now = int(clock.elapsed());
             longestGap = std::max(longestGap, now - previous);
             previous = now;
@@ -104,11 +114,21 @@ public:
             } else if (audio->durationMs()) {
                 qFatal("Unexpected Live only history");
             }
+            // Include every synchronous binding invalidated by the provider
+            // burst. A subsequent frame and work on the helper are separate.
+            const auto begin = profile ? clockNs(CLOCK_MONOTONIC) : 0;
+            const auto cpu = profile ? clockNs(CLOCK_THREAD_CPUTIME_ID) : 0;
             const auto value = publish.call({++updates % 8});
             if (value.isError() || !value.isString())
                 qFatal("Score update %d failed: %s", updates, qPrintable(value.toString()));
             score = value.toString();
-            compactUpdates += window->property("compact").toBool();
+            const bool compact = window->property("compact").toBool();
+            compactUpdates += compact;
+            if (profile) {
+                const auto spent = clockNs(CLOCK_THREAD_CPUTIME_ID) - cpu;
+                printf("score_trace update=%d compact=%d start_mono_ms=%.2f elapsed_ms=%.2f thread_ms=%.2f\n",
+                       updates, int(compact), begin / 1e6, (clockNs(CLOCK_MONOTONIC) - begin) / 1e6, spent / 1e6);
+            }
             if (updates % 60 == 1) {
                 printf("score_progress elapsed_ms=%d updates=%d compact=%d full=%d max_gap_ms=%d max_drift_ms=%d position_ms=%d\n",
                        now, updates, compactUpdates, updates - compactUpdates, longestGap, maxDrift, audio->positionMs());
