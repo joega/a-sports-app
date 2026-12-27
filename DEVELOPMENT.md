@@ -303,8 +303,8 @@ swaps and peak notifications. Use the desktop probe to include helper costs.
 For desktop measurements, run
 `python3 tools/benchmark_desktop.py --sports /path/to/a-sports-app` with
 the extracted Wayland executable. The script uses Sway, `dbus-python` and
-`dbus-daemon` in a private session. Add `--yakker /path/to/yakker`,
-`--owner /path/to/yakker` (windowless) or `--sportray /path/to/sportray-desktop`
+`dbus-daemon` in a private session. Add `--yakker /path/to/yakker-gio`,
+`--owner /path/to/yakker-gio` (windowless) or `--sportray /path/to/sportray-desktop`
 to compare builds.
 
 The benchmark measures startup, idle use and playback with the window
@@ -313,6 +313,11 @@ and a temporary profile. Add `--cycles 12 --seconds 5` to repeat background
 listening, restoring, pausing, resuming and stopping in one process. Compare
 stopped RSS and `open_fds` between cycles. The check rejects stalled playback,
 cursor drift while paused or stopped and unexpected reconnects.
+
+The Linux probe also reads each thread's voluntary and involuntary context
+switch counters at both ends of a sample. Rates include only threads seen
+at both points. Check `unmatched_threads` for churn. These counters describe
+scheduling activity and cannot measure wakeups or battery use directly.
 
 Add `--settle-seconds 60` to a run with `--cycles` to sample again after
 a minute idle. The wait is excluded from the sample. Check the `processes`

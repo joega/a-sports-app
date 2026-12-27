@@ -139,10 +139,38 @@ def sample(proc):
     return int(stat[11]) + int(stat[12]), memory["Rss:"] / 1024, memory["Pss:"] / 1024
 
 
+def thread_switches(proc):
+    # Read at the edges of the sample only. /proc/PID/status would omit
+    # render, decoder and Go runtime threads.
+    counts = {}
+    for status in proc.glob("task/*/status"):
+        try:
+            lines = status.read_text(errors="replace").splitlines()
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+        fields = {line.split()[0]: int(line.split()[1]) for line in lines
+                  if line.startswith(("voluntary_ctxt_switches:", "nonvoluntary_ctxt_switches:"))}
+        if len(fields) == 2:
+            counts[status.parent.name] = (fields["voluntary_ctxt_switches:"], fields["nonvoluntary_ctxt_switches:"])
+    return counts
+
+
+def switch_rates(before, after, seconds):
+    # Short-lived threads have no pair of observations. Report that coverage
+    # instead of interpreting lifetime counters as activity in this window.
+    common = before.keys() & after.keys()
+    delta = [(after[k][0] - before[k][0], after[k][1] - before[k][1]) for k in common]
+    valid = [(a, b) for a, b in delta if a >= 0 and b >= 0]
+    return dict(sampled_threads=len(valid), unmatched_threads=len(before.keys() | after.keys()) - len(valid),
+                voluntary_per_sec=round(sum(a for a, _ in valid) / seconds, 2) if valid else None,
+                involuntary_per_sec=round(sum(b for _, b in valid) / seconds, 2) if valid else None)
+
+
 def measure(pid, name, phase, seconds, **context):
     procs = list(tree(pid))
     if name == "sports" and not any(p.joinpath("exe").resolve().name == "a-sports-audio" for p in procs):
         raise RuntimeError("Missing audio helper")
+    switches = [thread_switches(p) for p in procs]
     start = time.monotonic()
     rows = []
     for i in range(seconds * 4 + 1):
@@ -160,8 +188,9 @@ def measure(pid, name, phase, seconds, **context):
     result = dict(app=name, phase=phase, seconds=round(duration, 3), **context,
                   open_fds=sum(len(list((p / "fd").iterdir())) for p in procs),
                   **metrics([list(map(sum, zip(*row))) for row in rows]),
-                  processes=[dict(exe=(p / "exe").resolve().name, **metrics(samples))
-                             for p, samples in zip(procs, zip(*rows))])
+                  processes=[dict(exe=(p / "exe").resolve().name, **metrics(samples),
+                                  **switch_rates(before, thread_switches(p), duration))
+                             for p, samples, before in zip(procs, zip(*rows), switches)])
     emit(**result)
     return result
 

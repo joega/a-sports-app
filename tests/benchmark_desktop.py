@@ -36,6 +36,13 @@ class EnduranceTests(unittest.TestCase):
                 self.assertEqual(exc.exception.code, 2)
                 self.assertIn(expected, err.getvalue())
 
+    def test_switch_rates_ignore_thread_churn(self):
+        before = {"1": (200, 10), "2": (50, 10), "3": (90, 5)}
+        after = {"1": (205, 12), "2": (1, 1), "4": (500, 10)}
+        self.assertEqual(bench.switch_rates(before, after, 2), dict(
+            sampled_threads=1, unmatched_threads=3, voluntary_per_sec=2.5, involuntary_per_sec=1.0))
+        self.assertIsNone(bench.switch_rates({}, after, 1)["voluntary_per_sec"])
+
     def test_station_loop_matches_decoded_duration(self):
         # Exercise the sender's deadlines at two tagged joins without waiting
         # in real time. The standalone decode yields 2,049,408 frames at 32 kHz.
