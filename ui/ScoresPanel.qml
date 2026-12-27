@@ -79,16 +79,18 @@ QtObject {
     }
     // Like Sportray, use today's followed games even if a different day or
     // league is open in the app. Never populate the tray from revealed data.
-    readonly property var followed: {
-        if ((!watching && !trayActive) || radio.spoilerMode) return [];
+    // Commit IDs and rows together. QML can otherwise update one binding
+    // before the other when a game leaves the live feed.
+    readonly property var todaySnapshot: {
+        if ((!watching && !trayActive) || radio.spoilerMode) return null;
         const live = radio.liveRows;
-        return Following.selectRows(Object.keys(live).sort(), live, favorites, model.watches, model.followedLeagues);
+        const followed = Following.selectRows(Object.keys(live).sort(), live, favorites, model.watches, model.followedLeagues);
+        return followed.some(id => live[id].masked) ? null : {live, followed};
     }
     readonly property var trayLines: {
         if (!trayActive) return [];
-        const live = radio.liveRows;
-        if (radio.spoilerMode || followed.some(id => live[id].masked))
-            return [qsTr("Scores hidden")];
+        if (!todaySnapshot) return [qsTr("Scores hidden")];
+        const {live, followed} = todaySnapshot;
         if (!followed.length) return [qsTr("No followed games available today")];
         const lines = followed.slice(0, 12).map(id => {
             const row = live[id];
@@ -101,9 +103,8 @@ QtObject {
     }
     onTrayLinesChanged: if (trayActive) owner.desktopService.setFollowing(trayLines)
     function ambient() {
-        if (radio.spoilerMode) return {hidden: true};
-        const live = radio.liveRows;
-        if (followed.some(id => live[id].masked)) return {hidden: true};
+        if (!todaySnapshot) return {hidden: true};
+        const {live, followed} = todaySnapshot;
         const allowed = new Set(followed);
         const games = feed.liveGames.filter(g => allowed.has(g.id) && !live[g.id].stale);
         const state = Favorites.selectBarState(games, favorites, minute * 60000);

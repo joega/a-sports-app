@@ -204,6 +204,8 @@ class LiveScoreTests : public QObject {
         panel.expanded = false;
         emit panel.clientsChanged();
         QVERIFY(engine.evaluate("!feed.panelView").toBool());
+        evaluate(engine, "feed.applyFixture('nhl', [], Date.now(), '', true)");
+        QTRY_VERIFY(!desktop.following.join(" ").contains("1 – 2"));
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join("\n")));
     }
 
