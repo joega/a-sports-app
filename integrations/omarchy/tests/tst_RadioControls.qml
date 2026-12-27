@@ -15,10 +15,13 @@ Item {
       id: controls
       anchors.fill: parent
       player: null
+      onToggleRequested: test.actions.push("popup")
+      onStationsRequested: test.actions.push("stations")
     }
   }
 
   TestCase {
+    id: test
     name: "RadioControls"
     when: windowShown
     property var actions
@@ -37,6 +40,7 @@ Item {
         next: () => actions.push("next"),
         previous: () => actions.push("previous")
       }
+      controls.extended = controls.blocked = false
       controls.player = fake
     }
 
@@ -54,7 +58,22 @@ Item {
         mouseClick(controls, 15, 15, button)
       scroll(120)
       scroll(-120, Qt.ControlModifier)
-      compare(actions, [])
+      compare(actions, ["popup"])
+    }
+
+    function test_native() {
+      controls.extended = true
+      for (const button of [Qt.LeftButton, Qt.RightButton, Qt.MiddleButton])
+        mouseClick(controls, 15, 15, button)
+      fake.isPlaying = true
+      mouseClick(controls, 15, 15, Qt.MiddleButton)
+      controls.blocked = true
+      mouseClick(controls, 15, 15, Qt.MiddleButton)
+      mouseClick(controls, 15, 15, Qt.RightButton)
+      scroll(120)
+      scroll(120, Qt.ControlModifier)
+      compare(actions, ["popup", "stations", "play", "pause"])
+      compare(fake.volume, 0.52)
     }
 
     function test_buttons() {
@@ -63,7 +82,7 @@ Item {
       fake.isPlaying = true
       mouseClick(controls, 15, 15, Qt.RightButton)
       mouseClick(controls, 15, 15, Qt.MiddleButton)
-      compare(actions, ["raise", "play", "pause", "next"])
+      compare(actions, ["popup", "play", "pause", "next"])
     }
 
     function test_volume() {
@@ -107,7 +126,7 @@ Item {
       fake.canGoPrevious = fake.volumeSupported = true
       scroll(120, Qt.ControlModifier)
       scroll(120)
-      compare(actions, [])
+      compare(actions, ["popup"])
       compare(fake.volume, 0.52)
     }
   }

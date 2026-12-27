@@ -166,6 +166,7 @@
 !/scores/tests/fixtures/NhlRadio.js
 !/scores/tests/fixtures/GameRadio.js
 !/integrations/omarchy/README.md
+!/integrations/omarchy/LICENSE
 !/integrations/omarchy/manifest.json
 !/integrations/omarchy/i18n/*.json
 !/integrations/omarchy/*.js

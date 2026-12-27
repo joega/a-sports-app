@@ -5,6 +5,10 @@ import QtQuick
 MouseArea {
   id: controls
   required property var player
+  property bool extended: false
+  property bool blocked: false
+  signal toggleRequested()
+  signal stationsRequested()
   acceptedButtons: Qt.NoButton
   property int remainder: 0
   property bool stations: false
@@ -12,20 +16,26 @@ MouseArea {
   onStationsChanged: remainder = 0
 
   function press(button) {
-    if (!player) return
-    if (button === Qt.LeftButton && player.canRaise) {
-      player.raise()
-    } else if (player.canControl) {
-      if (button === Qt.MiddleButton && player.canGoNext) player.next()
-      if (button === Qt.RightButton) {
-        if (player.isPlaying && player.canPause) player.pause()
-        else if (!player.isPlaying && player.canPlay) player.play()
-      }
+    if (button === Qt.LeftButton) {
+      toggleRequested()
+      return
+    }
+    if (!player || blocked) return
+    if (extended && button === Qt.RightButton) {
+      stationsRequested()
+      return
+    }
+    if (!player.canControl) return
+    if (button === Qt.MiddleButton && !extended) {
+      if (player.canGoNext) player.next()
+    } else if (button === Qt.RightButton || button === Qt.MiddleButton) {
+      if (player.isPlaying && player.canPause) player.pause()
+      else if (!player.isPlaying && player.canPlay) player.play()
     }
   }
 
   onWheel: function(event) {
-    if (!player?.canControl || !event.angleDelta.y) return
+    if (blocked || !player?.canControl || !event.angleDelta.y) return
     if (event.modifiers !== Qt.ControlModifier && event.modifiers !== Qt.NoModifier) return
     stations = event.modifiers === Qt.ControlModifier
     // Accumulate fine touchpad deltas. Avoid racing through the directory

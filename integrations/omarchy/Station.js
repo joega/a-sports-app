@@ -9,3 +9,42 @@ function label(value) {
 function playerFor(players) {
   return players.find(p => p?.dbusName === "org.mpris.MediaPlayer2.ASportsApp") || null
 }
+
+function artwork(value) {
+  // Only a small PNG thumbnail from the app can become an Image source.
+  return typeof value === "string" && value.length <= 131072 && value.startsWith("iVBORw0KGgo")
+    && !/[^A-Za-z0-9+/=]/.test(value) ? "data:image/png;base64," + value : ""
+}
+
+function packet(line) {
+  if (!line || line.length > 262144) return null
+  try {
+    const obj = JSON.parse(line)
+    const key = Object.keys(obj)[0]
+    const value = obj[key]
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null
+    if (key === "directory" && !validRows(value.rows, 512)) return null
+    if (key === "library" && !["recordings", "clips", "schedules"].every(k => validRows(value[k], 50))) return null
+    if (["bar", "detail", "time", "directory", "library"].includes(key)) return {key, value}
+  } catch (_) {}
+  return null
+}
+
+function validRows(rows, limit) {
+  return Array.isArray(rows) && rows.length <= limit && rows.every(r => r && typeof r.id === "string"
+    && r.id.length > 0 && r.id.length <= 128 && !/[\x00-\x1f]/.test(r.id))
+}
+
+function stations(rows, query) {
+  const words = query.trim().toLowerCase().split(/\s+/)
+  return rows.filter(r => {
+    const text = [r.name, r.call, r.city].map(label).join(" ").toLowerCase()
+    return words.every(w => text.includes(w))
+  }).sort((a, b) => (a.preset >= 0 ? a.preset : Infinity) - (b.preset >= 0 ? b.preset : Infinity))
+}
+
+function status(value, player) {
+  if (["idle", "playing", "paused", "connecting", "interrupted", "recovering", "buffering", "error"].includes(value))
+    return value
+  return player?.isPlaying ? "playing" : player?.canPause ? "paused" : "idle"
+}

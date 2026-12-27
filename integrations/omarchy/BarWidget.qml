@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Services.Mpris
+import qs.Commons
 import qs.Commons as Commons
 import qs.Ui as Ui
 import "Station.js" as Station
@@ -9,29 +10,56 @@ Ui.BarWidget {
   moduleName: "io.github.joega.asportsapp"
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
-
   readonly property var player: Station.playerFor(Mpris.players.values)
-  readonly property string station: Station.label(player?.trackTitle)
-
+  readonly property var summary: radio.summary || ({})
+  readonly property string station: summary.saved ? strings.t("saved")
+    : Station.label(summary.name || player?.trackTitle) || "A Sports App"
+  readonly property string status: Station.status(summary.state, player)
+  readonly property string logo: summary.saved ? "" : Station.artwork(summary.logo)
+  readonly property bool opened: panel.item?.opened ?? false
+  readonly property bool popoutSwitchClosing: panel.item?.popoutSwitchClosing ?? false
+  readonly property real openPanelIndicatorWidth: Style.bar.iconSlot
+  readonly property real openPanelIndicatorHeight: Style.bar.iconSlot
+  function open() { show("listen") }
+  function close() { panel.item?.close() }
+  function toggle() { if (opened) close(); else open() }
+  function closeForPopoutSwitch() { panel.item?.closeForPopoutSwitch() }
+  function show(page) {
+    if (!panel.active) {
+      panel.setSource(Qt.resolvedUrl("RadioPopup.qml"), {host:root, anchor:button, link:radio, catalog:strings, bar:Qt.binding(() => root.bar)})
+      panel.active = true
+    }
+    if (panel.item) panel.item.showPage(page)
+  }
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+  RadioLink { id: radio; player: root.player; expanded: root.opened }
+  Loader {
+    id: panel
+    active: false
+    visible: false
+  }
 
   Ui.WidgetButton {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: "󰋋"
+    labelVisible: false
+    hasVisualContent: true
+    fixedWidth: root.vertical ? -1 : branding.implicitWidth + scaledHorizontalMargin * 2
+    fixedHeight: root.vertical ? Style.bar.iconSlot : -1
     dimmed: !root.player
-    active: !!root.player?.isPlaying
-    activeColor: Commons.Color.accent
-    pressable: !!root.player
+    Accessible.role: Accessible.Button
+    Accessible.name: root.station
+    Accessible.description: tooltipText
     tooltipText: {
       const p = root.player
       if (!p) return strings.t("offline")
-      const lines = [strings.t(p.isPlaying ? "playing" : "idle").arg(root.station || "A Sports App")]
+      if (root.summary.blocked) return strings.t("blocked")
+      const lines = [root.station, strings.t(root.status === "playing" && root.summary.saved ? "saved" : root.status)]
+      if (root.summary.active > 0) lines.push(strings.t("active").arg(Commons.I18n.formatNumber(root.summary.active)))
       if (p.canControl && p.volumeSupported && Number.isFinite(p.volume))
         lines.push(strings.t("volume").arg(Commons.I18n.formatNumber(Math.round(p.volume * 100))))
-      if (p.canControl && p.canGoNext && p.canGoPrevious)
-        lines.push(strings.t("stations"))
+      lines.push(strings.t(radio.extended ? "gestures" : "basic"))
       return lines.join("\n")
     }
     onTooltipTextChanged: if (tooltipHovered && bar) bar.showTooltip(button, tooltipText)
@@ -40,6 +68,49 @@ Ui.BarWidget {
       id: controls
       anchors.fill: parent
       player: root.player
+      extended: radio.extended
+      blocked: !!root.summary.blocked
+      onToggleRequested: root.toggle()
+      onStationsRequested: root.show("stations")
+    }
+    Row {
+      id: branding
+      anchors.centerIn: parent
+      spacing: Style.space(5)
+      Item {
+        width: Style.bar.iconCanvas
+        height: Math.min(width, button.height - Style.space(6))
+        anchors.verticalCenter: parent.verticalCenter
+        Image {
+          id: image
+          anchors.fill: parent
+          source: root.player?.canPause ? root.logo : ""
+          fillMode: Image.PreserveAspectFit
+          mipmap: true
+        }
+        FocusIcon {
+          anchors.centerIn: parent
+          width: Style.bar.iconSize; height: width
+          visible: image.status !== Image.Ready
+          name: root.summary.saved ? "folder" : "radio"
+          foreground: button.foreground
+        }
+        Rectangle {
+          anchors.right: parent.right; anchors.top: parent.top
+          visible: root.summary.active > 0
+          width: Style.space(7); height: width; radius: width / 2
+          color: Commons.Color.urgent
+        }
+      }
+      FocusIcon {
+        anchors.verticalCenter: parent.verticalCenter
+        visible: !root.vertical && !!root.player
+        width: Style.space(12); height: width
+        name: root.status === "error" ? "warning" : root.status === "paused" ? "pause"
+          : root.status === "idle" ? "stop" : root.status === "playing" ? "play" : "radio"
+        foreground: root.status === "error" ? Commons.Color.urgent
+          : root.status === "idle" ? button.foreground : Commons.Color.accent
+      }
     }
   }
 }
