@@ -2,6 +2,10 @@
 
 ## 0.2.0 — in development
 
+- Right-click the volume slider to mute or unmute. With the slider focused, arrows adjust by five percentage points and Page Up or Page Down by ten. Quick adjustments accumulate while the player responds.
+
+- Switching player sizes applies the new layout in one scale change. Radio and compact mode reuse their page definitions while releasing the previous page.
+
 - Radio skips rebuilding team and broadcast lists when only the score or clock changes. The player reuses its mute and volume controls when you switch between compact and full Radio.
 
 - Radio remembers your selection in On air now when you visit Scores or switch player sizes, as long as the game is still listed. Returning to live playback keeps the seek bar in place across different system fonts.

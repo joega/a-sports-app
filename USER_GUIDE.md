@@ -476,6 +476,13 @@ control you were using if it’s available in the new layout.
 If a station reconnects while you’re paused, the player shows both states.
 The buffering message leaves your playback position alone if you click it.
 
+**Listening in the background.** Switching workspaces keeps the station
+playing. The compact window’s **×** follows the same close setting as
+the full window. If you have a system tray, choose **Settings → Desktop
+and alerts → Keep if busy** to keep playing or stay paused when you
+close the window. Choose **Always use tray** if you also want game
+alerts after closing an idle player. Reopen from the tray or launcher.
+
 - **Listen** has station selection, a favorite heart, replay controls and
   volume. **Record** offers preset durations. Click **Recording** to
   review and end a recording. **Stop** ends playback independently.
