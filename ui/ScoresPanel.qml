@@ -26,6 +26,26 @@ QtObject {
     property bool revealed: false
     property int offset: 0
     property var latestEdit: null
+    property bool picking: false
+    property string filter: "all"
+    property string teamFilter: ""
+    readonly property var alertKeys: ["alerts", "startAlerts", "scoreAlerts", "closeAlerts", "finalAlerts", "reminders"]
+    readonly property var preferences: {
+        if (!expanded) return null;
+        const options = {};
+        for (const key of alertKeys) options[key] = owner.daily[key];
+        return {options, spoiler: radio.spoilerMode,
+            leagues: model.leagues.map(l => ({id: l.id, name: l.displayName, enabled: model.enabledLeagues.includes(l.id),
+                followed: model.followedLeagues.includes(l.id), rank: model.followedLeagues.indexOf(l.id)}))};
+    }
+    // Keep the directory out of the normal score path. Include temporary
+    // college teams supplied by a visible slate and picks on disabled leagues.
+    readonly property var directory: expanded && picking
+        ? {teams: Array.from(new Set(favorites.concat(Object.keys(model.teams)))).map(team)} : {}
+    function pushDirectory() { if (expanded) bridge.publish("directory", directory); }
+    function pushPreferences() { if (expanded) bridge.publish("preferences", preferences); }
+    onDirectoryChanged: Qt.callLater(pushDirectory)
+    onPreferencesChanged: Qt.callLater(pushPreferences)
     readonly property string league: model.enabledLeagues.includes(scope) ? scope : ""
     readonly property string today: watching ? feed.today.replace(/-/g, "") : ""
     readonly property var request: expanded && date && !showingTable ? {date, league} : null
@@ -77,14 +97,22 @@ QtObject {
         return scope === "following" ? Following.selectRows(ids, slate, favorites, model.watches, model.followedLeagues)
             : Following.favoritesFirst(ids, slate, favorites);
     }
-    readonly property int startIndex: Math.min(offset, Math.floor(Math.max(0, ordered.length - 1) / 96) * 96)
+    // Apply filters before paging. A live game on a large college slate
+    // should still be reachable on page one of Live.
+    readonly property var filtered: ordered.filter(id => {
+        const row = slate[id];
+        if (!row || (teamFilter && row.a !== teamFilter && row.b !== teamFilter)) return false;
+        if (filter === "live") return !masked(id) && !row.stale && row.live;
+        return filter !== "favorites" || favorites.includes(row.a) || favorites.includes(row.b);
+    })
+    readonly property int startIndex: Math.min(offset, Math.floor(Math.max(0, filtered.length - 1) / 96) * 96)
     readonly property var board: !expanded ? null : ({
-        today, date, scope, selected, showingTable, offset: startIndex, total: ordered.length,
+        today, date, scope, selected, showingTable, offset: startIndex, total: filtered.length, filter, teamFilter,
         leagues: model.enabledLeagues.map(id => ({id, name: model.leagueName(id), table: tables.leagues.includes(id),
             state: statuses[id]?.state ?? "loading", followed: model.followedLeagues.includes(id)})),
         favorites: favorites.map(team), ticker: owner.daily.ticker, paused: owner.daily.tickerPaused,
         undo: !!latestEdit && latestEdit === model.undoAction ? latestEdit.message : "",
-        games: ordered.slice(startIndex, startIndex + 96).filter(id => slate[id]).map(id => game(masked(id) ? Spoilers.matchup(slate[id]) : slate[id]))
+        games: filtered.slice(startIndex, startIndex + 96).filter(id => slate[id]).map(id => game(masked(id) ? Spoilers.matchup(slate[id]) : slate[id]))
     })
 
     function report() {
@@ -130,15 +158,18 @@ QtObject {
     onBoardChanged: Qt.callLater(pushBoard)
     onDetailChanged: Qt.callLater(pushDetail)
     onStandingsChanged: Qt.callLater(pushStandings)
-    onTableIdChanged: {
+    onTableIdChanged: Qt.callLater(syncTable)
+    function syncTable() {
         tables.release(panel);
         if (tableId) tables.load(tableId, false, panel);
     }
     onExpandedChanged: if (!expanded) {
         date = ""; scope = "following"; selected = ""; showingTable = false;
-        latestEdit = null; offset = 0;
+        latestEdit = null; offset = 0; picking = false; filter = "all"; teamFilter = "";
     }
     onSelectedChanged: revealed = false
+    onFavoritesChanged: if (teamFilter && !favorites.includes(teamFilter)) teamFilter = ""
+    onScopeChanged: if (scope !== "following" && !showingTable) teamFilter = ""
     onLeagueChanged: if (!league && !["following", "all"].includes(scope)) {
         scope = "following"; selected = ""; showingTable = false;
     }
@@ -154,7 +185,25 @@ QtObject {
     function dispatch(name, args) {
         if (!expanded || owner.quitting) return;
         const id = typeof args.id === "string" ? args.id : "";
-        if (name === "view") {
+        if (name === "filter" && ["all", "live", "favorites"].includes(args.filter)
+                && (!id || (scope === "following" && favorites.includes(id)))) {
+            filter = args.filter;
+            teamFilter = id;
+            offset = 0;
+        } else if (name === "directory") {
+            picking = args.active === true;
+        } else if (name === "option" && alertKeys.includes(id) && typeof args.value === "boolean") {
+            owner.daily.setOption(id, args.value);
+        } else if (name === "spoilers" && typeof args.value === "boolean" && args.value !== radio.spoilerMode) {
+            radio.toggleSpoilerMode();
+        } else if (name === "enable" && model.leagues.some(l => l.id === id)) {
+            model.setEnabled(id);
+        } else if (name === "follow" && model.enabledLeagues.includes(id)) {
+            model.followLeague(id);
+        } else if (name === "move" && [1, -1].includes(args.step)) {
+            if (model.followedLeagues.includes(id)) model.reorder(id, args.step, true);
+            else if (favorites.includes(id)) edit(() => model.reorder(id, args.step));
+        } else if (name === "view") {
             if (![...model.enabledLeagues, "following", "all"].includes(args.scope)) return;
             const key = args.date;
             if (key !== "" && (typeof key !== "string" || !/^\d{8}$/.test(key)
@@ -166,7 +215,7 @@ QtObject {
             scope = args.scope;
             date = !key || key === today ? "" : key;
         } else if (name === "page" && [1,-1].includes(args.step)) {
-            offset = Math.max(0, Math.min(ordered.length - 1, startIndex + 96 * args.step));
+            offset = Math.max(0, Math.min(filtered.length - 1, startIndex + 96 * args.step));
         } else if (name === "detail" && (!id || ordered.includes(id))) {
             selected = id;
         } else if (name === "reveal" && id && selected === id && radio.spoilerMode && !detail.game?.stale
@@ -174,7 +223,7 @@ QtObject {
             revealed = !revealed;
         } else if (name === "watch" && id && ordered.includes(id) && !masked(id)) {
             edit(() => model.watch(id, slate[id]));
-        } else if (name === "favorite" && model.teams[id] && model.enabledLeagues.includes(id.split(":")[0])) {
+        } else if (name === "favorite" && (favorites.includes(id) || Object.prototype.hasOwnProperty.call(model.teams, id))) {
             edit(() => model.favorite(id));
         } else if (name === "undo" && latestEdit && latestEdit === model.undoAction) {
             model.undoLast();
@@ -190,12 +239,15 @@ QtObject {
         } else if (name === "ticker") owner.daily.setOption("ticker", !owner.daily.ticker);
         else if (name === "pauseTicker") owner.daily.setOption("tickerPaused", !owner.daily.tickerPaused);
         else if (name === "listen" && selected === id && detail.listen && !owner.overlay) {
-            if (radio.reportToday(id).feeds.length > 1) owner.restoreMain();
+            if (radio.reportToday(id).feeds.length > 1) {
+                owner.restoreMain();
+                if (owner.compact) owner.switchSize(false);
+            }
             radio.listenOnAir(id);
         } else if (["game", "team", "settings", "alerts", "calendar"].includes(name)) {
             owner.restoreMain();
             if (owner.overlay || owner.clipOpen || owner.dvr.pending === "freeze") return;
-            if (owner.compact) owner.switchSize();
+            if (owner.compact) owner.switchSize(false);
             if (name === "game" && id && ordered.includes(id)) owner.openLiveGame(id, slate[id].gameDay, true);
             if (name === "team" && model.teams[id]) owner.openTeam(id);
             if (name === "settings") owner.overlay = "Following";

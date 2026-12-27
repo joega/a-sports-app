@@ -10,6 +10,8 @@ Socket {
   readonly property string runtimePath: Quickshell.env("XDG_RUNTIME_DIR") || ""
   path: runtimePath + "/a-sports-scores-v1"
   property var summary: null
+  property var preferences: ({})
+  property var directory: ({})
   property var board: ({})
   property var report: ({})
   property var standings: ({})
@@ -34,6 +36,8 @@ Socket {
     flush()
   }
   function clearDetails() {
+    preferences = {}
+    directory = {}
     board = {}
     report = {}
     standings = {}

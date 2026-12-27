@@ -53,7 +53,9 @@ function packet(line) {
         || !/^\d{8}$/.test(value.today) || (value.date && !/^\d{8}$/.test(value.date)))) return null
     if (key === "report" && value.game && !validGame(value.game)) return null
     if (key === "standings" && value.groups && !value.groups.every(g => g.rows.every(r => validTeam(r.team)))) return null
-    if (["bar", "board", "report", "standings", "marks"].includes(key)) return {key, value}
+    if (key === "directory" && value.teams && !value.teams.every(validTeam)) return null
+    if (key === "preferences" && (!Array.isArray(value.leagues) || !value.options)) return null
+    if (["bar", "board", "report", "standings", "marks", "directory", "preferences"].includes(key)) return {key, value}
   } catch (_) {}
   return null
 }
@@ -74,14 +76,18 @@ function perspective(g, team) {
     score: (home ? scores.reverse() : scores).join(" – "),
     result: home ? reverse[g.result] || "" : g.result || ""}
 }
-function groups(games, team, filter) {
+function groups(games) {
   const buckets = {live:[], upcoming:[], hidden:[], completed:[], other:[]}
   for (const g of games) {
-    if (team && g.a.id !== team && g.b.id !== team) continue
-    if (filter === "favorites" && !g.a.favorite && !g.b.favorite) continue
     const section = g.masked ? "hidden" : g.stale ? "other" : g.live ? "live" : g.finished ? "completed"
       : g.state === "scheduled" ? "upcoming" : "other"
-    if (filter !== "live" || section === "live") buckets[section].push({section, game:g})
+    buckets[section].push({section, game:g})
   }
   return [].concat(...Object.values(buckets))
+}
+
+function search(teams, league, query) {
+  const words = query.trim().toLowerCase().split(/\s+/)
+  return teams.filter(t => (!league || t.id.startsWith(league+":"))
+    && words.every(word => [t.name,t.code,t.id].join(" ").toLowerCase().includes(word)))
 }

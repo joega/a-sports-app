@@ -9,7 +9,7 @@ ColumnLayout {
   id: root
   required property var popup
   readonly property var board: popup.dataSet
-  readonly property var rows: Scores.groups(board.games || [], popup.team, popup.filter)
+  readonly property var rows: Scores.groups(board.games || [])
   readonly property var relevant: popup.leagues.filter(l => l.id === popup.scope || popup.scope === "all"
     || (popup.scope === "following" && (l.followed || board.favorites.some(t => t.id.startsWith(l.id+":")))))
   readonly property bool problem: relevant.some(l => !["loading","fresh"].includes(l.state))
@@ -76,7 +76,7 @@ ColumnLayout {
       value: root.popup.scope
       options: [{value:"following",label:root.popup.t("following")},{value:"all",label:root.popup.t("leagues")}]
         .concat(root.popup.leagues.map(l => ({value:l.id,label:l.name})))
-      onChanged: value => { root.popup.team = ""; root.popup.view(value) }
+      onChanged: value => { root.popup.view(value) }
     }
     Repeater {
       model: root.popup.filters
@@ -85,7 +85,7 @@ ColumnLayout {
         text: root.popup.t(modelData)
         selected: root.popup.filter === modelData
         horizontalPadding: Style.space(6)
-        onClicked: root.popup.filter = modelData
+        onClicked: root.popup.applyFilter(modelData)
       }
     }
   }
@@ -95,7 +95,7 @@ ColumnLayout {
     ScoreKey {
       text: root.popup.t("teams")
       selected: !root.popup.team
-      onClicked: root.popup.team = ""
+      onClicked: root.popup.applyFilter(root.popup.filter,"")
     }
     ListView {
       id: rail
@@ -108,7 +108,7 @@ ColumnLayout {
         width: rail.height; height: width
         selected: root.popup.team === modelData.id
         tooltipText: Scores.label(modelData.name)
-        onClicked: root.popup.team = selected ? "" : modelData.id
+        onClicked: root.popup.applyFilter(root.popup.filter,selected ? "" : modelData.id)
         Badge {
           anchors.centerIn: parent
           implicitWidth: Style.space(31)
@@ -169,7 +169,7 @@ ColumnLayout {
     ScoreKey {
       Layout.alignment: Qt.AlignHCenter
       text: root.popup.t("manage"); symbol: "star"
-      onClicked: root.popup.launch("settings")
+      onClicked: root.popup.section = "picks"
     }
     Item { Layout.fillHeight: true }
   }

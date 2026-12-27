@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui as Ui
@@ -21,11 +22,15 @@ Ui.Panel {
   readonly property var tables: leagues.filter(l => l.table)
   readonly property var filters: ["all","live","favorites"]
   readonly property var locale: Qt.locale(Commons.I18n.formatLocale)
-  property string team: ""
-  property string filter: "all"
+  readonly property string team: dataSet.teamFilter || ""
+  readonly property string filter: dataSet.filter || "all"
   property string page: "scores"
   property string priorScope: "following"
-  property bool settings: false
+  property string section: ""
+  readonly property bool settings: section !== ""
+  onSectionChanged: if (opened) send("directory",{active:section === "picks"})
+  function applyFilter(value, id = team) { send("filter", {filter:value, id}) }
+
   readonly property bool detail: !!dataSet.selected && !settings
   readonly property bool main: ready && !detail && !settings
   readonly property bool compact: frame.height < Style.space(520)
@@ -39,12 +44,12 @@ Ui.Panel {
     send("view", {scope: next, date, table})
   }
   function tab(next) {
-    settings = false
+    section = ""
     if (next === "standings") {
       if (!tables.length) return
       if (page !== next) priorScope = scope
       view(tables.find(l => l.id === scope)?.id || tables[0].id, day, true)
-    } else if (page === "standings") view(priorScope)
+    } else if (page === "standings") view(leagues.some(l => l.id === priorScope) || priorScope === "all" ? priorScope : "following")
     page = next
     frame.forceActiveFocus()
   }
@@ -55,19 +60,22 @@ Ui.Panel {
     } else view(scope, offset ? Scores.key(Scores.day(day,offset)) : "")
   }
   function back() {
-    if (settings) settings = false
+    if (settings) section = section === "settings" ? "" : "settings"
     else if (detail) send("detail",{id:""})
     else if (page !== "scores") tab("scores")
     else { close(); return }
     frame.forceActiveFocus()
   }
+  function focusPage() { if (opened) frame.forceActiveFocus() }
+  onDetailChanged: Qt.callLater(focusPage)
+  onReadyChanged: Qt.callLater(focusPage)
+  onSettingsChanged: Qt.callLater(focusPage)
   onOpenedChanged: if (!opened) {
-    page = "scores"; settings = false; filter = "all"; team = ""; priorScope = "following"
+    page = "scores"; section = ""; priorScope = "following"
   }
   onDataSetChanged: {
-    if (!ready) { page = "scores"; settings = false }
-    if (team && !dataSet.favorites?.some(t => t.id === team)) team = ""
-    if (page === "standings" && !tables.length) page = "scores"
+    if (!ready) { page = "scores"; section = "" }
+    if (page === "standings" && (!tables.length || !dataSet.showingTable)) page = "scores"
   }
   Ui.KeyboardPanel {
     id: panel
@@ -95,7 +103,7 @@ Ui.Panel {
         else if (k === Qt.Key_BracketLeft) root.move(-1)
         else if (k === Qt.Key_BracketRight) root.move(1)
         else if (root.page === "standings") return
-        else if (k === Qt.Key_F) root.filter = root.filters[(root.filters.indexOf(root.filter)+1)%3]
+        else if (k === Qt.Key_F) root.applyFilter(root.filters[(root.filters.indexOf(root.filter)+1)%3])
         else if (!slate.item?.navigate(k)) return
         event.accepted = true
       }
@@ -113,7 +121,7 @@ Ui.Panel {
           Caption {
             Layout.fillWidth: true
             font.pixelSize: Style.fontPx(1.65); font.bold: true
-            text: root.t(!root.ready ? "scores" : root.settings ? "settings" : root.detail ? "details"
+            text: root.t(!root.ready ? "scores" : root.settings ? root.section : root.detail ? "details"
               : root.page === "standings" ? "standings" : "today")
             visible: !root.main || !root.dataSet.date || root.page === "standings"
           }
@@ -135,7 +143,7 @@ Ui.Panel {
           ScoreKey {
             visible: root.main
             symbol: "settings"; tooltipText: root.t("settings")
-            onClicked: root.settings = true
+            onClicked: root.section = "settings"
           }
         }
         Caption {
@@ -145,6 +153,15 @@ Ui.Panel {
           wrapMode: Text.WordWrap
           horizontalAlignment: Text.AlignHCenter
           verticalAlignment: Text.AlignVCenter
+        }
+        ScoreKey {
+          visible: !root.link.player
+          Layout.alignment: Qt.AlignHCenter
+          text: root.t("start")
+          onClicked: {
+            Quickshell.execDetached(["a-sports-app", "--mode", "live", "--view", "following"])
+            root.close()
+          }
         }
         RowLayout {
           visible: root.main
@@ -166,19 +183,19 @@ Ui.Panel {
         Loader {
           id: slate
           Layout.fillHeight: true; Layout.fillWidth: true
-          visible: active
+          visible: active && root.main
           active: root.ready && root.page !== "standings"
           // Retain scroll position while reading a game.
-          opacity: root.main ? 1 : 0
           enabled: root.main
-          Layout.maximumHeight: root.main ? Infinity : 0
           sourceComponent: ScoreList { popup: root }
         }
         Loader {
           Layout.fillHeight: true; Layout.fillWidth: true
           visible: active
           active: root.ready && (root.settings || root.detail || root.page === "standings")
-          sourceComponent: ScoreExtras { popup: root }
+          sourceComponent: root.settings ? prefs : extras
+          Component { id: prefs; ScorePreferences { popup: root } }
+          Component { id: extras; ScoreExtras { popup: root } }
         }
         RowLayout {
           Layout.fillWidth: true

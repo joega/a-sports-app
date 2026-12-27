@@ -12,7 +12,7 @@ Loader {
   readonly property var table: popup.link.standings
   readonly property var report: popup.link.report
   readonly property var game: report.game?.id === board.selected ? report.game : null
-  sourceComponent: popup.settings ? settings : popup.detail ? (game ? details : missing) : standings
+  sourceComponent: popup.detail ? (game ? details : missing) : standings
 
   component Page: Flickable {
     default property alias fields: body.data
@@ -63,41 +63,6 @@ Loader {
     Layout.preferredWidth: Style.space(31)
     font.pixelSize: Style.fontPx(1)
     horizontalAlignment: Text.AlignHCenter
-  }
-  Component {
-    id: settings
-    Page {
-      Repeater {
-        model: ["manage","alerts","agenda"]
-        ScoreKey {
-          required property int index
-          required property string modelData
-          Layout.fillWidth: true; leftAlign: true
-          text: root.popup.t(modelData)
-          symbol: ["star","settings","calendar"][index]
-          onClicked: root.popup.launch(["settings","alerts","calendar"][index])
-        }
-      }
-      Ui.PanelSeparator { Layout.fillWidth: true }
-      RowLayout {
-        ScoreKey {
-          selected: !!root.board.ticker
-          text: root.popup.t(root.board.ticker ? "hide" : "ticker")
-          onClicked: root.popup.send("ticker")
-        }
-        ScoreKey {
-          visible: !!root.board.ticker
-          text: root.popup.t(root.board.paused ? "resume" : "pause")
-          onClicked: root.popup.send("pauseTicker")
-        }
-      }
-      Ui.PanelSeparator { Layout.fillWidth: true }
-      Caption { text: root.popup.t("shortcuts"); font.bold: true }
-      Caption {
-        Layout.fillWidth: true; opacity: .82
-        text: root.popup.t("keys"); wrapMode: Text.WordWrap; lineHeight: 1.5
-      }
-    }
   }
   Component {
     id: standings
