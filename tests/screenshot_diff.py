@@ -39,7 +39,8 @@ class ScreenshotDiff(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.root = Path(folder.name)
+        # Windows may return a short path for TEMP while gallery links resolve to long names.
+        self.root = Path(folder.name).resolve()
         self.before = self.root / "before"
         self.after = self.root / "after"
         self.before.mkdir()
