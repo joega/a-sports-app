@@ -633,7 +633,7 @@ bool Profile::saveNoticeHistory(const QVariantMap &history) const {
 }
 
 static bool validLaunchMode(const QString &mode) {
-    return mode == "full" || mode == "compact" || mode == "last";
+    return mode == "full" || mode == "compact" || mode == "last" || mode == "tray";
 }
 
 Profile::Profile(const QString &directory)

@@ -8,7 +8,8 @@ QtObject {
     readonly property var desktop: owner.desktopService
     readonly property var prefs: owner.liveMode ? owner.profile?.settings ?? ({}) : ({})
     readonly property bool available: desktop?.available ?? false
-    readonly property bool background: prefs.background === true
+    readonly property bool background: prefs.background === true || (prefs.background === undefined
+        && (owner.startInTray || owner.profile?.launchMode === "tray"))
     readonly property bool keepIfBusy: prefs.background === "busy"
     // Like Yakker, decide at close time. Finishing later never kills a hidden session.
     readonly property bool keepOnClose: available && (background || (keepIfBusy && owner.liveMode

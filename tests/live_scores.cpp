@@ -1385,6 +1385,33 @@ class LiveScoreTests : public QObject {
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
+    void widgetFirst() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        TestDesktop desktop;
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        connect(&engine, &QQmlEngine::warnings, this, [this](const QList<QQmlError> &errors) {
+            for (const auto &e : errors)
+                warnings << e.toString();
+        });
+        loadSportsWindow(engine, "following", {{"liveMode", true}, {"startInTray", true}, {"scorePolling", false},
+            {"desktopService", QVariant::fromValue(&desktop)}, {"audioService", QVariant::fromValue(&audio)},
+            {"profile", QVariant::fromValue(&profile)}});
+        window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window);
+        QCoreApplication::processEvents();
+        QVERIFY(!window->isVisible());
+        emit desktop.command("show");
+        QTRY_VERIFY(window->isVisible());
+        window->close();
+        QVERIFY(!window->isVisible());
+        desktop.available = false;
+        emit desktop.availableChanged();
+        QTRY_VERIFY(window->isVisible());
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void dailyPreferences() {
         QTemporaryDir tmp;
         Profile profile(tmp.path());
@@ -3746,6 +3773,9 @@ class LiveScoreTests : public QObject {
                 click("settingsPersonalization");
                 click("launchMode-compact");
                 QVERIFY(profile.startsCompact());
+                click("launchMode-tray");
+                QCOMPARE(profile.launchMode(), "tray");
+                QVERIFY(!profile.startsCompact());
                 click("launchMode-last");
                 capture("window-preferences");
                 QVERIFY(!profile.startsCompact());

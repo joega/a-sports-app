@@ -23,6 +23,7 @@ class Profile final : public QObject {
     static bool validSettings(const QVariantMap &settings);
     QString directory() const { return opened ? QFileInfo(path).absolutePath() : QString(); }
     bool isOpen() const { return opened; }
+    bool alreadyRunning() const { return !opened && lock.error() == QLockFile::LockFailedError; }
     void enableBackups(Stations *stations);
     Q_INVOKABLE QVariantList backups() const;
     Q_INVOKABLE bool backupNow();

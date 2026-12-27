@@ -20,6 +20,7 @@ ApplicationWindow {
             notify(outputError);
     }
     property var desktopService: null
+    property bool startInTray: false
     property var appUpdater: null
     readonly property bool updateNotice: liveMode && !!appUpdater?.configured
         && ["available", "staged"].includes(appUpdater.state) && !!appUpdater.availableVersion
@@ -530,7 +531,15 @@ ApplicationWindow {
         session.flushVolume();
         Qt.quit();
     }
-    visible: true
+    visible: !startInTray
+    // The notification host can register after the login entry. Give it a
+    // bounded grace period without ever mapping a temporary desktop tile.
+    Timer {
+        running: app.startInTray && !app.visible && !app.daily.available
+        interval: 4000
+        onTriggered: if (!app.quitting && !app.daily.available)
+            app.restoreMain()
+    }
     // Changing the decoration mode on Wayland makes Qt renegotiate the
     // frame with the compositor, adding its margins on every restore.
     readonly property bool canStayOnTop: !Qt.platform.pluginName.startsWith("wayland")

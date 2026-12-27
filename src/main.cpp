@@ -148,6 +148,7 @@ static int runWindow(QApplication &app, ImportService &migration, PendingUpdate 
         {"view", "following, hockey, radio, compact, scores, standings or library", "name"});
     options.addOption({"capture", "Save an image of the rendered window and exit", "file"});
     options.addOption({"size", "Initial size, e.g. 1120x896", "WxH"});
+    options.addOption({"widget-first", "Start live mode in the system tray without raising an existing session"});
     options.addOption({"null-output", "Use a silent test device for sample or live radio"});
     options.addOption({"audio-smoke-test", "Play briefly, pause and stop in sample mode, then exit"});
     options.addOption({"artwork-smoke-test", "Decode bundled scenes and artwork, then exit"});
@@ -160,6 +161,9 @@ static int runWindow(QApplication &app, ImportService &migration, PendingUpdate 
     const bool live = options.value("mode") == "live";
     const bool smoke = options.isSet("audio-smoke-test");
     const bool capture = options.isSet("capture");
+    const bool widgetFirst = options.isSet("widget-first");
+    if (widgetFirst && (!live || capture || options.isSet("view") || options.isSet("size")))
+        return report("Use --widget-first with --mode live and no window options.", 2);
     if (!sample && !live && options.value("mode") != "demo")
         return report("Unknown mode. Choose demo, sample or live.", 2);
     if ((smoke && (!sample || capture)) || (!live && !sample && options.isSet("null-output")))
@@ -188,6 +192,10 @@ static int runWindow(QApplication &app, ImportService &migration, PendingUpdate 
                 path += "/live";
             profile = std::make_unique<Profile>(path);
             if (!profile->isOpen()) {
+                // A login entry may race a manual launch. The activation socket
+                // always raises the window, so leave the running owner alone.
+                if (widgetFirst && profile->alreadyRunning())
+                    return 0;
                 if (live && Desktop::activateExisting(path))
                     return 0;
                 return report(profile->error());
@@ -236,6 +244,10 @@ static int runWindow(QApplication &app, ImportService &migration, PendingUpdate 
                 desktop = std::make_unique<Desktop>();
                 desktop->listenForActivation(path);
                 properties.insert("desktopService", QVariant::fromValue(desktop.get()));
+                // An update handoff requires a visible window for its health check.
+                if ((widgetFirst || (profile->launchMode() == "tray" && !options.isSet("view")
+                                     && !options.isSet("size"))) && !qEnvironmentVariableIsSet("SPORTS_UPDATE_ACK"))
+                    properties.insert("startInTray", true);
 #ifdef Q_OS_LINUX
                 if (auto *placement = CompactPlacement::create(desktop.get()))
                     properties.insert("compactPlacement", QVariant::fromValue(placement));

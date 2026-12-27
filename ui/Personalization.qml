@@ -119,12 +119,14 @@ SportsDialog {
         Rectangle { width: parent.width; height: 1; color: app.divider }
         Section {
             caption: qsTr("Window at launch")
-            description: qsTr("Last view remembers whether you used the full or compact player.")
+            description: panel.launchMode === "tray"
+                ? qsTr("Start in the tray. Open the app again to show the window. Without a tray the window opens automatically.")
+                : qsTr("Last view remembers the window size mode. Tray starts without a window.")
             Choices {
                 setting: "launchMode"
                 selected: panel.launchMode
                 onChosen: value => app.saveWindowPreferences(value, panel.onTop)
-                values: [["full", qsTr("Full")], ["compact", qsTr("Compact")], ["last", qsTr("Last view")]]
+                values: [["full", qsTr("Full")], ["compact", qsTr("Compact")], ["last", qsTr("Last view")], ["tray", qsTr("Tray")]]
             }
             ActionKey {
                 objectName: "compactOnTop"
