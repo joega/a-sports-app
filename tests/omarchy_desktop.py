@@ -11,6 +11,7 @@ from unittest.mock import patch
 import json
 from pathlib import Path
 import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -21,7 +22,7 @@ from endurance_desktop import bench, LoopbackServer, Station, helper, schedule
 
 
 @contextmanager
-def desktop(exe):
+def desktop(exe, widget_first=False, tray=False):
     with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
         root = Path(tmp)
         env, msg, bus = bench.desktop(root, stack)
@@ -41,7 +42,16 @@ def desktop(exe):
         fixture = dict(schedule(later, 15, url), label="Morning radio", stationName="98.5 The Sports Hub")
         with patch.dict(os.environ, env, clear=True), helper(exe.with_name("a-sports-audio"), library, strict=True) as recorder:
             recorder.dvr("schedule", schedule=fixture)
-        stack.enter_context(bench.process([exe, "--mode", "live", "--null-output", "--view", "radio"], env))
+        args = [exe, "--mode", "live", "--null-output"]
+        if tray:
+            # Model the tray host on this private bus. No real bar, audio
+            # server or desktop session is touched.
+            bus.request_name("org.kde.StatusNotifierWatcher")
+        if widget_first:
+            args.append("--widget-first")
+        else:
+            args.extend(["--view", "radio"])
+        stack.enter_context(bench.process(args, env))
         service = bench.MPRIS + ".ASportsApp"
         path = root / "a-sports-radio-v1"
         bench.wait(lambda: bus.name_has_owner(service) and path.is_socket())
@@ -66,6 +76,38 @@ def desktop(exe):
             return state
 
         yield env, stack, player, server, send, until
+
+
+def visible(env):
+    tree = subprocess.check_output(["swaymsg", "-s", env["SWAYSOCK"], "-t", "get_tree", "-r"],
+                                   env=env, timeout=4)
+    return b'a-sports-app' in tree
+
+
+def widget_startup(exe):
+    with desktop(exe, widget_first=True, tray=True) as (env, _, player, server, send, until):
+        assert not visible(env)
+        args = [exe, "--mode", "live", "--null-output"]
+        subprocess.run([*args, "--widget-first"], env=env, timeout=6, check=True)
+        send("open")
+        until(lambda s: s.get("detail", {}).get("available"))
+        send("station", id="wbz-fm")
+        until(lambda s: s["bar"]["id"] == "wbz-fm")
+        player.Play()
+        until(lambda s: s["detail"]["liveOnly"])
+        scores(env, server)
+        player.Pause()
+        until(lambda s: s["bar"]["state"] == "paused" and s["time"]["end"] >= 5)
+        assert not visible(env), "Widget interaction raised a tiled window"
+        player.Stop()
+        subprocess.run(args, env=env, timeout=6, check=True)
+        bench.wait(lambda: visible(env))
+        print("Quiet login, duplicate login, score checks, tuning, pause and explicit launcher passed.")
+    with desktop(exe, widget_first=True) as (env, _, _, server, _, _):
+        assert not visible(env)
+        time.sleep(4.5)
+        assert visible(env) and not server.requests
+        print("Without a tray the app opened visibly and did not start playback.")
 
 
 def scores(env, server):
@@ -152,4 +194,6 @@ def exercise(exe):
 
 
 if __name__ == "__main__":
-    exercise(Path(sys.argv[1]).resolve(strict=True))
+    binary = Path(sys.argv[1]).resolve(strict=True)
+    widget_startup(binary)
+    exercise(binary)
