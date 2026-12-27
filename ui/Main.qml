@@ -1072,7 +1072,9 @@ ApplicationWindow {
             objectName: "pageLoader"
             anchors.fill: parent
             enabled: !app.overlay
-            source: app.compact ? "Compact.qml" : "Desktop.qml"
+            sourceComponent: app.compact ? compactPage : desktopPage
+            Component { id: compactPage; Compact {} }
+            Component { id: desktopPage; Desktop {} }
         }
         // Keep the transport and volume controls through a player resize. The
         // session owns playback. The outgoing page and player still unload.
