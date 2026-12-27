@@ -2030,6 +2030,22 @@ class LiveScoreTests : public QObject {
         QTRY_COMPARE(label("onAirConfidence"), "Listed");
         const auto first = label("onAirMatchup");
         QVERIFY(first.contains("BOS"));
+        auto *radio = engine.newQObject(window).property("session").property("radio").toQObject();
+        QVERIFY(radio);
+        const auto *meta = radio->metaObject();
+        QSignalSpy listings(radio, meta->property(meta->indexOfProperty("onAir")).notifySignal());
+        evaluate(engine, "hockey.clock = '06:47'; hockey.homeScore++; hockeyUpdate()");
+        QCOMPARE(listings.count(), 0);
+        QVERIFY(engine.evaluate("win.session.catalog.games[hockey.id].scoreSample.homeScore === hockey.homeScore").toBool());
+        evaluate(engine, "hockey.radio = {home:['WEEI 93.7']}; hockeyUpdate()");
+        QVERIFY(!listings.isEmpty());
+        QVERIFY(engine.evaluate("win.session.radio.broadcastGames[hockey.id].radio.home[0] === 'WEEI 93.7'").toBool());
+        evaluate(engine, R"JS(
+            hockey.clock = "06:48";
+            hockey.homeScore--;
+            hockey.radio = {home:["WBZ-FM"],away:["TSN 1050"]};
+            hockeyUpdate();
+        )JS");
         capture("radio-on-air");
         QTRY_VERIFY(item("searchStations"));
         QVERIFY(item("searchStations")->setProperty("text", "Red Sox"));

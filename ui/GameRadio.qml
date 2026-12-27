@@ -53,6 +53,23 @@ QtObject {
     // under global spoiler mode is private to this session, as in Sportray.
     readonly property var rows: project(games)
     readonly property var liveRows: owner.liveMode && catalog.dateKey ? project(liveGames) : rows
+    // Only changes that can affect station assignment or eligibility should
+    // rebuild the radio index. Keep provider IDs and exact starts for MLB
+    // doubleheaders. The full, current game is still used when opening a game.
+    function broadcastSnapshot(source) {
+        const result = {};
+        for (const game of Object.values(source)) {
+            const {id, providerId, a, b, league, gameDay, start, status, live, finished, stale, radio} = game;
+            result[id] = {id, providerId, a, b, league, gameDay, start, status, live, finished, stale, radio,
+                state: game.state === "Partial" ? "Partial" : ""};
+        }
+        return JSON.stringify(result);
+    }
+    readonly property string broadcastKey: broadcastSnapshot(games)
+    readonly property var broadcastGames: JSON.parse(broadcastKey)
+    readonly property string todayKey: owner.liveMode && catalog.dateKey ? broadcastSnapshot(liveGames) : ""
+    readonly property var todayGames: todayKey ? JSON.parse(todayKey) : broadcastGames
+    readonly property var publicListings: project(todayGames)
     readonly property var linkedGame: liveRows[linkedId] ?? rows[linkedId]
     readonly property bool showContext: !owner.profile?.settings.hideGameContext
     readonly property var contextGame: {
@@ -63,7 +80,7 @@ QtObject {
         if (spoilerMode || protectedGames.length || !owner.player.playing || owner.player.delay > 1
                 || !owner.player.stationId || owner.player.stationId !== owner.stationId)
             return null;
-        return Context.listed(liveRows, owner.stationId, id => resolveToday(id));
+        return Context.listed(publicListings, owner.stationId, id => resolveToday(id));
     }
     readonly property string contextLabel: contextGame
         ? [contextGame.a, contextGame.b].map(id => catalog.teams[id]?.code || id).join(" vs ") : ""
@@ -75,6 +92,8 @@ QtObject {
     readonly property string matchup: linkedGame
         ? [catalog.teams[linkedGame.a]?.code, catalog.teams[linkedGame.b]?.code].filter(Boolean).join(" vs ") : ""
     function project(slate) {
+        if (!spoilerMode && !protectedGames.length)
+            return slate;
         const result = {};
         for (const id of Object.keys(slate)) {
             const hidden = Spoilers.isHidden(spoilerMode, revealed, id + "@" + slate[id].gameDay)
@@ -137,8 +156,10 @@ QtObject {
     readonly property var gameStations: {
         const result = {};
         const keys = Object.keys(overrides);
-        for (const id of Object.keys(games)) {
-            const key = Identity.matchingKeys(id, games, keys)[0];
+        if (!keys.length)
+            return result;
+        for (const id of Object.keys(broadcastGames)) {
+            const key = Identity.matchingKeys(id, broadcastGames, keys)[0];
             if (key)
                 result[id] = overrides[key];
         }
@@ -152,16 +173,16 @@ QtObject {
                  : app.overlay === "AgendaDetails" && app.agendaDetail ? catalog.agendaGameId(app.agendaDetail)
                  : ["Broadcasts", "Pairing"].includes(app.overlay) ? pairingId
                  : !app.overlay && !app.compact && app.page === 0 ? owner.gameId : "";
-        const game = games[id];
+        const game = id ? broadcastGames[id] : null;
         return game && (protectedGame(id) || game.live || game.status === "scheduled") ? game : null;
     }
     readonly property string listingDay: listingGame?.league === "MLB" ? listingGame.gameDay : ""
-    readonly property var slate: Object.values(games)
+    readonly property var slate: Object.values(broadcastGames)
     readonly property var reminderGames: (app.gameAlerts?.upcomingIds ?? [])
         .map(id => liveGames[id]).filter(Boolean)
     readonly property string reminderDay: reminderGames.find(g => g.league === "MLB")?.gameDay ?? ""
     readonly property var clubDemand: {
-        const demand = Broadcasts.relevantClubs(listingGame, slate);
+        const demand = listingGame ? Broadcasts.relevantClubs(listingGame, slate) : [];
         if (reminderGames.length) {
             const today = Object.values(liveGames);
             for (const game of reminderGames)
@@ -213,7 +234,7 @@ QtObject {
         };
     }
     readonly property var mainLookup: owner.liveMode ? slateLookup(slate, clubListings) : null
-    readonly property var todaySlate: owner.liveMode && catalog.dateKey ? Object.values(liveGames) : []
+    readonly property var todaySlate: todayKey ? Object.values(todayGames) : []
     readonly property var todayLookup: todaySlate.length
         ? slateLookup(todaySlate, catalog.source.clubs.matches(todaySlate)) : null
     function resolveOn(game, lookup, override) {
@@ -232,13 +253,13 @@ QtObject {
         return result;
     }
     function resolve(id) {
-        return resolveOn(games[id], mainLookup, gameStations[id]);
+        return resolveOn(broadcastGames[id], mainLookup, gameStations[id]);
     }
     function resolveToday(id) {
         if (!catalog.dateKey)
             return resolve(id);
-        const key = Identity.matchingKeys(id, liveGames, Object.keys(overrides))[0];
-        return resolveOn(liveGames[id], todayLookup, overrides[key]);
+        const key = Identity.matchingKeys(id, todayGames, Object.keys(overrides))[0];
+        return resolveOn(todayGames[id], todayLookup, overrides[key]);
     }
     function reminderFeeds(id) {
         if (liveGames[id]?.status !== "scheduled")
@@ -345,7 +366,7 @@ QtObject {
     // Use today's snapshot even while Scores is browsing a different date.
     // Reading the cached assignments never expands the club request queue.
     readonly property var onAir: owner.liveMode && app.page === 3 && !app.compact
-        ? Discovery.discover(liveRows, id => identifyFeeds(resolveToday(id)), catalog.scorePins ?? []) : []
+        ? Discovery.discover(publicListings, id => identifyFeeds(resolveToday(id)), catalog.scorePins ?? []) : []
     // Discovery and station search need only the identity and availability
     // of each feed. Build detailed picker notes only on the full report path.
     function identifyFeeds(result) {
