@@ -65,6 +65,7 @@ Ui.Panel {
   }
   function toggleAudio() {
     if (!usable) return
+    if (extended && !retry && !info.toggle) return
     if (retry) link.send("retry")
     else if (playing && player.canPause) player.pause()
     else if (!playing && player.canPlay) player.play()
@@ -348,7 +349,10 @@ Ui.Panel {
               visible: !!root.prompt
               Label {
                 Layout.fillWidth: true
-                text: root.prompt === "sleep" ? root.t("sleepFor") : root.t(root.prompt === "record" ? "recordFor" : "stopPrompt").arg(root.targetName)
+                maximumLineCount: 2
+                wrapMode: Text.Wrap
+                text: !root.valid ? root.t("changed") : root.prompt === "sleep" ? root.t("sleepFor")
+                  : root.t(root.prompt === "record" ? "recordFor" : "stopPrompt").arg(root.targetName)
                 horizontalAlignment: Text.AlignHCenter
               }
               RowLayout {

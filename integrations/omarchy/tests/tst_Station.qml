@@ -23,7 +23,11 @@ TestCase {
     compare(Station.status("interrupted", null), "interrupted")
     for (const value of ["file:///tmp/private", "https://example.invalid", "iVBORw0KGgo<img>", "iVBORw0KGgo" + "x".repeat(131072)])
       compare(Station.artwork(value), "")
-    verify(Station.artwork("iVBORw0KGgoAAA==").startsWith("data:image/png;base64,"))
+    verify(Station.artwork("iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB").startsWith("data:image/png;base64,"))
+    compare(Station.artwork("iVBORw0KGgoAAAANSUhEUgAAAQAAAAAB"), "")
+    compare(Station.packet('{"bar":{"active":"<img>"}}'), null)
+    compare(Station.packet('{"detail":{"sleep":1e40,"speed":1}}'), null)
+    compare(Station.packet('{"time":{"cursor":1,"end":2,"delay":"x"}}'), null)
     compare(Station.packet(JSON.stringify({directory:{rows:Array(513).fill(entry)}})), null)
   }
 

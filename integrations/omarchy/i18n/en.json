@@ -47,6 +47,7 @@
   "seek": "Playback position",
   "blocked": "Finish editing audio in A Sports App to resume controls.",
   "starting": "Starting…",
+  "changed": "Recording options changed. Cancel and try again.",
   "cancel": "Cancel",
   "recordFor": "Record %1 for…",
   "stopPrompt": "Stop recording %1 and keep the audio so far?",

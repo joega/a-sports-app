@@ -1,7 +1,7 @@
 // A session bus name can be claimed by any local process. Keep the shared
 // tooltip to one bounded line of station text with no markup or bidi overrides.
 function label(value) {
-  return String(value || "").slice(0, 64)
+  return (typeof value === "string" ? value : "").slice(0, 64)
     .replace(/[<>\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, " ")
     .replace(/\s+/g, " ").trim()
 }
@@ -12,8 +12,24 @@ function playerFor(players) {
 
 function artwork(value) {
   // Only a small PNG thumbnail from the app can become an Image source.
-  return typeof value === "string" && value.length <= 131072 && value.startsWith("iVBORw0KGgo")
-    && !/[^A-Za-z0-9+/=]/.test(value) ? "data:image/png;base64," + value : ""
+  if (typeof value !== "string" || value.length > 131072 || value.length < 32
+      || !value.startsWith("iVBORw0KGgoAAAANSUhEU") || /[^A-Za-z0-9+/=]/.test(value)) return ""
+  // Check IHDR before a decoder can allocate the advertised dimensions.
+  // The first 32 Base64 characters cover the first 24 bytes exactly.
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+  const bytes = []
+  for (let i = 0; i < 32; i += 4) {
+    let group = 0
+    for (let j = 0; j < 4; ++j) {
+      const n = alphabet.indexOf(value[i + j])
+      if (n < 0) return ""
+      group = group * 64 + n
+    }
+    bytes.push(group >> 16, (group >> 8) & 255, group & 255)
+  }
+  for (const offset of [16, 20])
+    if (bytes[offset] || bytes[offset+1] || bytes[offset+2] || !bytes[offset+3] || bytes[offset+3] > 144) return ""
+  return "data:image/png;base64," + value
 }
 
 function packet(line) {
@@ -22,7 +38,11 @@ function packet(line) {
     const obj = JSON.parse(line)
     const key = Object.keys(obj)[0]
     const value = obj[key]
-    if (!value || typeof value !== "object" || Array.isArray(value)) return null
+    if (Object.keys(obj).length !== 1 || !value || typeof value !== "object" || Array.isArray(value)) return null
+    if (key === "bar" && (!Number.isInteger(value.active) || value.active < 0 || value.active > 10000)) return null
+    if (key === "detail" && (!Number.isFinite(value.sleep) || value.sleep < 0
+        || value.sleep > 8640000000000000 || !Number.isFinite(value.speed))) return null
+    if (key === "time" && ![value.cursor, value.end, value.delay].every(Number.isFinite)) return null
     if (key === "directory" && !validRows(value.rows, 512)) return null
     if (key === "library" && !["recordings", "clips", "schedules"].every(k => validRows(value[k], 50))) return null
     if (["bar", "detail", "time", "directory", "library"].includes(key)) return {key, value}
