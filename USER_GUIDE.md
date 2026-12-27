@@ -323,8 +323,8 @@ on the next live launch. Following is the default. An explicit `--view`
 takes precedence. **Compact**, **Standard** and **Comfortable** change row
 spacing immediately in Following, Scores and separate scores windows.
 
-**Window at launch** opens the **Full** window, the **Compact** player or
-the **Last view** you used. Last view remembers which size mode you left
+**Window at launch** offers **Full**, **Compact**, **Last view** and
+[**Tray**](#widget-first-startup). Last view remembers which size mode you left
 open. Launch screen still determines which tab you see in the full window.
 **Stay on top** applies only to compact mode. On native Wayland the desktop
 controls window stacking, so the switch is disabled.
@@ -1045,6 +1045,38 @@ bookmarks and edits when the index is readable. A damaged index can only
 recover entries in the backup. Restoring leaves audio files untouched.
 
 ## Desktop and alerts
+
+### Widget-first startup
+
+Choose **Settings → Personalization → Window at launch → Tray**. Next time
+you start live mode, the player and scores run without taking a desktop
+tile. Choose **Always use tray** in Desktop settings to keep them available
+when closing the window. An explicit close preference takes priority.
+
+- **Omarchy** has separate [radio](integrations/omarchy/README.md) and
+  [score](integrations/omarchy-scores/README.md) dropdowns. Click the
+  station icon to listen, right-click to pick a station or middle-click
+  to play or pause. Click the sport icon to check games. A primary click
+  on the separate tray icon asks Omarchy to toggle the connected radio
+  widget, or scores when only that widget is connected.
+- **Other desktops** use the system tray or macOS menu bar. Open the
+  icon's menu for **Play**, **Change station**, **Volume** and **Following**.
+  Right-click if your desktop reserves the primary click. Picking a station
+  while stopped queues it for Play. While listening it retunes in place.
+  Following summarizes up to twelve games and respects hidden scores.
+  This menu needs a tray host, including on Plasma and GNOME. If none
+  appears within four seconds the app opens a window so you can reach it.
+
+Choose **Show A Sports App** in the tray menu or launch the running app
+again to show its window. **Quit A Sports App** ends the session.
+
+For a separate login shortcut use `a-sports-app --mode live --widget-first`.
+It leaves an existing session alone. Use the installed executable's path
+on your system. The regular launcher stays available for opening the
+window. The flag is for live mode only, without `--view`, `--size` or
+`--capture`. Choosing Tray does not register a login item by itself.
+
+### Alerts and closing behavior
 
 **Settings → Notification center** keeps the last 100 game alerts, reminders
 and recording outcomes on this device. Search the list, open an entry or

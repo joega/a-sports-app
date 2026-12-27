@@ -51,8 +51,10 @@ omarchy plugin validate integrations/omarchy &&
   omarchy plugin enable "$id" --section right
 ```
 
-Start the app with `a-sports-app --mode live`. The disconnected widget also
-offers **Start A Sports App** if the launcher is on the shell's PATH.
+Use `a-sports-app --mode live --widget-first` in a login entry for a
+quiet start. **Start A Sports App** in the disconnected popup uses the
+same flag and keeps the panel open. Install the matching app first and
+keep its launcher on the shell's PATH. The monitor button opens the full app.
 To keep listening after closing the window, choose **Keep if busy** or
 **Always use tray** on a desktop with a system tray. Disable the widget
 with `omarchy plugin disable io.github.joega.asportsapp`.

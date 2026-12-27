@@ -70,8 +70,10 @@ omarchy plugin validate integrations/omarchy-scores &&
   omarchy plugin enable "$id" --section right
 ```
 
-Launch with `a-sports-app --mode live`. **Start A Sports App** uses the
-launcher on the shell's PATH. Older builds without the scores connection
+Use `a-sports-app --mode live --widget-first` for a quiet login. **Start
+A Sports App** keeps the popup open and uses the same flag through the
+launcher on the shell's PATH. Install the matching app first.
+Older builds without the scores connection
 cannot supply the popup. Disable it with
 `omarchy plugin disable io.github.joega.asportsappscores`.
 
