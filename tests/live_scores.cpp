@@ -2029,6 +2029,16 @@ class LiveScoreTests : public QObject {
         QVERIFY(item("searchStations")->setProperty("text", ""));
         click("onAirNext");
         QTRY_VERIFY(label("onAirMatchup") != first);
+        const auto selected = label("onAirMatchup");
+        QVERIFY(!selected.isEmpty());
+        click("compactButton");
+        QTRY_VERIFY(item("compactPlayer"));
+        click("restore");
+        QTRY_COMPARE(label("onAirMatchup"), selected);
+        click("tab1");
+        QTRY_VERIFY(item("scoreRows"));
+        click("tab3");
+        QTRY_COMPARE(label("onAirMatchup"), selected);
         click("onAirPrevious");
         QCOMPARE(label("onAirMatchup"), first);
         click("onAirListen");

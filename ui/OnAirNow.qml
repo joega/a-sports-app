@@ -8,10 +8,10 @@ ControlSurface {
     readonly property bool narrow: width < 1060
     readonly property bool paging: entries.length > 1
     // Follow the same matchup through score refreshes and changes in ranking.
-    property string selectedId: ""
+    readonly property string selectedId: app.session.radio.onAirId
     onEntriesChanged: {
-        if (!entries.some(row => row.id === selectedId))
-            selectedId = entries[0]?.id ?? "";
+        if (entries.length && !entries.some(row => row.id === selectedId))
+            app.session.radio.onAirId = entries[0].id;
     }
     readonly property int index: Math.max(0, entries.findIndex(row => row.id === selectedId))
     readonly property var entry: entries[index]
@@ -22,7 +22,7 @@ ControlSurface {
         catalog.teams[id]?.code || catalog.teams[id]?.name || id).join(" vs ") : ""
     function move(step) {
         if (paging)
-            selectedId = entries[(index + step + entries.length) % entries.length].id;
+            app.session.radio.onAirId = entries[(index + step + entries.length) % entries.length].id;
     }
 
     visible: !!entry

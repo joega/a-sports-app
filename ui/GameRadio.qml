@@ -339,6 +339,9 @@ QtObject {
     function confidence(feed) {
         return Discovery.confidence(feed);
     }
+    // Only remember the ID. Restore from the current spoiler-filtered
+    // results after visiting another page or switching player sizes.
+    property string onAirId: ""
     // Use today's snapshot even while Scores is browsing a different date.
     // Reading the cached assignments never expands the club request queue.
     readonly property var onAir: owner.liveMode && app.page === 3 && !app.compact

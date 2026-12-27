@@ -373,7 +373,9 @@ the result and reports back.
 
 **Radio → On air now** shows today's live games with matching feeds, even
 when Scores is on another date. Use the arrows to browse, then choose
-**Listen** or **Game day**. Games with hidden scores stay out of this row.
+**Listen** or **Game day**. Radio keeps your selected matchup when you visit
+another tab or switch player sizes, as long as the game is still listed.
+Games with hidden scores stay out of this row.
 **Scores → Has radio** filters the current board to games with available feeds.
 Protected games keep their place even after the game ends.
 
