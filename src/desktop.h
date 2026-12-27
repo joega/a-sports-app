@@ -20,6 +20,8 @@ class Desktop final : public QObject {
     static bool activateExisting(const QString &directory);
     bool listenForActivation(const QString &directory);
     bool available() const { return tray.isVisible(); }
+    Q_INVOKABLE void setStations(const QVariantList &stations);
+    Q_INVOKABLE void setFollowing(const QStringList &lines);
     Q_INVOKABLE void setPlayback(const QString &stationName, const QString &state, double volume,
                                  const QString &sourceKey = {}, double rate = 1., bool controlsAllowed = true);
     void mediaCommand(const QString &action, bool system);
@@ -41,6 +43,7 @@ class Desktop final : public QObject {
     void pathError(const QString &reason);
     void availableChanged();
     void command(const QString &action);
+    void stationRequested(const QString &id);
     void volumeRequested(double volume);
     void seekRequested(double seconds);
     void playbackChanged(const QString &station, const QString &status, double volume, bool newSource, double rate);
@@ -50,7 +53,15 @@ class Desktop final : public QObject {
   private:
     bool eventFilter(QObject *target, QEvent *event) override;
     void refreshAvailability();
+    void openControls();
     QMenu menu;
+    QMenu *stations;
+    QMenu *following;
+    QMenu *volumeMenu;
+    QAction *mute;
+    QList<QAction *> stationActions;
+    QStringList scoreLines;
+    bool transportAllowed = true;
     QPointer<QObject> chooser;
     QSystemTrayIcon tray;
     class AlertDelivery *delivery;

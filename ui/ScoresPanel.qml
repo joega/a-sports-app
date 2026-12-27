@@ -56,7 +56,8 @@ QtObject {
     readonly property string health: expanded ? model.rowHealth(statuses) : "{}"
     readonly property var slate: !expanded || showingTable ? {} : model.gamesOn(date, JSON.parse(health))
     readonly property var visibleRows: expanded ? radio.project(slate) : {}
-    readonly property var favorites: watching ? Array.from(model.favoriteTeams) : []
+    readonly property bool trayActive: !!owner.desktopService?.available && !!owner.session?.loaded
+    readonly property var favorites: watching || trayActive ? Array.from(model.favoriteTeams) : []
     readonly property int minute: watching ? Math.floor(feed.nowMs / 60000) : 0
 
     function team(id) {
@@ -76,10 +77,32 @@ QtObject {
             stale: row.stale, live: row.live, finished: row.finished, result: row.result,
             canWatch: !masked(row.id) && model.canWatch(row.id, row)});
     }
+    // Like Sportray, use today's followed games even if a different day or
+    // league is open in the app. Never populate the tray from revealed data.
+    readonly property var followed: {
+        if ((!watching && !trayActive) || radio.spoilerMode) return [];
+        const live = radio.liveRows;
+        return Following.selectRows(Object.keys(live).sort(), live, favorites, model.watches, model.followedLeagues);
+    }
+    readonly property var trayLines: {
+        if (!trayActive) return [];
+        const live = radio.liveRows;
+        if (radio.spoilerMode || followed.some(id => live[id].masked))
+            return [qsTr("Scores hidden")];
+        if (!followed.length) return [qsTr("No followed games available today")];
+        const lines = followed.slice(0, 12).map(id => {
+            const row = live[id];
+            return [team(row.a).code, row.score || "@", team(row.b).code, "·", row.detail,
+                row.stale ? qsTr("(cached)") : ""].filter(Boolean).join(" ");
+        });
+        if (followed.length > lines.length)
+            lines.push(qsTr("%1 more in Following").arg(followed.length - lines.length));
+        return lines;
+    }
+    onTrayLinesChanged: if (trayActive) owner.desktopService.setFollowing(trayLines)
     function ambient() {
         if (radio.spoilerMode) return {hidden: true};
         const live = radio.liveRows;
-        const followed = Following.selectRows(Object.keys(live).sort(), live, favorites, model.watches, model.followedLeagues);
         if (followed.some(id => live[id].masked)) return {hidden: true};
         const allowed = new Set(followed);
         const games = feed.liveGames.filter(g => allowed.has(g.id) && !live[g.id].stale);

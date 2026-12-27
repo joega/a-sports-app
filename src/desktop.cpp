@@ -2,10 +2,13 @@
 #include "alertdelivery.h"
 #include <QApplication>
 #include <QCryptographicHash>
+#include <QCursor>
 #include <QDir>
 #include <QKeyEvent>
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QProcess>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #ifdef SPORTS_MPRIS
 #include <QDBusConnection>
@@ -27,21 +30,34 @@ Desktop::Desktop(QObject *parent) : QObject(parent) {
     auto action = [this](const QString &label, const QString &name) {
         return menu.addAction(label, this, [this, name] { emit command(name); });
     };
-    action(tr("Show A Sports App"), "show");
-    action(tr("Hide window"), "hide");
-    action(tr("Toggle ticker"), "ticker");
-    action(tr("Pause or resume ticker"), "pauseTicker");
-    menu.addSeparator();
+    menu.setObjectName("sportsTray");
     toggle = action(tr("Play"), "toggle");
     stop = action(tr("Stop"), "stop");
+    stations = menu.addMenu(tr("Change station"));
+    stations->setObjectName("stationMenu");
+    stations->setEnabled(false);
+    volumeMenu = menu.addMenu(tr("Volume"));
+    mute = volumeMenu->addAction(tr("Mute"), this, [this] { emit command("mute"); });
+    volumeMenu->addAction(tr("Louder"), this, [this] { emit command("louder"); });
+    volumeMenu->addAction(tr("Quieter"), this, [this] { emit command("quieter"); });
     action(tr("Previous station"), "previous");
     action(tr("Next station"), "next");
     menu.addSeparator();
+    following = menu.addMenu(tr("Following"));
+    following->setObjectName("followingMenu");
+    following->setEnabled(false);
+    action(tr("Toggle ticker"), "ticker");
+    action(tr("Pause or resume ticker"), "pauseTicker");
+    menu.addSeparator();
+    action(tr("Show A Sports App"), "show");
+    action(tr("Hide window"), "hide");
     action(tr("Quit A Sports App"), "quit");
     tray.setContextMenu(&menu);
     connect(&tray, &QSystemTrayIcon::activated, this, [this](auto reason) {
-        if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick)
-            emit command("show");
+        if (reason == QSystemTrayIcon::Trigger)
+            openControls();
+        else if (reason == QSystemTrayIcon::MiddleClick && transportAllowed)
+            emit command("toggle");
     });
     delivery = new AlertDelivery(&tray, this);
     connect(delivery, &AlertDelivery::openGame, this, &Desktop::openGame);
@@ -62,6 +78,86 @@ Desktop::Desktop(QObject *parent) : QObject(parent) {
     refreshAvailability();
 }
 
+void Desktop::openControls() {
+#ifdef SPORTS_MPRIS
+    // Delegate monitor selection to Omarchy. A disconnected widget must
+    // never swallow the only route back to an otherwise hidden session.
+    if (qEnvironmentVariableIsSet("OMARCHY_PATH")) {
+        const auto connected = [](QObject *p) { return p && p->property("connected").toBool(); };
+        const QString id = connected(radioPanel) ? "io.github.joega.asportsapp"
+            : connected(scoresPanel) ? "io.github.joega.asportsappscores" : "";
+        if (!id.isEmpty() && QProcess::startDetached("/usr/bin/omarchy-shell", {"shell", "toggle", id, "{}"}))
+            return;
+    }
+#endif
+#ifndef Q_OS_MACOS
+    // Cocoa displays the assigned status menu itself on primary click.
+    if (!menu.isVisible())
+        menu.popup(QCursor::pos());
+#endif
+}
+
+static QString menuLabel(QString text) {
+    // QAction interprets '&' as a mnemonic and tabs as shortcut delimiters.
+    static const QRegularExpression unsafe(QStringLiteral("[\\x00-\\x1f\\x7f-\\x9f\\x{202a}-\\x{202e}\\x{2066}-\\x{2069}]"));
+    return text.left(120).replace(unsafe, " ").simplified().replace("&", "&&");
+}
+
+void Desktop::setStations(const QVariantList &rows) {
+    stationActions.clear();
+    // Own and retire submenus explicitly. QMenu::clear only removes actions.
+    qDeleteAll(stations->findChildren<QMenu *>(QString(), Qt::FindDirectChildrenOnly));
+    stations->clear();
+    auto add = [this](QMenu *parent, const QVariantMap &row) {
+        const auto id = row.value("id").toString();
+        const auto label = menuLabel(row.value("name").toString());
+        if (id.isEmpty() || label.isEmpty())
+            return;
+        auto *entry = parent->addAction(label);
+        connect(entry, &QAction::triggered, this, [this, id, entry] {
+            // Only the session can confirm a change, including a reselect.
+            entry->setChecked(id == currentSource);
+            if (transportAllowed)
+                emit stationRequested(id);
+        });
+        entry->setData(id);
+        entry->setCheckable(true);
+        entry->setChecked(id == currentSource);
+        stationActions.append(entry);
+    };
+    for (const auto &row : rows) {
+        if (row.toMap().value("favorite").toBool() && stationActions.size() < 8)
+            add(stations, row.toMap());
+    }
+    if (!stationActions.isEmpty())
+        stations->addSeparator();
+    QMap<QString, QMenu *> groups;
+    for (const auto &entry : rows) {
+        const auto row = entry.toMap();
+        const auto name = menuLabel(row.value("name").toString()).toUpper();
+        if (name.isEmpty())
+            continue;
+        const auto range = !name.front().isLetter() ? tr("0–9 and symbols")
+            : name.front() < 'G' ? tr("A–F") : name.front() < 'M' ? tr("G–L")
+            : name.front() < 'T' ? tr("M–S") : tr("T–Z");
+        auto *&group = groups[range];
+        if (!group)
+            group = stations->addMenu(range);
+        add(group, row);
+    }
+    stations->setEnabled(transportAllowed && !stationActions.isEmpty());
+}
+
+void Desktop::setFollowing(const QStringList &lines) {
+    if (scoreLines == lines)
+        return;
+    scoreLines = lines;
+    following->clear();
+    for (const auto &line : lines)
+        following->addAction(menuLabel(line))->setEnabled(false);
+    following->setEnabled(!lines.isEmpty());
+}
+
 void Desktop::refreshAvailability() {
     const bool supported = QSystemTrayIcon::isSystemTrayAvailable();
     if (supported != available()) {
@@ -78,7 +174,7 @@ void Desktop::setPlayback(const QString &station, const QString &state, double v
     const bool active = controlsAllowed && !station.isEmpty() && (state == "playing" || state == "paused");
     const bool nativeChanged = active != nativeActive || (active && (newSource || station != currentStation
         || status != currentStatus || rate != currentRate));
-    if (!nativeChanged && !newSource && station == currentStation && currentStatus == status && currentVolume == volume && currentRate == rate)
+    if (!nativeChanged && !newSource && station == currentStation && currentStatus == status && currentVolume == volume && currentRate == rate && transportAllowed == controlsAllowed)
         return;
     if (newSource || nativeActive != active)
         mediaKeys = {};
@@ -88,10 +184,19 @@ void Desktop::setPlayback(const QString &station, const QString &state, double v
     currentStation = station;
     currentStatus = status;
     currentVolume = volume;
+    transportAllowed = controlsAllowed;
+    if (newSource)
+        for (auto *entry : stationActions)
+            entry->setChecked(entry->data().toString() == sourceKey);
     tray.setToolTip(status == "Stopped" || station.isEmpty() ? tr("A Sports App")
                                                              : tr("A Sports App · %1").arg(station));
-    toggle->setText(status == "Playing" ? tr("Pause") : tr("Play"));
-    stop->setEnabled(status != "Stopped");
+    const auto verb = status == "Playing" ? tr("Pause") : tr("Play");
+    toggle->setText(station.isEmpty() ? verb : tr("%1 · %2").arg(verb, menuLabel(station)));
+    toggle->setEnabled(controlsAllowed);
+    stop->setEnabled(controlsAllowed && status != "Stopped");
+    stations->setEnabled(controlsAllowed && !stationActions.isEmpty());
+    volumeMenu->setTitle(tr("Volume · %1%").arg(qRound(volume * 100)));
+    mute->setText(volume > 0 ? tr("Mute") : tr("Unmute"));
     if (nativeChanged) {
         const bool saved = sourceKey.startsWith("recording/") || sourceKey.startsWith("clip/");
         const QString title = !active ? QString() : saved ? tr("Saved audio") : station;

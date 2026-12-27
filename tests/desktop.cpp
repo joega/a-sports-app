@@ -87,6 +87,42 @@ class UrlReceiver : public QObject {
 class DesktopTests : public QObject {
     Q_OBJECT
   private slots:
+    void trayControls() {
+        Desktop desktop;
+        QSignalSpy commands(&desktop, &Desktop::command);
+        QSignalSpy selection(&desktop, &Desktop::stationRequested);
+        QMenu *menu = nullptr;
+        for (auto *widget : QApplication::topLevelWidgets())
+            if (widget->objectName() == "sportsTray")
+                menu = qobject_cast<QMenu *>(widget);
+        QVERIFY(menu);
+        auto *stations = menu->findChild<QMenu *>("stationMenu");
+        auto *scores = menu->findChild<QMenu *>("followingMenu");
+        QVERIFY(stations && scores);
+        const QVariantMap station{{"id", "fixture"}, {"name", "Test & Sports\tCtrl+Q"}, {"favorite", true}};
+        desktop.setStations({station});
+        desktop.setPlayback("Test & Sports", "playing", .5, "fixture");
+        auto *entry = stations->actions().first();
+        QCOMPARE(entry->text(), "Test && Sports Ctrl+Q");
+        QVERIFY(entry->isChecked());
+        entry->trigger();
+        QCOMPARE(selection.takeFirst().at(0).toString(), "fixture");
+        menu->actions().first()->trigger();
+        QCOMPARE(commands.takeFirst().at(0).toString(), "toggle");
+        desktop.setPlayback("Test & Sports", "playing", .5, "fixture", 1, false);
+        QVERIFY(!stations->isEnabled());
+        QVERIFY(!menu->actions().first()->isEnabled());
+        entry->trigger();
+        QVERIFY(selection.isEmpty());
+        desktop.setStations({});
+        QVERIFY(stations->actions().isEmpty());
+        desktop.setFollowing({"ABC 1 – 2 XYZ"});
+        desktop.setFollowing({"Scores hidden"});
+        QCOMPARE(scores->actions().size(), 1);
+        QCOMPARE(scores->actions().first()->text(), "Scores hidden");
+        QVERIFY(commands.isEmpty());
+    }
+
     void privateDiagnostics() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());

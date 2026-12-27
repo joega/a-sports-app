@@ -129,6 +129,7 @@ class LiveScoreTests : public QObject {
         const auto board = [&] { return panel.cache.value("board").toMap(); };
         const auto report = [&] { return panel.cache.value("report").toMap(); };
         QTRY_COMPARE(bar().value("kind").toString(), "live-favorite");
+        QTRY_VERIFY(desktop.following.join(" ").contains("1 – 2"));
         QCOMPARE(panel.cache.size(), 1);
         panel.expanded = true;
         emit panel.clientsChanged();
@@ -167,6 +168,7 @@ class LiveScoreTests : public QObject {
         QTRY_VERIFY(!report().value("game").toMap().value("watched").toBool());
         evaluate(engine, "win.session.radio.spoilerMode = true; win.session.radio.revealed = ['nhl:123@'+feed.liveDay('nhl')]");
         QTRY_VERIFY(bar().value("hidden").toBool());
+        QTRY_COMPARE(desktop.following, QStringList{"Scores hidden"});
         QTRY_VERIFY(report().value("revealable").toBool());
         QTRY_VERIFY(agenda().value("hidden").toBool());
         QVERIFY(agenda().value("games").toList().isEmpty());
@@ -179,6 +181,7 @@ class LiveScoreTests : public QObject {
         emit panel.action("watch", pick);
         emit panel.action("reveal", pick);
         QTRY_VERIFY(report().value("revealed").toBool());
+        QCOMPARE(desktop.following, QStringList{"Scores hidden"});
         QVERIFY(!report().value("game").toMap().value("watched").toBool());
         QVERIFY(bar().value("hidden").toBool());
         panel.expanded = false;
@@ -1402,13 +1405,26 @@ class LiveScoreTests : public QObject {
         QVERIFY(window);
         QCoreApplication::processEvents();
         QVERIFY(!window->isVisible());
+        QTRY_VERIFY(desktop.stations.size() > 10);
+        emit desktop.stationRequested("wbz-fm");
+        QCOMPARE(profile.settings().value("stationId").toString(), "wbz-fm");
+        emit desktop.stationRequested("not-in-the-catalog");
+        QCOMPARE(profile.settings().value("stationId").toString(), "wbz-fm");
+        QVERIFY(!window->isVisible());
         emit desktop.command("show");
         QTRY_VERIFY(window->isVisible());
         window->close();
         QVERIFY(!window->isVisible());
+        // A brief shell reload must not steal the workspace.
         desktop.available = false;
         emit desktop.availableChanged();
-        QTRY_VERIFY(window->isVisible());
+        QTest::qWait(80);
+        desktop.available = true;
+        emit desktop.availableChanged();
+        QVERIFY(!window->isVisible());
+        desktop.available = false;
+        emit desktop.availableChanged();
+        QTRY_VERIFY_WITH_TIMEOUT(window->isVisible(), 6000);
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 

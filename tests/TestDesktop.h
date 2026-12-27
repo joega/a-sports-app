@@ -26,6 +26,10 @@ class TestDesktop : public QObject {
     bool available = true;
     QStringList alerts;
     QString station, state;
+    QVariantList stations;
+    QStringList following;
+    Q_INVOKABLE void setStations(const QVariantList &rows) { stations = rows; }
+    Q_INVOKABLE void setFollowing(const QStringList &lines) { following = lines; }
     QString diagnosticPath, diagnosticReport;
     Q_INVOKABLE QString previewDiagnostics(bool ready, const QString &, bool, const QVariantMap &) {
         return ready ? "Test report\nAudio helper: Connected\n" : "Test report\nAudio helper: Disconnected\n";
@@ -78,6 +82,7 @@ class TestDesktop : public QObject {
     void fallback(const QString &gameId, const QString &day, const QString &message, const QString &type = {});
     void availableChanged();
     void command(const QString &action);
+    void stationRequested(const QString &id);
     void volumeRequested(double volume);
     void seekRequested(double seconds);
 };

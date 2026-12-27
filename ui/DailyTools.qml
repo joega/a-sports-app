@@ -74,6 +74,20 @@ QtObject {
     }
 
     readonly property bool allowRemote: !owner.clipOpen && owner.dvr?.pending !== "freeze"
+    readonly property var trayStations: {
+        if (!available || !owner.liveMode || !owner.session?.loaded)
+            return [];
+        const session = owner.session;
+        const presets = session.presets;
+        return session.catalog.stationIds.slice(0, 512).map(id => ({
+            id, name: session.catalog.stations[id].name, favorite: presets.includes(id)
+        })).sort((a, b) => a.name.localeCompare(b.name));
+    }
+    function syncStations() {
+        if (available && owner.liveMode)
+            desktop.setStations(trayStations);
+    }
+    onTrayStationsChanged: Qt.callLater(syncStations)
     onAllowRemoteChanged: if (owner.session?.player) publish()
     function publish() {
         if (!desktop || !owner.liveMode)
@@ -83,7 +97,8 @@ QtObject {
         // A metadata title can contain a result. Export only the station.
         const station = player.state === "idle" ? session.station : session.catalog.stations[player.stationId] ?? session.station;
         const audio = owner.audioService;
-        const key = audio.savedId ? audio.savedType + "/" + audio.savedId : audio.stationId || session.stationId;
+        const key = audio.savedId ? audio.savedType + "/" + audio.savedId
+            : player.state === "idle" ? session.stationId : audio.stationId || session.stationId;
         desktop.setPlayback(audio.savedId ? "Saved audio" : station?.name ?? "", player.state, player.volume,
                             key, audio.savedId ? audio.speed : 1, allowRemote && !audio.previewing);
         publishTimeline();
@@ -127,11 +142,11 @@ QtObject {
                     && status.state === "fresh" && !status.errorCode)
                 daily.owner.notify(message, id, day);
         }
-        function onAvailableChanged() {
-            if (!daily.desktop.available && !daily.owner.visible)
-                daily.owner.restoreMain();
-        }
         function onVolumeRequested(volume) { daily.owner.session.setVolume(volume); }
+        function onStationRequested(id) {
+            if (daily.allowRemote && !daily.owner.audioService.previewing)
+                daily.owner.session.tune(id);
+        }
         function onSeekRequested(seconds) { daily.owner.session.player.skip(seconds); }
         function onCommand(action) {
             const window = daily.owner;
@@ -148,6 +163,9 @@ QtObject {
             case "quit": window.quitApp(); break;
             case "ticker": daily.setOption("ticker", !daily.ticker); break;
             case "pauseTicker": daily.setOption("tickerPaused", !daily.tickerPaused); break;
+            case "mute": session.toggleMute(); break;
+            case "louder": session.stepVolume(5); break;
+            case "quieter": session.stepVolume(-5); break;
             case "toggle": player.togglePlayback(); break;
             case "play": if (!player.playing) player.togglePlayback(); break;
             case "pause": if (player.playing) player.togglePlayback(); break;

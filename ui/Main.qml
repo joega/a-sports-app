@@ -535,8 +535,8 @@ ApplicationWindow {
     // The notification host can register after the login entry. Give it a
     // bounded grace period without ever mapping a temporary desktop tile.
     Timer {
-        running: app.startInTray && !app.visible && !app.daily.available
-        interval: 4000
+        running: app.liveMode && !!app.desktopService && !app.visible && !app.daily.available && !app.quitting
+        interval: app.startInTray ? 4000 : 1500
         onTriggered: if (!app.quitting && !app.daily.available)
             app.restoreMain()
     }
