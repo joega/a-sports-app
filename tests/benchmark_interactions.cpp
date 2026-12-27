@@ -132,7 +132,8 @@ int main(int argc, char **argv) {
     QQuickStyle::setStyle("Basic");
     const bool playback = app.arguments().contains("--playback");
     const int scoreOption = app.arguments().indexOf("--score-seconds");
-    const bool multiLeague = app.arguments().contains("--multi-league");
+    const bool allLeagues = app.arguments().contains("--all-leagues");
+    const bool multiLeague = allLeagues || app.arguments().contains("--multi-league");
     const bool withScores = scoreOption >= 0;
     const bool rewind = app.arguments().contains("--rewind");
     const bool live = playback || app.arguments().contains("--live-restore") || app.arguments().contains("--live-switches");
@@ -147,8 +148,12 @@ int main(int argc, char **argv) {
         settings.emplace(root->path());
         if (playback) {
             QVariantMap profile{{"stationId", "weei-fm"}, {"rewindMinutes", rewind ? 30 : 0}};
-            if (multiLeague)
-                profile["enabledLeagues"] = QStringList{"nhl", "nba", "nfl", "eng.1"};
+            if (multiLeague) {
+                QStringList leagues{"nhl", "nba", "nfl", "eng.1"};
+                if (allLeagues)
+                    leagues << "mlb" << "usa.1" << "college-football" << "mens-college-basketball";
+                profile["enabledLeagues"] = leagues;
+            }
             if (!qEnvironmentVariable("A_SPORTS_APP_WEEI_URL").startsWith("http://127.0.0.1:") ||
                 !settings->save(profile))
                 qFatal("Expected an isolated loopback stream and profile");
@@ -507,7 +512,7 @@ int main(int argc, char **argv) {
     const int visits = 4 * trips;
     const int dwell = (seconds * 1000 + visits - 1) / visits;
     if (seconds) {
-        scores.start(engine, window, &*audio, multiLeague, [&] {
+        scores.start(engine, window, &*audio, multiLeague, allLeagues, [&] {
             if (interrupted || !audio->playing())
                 qFatal("Audio interrupted during score replay");
             memory(window->property("compact").toBool() ? "compact" : "full");

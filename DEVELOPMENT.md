@@ -213,9 +213,12 @@ immediate-reversal warmups remain separate. A single visit is useful
 for a trace. Use repeated runs for a latency distribution.
 
 Each second the driver replays NHL, NBA, NFL and Premier League fixtures
-in one burst and checks all four games after the last publication. This
+in one burst and checks every selected game after the last publication. This
 tests local provider processing with a paced MP3 and silent output. No
-public scores or live broadcasts are fetched. The minute progress lines
+public scores or live broadcasts are fetched. Replace `--multi-league`
+with `--all-leagues` to include MLB, MLS, college football and men's
+college basketball. Use `--score-seconds 21600` for six hours. Keep the
+original four-league option for comparisons with previous runs. The minute progress lines
 count bursts, include both layout counts and sample GUI memory. The
 `playback_passed` marker requires the final Scores check, successful Stop
 and a single station request when using the score workload.

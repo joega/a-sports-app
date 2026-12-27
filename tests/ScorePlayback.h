@@ -25,7 +25,7 @@ class ScorePlayback {
 public:
     QString score;
 
-    void start(QQmlApplicationEngine &engine, QObject *window, Audio *audio, bool multiLeague,
+    void start(QQmlApplicationEngine &engine, QObject *window, Audio *audio, bool multiLeague, bool allLeagues,
                std::function<void()> heartbeat) {
         const QFileInfo nhl(qEnvironmentVariable("SPORTS_TEST_SCORE_FIXTURE"));
         QVariantMap bodies;
@@ -41,6 +41,12 @@ public:
             load("nba", fixtures.filePath("../espn/nba-live.json"));
             load("nfl", fixtures.filePath("../espn/nfl-live.json"));
             load("eng.1", fixtures.filePath("../espn/epl-live.json"));
+            if (allLeagues) {
+                load("mlb", fixtures.filePath("../mlb/mlb-live.json"));
+                load("usa.1", fixtures.filePath("../espn/mls-live.json"));
+                load("college-football", fixtures.filePath("../espn/ncaaf-live.json"));
+                load("mens-college-basketball", fixtures.filePath("../espn/ncaab-live.json"));
+            }
         }
         auto *source = window->findChild<QObject *>("scoreSource");
         if (!source || source->property("enabled").toBool())
