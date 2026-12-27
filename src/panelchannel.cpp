@@ -1,4 +1,5 @@
-#include "radiopanel.h"
+#include "panelchannel.h"
+#include "teammark.h"
 #include <QBuffer>
 #include <QFile>
 #include <QImageReader>
@@ -9,7 +10,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-RadioPanel::RadioPanel(const QString &path, QObject *parent)
+PanelChannel::PanelChannel(const QString &path, QObject *parent)
     : QObject(parent), lock(path + ".lock") {
     // Only remove stale sockets under our own runtime directory and lock.
     if (!lock.tryLock())
@@ -46,7 +47,7 @@ RadioPanel::RadioPanel(const QString &path, QObject *parent)
     });
 }
 
-void RadioPanel::unsubscribe(QLocalSocket *client) {
+void PanelChannel::unsubscribe(QLocalSocket *client) {
     panels.remove(client);
     if (!expanded()) {
         const auto bar = cache.value("bar");
@@ -56,7 +57,7 @@ void RadioPanel::unsubscribe(QLocalSocket *client) {
     }
 }
 
-void RadioPanel::receive(QLocalSocket *client) {
+void PanelChannel::receive(QLocalSocket *client) {
     while (client->canReadLine()) {
         const auto line = client->readLine();
         const auto obj = QJsonDocument::fromJson(line).object();
@@ -76,7 +77,7 @@ void RadioPanel::receive(QLocalSocket *client) {
             unsubscribe(client);
             emit clientsChanged();
         } else if (panels.contains(client)) {
-            // Only the radio-specific allowlist in RadioPanel.qml handles
+            // Only the corresponding panel’s QML allowlist handles
             // these. Never forward them as desktop commands or helper RPC.
             emit action(name, obj.toVariantMap());
         }
@@ -85,14 +86,14 @@ void RadioPanel::receive(QLocalSocket *client) {
         client->abort();
 }
 
-void RadioPanel::send(QLocalSocket *client, const QByteArray &data) {
+void PanelChannel::send(QLocalSocket *client, const QByteArray &data) {
     if (client->bytesToWrite() > 512 * 1024)
         client->abort();
     else if (!data.isEmpty())
         client->write(data);
 }
 
-void RadioPanel::publish(const QString &section, const QVariantMap &fields) {
+void PanelChannel::publish(const QString &section, const QVariantMap &fields) {
     if (!connected() || (section != "bar" && !expanded()))
         return;
     const auto data = QJsonDocument(QJsonObject{{section, QJsonObject::fromVariantMap(fields)}})
@@ -105,17 +106,31 @@ void RadioPanel::publish(const QString &section, const QVariantMap &fields) {
         send(client, data);
 }
 
-QString RadioPanel::logo(const QString &art) const {
-    static const QRegularExpression safe("^[a-zA-Z0-9_-]+\\.(png|webp|svg)$");
-    if (!safe.match(art).hasMatch())
+static QString thumbnail(const QString &path, int edge) {
+    QImageReader reader(path);
+    if (!reader.size().isValid())
         return {};
-    QImageReader reader(art.endsWith(".webp") ? ":/previews/" + art.chopped(5) + ".png"
-                                              : ":/assets/stations/" + art);
-    reader.setScaledSize(reader.size().scaled(144, 144, Qt::KeepAspectRatio));
+    reader.setScaledSize(reader.size().scaled(edge, edge, Qt::KeepAspectRatio));
     const auto image = reader.read();
     QBuffer buffer;
     buffer.open(QIODevice::WriteOnly);
     if (image.isNull() || !image.save(&buffer, "PNG"))
         return {};
     return QString::fromLatin1(buffer.data().toBase64());
+}
+
+QString PanelChannel::logo(const QString &art) const {
+    static const QRegularExpression safe("^[a-zA-Z0-9_-]+\\.(png|webp|svg)$");
+    if (!safe.match(art).hasMatch())
+        return {};
+    return thumbnail(art.endsWith(".webp") ? ":/previews/" + art.chopped(5) + ".png"
+                                           : ":/assets/stations/" + art, 144);
+}
+
+QString PanelChannel::badge(QString team) const {
+    const auto key = markName(team.replace(':', '-'));
+    if (key.isEmpty())
+        return {};
+    const auto ext = key == "bos" || key == "nyy" ? ".svg" : "";
+    return thumbnail(":/assets/teams/" + key + ext, 48);
 }

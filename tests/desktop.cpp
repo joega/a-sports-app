@@ -5,7 +5,7 @@
 #include <QDesktopServices>
 #include <QtTest>
 #ifdef SPORTS_TEST_MPRIS
-#include "radiopanel.h"
+#include "panelchannel.h"
 #include <QLocalSocket>
 #include <QDBusInterface>
 #include <QDBusReply>
@@ -516,17 +516,26 @@ class DesktopTests : public QObject {
         QFile unrelated(dir.filePath("regular"));
         QVERIFY(unrelated.open(QIODevice::WriteOnly));
         unrelated.close();
-        RadioPanel occupied(unrelated.fileName());
+        PanelChannel occupied(unrelated.fileName());
         QVERIFY(QFileInfo(unrelated).isFile());
-        RadioPanel panel(path);
-        RadioPanel second(path);
-        QSignalSpy commands(&panel, &RadioPanel::action);
+        PanelChannel panel(path);
+        PanelChannel second(path);
+        QSignalSpy commands(&panel, &PanelChannel::action);
         QLocalSocket client, other;
         client.connectToServer(path);
         QTRY_VERIFY(panel.connected());
         QVERIFY(!second.connected());
         QVERIFY(!panel.expanded());
         QVERIFY(panel.logo("../../private.png").isEmpty());
+        QVERIFY(panel.badge("../../private").isEmpty());
+        PanelChannel scores(dir.filePath("scores"));
+        QLocalSocket reader;
+        reader.connectToServer(dir.filePath("scores"));
+        QTRY_VERIFY(scores.connected());
+        scores.publish("bar", {{"hidden", true}});
+        QTRY_VERIFY(reader.canReadLine());
+        QVERIFY(reader.readLine().contains("hidden"));
+        QVERIFY(!client.bytesAvailable());
         panel.publish("bar", {{"active", 1}});
         panel.publish("library", {{"private", true}});
         QTRY_VERIFY(client.canReadLine());

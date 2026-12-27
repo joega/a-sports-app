@@ -23,7 +23,7 @@ option(SPORTS_DESKTOP_DBUS "Enable optional Linux desktop integration via D-Bus"
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND SPORTS_DESKTOP_DBUS)
     find_package(Qt6 QUIET COMPONENTS DBus)
     if(TARGET Qt6::DBus)
-        target_sources(sports_desktop PRIVATE src/mpris.cpp src/radiopanel.cpp src/radiopanel.h)
+        target_sources(sports_desktop PRIVATE src/mpris.cpp src/panelchannel.cpp src/panelchannel.h)
         target_link_libraries(sports_desktop PRIVATE Qt6::DBus)
         target_compile_definitions(sports_desktop PRIVATE SPORTS_MPRIS SPORTS_FILE_PORTAL SPORTS_NOTIFICATIONS)
         find_program(SPORTS_DBUS_RUN_SESSION dbus-run-session)

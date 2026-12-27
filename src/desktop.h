@@ -11,8 +11,10 @@
 class Desktop final : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool available READ available NOTIFY availableChanged)
+    Q_PROPERTY(QObject *scoresPanel MEMBER scoresPanel CONSTANT)
     Q_PROPERTY(QObject *radioPanel MEMBER radioPanel CONSTANT)
   public:
+    QObject *scoresPanel = nullptr;
     QObject *radioPanel = nullptr;
     explicit Desktop(QObject *parent = nullptr);
     static bool activateExisting(const QString &directory);

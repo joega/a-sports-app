@@ -1,7 +1,7 @@
 // Linux transport and state publication adapted from Yakker's
 // tools/desktop/mpris_linux.go (d1449db, audio/licenses/yakker.txt).
 #include "desktop.h"
-#include "radiopanel.h"
+#include "panelchannel.h"
 #include <QDir>
 #include <QStandardPaths>
 #include <QDBusAbstractAdaptor>
@@ -175,8 +175,10 @@ void attachMediaControls(Desktop *desktop) {
         return;
     }
     const auto runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
-    if (QDir::isAbsolutePath(runtime) && runtime == QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation))
-        desktop->radioPanel = new RadioPanel(runtime + "/a-sports-radio-v1", desktop);
+    if (QDir::isAbsolutePath(runtime) && runtime == QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)) {
+        desktop->radioPanel = new PanelChannel(runtime + "/a-sports-radio-v1", desktop);
+        desktop->scoresPanel = new PanelChannel(runtime + "/a-sports-scores-v1", desktop);
+    }
     QObject::connect(desktop, &QObject::destroyed, [bus]() mutable {
         bus.unregisterService(service);
         bus.unregisterObject(path);
