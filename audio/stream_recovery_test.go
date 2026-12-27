@@ -204,3 +204,55 @@ func TestStreamRecoveryStartupFailureAndParkedStop(t *testing.T) {
 		}
 	}
 }
+
+// Retuning while a retry is waiting for headers must cancel that request.
+// A delayed Retry from the old player cannot replace the new station.
+func TestStreamRecoveryRetuneDuringRetry(t *testing.T) {
+	var old, current atomic.Int32
+	held, released := make(chan struct{}), make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path == "/new" {
+			current.Add(1)
+			w.Write(fixture[:24000])
+			w.(http.Flusher).Flush()
+			<-req.Context().Done()
+			return
+		}
+		switch old.Add(1) {
+		case 1:
+			http.Error(w, "unavailable", 503)
+		case 2:
+			close(held)
+			<-req.Context().Done()
+			close(released)
+		default:
+			http.Error(w, "unexpected retry", 503)
+		}
+	}))
+	defer srv.Close()
+	t.Setenv("A_SPORTS_APP_WEEI_URL", srv.URL+"/new")
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	r := recoveryRadio(t, srv.URL+"/old", time.Millisecond)
+	defer r.close()
+	wait := func(ch <-chan struct{}) {
+		t.Helper()
+		select {
+		case <-ch:
+		case <-time.After(3 * time.Second):
+			t.Fatal("stalled request did not start or cancel")
+		}
+	}
+	wait(held)
+	previous := r.generation
+	if err := r.apply(request{Op: "tune", Station: "weei-fm", Generation: previous + 1}); err != nil {
+		t.Fatal(err)
+	}
+	wait(released)
+	if err := r.apply(request{Op: "retryStream", Generation: previous}); err != nil {
+		t.Fatal(err)
+	}
+	s := awaitSnapshot(t, r, func(s reply) bool { return s.Duration > 0 && s.Playing })
+	if s.Station != "weei-fm" || s.Generation != previous+1 || s.RetryLimit != 0 || old.Load() != 2 || current.Load() != 1 {
+		t.Fatal(s.LiveFields, old.Load(), current.Load())
+	}
+}
