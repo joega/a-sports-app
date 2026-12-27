@@ -95,7 +95,10 @@ TestCase {
         try {
             first.bold = true;
             compare(second.font.weight, Font.Normal);
-            app.typeface = original === "Serif" ? "Sans Serif" : "Serif";
+            // Generic family aliases trigger a slow missing-font warning on macOS.
+            const alternate = Qt.fontFamilies().find(name => name !== original && !name.startsWith("."));
+            verify(!!alternate, "The typeface cache test needs a second installed font");
+            app.typeface = alternate;
             compare(first.font.family, app.typeface);
             compare(second.font.family, app.typeface);
             compare(first.font.weight, Font.DemiBold);
