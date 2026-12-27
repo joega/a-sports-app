@@ -1,0 +1,113 @@
+#include "radiopanel.h"
+#include <QBuffer>
+#include <QImageReader>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLocalSocket>
+#include <QRegularExpression>
+
+RadioPanel::RadioPanel(const QString &path, QObject *parent)
+    : QObject(parent), lock(path + ".lock") {
+    // Only remove stale sockets under our own runtime directory and lock.
+    if (!lock.tryLock())
+        return;
+    QLocalServer::removeServer(path);
+    server.setSocketOptions(QLocalServer::UserAccessOption);
+    if (!server.listen(path))
+        return;
+    connect(&server, &QLocalServer::newConnection, this, [this] {
+        while (auto *client = server.nextPendingConnection()) {
+            if (clients.size() >= 8) {
+                client->abort();
+                client->deleteLater();
+                continue;
+            }
+            clients.insert(client);
+            client->setReadBufferSize(4096);
+            connect(client, &QLocalSocket::disconnected, this, [this, client] {
+                clients.remove(client);
+                unsubscribe(client);
+                client->deleteLater();
+                emit clientsChanged();
+            });
+            connect(client, &QLocalSocket::readyRead, this, [this, client] { receive(client); });
+            send(client, cache.value("bar"));
+            emit clientsChanged();
+            receive(client);
+        }
+    });
+}
+
+void RadioPanel::unsubscribe(QLocalSocket *client) {
+    panels.remove(client);
+    if (!expanded()) {
+        const auto bar = cache.value("bar");
+        cache.clear();
+        if (connected() && !bar.isEmpty())
+            cache.insert("bar", bar);
+    }
+}
+
+void RadioPanel::receive(QLocalSocket *client) {
+    while (client->canReadLine()) {
+        const auto line = client->readLine();
+        const auto obj = QJsonDocument::fromJson(line).object();
+        const auto name = obj.value("action").toString();
+        if (line.size() > 1024 || name.isEmpty()) {
+            client->abort();
+            return;
+        }
+        if (name == "open" && !panels.contains(client)) {
+            panels.insert(client);
+            const auto initial = cache;
+            for (auto it = initial.cbegin(); it != initial.cend(); ++it)
+                if (it.key() != "bar")
+                    send(client, it.value());
+            emit clientsChanged();
+        } else if (name == "close") {
+            unsubscribe(client);
+            emit clientsChanged();
+        } else if (panels.contains(client)) {
+            // Only the radio-specific allowlist in RadioPanel.qml handles
+            // these. Never forward them as desktop commands or helper RPC.
+            emit action(name, obj.toVariantMap());
+        }
+    }
+    if (client->bytesAvailable() > 1024)
+        client->abort();
+}
+
+void RadioPanel::send(QLocalSocket *client, const QByteArray &data) {
+    if (client->bytesToWrite() > 512 * 1024)
+        client->abort();
+    else if (!data.isEmpty())
+        client->write(data);
+}
+
+void RadioPanel::publish(const QString &section, const QVariantMap &fields) {
+    if (!connected() || (section != "bar" && !expanded()))
+        return;
+    const auto data = QJsonDocument(QJsonObject{{section, QJsonObject::fromVariantMap(fields)}})
+                          .toJson(QJsonDocument::Compact) + '\n';
+    if (data.size() > 256 * 1024 || cache.value(section) == data)
+        return;
+    cache.insert(section, data);
+    const auto peers = section == "bar" ? clients : panels;
+    for (auto *client : peers)
+        send(client, data);
+}
+
+QString RadioPanel::logo(const QString &art) const {
+    static const QRegularExpression safe("^[a-zA-Z0-9_-]+\\.(png|webp|svg)$");
+    if (!safe.match(art).hasMatch())
+        return {};
+    QImageReader reader(art.endsWith(".webp") ? ":/previews/" + art.chopped(5) + ".png"
+                                              : ":/assets/stations/" + art);
+    reader.setScaledSize(reader.size().scaled(144, 144, Qt::KeepAspectRatio));
+    const auto image = reader.read();
+    QBuffer buffer;
+    buffer.open(QIODevice::WriteOnly);
+    if (image.isNull() || !image.save(&buffer, "PNG"))
+        return {};
+    return QString::fromLatin1(buffer.data().toBase64());
+}

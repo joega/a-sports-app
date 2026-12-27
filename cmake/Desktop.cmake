@@ -23,7 +23,7 @@ option(SPORTS_DESKTOP_DBUS "Enable optional Linux desktop integration via D-Bus"
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND SPORTS_DESKTOP_DBUS)
     find_package(Qt6 QUIET COMPONENTS DBus)
     if(TARGET Qt6::DBus)
-        target_sources(sports_desktop PRIVATE src/mpris.cpp)
+        target_sources(sports_desktop PRIVATE src/mpris.cpp src/radiopanel.cpp src/radiopanel.h)
         target_link_libraries(sports_desktop PRIVATE Qt6::DBus)
         target_compile_definitions(sports_desktop PRIVATE SPORTS_MPRIS SPORTS_FILE_PORTAL SPORTS_NOTIFICATIONS)
         find_program(SPORTS_DBUS_RUN_SESSION dbus-run-session)
@@ -34,7 +34,7 @@ if(BUILD_TESTING)
     target_link_libraries(desktop_tests PRIVATE sports_desktop Qt6::Test)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND SPORTS_DESKTOP_DBUS AND TARGET Qt6::DBus AND SPORTS_DBUS_RUN_SESSION)
         target_compile_definitions(desktop_tests PRIVATE SPORTS_TEST_MPRIS)
-        target_link_libraries(desktop_tests PRIVATE Qt6::DBus)
+        target_link_libraries(desktop_tests PRIVATE Qt6::DBus Qt6::Network)
         # No session services or desktop portals should start during a test.
         add_test(NAME desktop COMMAND "${SPORTS_DBUS_RUN_SESSION}"
             "--config-file=${CMAKE_CURRENT_SOURCE_DIR}/tests/desktop-bus.conf"

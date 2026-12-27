@@ -5,6 +5,8 @@
 #include <QDesktopServices>
 #include <QtTest>
 #ifdef SPORTS_TEST_MPRIS
+#include "radiopanel.h"
+#include <QLocalSocket>
 #include <QDBusInterface>
 #include <QDBusReply>
 #include <QDBusArgument>
@@ -507,6 +509,43 @@ class DesktopTests : public QObject {
         QTest::qWait(100);
         QVERIFY(chosen.isEmpty());
         QVERIFY(errors.isEmpty());
+    }
+    void radioPanel() {
+        QTemporaryDir dir;
+        const auto path = dir.filePath("radio");
+        RadioPanel panel(path);
+        RadioPanel second(path);
+        QSignalSpy commands(&panel, &RadioPanel::action);
+        QLocalSocket client, other;
+        client.connectToServer(path);
+        QTRY_VERIFY(panel.connected());
+        QVERIFY(!second.connected());
+        QVERIFY(!panel.expanded());
+        QVERIFY(panel.logo("../../private.png").isEmpty());
+        panel.publish("bar", {{"active", 1}});
+        panel.publish("library", {{"private", true}});
+        QTRY_VERIFY(client.canReadLine());
+        QCOMPARE(client.readLine(), QByteArray("{\"bar\":{\"active\":1}}\n"));
+        client.write("{\"action\":\"sleep\"}\n{\"action\":\"open\"}\n");
+        QTRY_VERIFY(panel.expanded());
+        QCOMPARE(commands.size(), 0);
+        panel.publish("detail", {{"available", true}});
+        QTRY_VERIFY(client.canReadLine());
+        QVERIFY(client.readLine().contains("detail"));
+        other.connectToServer(path);
+        QTRY_VERIFY(other.canReadLine());
+        QVERIFY(other.readLine().contains("bar"));
+        client.write("{\"action\":\"sleep\",\"minutes\":15}\n{\"action\":\"close\"}\n");
+        QTRY_VERIFY(!panel.expanded());
+        QCOMPARE(commands.size(), 1);
+        QCOMPARE(commands.first().at(1).toMap().value("minutes").toInt(), 15);
+        other.write("{\"action\":\"open\"}\n");
+        QTRY_VERIFY(panel.expanded());
+        QCOMPARE(other.bytesAvailable(), 0);
+        other.write(QByteArray(2048, 'x'));
+        QTRY_VERIFY(!panel.expanded());
+        client.abort();
+        QTRY_VERIFY(!panel.connected());
     }
     void mediaControls() {
         Desktop desktop;
