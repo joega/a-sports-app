@@ -111,6 +111,50 @@ class LiveScoreTests : public QObject {
     void initTestCase() { QQuickStyle::setStyle("Basic"); }
     void init() { warnings.clear(); }
 
+    void radioScoreRefresh() {
+        QTemporaryDir tmp;
+        Profile profile(tmp.path());
+        Audio audio(tmp.filePath("missing"), {"--live"});
+        QQmlApplicationEngine engine;
+        openUi(engine, audio, profile);
+        fixtures(engine, QDateTime::currentMSecsSinceEpoch());
+        click("tab3");
+        auto catalog = engine.newQObject(window).property("session").property("catalog");
+        engine.globalObject().setProperty("model", catalog);
+        evaluate(engine, R"JS(
+            function refresh() {
+                feed.roll(++fixtureTime);
+                feed.pending = {nhl:{date:feed.day("nhl")}};
+                feed.clearPending("nhl");
+                feed.publish("nhl", {games:JSON.parse(JSON.stringify([hockey, other])), errors:[]}, "", "nhl");
+            }
+            refresh();
+        )JS");
+        auto *object = catalog.toQObject();
+        const auto *meta = object->metaObject();
+        QSignalSpy rows(object, meta->property(meta->indexOfProperty("games")).notifySignal());
+        for (bool compact : {false, true}) {
+            if (compact)
+                click("compactButton");
+            rows.clear();
+            QElapsedTimer timer;
+            timer.start();
+            evaluate(engine, "for (let i=0; i<50; ++i) refresh()");
+            qInfo() << "Radio, compact" << compact << "50 unchanged replies (ms)" << timer.elapsed()
+                    << "model updates" << rows.count();
+            QCOMPARE(rows.count(), 0);
+            QVERIFY(engine.evaluate("model.health('nhl').updatedAt === fixtureTime").toBool());
+            evaluate(engine, "hockey.homeScore++; refresh()");
+            QVERIFY(!rows.isEmpty());
+            QVERIFY(engine.evaluate("model.games[hockey.id].scoreSample.homeScore === hockey.homeScore").toBool());
+            evaluate(engine, "feed.applyFixture('nhl', [], ++fixtureTime, 'offline')");
+            QVERIFY(engine.evaluate("model.games[hockey.id].stale").toBool());
+            evaluate(engine, "refresh()");
+            QVERIFY(!engine.evaluate("model.games[hockey.id].stale").toBool());
+        }
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
     void sceneSoak() {
         if (!qEnvironmentVariableIsSet("SPORTS_SCENE_CYCLES"))
             QSKIP("Set SPORTS_SCENE_CYCLES to benchmark scene switching");

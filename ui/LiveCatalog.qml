@@ -354,6 +354,18 @@ QtObject {
     readonly property bool unavailable: enabledLeagues.some(id => !["loading", "fresh"].includes(health(id).state))
     readonly property string emptyTitle: !enabledLeagues.length ? "Choose a league" : waiting ? "Checking scores…" : unavailable && !allGames.length ? "Scores unavailable" : allGames.length ? "No followed games " + (dateKey ? "on this date" : "today") : "No games scheduled"
 
+    // Refresh indicators and retry deadlines update independently. Only
+    // the date, stale state and partial-data warning affect game rows.
+    function rowHealth(statuses) {
+        const result = {};
+        for (const [id, status] of Object.entries(statuses))
+            result[id] = {date: status.date, state: status.state, errorCode: status.errorCode};
+        return JSON.stringify(result);
+    }
+    readonly property string rowHealthKey: rowHealth(source.statusByLeague)
+    readonly property string liveRowHealthKey: dateKey ? rowHealth(source.liveStatusByLeague) : rowHealthKey
+    readonly property var rowStatuses: JSON.parse(rowHealthKey)
+    readonly property var liveRowStatuses: dateKey ? JSON.parse(liveRowHealthKey) : rowStatuses
     function row(g, today = false, explicitStatus = null) {
         const start = Date.parse(g.startTime) || 0;
         const live = ["live", "intermission"].includes(g.status);
@@ -366,7 +378,7 @@ QtObject {
                 "final": "Final"
             })[g.status] || g.statusDetail || "Pending";
         const score = (live || finished) && Number.isFinite(g.awayScore) && Number.isFinite(g.homeScore) ? g.awayScore + " – " + g.homeScore : "";
-        const status = explicitStatus ?? (today ? source.liveStatusByLeague[g.league] : health(g.league));
+        const status = explicitStatus ?? (today ? liveRowStatuses[g.league] : rowStatuses[g.league]);
         const stale = status?.state !== "fresh";
         const a = g.awayTeam.id, b = g.homeTeam.id;
         return {

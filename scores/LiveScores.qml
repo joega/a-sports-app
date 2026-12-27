@@ -55,10 +55,13 @@ QtObject {
     readonly property string activeDate: dateKey || Dates.providerDateKey(today)
     readonly property var selected: Array.from(new Set(Array.from(leagues)))
         .filter(id => typeof id === "string" && Catalog.getLeague(id)?.id === id)
+    // Separate the immutable game arrays from poll metadata. A successful
+    // refresh can update deadlines and freshness without changing any game.
+    property var slates: ({})
     readonly property var games: selected.reduce((rows, id) =>
-        rows.concat(cache[key(id)]?.games ?? []), [])
+        rows.concat(slates[key(id)] ?? []), [])
     readonly property var liveGames: !dateKey ? games : selected.reduce((rows, id) =>
-        rows.concat(cache[id + ":" + liveDay(id)]?.games ?? []), [])
+        rows.concat(slates[id + ":" + liveDay(id)] ?? []), [])
     readonly property string liveSnapshot: dateKey ? JSON.stringify(statuses(true)) : statusSnapshot
     readonly property var liveStatusByLeague: dateKey ? JSON.parse(liveSnapshot) : statusByLeague
     // Compare a small value snapshot before notifying views. A clock tick alone
@@ -438,6 +441,23 @@ QtObject {
             const [league, date] = k.split(":")
             if (!wanted(league, date))
                 delete recent[k]
+        }
+        // Providers return plain data. Compare the complete normalized
+        // games so changes to coverage, clocks and venue details count too.
+        // Fixtures can mutate previously published objects in place.
+        const changed = !old || old.provider === "fixture" || provider === "fixture"
+            || old.games.length !== next.games.length
+            || JSON.stringify(old.games) !== JSON.stringify(next.games)
+        if (!changed) {
+            next.games = old.games
+            if (!next.stale)
+                next.lastKnownGames = old.games
+        }
+        if (changed || Object.keys(slates).length !== Object.keys(recent).length) {
+            const rows = {}
+            for (const key of Object.keys(recent))
+                rows[key] = recent[key].games
+            slates = rows
         }
         cache = recent
     }
