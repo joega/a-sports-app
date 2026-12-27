@@ -2,6 +2,10 @@
 
 ## 0.2.0 — in development
 
+- Radio remembers your selection in On air now when you visit Scores or switch player sizes, as long as the game is still listed. Returning to live playback keeps the seek bar in place across different system fonts.
+
+- Live only waits until you need a timeline to build waveform history. Repeated score checks with unchanged results skip rebuilding game and broadcast lists.
+
 - Radio and the compact player now reuse the same playback buttons when you switch sizes. Keyboard focus stays on the corresponding control when it’s available.
 
 - Switching to compact mode keeps the desktop navigation and station logos at their original size while hidden. On Linux with glibc, the player also clears unused script objects after settling in compact mode.
