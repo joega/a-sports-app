@@ -2,6 +2,8 @@
 
 ## 0.2.0 — in development
 
+- The optional Omarchy widget now opens a native Listen, Library and Schedules popup. Right-click the bar icon to search stations and middle-click to play or pause. The popup shares the app’s playback and recording session.
+
 - Right-click the volume slider to mute or unmute. With the slider focused, arrows adjust by five percentage points and Page Up or Page Down by ten. Quick adjustments accumulate while the player responds.
 
 - Switching player sizes applies the new layout in one scale change. Radio and compact mode reuse their page definitions while releasing the previous page.

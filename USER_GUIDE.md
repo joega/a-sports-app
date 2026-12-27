@@ -1123,7 +1123,12 @@ Linux builds with Qt D-Bus also publish
 an MPRIS player named `ASportsApp`. It shows the station name or **Saved audio**
 and the current playback rate. Switching recordings changes the track ID
 without exposing the recording title. The optional
-[Omarchy widget](integrations/omarchy/README.md) uses that same player.
+[Omarchy widget](integrations/omarchy/README.md) opens a native radio popup.
+Right-click its bar icon to find stations and middle-click to play or pause.
+The popup shares favorites, replay, the sleep timer and recording controls
+with the app through a local, user-only connection. Open **Library** to
+play a recording or **Schedules** to review upcoming captures. The full app
+handles editing. Closing the popup leaves playback running.
 The standalone app works without Quickshell.
 
 On Linux, **Settings → Appearance → Omarchy accent** follows the desktop
