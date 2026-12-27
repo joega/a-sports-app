@@ -21,6 +21,9 @@ ApplicationWindow {
     }
     property var desktopService: null
     property bool startInTray: false
+    // The session, alerts and widget bridges live outside the page loaders.
+    // Only defer the first construction, so hiding an editor preserves it.
+    property bool awaitingFirstShow: startInTray
     property var appUpdater: null
     readonly property bool updateNotice: liveMode && !!appUpdater?.configured
         && ["available", "staged"].includes(appUpdater.state) && !!appUpdater.availableVersion
@@ -478,7 +481,13 @@ ApplicationWindow {
     }
     onWidthChanged: compactResized()
     onHeightChanged: compactResized()
-    onVisibleChanged: if (visible && compact) compactPlacement?.place(true, fitCompact(smallSize))
+    onVisibleChanged: {
+        if (!visible)
+            return;
+        awaitingFirstShow = false;
+        if (compact)
+            compactPlacement?.place(true, fitCompact(smallSize));
+    }
     minimumWidth: compact ? 360 : 760
     minimumHeight: compact ? 240 : 560
     color: "#132639"
@@ -536,7 +545,7 @@ ApplicationWindow {
     // bounded grace period without ever mapping a temporary desktop tile.
     Timer {
         running: app.liveMode && !!app.desktopService && !app.visible && !app.daily.available && !app.quitting
-        interval: app.startInTray ? 4000 : 1500
+        interval: app.awaitingFirstShow ? 4000 : 1500
         onTriggered: if (!app.quitting && !app.daily.available)
             app.restoreMain()
     }
@@ -970,7 +979,7 @@ ApplicationWindow {
             objectName: "sceneBackdrop"
             width: stage.width
             height: stage.height
-            requested: app.scene
+            requested: app.awaitingFirstShow ? "neutral" : app.scene
             treatment: app.session.sceneTreatment
             cityFallback: !app.compact && app.page < 3 ? Scenes.sportFor(app.session.game?.league) : "neutral"
             motion: app.motion && !app.highContrast && app.visible && app.visibility !== Window.Minimized
@@ -1076,7 +1085,7 @@ ApplicationWindow {
             objectName: "desktopHeader"
             width: stage.desktopWidth
             height: stage.desktopHeight
-            active: !app.initialCompact
+            active: !app.initialCompact && !app.awaitingFirstShow
             visible: !app.compact
             enabled: visible && !app.overlay
             source: "DesktopHeader.qml"
@@ -1084,6 +1093,7 @@ ApplicationWindow {
         Loader {
             id: pageLoader
             objectName: "pageLoader"
+            active: !app.awaitingFirstShow
             anchors.fill: parent
             enabled: !app.overlay
             sourceComponent: app.compact ? compactPage : desktopPage

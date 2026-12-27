@@ -1407,6 +1407,11 @@ class LiveScoreTests : public QObject {
         QVERIFY(window);
         QCoreApplication::processEvents();
         QVERIFY(!window->isVisible());
+        auto *page = window->findChild<QObject *>("pageLoader");
+        auto *header = window->findChild<QObject *>("desktopHeader");
+        QVERIFY(page && header);
+        QVERIFY(!page->property("active").toBool() && !header->property("active").toBool());
+        QCOMPARE(window->property("displayedScene").toString(), "neutral");
         QTRY_VERIFY(desktop.stations.size() > 10);
         emit desktop.stationRequested("wbz-fm");
         QCOMPARE(profile.settings().value("stationId").toString(), "wbz-fm");
@@ -1415,8 +1420,11 @@ class LiveScoreTests : public QObject {
         QVERIFY(!window->isVisible());
         emit desktop.command("show");
         QTRY_VERIFY(window->isVisible());
+        QVERIFY(page->property("active").toBool() && header->property("active").toBool());
+        QTRY_VERIFY(item("settings"));
         window->close();
         QVERIFY(!window->isVisible());
+        QVERIFY(page->property("active").toBool());
         // A brief shell reload must not steal the workspace.
         desktop.available = false;
         emit desktop.availableChanged();
