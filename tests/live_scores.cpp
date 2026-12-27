@@ -133,6 +133,8 @@ class LiveScoreTests : public QObject {
         panel.expanded = true;
         emit panel.clientsChanged();
         QTRY_COMPARE(board().value("total").toInt(), 2);
+        emit panel.action("badges", {{"ids",QVariantList{"nhl:6", "../private"}}});
+        QCOMPARE(panel.cache.value("marks").toMap(), QVariantMap({{"nhl:6", "nhl:6"}}));
         const QVariantMap pick{{"id", "nhl:123"}};
         emit panel.action("detail", pick);
         QTRY_COMPARE(report().value("game").toMap().value("score").toString(), "1 – 2");

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.joega.asportsappscores",
+  "name": "A Sports App Scores",
+  "version": "0.1.0",
+  "author": "Joe Gaetano",
+  "license": "MIT",
+  "description": "Follow teams, watch games and browse scores and standings in the bar.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "A Sports App Scores",
+    "category": "Status",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

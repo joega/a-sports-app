@@ -172,6 +172,13 @@
 !/integrations/omarchy/*.js
 !/integrations/omarchy/*.qml
 !/integrations/omarchy/tests/*.qml
+!/integrations/omarchy-scores/README.md
+!/integrations/omarchy-scores/LICENSE
+!/integrations/omarchy-scores/manifest.json
+!/integrations/omarchy-scores/i18n/*.json
+!/integrations/omarchy-scores/*.js
+!/integrations/omarchy-scores/*.qml
+!/integrations/omarchy-scores/tests/*.qml
 
 !/bin/build
 !/bin/test

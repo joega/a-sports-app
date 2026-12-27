@@ -63,9 +63,10 @@ QtObject {
         const allowed = new Set(followed);
         const games = feed.liveGames.filter(g => allowed.has(g.id) && !live[g.id].stale);
         const state = Favorites.selectBarState(games, favorites, minute * 60000);
-        const row = live[state.game?.id] ?? live[followed[0]];
+        const row = state.count > 1 ? null : live[state.game?.id] ?? live[followed[0]];
         return {kind: state.kind, count: state.count, game: row ? game(row) : null,
-            start: row?.status === "scheduled" ? row.start : 0, now: minute * 60000,
+            start: row?.status === "scheduled" ? row.start : 0,
+            now: state.kind === "favorite-starting-soon" ? minute * 60000 : 0,
             stale: followed.some(id => live[id].stale)};
     }
     readonly property var bar: watching ? ambient() : null
@@ -83,7 +84,7 @@ QtObject {
             state: statuses[id]?.state ?? "loading", followed: model.followedLeagues.includes(id)})),
         favorites: favorites.map(team), ticker: owner.daily.ticker, paused: owner.daily.tickerPaused,
         undo: !!latestEdit && latestEdit === model.undoAction ? latestEdit.message : "",
-        games: ordered.slice(startIndex, startIndex + 96).map(id => game(masked(id) ? Spoilers.matchup(slate[id]) : slate[id]))
+        games: ordered.slice(startIndex, startIndex + 96).filter(id => slate[id]).map(id => game(masked(id) ? Spoilers.matchup(slate[id]) : slate[id]))
     })
 
     function report() {
@@ -101,8 +102,8 @@ QtObject {
             .map(g => [g.periodLabel, g.time, g.scorer].filter(Boolean).join(" · "));
         const leaders = [];
         for (const key of ["points", "rebounds", "assists"])
-            leaders.push(...
-                (raw?.[key+"Leaders"] ?? []).slice(0, 6).map(p => p.name + " · " + p[key] + " " + key));
+            for (const entry of (raw?.[key + "Leaders"] ?? []).slice(0, 6))
+                leaders.push(entry.name + " · " + entry[key] + " " + key);
         return {game: game(row), revealed: radio.spoilerMode && revealed,
             liveDetail: row.stale ? "" : row.liveDetail || situation?.lastPlay || "",
             listen: !date && !row.stale && row.live && radio.reportToday(selected).feeds.some(Discovery.usable),
@@ -180,9 +181,9 @@ QtObject {
         } else if (name === "refresh") {
             if (tableId) tables.load(tableId, true, panel);
             else if (!showingTable) feed.refreshPanel(date, league);
-        } else if (name === "badges" && Array.isArray(args.ids) && args.ids.length <= 8) {
+        } else if (name === "badges" && typeof args.ids === "object" && Number.isInteger(args.ids?.length) && args.ids.length <= 8) {
             const marks = {};
-            for (const key of args.ids)
+            for (const key of Array.from(args.ids))
                 if (typeof key === "string" && /^[a-z0-9.-]+:\d{1,8}$/.test(key))
                     marks[key] = bridge.badge(key);
             bridge.publish("marks", marks);
