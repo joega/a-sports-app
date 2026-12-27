@@ -29,6 +29,7 @@ TestCase {
             property var session: QtObject {
                 property var radio: QtObject {
                     property var onAir: []
+                    property string onAirId: ""
                     function confidence(feed) { return feed.source }
                 }
                 property var catalog: QtObject {
@@ -93,6 +94,7 @@ TestCase {
         const next = findChild(host, "onAirNext")
         verify(next && next.visible)
         mouseClick(next)
+        compare(radio.onAirId, "two")
         compare(findChild(host, "onAirConfidence").text, "Usual station")
         verify(listen.hint.includes("New York, Boston"))
         for (const name of ["onAirMatchup", "onAirStation", "onAirConfidence"]) {
