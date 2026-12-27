@@ -123,8 +123,12 @@ public:
 
     void finish() {
         timer.stop();
-        if (!compactUpdates || updates - compactUpdates < 2 || longestGap > 2500 || clock.elapsed() - previous > 2500)
-            qFatal("Score refresh stalled or skipped a layout");
+        const auto tail = clock.elapsed() - previous;
+        if (longestGap > 2500 || tail > 2500)
+            qFatal("Score refresh stalled: longest gap %d ms, final gap %lld ms",
+                   longestGap, static_cast<long long>(tail));
+        if (!compactUpdates || updates - compactUpdates < 2)
+            qFatal("Score refresh skipped a layout: compact %d, full %d", compactUpdates, updates - compactUpdates);
         printf("score_playback elapsed_ms=%lld updates=%d compact=%d full=%d max_gap_ms=%d max_drift_ms=%d\n",
                static_cast<long long>(clock.elapsed()), updates, compactUpdates, updates - compactUpdates, longestGap, maxDrift);
     }
