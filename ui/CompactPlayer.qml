@@ -209,7 +209,8 @@ GlassCard {
         LabelText {
             id: volumeLabel
             objectName: "compactVolume"
-            text: app.session.volume ? Math.round(app.session.volume * 100) + "%" : qsTr("Muted")
+            readonly property int percent: Math.round(app.session.preferredVolume * 100)
+            text: app.session.preferredVolume ? percent + "%" : qsTr("Muted")
             px: app.design.micro
             width: Math.max(48, implicitWidth)
             horizontalAlignment: Text.AlignRight

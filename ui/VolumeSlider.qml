@@ -7,7 +7,28 @@ Slider {
     Accessible.name: qsTr("Volume")
     hoverEnabled: true
     padding: 0
-    value: app.session.volume
+    // Keep the knob with the pointer during a burst of helper replies.
+    value: app.session.preferredVolume
+    stepSize: 0.05
+    Accessible.description: qsTr("%1%. Arrows adjust by 5, Page Up and Page Down by 10. Right-click to mute or unmute.")
+        .arg(Math.round(value * 100))
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.RightButton
+        onClicked: app.session.toggleMute()
+    }
+    Keys.onPressed: event => {
+        if (event.modifiers !== Qt.NoModifier)
+            return;
+        switch (event.key) {
+        case Qt.Key_PageUp: app.session.stepVolume(10); break;
+        case Qt.Key_PageDown: app.session.stepVolume(-10); break;
+        case Qt.Key_Home: app.session.setVolume(0); break;
+        case Qt.Key_End: app.session.setVolume(1); break;
+        default: return;
+        }
+        event.accepted = true;
+    }
     onMoved: app.session.setVolume(value)
     background: Rectangle {
         y: (parent.height - height) / 2

@@ -572,6 +572,10 @@ public URLs without credentials or access tokens. Editing a station leaves the
 current connection alone until you tune it again. Muting and restarting keeps
 the player silent. Unmute restores the previous listening volume when available.
 
+Right-click the volume slider to mute or unmute. With the slider focused,
+use the arrow keys for five percentage points or Page Up and Page Down for ten.
+Home sets volume to zero and End sets it to maximum.
+
 ### Listening options
 
 On **Radio**, open **Listening options** (**Options** in narrow windows).

@@ -60,13 +60,13 @@ Item {
         sequence: "Left"
         enabled: keys.listening && !(app.activeFocusItem instanceof Slider)
         autoRepeat: true
-        onActivated: keys.session.setVolume(Math.max(0, keys.session.volume - 0.05))
+        onActivated: keys.session.stepVolume(-5)
     }
     Key {
         sequence: "Right"
         enabled: keys.listening && !(app.activeFocusItem instanceof Slider)
         autoRepeat: true
-        onActivated: keys.session.setVolume(Math.min(1, keys.session.volume + 0.05))
+        onActivated: keys.session.stepVolume(5)
     }
     Key {
         sequences: ["C", "Ctrl+Shift+C"]

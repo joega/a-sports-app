@@ -3546,7 +3546,12 @@ class LiveAudioTests : public QObject {
         QTRY_VERIFY(qAbs(audio.positionMs() - audio.durationMs() / 2) < 1000);
         QCOMPARE(audio.state(), "paused");
         QCOMPARE(weei, 1);
-        QTest::keyClick(window, Qt::Key_Left);
+        // Rapid adjustments must accumulate even while the helper is busy.
+        for (int i = 0; i < 3; ++i)
+            QTest::keyClick(window, Qt::Key_Left);
+        QTRY_COMPARE(audio.volume(), 0.17);
+        QTest::keyClick(window, Qt::Key_Right);
+        QTest::keyClick(window, Qt::Key_Right);
         QTRY_COMPARE(audio.volume(), 0.27);
         QTest::keyClick(window, Qt::Key_Right);
         QTRY_COMPARE(audio.volume(), 0.32);

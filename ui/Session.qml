@@ -263,6 +263,11 @@ QtObject {
         if (liveMode && id && id !== stationId && !player.service.savedId && !player.service.previewing)
             tune(id);
     }
+    // Consecutive key presses can arrive before the helper confirms the
+    // first adjustment. Step from the requested value, just as mute does.
+    function stepVolume(points) {
+        setVolume(Math.max(0, Math.min(100, Math.round(preferredVolume * 100) + points)) / 100);
+    }
     function toggleMute() {
         setVolume(preferredVolume > 0 ? 0 : lastVolume);
     }

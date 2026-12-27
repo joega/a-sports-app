@@ -324,6 +324,28 @@ class DemoWindowTests : public QObject {
             }
         }
         click("compactButton");
+        slider->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(window, Qt::Key_Left);
+        QCOMPARE(session->property("volume").toDouble(), volume.toDouble() - 0.05);
+        QTest::keyClick(window, Qt::Key_PageDown);
+        QCOMPARE(session->property("volume").toDouble(), volume.toDouble() - 0.15);
+        QTest::keyClick(window, Qt::Key_Right);
+        QTest::keyClick(window, Qt::Key_PageUp);
+        QCOMPARE(session->property("volume").toDouble(), volume.toDouble());
+        const auto center = slider->mapToScene(slider->boundingRect().center()).toPoint();
+        // The demo is entirely in memory. Check limits and keep normal
+        // pointer adjustment available beside the secondary button.
+        QTest::keyClick(window, Qt::Key_End);
+        QCOMPARE(session->property("volume").toDouble(), 1.);
+        QTest::keyClick(window, Qt::Key_Home);
+        QCOMPARE(session->property("volume").toDouble(), 0.);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center);
+        QVERIFY(qAbs(session->property("volume").toDouble() - 0.5) < 0.01);
+        QVERIFY(QMetaObject::invokeMethod(session, "setVolume", Q_ARG(QVariant, volume)));
+        QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, center);
+        QCOMPARE(session->property("volume").toDouble(), 0.);
+        QTest::mouseClick(window, Qt::RightButton, Qt::NoModifier, center);
+        QCOMPARE(session->property("volume").toDouble(), volume.toDouble());
         click("mute");
         QCOMPARE(session->property("volume").toDouble(), 0.);
         QVERIFY(find("compactVolume"));
