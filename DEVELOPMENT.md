@@ -226,9 +226,18 @@ and a single station request when using the score workload.
 With `--profile`, each `score_trace` records elapsed and GUI thread time
 for parsing, publishing and checking the entire batch. It includes synchronous
 bindings and excludes later paints. Match `start_mono_ms` to `player_trace`
-to check for overlap. The player's `thread_to_resize_ms` and
-`thread_to_item_ms` share a CPU clock origin with `thread_to_sync_ms`.
-They are cumulative milestones. A missing milestone is reported as −1.
+to check for overlap. The player's cumulative GUI CPU milestones share the same
+origin. `thread_to_input_ms` marks release handling, `thread_to_unload_ms`
+marks the page loader publishing a null item, `thread_to_resize_ms` marks
+the requested resize, and `thread_to_item_ms` marks the new page. Compare
+with `thread_to_sync_ms` to see work before synchronization. The elapsed
+counterpart of the null item signal is `unloaded_at_ms`. Deferred object
+destruction can happen later. A missing milestone is reported as −1.
+
+On Linux, `queue_ms` samples the GUI thread's run queue delay from
+`/proc/thread-self/schedstat` across the click and first usable swap.
+It excludes time asleep waiting for other threads or I/O. Unavailable
+counters report −1 and kernels with accounting disabled may report zero.
 
 The probe rejects stalled updates, a missing layout, changes in transport,
 and a rewind cursor more than two seconds from the paced stream, allowing

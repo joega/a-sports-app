@@ -90,6 +90,17 @@ static void settledMemory(const char *phase, QQuickWindow *window) {
     }
 }
 
+// Linux schedstat field two counts time runnable but waiting for a CPU.
+// Restricted or disabled counters must not prevent a benchmark run.
+static qint64 queueNs() {
+    QFile stats("/proc/thread-self/schedstat");
+    if (!stats.open(QIODevice::ReadOnly))
+        return -1;
+    bool ok = false;
+    const auto ns = stats.readLine().simplified().split(' ').value(1).toLongLong(&ok);
+    return ok ? ns : -1;
+}
+
 // QTest::mouseClick also pumps events. Time the actual release handler so
 // frames delivered by that event pump aren't charged to QML construction.
 class DemoApplication : public QGuiApplication {
@@ -98,7 +109,7 @@ class DemoApplication : public QGuiApplication {
     QElapsedTimer clock;
     QQuickWindow *tracked = nullptr;
     QSize requested;
-    qint64 resizeCpu = 0, releaseStart = 0, released = 0, resized = 0, resizeDone = 0;
+    qint64 inputCpu = 0, resizeCpu = 0, releaseStart = 0, released = 0, resized = 0, resizeDone = 0;
 
     bool notify(QObject *receiver, QEvent *event) override {
         if (event->type() == QEvent::Resize && receiver == tracked && !resized
@@ -111,6 +122,7 @@ class DemoApplication : public QGuiApplication {
         }
         if (event->type() == QEvent::MouseButtonRelease && receiver == tracked) {
             releaseStart = clock.nsecsElapsed();
+            inputCpu = clockNs(CLOCK_THREAD_CPUTIME_ID);
             const bool handled = QGuiApplication::notify(receiver, event);
             released = clock.nsecsElapsed();
             return handled;
@@ -190,6 +202,7 @@ int main(int argc, char **argv) {
     qint64 renderStart = 0, renderEnd = 0, cpuStart = 0, cpuSwap = 0;
     qint64 processStart = 0, processSwap = 0;
     qint64 monotonicStart = 0, cpuSync = 0, cpuLoaded = 0;
+    qint64 unloaded = 0, cpuUnloaded = 0, queueStart = -1, queueSwap = -1;
     // Count only this GUI thread, never the decoder or the compositor.
     rusage usageStart{}, usageSwap{};
     if (profile) {
@@ -209,7 +222,13 @@ int main(int argc, char **argv) {
         if (surface->hasError())
             qFatal("%s", qPrintable(surface->error().toString()));
         QObject::connect(surface, &QQmlExpression::valueChanged, &loop, [&, surface] {
-            if (surface->evaluate().value<QObject *>() && app.tracked) {
+            const auto item = surface->evaluate().value<QObject *>();
+            if (!app.tracked)
+                return;
+            if (!item && !unloaded) {
+                unloaded = clock.nsecsElapsed();
+                cpuUnloaded = clockNs(CLOCK_THREAD_CPUTIME_ID);
+            } else if (item) {
                 loaded = clock.nsecsElapsed();
                 cpuLoaded = clockNs(CLOCK_THREAD_CPUTIME_ID);
             }
@@ -259,6 +278,7 @@ int main(int argc, char **argv) {
             if (app.tracked) {
                 cpuSwap = clockNs(CLOCK_THREAD_CPUTIME_ID);
                 processSwap = clockNs(CLOCK_PROCESS_CPUTIME_ID);
+                queueSwap = queueNs();
                 if (getrusage(RUSAGE_THREAD, &usageSwap))
                     qFatal("Cannot read GUI thread usage");
             }
@@ -280,7 +300,7 @@ int main(int argc, char **argv) {
             if (expectedRows.isEmpty())
                 qFatal("Missing station rows in the initial Radio fixture");
         }
-        swap = complete = firstSizeSwap = sync = loaded = 0;
+        swap = complete = firstSizeSwap = sync = unloaded = loaded = 0;
         ready = populated = false;
         app.tracked = profile && size.isValid() ? window : nullptr;
         app.requested = size;
@@ -290,6 +310,7 @@ int main(int argc, char **argv) {
         if (app.tracked) {
             if (getrusage(RUSAGE_THREAD, &usageStart))
                 qFatal("Cannot read GUI thread usage");
+            queueStart = queueNs();
             processStart = clockNs(CLOCK_PROCESS_CPUTIME_ID);
             cpuStart = clockNs(CLOCK_THREAD_CPUTIME_ID);
             // Correlate slow frames across processes without using wall time.
@@ -319,7 +340,8 @@ int main(int argc, char **argv) {
                    "thread_ms=%.2f process_ms=%.2f swap_at_ms=%.2f complete_at_ms=%.2f skipped_swaps=%d"
                    " resize_done_ms=%.2f minor_faults=%ld major_faults=%ld voluntary=%ld involuntary=%ld"
                    " start_mono_ms=%.2f thread_to_sync_ms=%.2f"
-                   " thread_to_resize_ms=%.2f thread_to_item_ms=%.2f\n",
+                   " thread_to_resize_ms=%.2f thread_to_item_ms=%.2f"
+                   " thread_to_input_ms=%.2f unloaded_at_ms=%.2f thread_to_unload_ms=%.2f queue_ms=%.2f\n",
                    targetCompact ? "compact" : "restore", size.width(), size.height(), iteration,
                    elapsed(app.releaseStart), elapsed(loaded), elapsed(app.released), elapsed(app.resized),
                    elapsed(firstSizeSwap), elapsed(sync), elapsed(renderStart), elapsed(renderEnd),
@@ -329,7 +351,10 @@ int main(int argc, char **argv) {
                    usageSwap.ru_nivcsw - usageStart.ru_nivcsw, monotonicStart / 1e6,
                    sync ? (cpuSync - cpuStart) / 1e6 : -1.,
                    app.resized ? (app.resizeCpu - cpuStart) / 1e6 : -1.,
-                   loaded ? (cpuLoaded - cpuStart) / 1e6 : -1.);
+                   loaded ? (cpuLoaded - cpuStart) / 1e6 : -1.,
+                   app.releaseStart ? (app.inputCpu - cpuStart) / 1e6 : -1., elapsed(unloaded),
+                   unloaded ? (cpuUnloaded - cpuStart) / 1e6 : -1.,
+                   queueStart >= 0 && queueSwap >= queueStart ? (queueSwap - queueStart) / 1e6 : -1.);
         }
         return (swap - start) / 1e6;
     };
