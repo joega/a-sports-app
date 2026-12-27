@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Services.Mpris
 import qs.Commons
 import qs.Commons as Commons
@@ -16,11 +17,31 @@ Ui.BarWidget {
   readonly property bool popoutSwitchClosing: panel.item?.popoutSwitchClosing ?? false
   readonly property real openPanelIndicatorWidth: Style.bar.iconSlot
   readonly property real openPanelIndicatorHeight: Style.bar.iconSlot
-  function open() {
-    if (!panel.active) {
-      panel.setSource(Qt.resolvedUrl("ScoresPopup.qml"), {host:root, anchor:button, link:scores, catalog:strings, bar:Qt.binding(() => root.bar)})
-      panel.active = true
+  // Follow Sportray's right-edge placement only for a horizontal right
+  // section. Keep the anchor in the real bar window for monitor selection.
+  readonly property bool edge: !vertical && !!bar?.layoutConfig?.right?.some(entry => entry.id === root.moduleName)
+  TransformWatcher {
+    id: watcher
+    a: button.QsWindow.window?.contentItem ?? null
+    b: button
+  }
+  Item {
+    id: rightEdge
+    visible: false
+    width: 1
+    height: root.height
+    x: {
+      watcher.transform
+      const win = button.QsWindow.window
+      return root.edge && win?.contentItem ? win.width - button.mapToItem(win.contentItem, 0, 0).x : root.width
     }
+  }
+  Component.onCompleted: {
+    panel.setSource(Qt.resolvedUrl("ScoresPopup.qml"), {host:root, anchor:Qt.binding(() => root.edge ? rightEdge : button), link:scores, catalog:strings, bar:Qt.binding(() => root.bar)})
+    panel.active = true
+  }
+  function open() {
+    if (panel.status === Loader.Loading) panel.asynchronous = false
     panel.item?.open()
   }
   function close() { panel.item?.close() }
@@ -28,7 +49,7 @@ Ui.BarWidget {
   function closeForPopoutSwitch() { panel.item?.closeForPopoutSwitch() }
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
   ScoresLink { id: scores; player: Scores.playerFor(Mpris.players.values); expanded: root.opened }
-  Loader { id: panel; active: false; visible: false }
+  Loader { id: panel; active: false; asynchronous: true; visible: false }
 
   // Sportray's single icon stays the same width on every score change.
   Ui.BarIconButton {

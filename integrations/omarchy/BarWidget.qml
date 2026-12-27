@@ -24,11 +24,14 @@ Ui.BarWidget {
   function close() { panel.item?.close() }
   function toggle() { if (opened) close(); else open() }
   function closeForPopoutSwitch() { panel.item?.closeForPopoutSwitch() }
+  // Like Yakker, keep the popup ready. Build it off the first press, but
+  // never subscribe to the library, station directory or timeline early.
+  Component.onCompleted: {
+    panel.setSource(Qt.resolvedUrl("RadioPopup.qml"), {host:root, anchor:button, link:radio, catalog:strings, bar:Qt.binding(() => root.bar)})
+    panel.active = true
+  }
   function show(page) {
-    if (!panel.active) {
-      panel.setSource(Qt.resolvedUrl("RadioPopup.qml"), {host:root, anchor:button, link:radio, catalog:strings, bar:Qt.binding(() => root.bar)})
-      panel.active = true
-    }
+    if (panel.status === Loader.Loading) panel.asynchronous = false
     if (panel.item) panel.item.showPage(page)
   }
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
@@ -36,6 +39,7 @@ Ui.BarWidget {
   Loader {
     id: panel
     active: false
+    asynchronous: true
     visible: false
   }
 
@@ -84,7 +88,7 @@ Ui.BarWidget {
         Image {
           id: image
           anchors.fill: parent
-          source: root.player?.canPause ? root.logo : ""
+          source: root.logo
           fillMode: Image.PreserveAspectFit
           mipmap: true
         }

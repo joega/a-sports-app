@@ -98,7 +98,9 @@ Ui.Panel {
     open: root.opened
     focusTarget: frame
     contentWidth: panel.fittedContentWidth(Style.space(426))
-    contentHeight: panel.fittedContentHeight(Style.space(root.ready ? 664 : 150))
+    // Use the final size from the first connected frame, even before the
+    // private board arrives. Never retain a revealed game between opens.
+    contentHeight: panel.fittedContentHeight(Style.space(root.link.summary || root.ready ? 664 : 150))
     Item {
       id: frame
       anchors.fill: parent
@@ -173,8 +175,7 @@ Ui.Panel {
           Layout.alignment: Qt.AlignHCenter
           text: root.t("start")
           onClicked: {
-            Quickshell.execDetached(["a-sports-app", "--mode", "live", "--view", "following"])
-            root.close()
+            Quickshell.execDetached(["a-sports-app", "--mode", "live", "--widget-first"])
           }
         }
         RowLayout {

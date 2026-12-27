@@ -172,8 +172,7 @@ Ui.Panel {
           text: root.t("start")
           iconName: "desktop"
           onClicked: {
-            Quickshell.execDetached(["a-sports-app", "--mode", "live", "--view", "radio"])
-            root.close()
+            Quickshell.execDetached(["a-sports-app", "--mode", "live", "--widget-first"])
           }
         }
         Loader {
