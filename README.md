@@ -187,8 +187,10 @@ Preview changes before restoring favorites, custom stations or settings.
 Recordings have a separate [library backup](USER_GUIDE.md#back-up-the-recording-library).
 
 Open **Settings** and [search](USER_GUIDE.md#find-a-setting) for **ticker**,
-**tray** or **reminders**. All three start off. Linux users can also
-control playback from the [optional Omarchy widget](integrations/omarchy/README.md).
+**tray** or **reminders**. All three start off. Omarchy users can add the
+[scores popup](integrations/omarchy-scores/README.md) and
+[radio player](integrations/omarchy/README.md) independently. Both use
+the same live session as the app.
 
 <a id="explore"></a>
 
