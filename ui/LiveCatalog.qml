@@ -280,21 +280,31 @@ QtObject {
         }
     }
 
-    readonly property var teams: {
+    // A changing clock or score doesn't change the built-in team directory.
+    // Only publish a new lookup when the visible feeds add, remove or
+    // correct a team that isn't already in that directory.
+    readonly property var directoryTeams: {
         const result = {};
         for (const t of source.teamCatalog)
             result[t.id] = team(t);
+        return result;
+    }
+    readonly property string additionalTeams: {
+        const result = {};
+        const known = directoryTeams;
         const slates = dateKey ? source.games.concat(source.liveGames) : source.games.slice();
         for (const date of source.extraDates)
             for (const league of enabledLeagues)
-                slates.push(...(source.cache[league + ":" + date]?.games ?? []));
+                slates.push(...(source.slates[league + ":" + date] ?? []));
         for (const game of slates) {
             for (const t of [game.awayTeam, game.homeTeam])
-                if (!result[t.id])
+                if (!known[t.id] && !result[t.id])
                     result[t.id] = team(t);
         }
-        return result;
+        return JSON.stringify(result);
     }
+    readonly property var teams: additionalTeams === "{}" ? directoryTeams
+        : Object.assign({}, directoryTeams, JSON.parse(additionalTeams))
     function team(t) {
         return {
             id: t.id,

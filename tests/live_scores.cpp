@@ -133,6 +133,7 @@ class LiveScoreTests : public QObject {
         auto *object = catalog.toQObject();
         const auto *meta = object->metaObject();
         QSignalSpy rows(object, meta->property(meta->indexOfProperty("games")).notifySignal());
+        QSignalSpy teams(object, meta->property(meta->indexOfProperty("teams")).notifySignal());
         for (bool compact : {false, true}) {
             if (compact)
                 click("compactButton");
@@ -144,7 +145,12 @@ class LiveScoreTests : public QObject {
                     << "model updates" << rows.count();
             QCOMPARE(rows.count(), 0);
             QVERIFY(engine.evaluate("model.health('nhl').updatedAt === fixtureTime").toBool());
-            evaluate(engine, "hockey.homeScore++; refresh()");
+            teams.clear();
+            timer.restart();
+            evaluate(engine, "for (let i=0; i<50; ++i) { hockey.homeScore++; refresh(); }");
+            qInfo() << "Radio, compact" << compact << "50 score changes (ms)" << timer.elapsed()
+                    << "team updates" << teams.count();
+            QCOMPARE(teams.count(), 0);
             QVERIFY(!rows.isEmpty());
             QVERIFY(engine.evaluate("model.games[hockey.id].scoreSample.homeScore === hockey.homeScore").toBool());
             evaluate(engine, "feed.applyFixture('nhl', [], ++fixtureTime, 'offline')");
@@ -152,6 +158,17 @@ class LiveScoreTests : public QObject {
             evaluate(engine, "refresh()");
             QVERIFY(!engine.evaluate("model.games[hockey.id].stale").toBool());
         }
+        // An unlisted team must follow the provider through corrections
+        // and disappear when the game leaves the current slate.
+        evaluate(engine, R"JS(
+            other.awayTeam = {id:"nhl:unlisted", abbreviation:"NEW", name:"New club"};
+            refresh();
+        )JS");
+        QCOMPARE(engine.evaluate("model.teams['nhl:unlisted'].code").toString(), "NEW");
+        evaluate(engine, "other.awayTeam.name = 'Renamed club'; refresh()");
+        QCOMPARE(engine.evaluate("model.teams['nhl:unlisted'].name").toString(), "Renamed club");
+        evaluate(engine, "feed.applyFixture('nhl', [hockey], ++fixtureTime, '')");
+        QVERIFY(engine.evaluate("!model.teams['nhl:unlisted']").toBool());
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
     }
 
