@@ -68,8 +68,39 @@ def desktop(exe):
         yield env, stack, player, server, send, until
 
 
+def scores(env, server):
+    path = Path(env["XDG_RUNTIME_DIR"]) / "a-sports-scores-v1"
+    with socket.socket(socket.AF_UNIX) as client:
+        client.settimeout(5)
+        client.connect(str(path))
+        with client.makefile("rb") as stream:
+            def read():
+                line = stream.readline(262145)
+                assert line.endswith(b"\n") and b"fixture.mp3" not in line and b"streamUrl" not in line
+                return json.loads(line)
+
+            def wait_for(key):
+                for _ in range(16):
+                    data = read()
+                    if key in data:
+                        return data[key]
+                raise AssertionError(key)
+
+            assert list(read()) == ["bar"]
+            for _ in range(3):
+                client.sendall(b'{"action":"open"}\n')
+                board = wait_for("board")
+                assert board["scope"] == "following" and not board["leagues"]
+                client.sendall(b'{"action":"badges","ids":["nhl:6","mlb:2","../missing"]}\n')
+                marks = wait_for("marks")
+                assert set(marks) == {"nhl:6", "mlb:2"}
+                assert all(mark.startswith("iVBORw0KGgo") for mark in marks.values())
+                client.sendall(b'{"action":"close"}\n')
+            assert server.active == 1 and server.requests == 1
+
+
 def exercise(exe):
-    with desktop(exe) as (_, _, player, server, send, until):
+    with desktop(exe) as (env, _, player, server, send, until):
         state = until(lambda s: "bar" in s)
         assert list(state) == ["bar"]
         send("open")
@@ -94,6 +125,7 @@ def exercise(exe):
         assert not server.requests
         player.Play()
         until(lambda s: s["detail"]["liveOnly"])
+        scores(env, server)
         player.Pause()
         until(lambda s: s["bar"]["state"] == "paused" and s["time"]["end"] >= 2)
         send("live")
@@ -116,7 +148,7 @@ def exercise(exe):
         player.Stop()
         until(lambda s: s["bar"]["state"] == "idle")
         assert server.requests == 2
-        print("Passed station, favorites, sleep, mute, Live only, pause, Go live, reopen, capture and saved playback.")
+        print("Passed concurrent scores, badges, station, favorites, sleep, mute, Live only, pause, Go live, reopen, capture and saved playback.")
 
 
 if __name__ == "__main__":

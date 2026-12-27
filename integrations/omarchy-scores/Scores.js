@@ -74,7 +74,7 @@ function perspective(g, team) {
   const reverse = {W:"L", L:"W"}
   return {first: home ? g.b : g.a, second: home ? g.a : g.b, home,
     score: (home ? scores.reverse() : scores).join(" – "),
-    result: home ? reverse[g.result] || "" : g.result || ""}
+    result: g.masked ? "" : home ? reverse[g.result] || "" : g.result || ""}
 }
 function groups(games) {
   const buckets = {live:[], upcoming:[], hidden:[], completed:[], other:[]}

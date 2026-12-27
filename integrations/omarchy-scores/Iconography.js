@@ -96,4 +96,3 @@ function supportsNerdGlyphs(fontFamily) {
 function displayText(name, fontFamily) {
   return supportsNerdGlyphs(fontFamily) ? glyph(name) : fallback(name)
 }
-
