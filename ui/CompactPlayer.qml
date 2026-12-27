@@ -8,8 +8,10 @@ GlassCard {
     }
     implicitHeight: scaled(162, 247)
     readonly property alias transportSlot: transport
+    readonly property alias volumeSlot: sound
     function playerControl(name) {
-        return [wave.item, mute, volume, ...(sharedTransport.item?.children ?? [])].find(key => key?.objectName === name);
+        return [wave.item, ...(sharedVolume.item?.children ?? []), ...(sharedTransport.item?.children ?? [])]
+            .find(key => key?.objectName === name);
     }
     readonly property var source: app.session.player
     readonly property bool saved: app.dvr.saved
@@ -196,27 +198,18 @@ GlassCard {
         spacing: 10
         enabled: app.session.ready
         opacity: enabled ? 1 : 0.5
-        IconKey {
-            id: mute
-            objectName: "mute"
-            glyph: app.session.volume > 0 ? "volume" : "mute"
-            hint: app.session.volume > 0 ? qsTr("Mute") : qsTr("Unmute")
-            width: 34
+        Item {
+            id: sound
+            readonly property real expansion: deck.expansion
+            readonly property real gap: parent.spacing
+            readonly property bool slider: true
+            width: parent.width - volumeLabel.width - gap
             height: deck.scaled(29, 36)
-            iconSize: 19
-            onClicked: app.session.toggleMute()
-        }
-        VolumeSlider {
-            id: volume
-            objectName: "volume"
-            width: parent.width - mute.width - volumeLabel.width - 2 * parent.spacing
-            height: deck.scaled(29, 36)
-            expansion: deck.expansion
         }
         LabelText {
             id: volumeLabel
             objectName: "compactVolume"
-            text: volume.value ? Math.round(volume.value * 100) + "%" : qsTr("Muted")
+            text: app.session.volume ? Math.round(app.session.volume * 100) + "%" : qsTr("Muted")
             px: app.design.micro
             width: Math.max(48, implicitWidth)
             horizontalAlignment: Text.AlignRight

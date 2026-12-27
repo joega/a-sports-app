@@ -280,7 +280,9 @@ class DemoWindowTests : public QObject {
         const auto volume = session->property("volume");
         const auto playing = session->property("playing");
         QPointer<QQuickItem> play = find("play");
-        QVERIFY(play);
+        QPointer<QQuickItem> mute = find("mute");
+        QPointer<QQuickItem> slider = find("volume");
+        QVERIFY(play && mute && slider);
         QPointer<QQuickItem> navigation = find("tab3");
         QVERIFY(navigation);
         auto *loader = find("pageLoader");
@@ -290,7 +292,7 @@ class DemoWindowTests : public QObject {
             QVERIFY2(control && control->isEnabled(), name);
             control->forceActiveFocus(Qt::TabFocusReason);
             for (bool small : {true, false}) {
-                // Only the transport keys and navigation outlive the outgoing page.
+                // The controls persist, but the outgoing page must still unload.
                 QPointer<QObject> outgoing = loader->property("item").value<QObject *>();
                 QVERIFY(outgoing);
                 QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
@@ -302,6 +304,9 @@ class DemoWindowTests : public QObject {
                 QTRY_VERIFY(!outgoing);
                 QVERIFY(play);
                 QCOMPARE(find("play"), play.data());
+                QVERIFY(mute && slider);
+                QCOMPARE(find("mute"), mute.data());
+                QCOMPARE(find("volume"), slider.data());
                 QVERIFY(navigation);
                 QCOMPARE(navigation->isVisible(), !small);
                 QCOMPARE(navigation->isEnabled(), !small);
@@ -318,6 +323,16 @@ class DemoWindowTests : public QObject {
                 QCOMPARE(session->property("playing"), playing);
             }
         }
+        click("compactButton");
+        click("mute");
+        QCOMPARE(session->property("volume").toDouble(), 0.);
+        QVERIFY(find("compactVolume"));
+        QCOMPARE(find("compactVolume")->property("text").toString(), "Muted");
+        click("restore");
+        QVERIFY(slider);
+        QCOMPARE(slider->property("value").toDouble(), 0.);
+        click("mute");
+        QCOMPARE(session->property("volume"), volume);
         window->setProperty("smallSize", original);
         click("tab0");
     }

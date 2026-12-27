@@ -1074,7 +1074,7 @@ ApplicationWindow {
             enabled: !app.overlay
             source: app.compact ? "Compact.qml" : "Desktop.qml"
         }
-        // Keep only the five transport keys through a player resize. The
+        // Keep the transport and volume controls through a player resize. The
         // session owns playback. The outgoing page and player still unload.
         Loader {
             id: sharedTransport
@@ -1090,6 +1090,37 @@ ApplicationWindow {
                 stationSize: sharedTransport.slot?.stationSize ?? 36
                 stations: sharedTransport.slot?.stations ?? false
                 spacing: sharedTransport.slot?.spacing ?? 0
+            }
+        }
+        Loader {
+            id: sharedVolume
+            readonly property Item slot: pageLoader.item?.activePlayer?.volumeSlot ?? null
+            parent: slot
+            visible: !!slot
+            enabled: visible
+            active: !!slot || (!pageLoader.active && app.page === 3)
+            width: slot?.width ?? 0
+            height: slot?.height ?? 0
+            sourceComponent: Row {
+                spacing: sharedVolume.slot?.gap ?? 0
+                IconKey {
+                    id: muteKey
+                    objectName: "mute"
+                    glyph: app.session.volume > 0 ? "volume" : "mute"
+                    hint: app.session.volume > 0 ? qsTr("Mute") : qsTr("Unmute")
+                    width: app.compact ? 34 : 46
+                    height: parent.height
+                    iconSize: app.compact ? 19 : 30
+                    onClicked: app.session.toggleMute()
+                }
+                VolumeSlider {
+                    objectName: "volume"
+                    visible: sharedVolume.slot?.slider ?? false
+                    width: Math.max(0, parent.width - muteKey.width - parent.spacing)
+                    height: app.compact ? parent.height : 44
+                    anchors.verticalCenter: parent.verticalCenter
+                    expansion: sharedVolume.slot?.expansion ?? 1
+                }
             }
         }
         Loader {

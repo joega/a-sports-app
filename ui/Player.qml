@@ -4,8 +4,10 @@ GlassCard {
     id: player
     required property string mode
     readonly property alias transportSlot: transport
+    readonly property alias volumeSlot: sound
     function playerControl(name) {
-        return [wave.item, mute, volume, ...(sharedTransport.item?.children ?? [])].find(key => key?.objectName === name);
+        return [wave.item, ...(sharedVolume.item?.children ?? []), ...(sharedTransport.item?.children ?? [])]
+            .find(key => key?.objectName === name);
     }
     readonly property var source: app.session.player
     readonly property bool sample: app.sampleMode
@@ -286,23 +288,15 @@ GlassCard {
         x: player.strip ? parent.width - width - (player.radio && player.source.canStop ? 70 : 86) : player.controlInset
         y: player.center - height / 2
         spacing: player.narrow ? 4 : 12
-        IconKey {
-            id: mute
-            objectName: "mute"
-            glyph: app.session.volume > 0 ? "volume" : "mute"
-            iconSize: 30
-            width: 46
-            height: width
-            hint: app.session.volume > 0 ? "Mute" : "Unmute"
-            onClicked: app.session.toggleMute()
-        }
-        VolumeSlider {
-            visible: !(player.radio && player.strip && player.width < 1030)
-            id: volume
-            objectName: "volume"
-            anchors.verticalCenter: parent.verticalCenter
-            width: player.strip ? (player.narrow ? 66 : Math.min(160, player.width * 0.09)) : player.narrow ? 108 : 220
-            height: 44
+        Item {
+            id: sound
+            readonly property real expansion: 1
+            readonly property real gap: volumeRow.spacing
+            readonly property bool slider: !(player.radio && player.strip && player.width < 1030)
+            readonly property real trackWidth: player.strip ? (player.narrow ? 66 : Math.min(160, player.width * 0.09))
+                : player.narrow ? 108 : 220
+            width: 46 + (slider ? gap + trackWidth : 0)
+            height: 46
         }
         OutputButton {}
     }
