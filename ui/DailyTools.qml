@@ -3,6 +3,7 @@ import QtQuick
 // All desktop surfaces use the existing profile, player and projected scores.
 QtObject {
     id: daily
+    readonly property RadioPanel radioPanel: RadioPanel { owner: daily.owner }
     required property var owner
     readonly property var desktop: owner.desktopService
     readonly property var prefs: owner.liveMode ? owner.profile?.settings ?? ({}) : ({})

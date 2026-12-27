@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Exercise the optional Linux popup against the real app on a private desktop.
+
+Uses the same dependencies and loopback fixture as endurance_desktop.py.
+No shell plugin installation, live profiles, remote stations or speakers.
+"""
+from contextlib import contextmanager, ExitStack
+import json
+from pathlib import Path
+import socket
+import sys
+import tempfile
+import threading
+import time
+import dbus
+
+from endurance_desktop import bench, LoopbackServer, Station
+
+
+@contextmanager
+def desktop(exe):
+    with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+        root = Path(tmp)
+        env, msg, bus = bench.desktop(root, stack)
+        server = stack.enter_context(LoopbackServer(Station))
+        server.requests = server.active = 0
+        server.lock = threading.Lock()
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        stack.callback(server.shutdown)
+        url = f"http://127.0.0.1:{server.server_port}/fixture.mp3"
+        env.update(A_SPORTS_APP_WEEI_URL=url, A_SPORTS_APP_WBZ_URL=url)
+        profile = root / "config/a-sports-app/live/profile.json"
+        profile.parent.mkdir(parents=True)
+        profile.write_text(json.dumps(dict(version=1, settings=dict(enabledLeagues=[], alerts=False, rewindMinutes=0))))
+        stack.enter_context(bench.process([exe, "--mode", "live", "--null-output", "--view", "radio"], env))
+        service = bench.MPRIS + ".ASportsApp"
+        path = root / "a-sports-radio-v1"
+        bench.wait(lambda: bus.name_has_owner(service) and path.is_socket())
+        obj = bus.get_object(service, "/org/mpris/MediaPlayer2")
+        player = dbus.Interface(obj, bench.MPRIS + ".Player")
+        sock = stack.enter_context(socket.socket(socket.AF_UNIX))
+        sock.connect(str(path))
+        sock.settimeout(8)
+        stream = stack.enter_context(sock.makefile("rb"))
+        state = {}
+
+        def send(action, **args):
+            sock.sendall(json.dumps(dict(action=action, **args)).encode() + b"\n")
+
+        def until(test):
+            deadline = time.monotonic() + 12
+            while not test(state):
+                row = stream.readline(262145)
+                assert time.monotonic() < deadline and row.endswith(b"\n")
+                assert b"fixture.mp3" not in row and b"streamUrl" not in row and tmp.encode() not in row
+                state.update(json.loads(row))
+            return state
+
+        yield env, stack, player, server, send, until
+
+
+def exercise(exe):
+    with desktop(exe) as (_, _, player, server, send, until):
+        state = until(lambda s: "bar" in s)
+        assert list(state) == ["bar"]
+        send("open")
+        until(lambda s: s.get("detail", {}).get("available") and "library" in s and "directory" in s)
+        assert len(state["directory"]["rows"]) > 50
+        send("station", id="wbz-fm")
+        until(lambda s: s["bar"]["id"] == "wbz-fm")
+        assert state["bar"]["logo"].startswith("iVBOR")
+        favorite = state["detail"]["favorite"]
+        send("favorite", id="wbz-fm")
+        until(lambda s: s["detail"]["favorite"] != favorite)
+        send("sleep", minutes=15)
+        until(lambda s: s["detail"]["sleep"] > 0)
+        send("sleep", minutes=0)
+        until(lambda s: not s["detail"]["sleep"])
+        send("mute")
+        until(lambda s: s["detail"]["muted"])
+        send("mute")
+        until(lambda s: not s["detail"]["muted"])
+        assert not server.requests
+        player.Play()
+        until(lambda s: s["detail"]["liveOnly"])
+        player.Pause()
+        until(lambda s: s["bar"]["state"] == "paused" and s["time"]["end"] >= 2)
+        send("live")
+        until(lambda s: s["detail"]["liveOnly"])
+        send("close")
+        send("open")
+        send("record", id="weei-fm", minutes=15)  # stale selection
+        send("record", id="wbz-fm", minutes=15)
+        until(lambda s: s["detail"]["recording"] and not s["detail"]["busy"])
+        job = state["detail"]["recording"]
+        time.sleep(3)
+        player.Stop()
+        until(lambda s: s["bar"]["state"] == "idle")
+        assert state["bar"]["active"] == 1 and server.requests == 2
+        send("stopRecord", id=job)
+        until(lambda s: not s["detail"]["busy"] and s["library"]["recordings"][0]["playable"]
+              and not s["bar"]["active"])
+        send("saved", id=job, kind="recording")
+        until(lambda s: s["bar"]["saved"] and s["bar"]["state"] == "playing")
+        player.Stop()
+        until(lambda s: s["bar"]["state"] == "idle")
+        assert server.requests == 2
+        print("Passed station, favorites, sleep, mute, Live only, pause, Go live, reopen, capture and saved playback.")
+
+
+if __name__ == "__main__":
+    exercise(Path(sys.argv[1]).resolve(strict=True))
